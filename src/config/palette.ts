@@ -140,6 +140,12 @@ export const PAL = {
   dawnFog: 0x7e6a62,
   dawnHemiSky: 0xd9ab86,
   dawnSun: 0xffc48a,
+
+  // ── model lab (developer tool) studio light ─────────────
+  labSky: 0x2a2e35,
+  labGround: 0x3a3e45,
+  labLight: 0xffffff,
+  labLightGround: 0x444444,
 } as const;
 
 /** UI tokens, exported to CSS custom properties at startup. */

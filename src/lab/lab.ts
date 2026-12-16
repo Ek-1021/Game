@@ -1,2 +1,154 @@
-const root = document.getElementById('lab');
-if (root) root.dataset.ready = '1';
+/**
+ * Model lab (developer tool, not part of the game): lab.html?model=<name>
+ *
+ *   light=night|studio  game moonlight (default) or neutral studio light
+ *   cam=close|game      orbit close-up (default) or the real game camera
+ *                       angle + distance, to judge how a model reads in play
+ *   angle=<deg>         model yaw; still = no turntable (for screenshots)
+ *   zoom=<k>            close-up zoom factor
+ *
+ * Drag rotates, wheel zooms.
+ */
+import { Box3, Color, MeshLambertMaterial, type Object3D, PerspectiveCamera, Sphere } from 'three';
+import { PAL, UI } from '../config/palette';
+import { CATALOG } from '../render/art/catalog';
+import { CAMERA } from '../render/camera-rig';
+import { cameraDistanceForRadius } from '../render/camera-math';
+import { QUALITY } from '../render/quality';
+import { GameRenderer } from '../render/renderer';
+import { SceneSetup } from '../render/scene-setup';
+
+const DEG = Math.PI / 180;
+const root = document.getElementById('lab')!;
+const params = new URLSearchParams(location.search);
+const names = Object.keys(CATALOG);
+const name = params.get('model') && CATALOG[params.get('model')!] ? params.get('model')! : names[0]!;
+const light = params.get('light') === 'studio' ? 'studio' : 'night';
+const camMode = params.get('cam') === 'game' ? 'game' : 'close';
+const still = params.has('still');
+let yaw = Number(params.get('angle') ?? 35) * DEG;
+let zoom = Number(params.get('zoom') ?? 1) || 1;
+
+const profile = QUALITY.high;
+const view = new GameRenderer(root, profile);
+const setup = new SceneSetup(profile);
+setup.frame({ minX: -8, maxX: 8, minZ: -8, maxZ: 8 }, 10);
+setup.fog.near = 200;
+setup.fog.far = 400;
+setup.follow(0, 0);
+if (light === 'studio') {
+  (setup.scene.background as Color).set(PAL.labSky);
+  setup.hemi.color.set(PAL.labLight);
+  setup.hemi.groundColor.set(PAL.labLightGround);
+  setup.hemi.intensity = 2.2;
+  setup.moon.color.set(PAL.labLight);
+  setup.moon.intensity = 2.6;
+  (setup.baseGround.material as MeshLambertMaterial).color.set(PAL.labGround);
+}
+
+const camera = new PerspectiveCamera(camMode === 'game' ? CAMERA.fovDeg : 35, 1, 0.05, 500);
+const model: Object3D = CATALOG[name]!.build();
+setup.scene.add(model);
+
+const bounds = new Box3().setFromObject(model);
+const sphere = bounds.getBoundingSphere(new Sphere());
+const focus = sphere.center.clone();
+
+function placeCamera(): void {
+  const aspect = view.width / Math.max(1, view.height);
+  camera.aspect = aspect;
+  let distance: number;
+  let pitch: number;
+  if (camMode === 'game') {
+    pitch = CAMERA.pitchDeg * DEG;
+    distance = cameraDistanceForRadius(CAMERA.viewRadius, CAMERA.fovDeg, aspect, CAMERA.pitchDeg);
+    focus.set(0, CAMERA.lookHeight, 0);
+  } else {
+    pitch = 18 * DEG;
+    const fit = sphere.radius / Math.sin((camera.fov * DEG) / 2) / Math.min(1, aspect);
+    distance = (fit * 1.08) / zoom;
+  }
+  // Camera looks north (−Z) like the game camera, from the south.
+  camera.position.set(focus.x, focus.y + Math.sin(pitch) * distance, focus.z + Math.cos(pitch) * distance);
+  camera.lookAt(focus);
+  camera.updateProjectionMatrix();
+}
+
+// ── overlay ────────────────────────────────────────────────────────────────
+const ui = document.createElement('div');
+ui.style.cssText =
+  `position:absolute;left:12px;top:12px;font:12px/1.5 system-ui,sans-serif;color:${UI.text};` +
+  `background:${UI.panel};padding:8px 10px;border-radius:6px;max-width:46ch`;
+root.style.position = 'relative';
+root.appendChild(ui);
+
+function link(overrides: Record<string, string | null>, label: string, active: boolean): string {
+  const p = new URLSearchParams(location.search);
+  for (const [k, v] of Object.entries(overrides)) {
+    if (v === null) p.delete(k);
+    else p.set(k, v);
+  }
+  const style = active ? `color:${UI.xp};text-decoration:none` : `color:${UI.text}`;
+  return `<a style="${style}" href="?${p.toString()}">${label}</a>`;
+}
+
+let tris = 0;
+model.traverse((o) => {
+  const g = (o as { geometry?: { getAttribute(n: string): { count: number } | undefined } }).geometry;
+  const p = g?.getAttribute('position');
+  if (p) tris += p.count / 3;
+});
+
+function drawOverlay(): void {
+  ui.innerHTML =
+    `<div><b>${name}</b> — ${CATALOG[name]!.note}</div>` +
+    `<div>${Math.round(tris)} üçgen · ${view.drawCalls()} çizim</div>` +
+    `<div>${names.map((n) => link({ model: n }, n, n === name)).join(' · ')}</div>` +
+    `<div>ışık: ${link({ light: null }, 'gece', light === 'night')} · ${link({ light: 'studio' }, 'stüdyo', light === 'studio')}` +
+    ` · kamera: ${link({ cam: null }, 'yakın', camMode === 'close')} · ${link({ cam: 'game' }, 'oyun', camMode === 'game')}</div>`;
+}
+
+// ── interaction ───────────────────────────────────────────────────────────
+let dragX: number | null = null;
+root.addEventListener('pointerdown', (e) => {
+  if ((e.target as HTMLElement).closest('a')) return;
+  dragX = e.clientX;
+  root.setPointerCapture(e.pointerId);
+});
+root.addEventListener('pointermove', (e) => {
+  if (dragX === null) return;
+  yaw += (e.clientX - dragX) * 0.01;
+  dragX = e.clientX;
+});
+root.addEventListener('pointerup', () => (dragX = null));
+root.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault();
+    zoom = Math.min(8, Math.max(0.3, zoom * Math.exp(-e.deltaY * 0.001)));
+    placeCamera();
+  },
+  { passive: false },
+);
+window.addEventListener('resize', () => {
+  view.resize();
+  placeCamera();
+});
+
+// ── loop ──────────────────────────────────────────────────────────────────
+let last = performance.now();
+let frames = 0;
+function tick(now: number): void {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (!still && dragX === null) yaw += dt * 0.5;
+  model.rotation.y = yaw;
+  view.render(setup.scene, camera);
+  if (frames++ % 30 === 0) drawOverlay();
+  if (frames === 2) root.dataset.ready = '1';
+  requestAnimationFrame(tick);
+}
+
+view.resize();
+placeCamera();
+requestAnimationFrame(tick);

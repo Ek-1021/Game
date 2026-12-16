@@ -1,0 +1,46 @@
+/**
+ * Every inspectable model, by name, for lab.html?model=<name>. Builders
+ * return a fresh Object3D standing on y = 0, facing +Z.
+ */
+import { Mesh, type Object3D } from 'three';
+import { PAL } from '../../config/palette';
+import { Rng } from '../../core/rng';
+import { bakeAO } from './ao';
+import { chamferBox, extrudeProfile, glow, hull, jitter, lathe, merge, place, prism, taperBox } from './geo';
+import { createFlatMaterial } from './material';
+
+export interface CatalogEntry {
+  build(): Object3D;
+  note: string;
+}
+
+/** Toolkit swatch: one of each primitive under the game's light, AO baked. */
+function toolkitSample(): Object3D {
+  const rng = new Rng(11);
+  const rockPts: [number, number, number][] = [];
+  for (let i = 0; i < 12; i++) rockPts.push([rng.range(-0.35, 0.35), rng.range(0, 0.4), rng.range(-0.3, 0.3)]);
+  const parts = [
+    place(chamferBox(3.2, 0.2, 1.6, 0.05, PAL.concrete), { pos: [0, 0.1, 0] }),
+    place(taperBox(0.3, 0.3, 0.46, 0.46, 1.4, 0.04, PAL.brick), { pos: [-1.2, 0.9, 0] }),
+    place(lathe([[0, 0], [0.22, 0.02], [0.3, 0.25], [0.16, 0.55], [0.2, 0.7], [0, 0.7]], 9, PAL.rust), {
+      pos: [-0.45, 0.2, 0.2],
+    }),
+    place(prism(6, 0.18, 0.24, 0.9, PAL.metal), { pos: [0.25, 0.65, -0.3] }),
+    place(
+      extrudeProfile([[0, 0], [0.7, 0], [0.7, 0.16], [0.16, 0.16], [0.16, 0.6], [0, 0.6]], 0.3, 0.03, PAL.awningTeal),
+      { pos: [0.6, 0.2, 0.25], rot: [0, -0.4, 0] },
+    ),
+    place(jitter(hull(rockPts, PAL.rubble), 0.03, rng), { pos: [1.25, 0.2, -0.2] }),
+    glow(place(prism(8, 0.07, 0.07, 0.14, PAL.acid), { pos: [0.25, 1.17, -0.3] }), 1),
+  ];
+  const geo = merge(parts);
+  bakeAO(geo, { samples: 32, distance: 0.6, groundY: 0 });
+  const mesh = new Mesh(geo, createFlatMaterial());
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+export const CATALOG: Record<string, CatalogEntry> = {
+  toolkit: { build: toolkitSample, note: 'Araç seti örneği: pahlı kutu, incelen kutu, torna, prizma, profil, kaya' },
+};
