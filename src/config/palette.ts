@@ -133,9 +133,9 @@ export const PAL = {
   // ── sky & light ─────────────────────────────────────────
   sky: 0x0f141e,
   fog: 0x131923,
-  hemiSky: 0x3b4769,
-  hemiGround: 0x1b1713,
-  moon: 0xa3b6dc,
+  hemiSky: 0x8090b8,
+  hemiGround: 0x2a241d,
+  moon: 0xc6d2ea,
   dawnSky: 0x6b5b6c,
   dawnFog: 0x7e6a62,
   dawnHemiSky: 0xd9ab86,
