@@ -1,0 +1,89 @@
+import type { AimMode } from '../sim/input';
+
+export type Quality = 'auto' | 'high' | 'low';
+
+export interface Settings {
+  aimMode: AimMode;
+  /** Master volume 0..1. */
+  volume: number;
+  muted: boolean;
+  quality: Quality;
+  showFps: boolean;
+}
+
+export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
+  aimMode: 'auto',
+  volume: 0.8,
+  muted: false,
+  quality: 'auto',
+  showFps: false,
+});
+
+/** The subset of Web Storage the store uses (localStorage in the browser). */
+export interface KeyValueStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+const KEY = 'son-nobet.settings.v1';
+
+/** Accepts anything and returns a valid Settings object. */
+function sanitize(raw: unknown): Settings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const volume = typeof r.volume === 'number' && Number.isFinite(r.volume) ? Math.min(1, Math.max(0, r.volume)) : DEFAULT_SETTINGS.volume;
+  return {
+    aimMode: r.aimMode === 'auto' || r.aimMode === 'manual' ? r.aimMode : DEFAULT_SETTINGS.aimMode,
+    volume,
+    muted: typeof r.muted === 'boolean' ? r.muted : DEFAULT_SETTINGS.muted,
+    quality: r.quality === 'auto' || r.quality === 'high' || r.quality === 'low' ? r.quality : DEFAULT_SETTINGS.quality,
+    showFps: typeof r.showFps === 'boolean' ? r.showFps : DEFAULT_SETTINGS.showFps,
+  };
+}
+
+/**
+ * Player settings kept in local storage. Survives private browsing (where
+ * storage throws) by simply not persisting.
+ */
+export class SettingsStore {
+  private value: Settings;
+  private readonly listeners = new Set<(s: Readonly<Settings>) => void>();
+
+  constructor(private readonly storage: KeyValueStorage | null) {
+    let parsed: unknown = null;
+    try {
+      const text = storage?.getItem(KEY);
+      if (text) parsed = JSON.parse(text);
+    } catch {
+      parsed = null;
+    }
+    this.value = sanitize(parsed);
+  }
+
+  get(): Readonly<Settings> {
+    return this.value;
+  }
+
+  update(patch: Partial<Settings>): void {
+    this.value = sanitize({ ...this.value, ...patch });
+    try {
+      this.storage?.setItem(KEY, JSON.stringify(this.value));
+    } catch {
+      // Storage full or denied: keep the in-memory value.
+    }
+    for (const fn of this.listeners) fn(this.value);
+  }
+
+  subscribe(fn: (s: Readonly<Settings>) => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+}
+
+/** localStorage if the browser allows it, else null. */
+export function browserStorage(): KeyValueStorage | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}

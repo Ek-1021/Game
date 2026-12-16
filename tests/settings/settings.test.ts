@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_SETTINGS, SettingsStore, type KeyValueStorage } from '../../src/settings/settings';
+
+function memory(initial: Record<string, string> = {}): KeyValueStorage & { data: Record<string, string> } {
+  const data = { ...initial };
+  return {
+    data,
+    getItem: (k) => (k in data ? (data[k] as string) : null),
+    setItem: (k, v) => {
+      data[k] = v;
+    },
+  };
+}
+
+describe('SettingsStore', () => {
+  it('starts from the defaults on empty storage', () => {
+    const s = new SettingsStore(memory());
+    expect(s.get()).toEqual({ aimMode: 'auto', volume: 0.8, muted: false, quality: 'auto', showFps: false });
+    expect(DEFAULT_SETTINGS.aimMode).toBe('auto');
+  });
+
+  it('persists updates', () => {
+    const store = memory();
+    new SettingsStore(store).update({ aimMode: 'manual', muted: true });
+    const again = new SettingsStore(store);
+    expect(again.get().aimMode).toBe('manual');
+    expect(again.get().muted).toBe(true);
+  });
+
+  it('falls back to defaults on broken JSON', () => {
+    const s = new SettingsStore(memory({ 'son-nobet.settings.v1': '{not json' }));
+    expect(s.get()).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('clamps and validates values', () => {
+    const s = new SettingsStore(memory({ 'son-nobet.settings.v1': JSON.stringify({ volume: 5, aimMode: 'laser', quality: 'ultra', showFps: 'yes' }) }));
+    expect(s.get().volume).toBe(1);
+    expect(s.get().aimMode).toBe('auto');
+    expect(s.get().quality).toBe('auto');
+    expect(s.get().showFps).toBe(false);
+    s.update({ volume: -2 });
+    expect(s.get().volume).toBe(0);
+  });
+
+  it('notifies subscribers until they unsubscribe', () => {
+    const s = new SettingsStore(memory());
+    const seen: string[] = [];
+    const off = s.subscribe((v) => seen.push(v.aimMode));
+    s.update({ aimMode: 'manual' });
+    off();
+    s.update({ aimMode: 'auto' });
+    expect(seen).toEqual(['manual']);
+  });
+
+  it('keeps working when storage throws (private mode)', () => {
+    const s = new SettingsStore({
+      getItem: () => {
+        throw new Error('denied');
+      },
+      setItem: () => {
+        throw new Error('denied');
+      },
+    });
+    s.update({ muted: true });
+    expect(s.get().muted).toBe(true);
+  });
+});
