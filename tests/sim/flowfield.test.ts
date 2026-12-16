@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { FlowField } from '../../src/sim/flowfield';
+
+/** Open grid except the given blocked integer cells. */
+function gridWith(blocked: (cx: number, cz: number) => boolean) {
+  return { isWalkable: (x: number, z: number) => !blocked(Math.floor(x), Math.floor(z)) };
+}
+
+describe('FlowField', () => {
+  it('points straight at the target in open space', () => {
+    const f = new FlowField(20);
+    f.update(10.5, 0.5, gridWith(() => false));
+    const out = { x: 0, z: 0 };
+    expect(f.direction(0.5, 0.5, out)).toBe(true);
+    expect(out.x).toBeGreaterThan(0.9);
+    expect(Math.abs(out.z)).toBeLessThan(0.1);
+  });
+
+  it('routes around a wall toward its open end', () => {
+    // Wall at x = 5 from z = -10 up to z = 19; only the north end (z < -10) is open.
+    const wall = gridWith((cx, cz) => cx === 5 && cz >= -10 && cz <= 19);
+    const f = new FlowField(30);
+    f.update(10.5, 0.5, wall);
+    const out = { x: 0, z: 0 };
+    expect(f.direction(3.5, 0.5, out)).toBe(true);
+    expect(out.z).toBeLessThan(-0.5);
+  });
+
+  it('reports unreachable cells', () => {
+    const box = gridWith((cx, cz) => (Math.abs(cx) === 2 && Math.abs(cz) <= 2) || (Math.abs(cz) === 2 && Math.abs(cx) <= 2));
+    const f = new FlowField(20);
+    f.update(10.5, 0.5, box);
+    expect(f.direction(0.5, 0.5, { x: 0, z: 0 })).toBe(false);
+  });
+
+  it('reports cells outside its window', () => {
+    const f = new FlowField(10);
+    f.update(0.5, 0.5, gridWith(() => false));
+    expect(f.direction(50.5, 0.5, { x: 0, z: 0 })).toBe(false);
+  });
+
+  it('never cuts a blocked corner diagonally', () => {
+    // From (0,0) the target (1,1) is diagonal, but (1,0) and (0,1) are both blocked.
+    const g = gridWith((cx, cz) => (cx === 1 && cz === 0) || (cx === 0 && cz === 1));
+    const f = new FlowField(10);
+    f.update(1.5, 1.5, g);
+    const out = { x: 0, z: 0 };
+    const ok = f.direction(0.5, 0.5, out);
+    if (ok) expect(out.x > 0.5 && out.z > 0.5).toBe(false);
+  });
+});
