@@ -90,6 +90,7 @@ export const PAL = {
   bootSole: 0x231b16,
   backpack: 0x6b5a3e,
   backpackDark: 0x4f4230,
+  bedroll: 0x6a6450,
   strap: 0x2e2a24,
   holster: 0x222120,
   eye: 0x1a1512,

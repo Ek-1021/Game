@@ -262,12 +262,13 @@ export const SIM = {
   pruneKeepChunks: 3,
   /** Surge zombies rise from the ground for this long before acting. */
   surgeEmergeSec: 0.7,
-  /** Distance the boss walks per footstep (camera shake cue). */
-  bossStride: 1.9,
+  /** Distance the boss walks per animation cycle (= walkerStride × BOSS.scale, so its
+   *  feet keep pace with the ground); a footstep (camera shake) every half cycle. */
+  bossStride: 3.4,
   /** Distance a zombie walks per animation cycle. */
   walkerStride: 1.3,
   /** Distance the survivor runs per animation cycle. */
-  playerStride: 1.35,
+  playerStride: 2.6,
   /** Hit flash fade rate (per second). */
   hitFlashDecay: 7,
   /** Knockback velocity decay (per second); total push = knockback distance. */

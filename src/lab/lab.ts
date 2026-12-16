@@ -6,6 +6,9 @@
  *                       angle + distance, to judge how a model reads in play
  *   angle=<deg>         model yaw; still = no turntable (for screenshots)
  *   zoom=<k>            close-up zoom factor
+ *   anim=<name>         animation of a rigged model (links in the overlay)
+ *   time=<sec>          freeze the animation at this time (for screenshots)
+ *   radius=<m>          game camera view radius override (framing experiments)
  *
  * Drag rotates, wheel zooms.
  */
@@ -28,6 +31,11 @@ const camMode = params.get('cam') === 'game' ? 'game' : 'close';
 const still = params.has('still');
 let yaw = Number(params.get('angle') ?? 35) * DEG;
 let zoom = Number(params.get('zoom') ?? 1) || 1;
+const entry = CATALOG[name]!;
+const anims = entry.anims ?? [];
+const anim = params.get('anim') && anims.includes(params.get('anim')!) ? params.get('anim')! : (anims[0] ?? '');
+const frozenAt = params.has('time') ? Number(params.get('time')) || 0 : null;
+const viewRadius = Number(params.get('radius')) || CAMERA.viewRadius;
 
 const profile = QUALITY.high;
 const view = new GameRenderer(root, profile);
@@ -47,8 +55,11 @@ if (light === 'studio') {
 }
 
 const camera = new PerspectiveCamera(camMode === 'game' ? CAMERA.fovDeg : 35, 1, 0.05, 500);
-const model: Object3D = CATALOG[name]!.build();
+const built = entry.build(anim);
+const model: Object3D = built.object;
+built.update?.(frozenAt ?? 0);
 setup.scene.add(model);
+model.updateMatrixWorld(true);
 
 const bounds = new Box3().setFromObject(model);
 const sphere = bounds.getBoundingSphere(new Sphere());
@@ -61,7 +72,7 @@ function placeCamera(): void {
   let pitch: number;
   if (camMode === 'game') {
     pitch = CAMERA.pitchDeg * DEG;
-    distance = cameraDistanceForRadius(CAMERA.viewRadius, CAMERA.fovDeg, aspect, CAMERA.pitchDeg);
+    distance = cameraDistanceForRadius(viewRadius, CAMERA.fovDeg, aspect, CAMERA.pitchDeg);
     focus.set(0, CAMERA.lookHeight, 0);
   } else {
     pitch = 18 * DEG;
@@ -101,11 +112,12 @@ model.traverse((o) => {
 
 function drawOverlay(): void {
   ui.innerHTML =
-    `<div><b>${name}</b> — ${CATALOG[name]!.note}</div>` +
+    `<div><b>${name}</b> — ${entry.note}</div>` +
     `<div>${Math.round(tris)} üçgen · ${view.drawCalls()} çizim</div>` +
     `<div>${names.map((n) => link({ model: n }, n, n === name)).join(' · ')}</div>` +
     `<div>ışık: ${link({ light: null }, 'gece', light === 'night')} · ${link({ light: 'studio' }, 'stüdyo', light === 'studio')}` +
-    ` · kamera: ${link({ cam: null }, 'yakın', camMode === 'close')} · ${link({ cam: 'game' }, 'oyun', camMode === 'game')}</div>`;
+    ` · kamera: ${link({ cam: null }, 'yakın', camMode === 'close')} · ${link({ cam: 'game' }, 'oyun', camMode === 'game')}</div>` +
+    (anims.length ? `<div>anim: ${anims.map((a) => link({ anim: a }, a, a === anim)).join(' · ')}</div>` : '');
 }
 
 // ── interaction ───────────────────────────────────────────────────────────
@@ -137,12 +149,15 @@ window.addEventListener('resize', () => {
 
 // ── loop ──────────────────────────────────────────────────────────────────
 let last = performance.now();
+let clock = 0;
 let frames = 0;
 function tick(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  clock += dt;
   if (!still && dragX === null) yaw += dt * 0.5;
   model.rotation.y = yaw;
+  if (frozenAt === null) built.update?.(clock);
   view.render(setup.scene, camera);
   if (frames++ % 30 === 0) drawOverlay();
   if (frames === 2) root.dataset.ready = '1';
