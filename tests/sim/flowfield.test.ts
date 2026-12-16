@@ -33,6 +33,16 @@ describe('FlowField', () => {
     expect(f.direction(0.5, 0.5, { x: 0, z: 0 })).toBe(false);
   });
 
+  it('answers reachability for spawn checks', () => {
+    const box = gridWith((cx, cz) => (Math.abs(cx) === 2 && Math.abs(cz) <= 2) || (Math.abs(cz) === 2 && Math.abs(cx) <= 2));
+    const f = new FlowField(20);
+    f.update(10.5, 0.5, box);
+    expect(f.reachable(0.5, 0.5)).toBe(false);
+    expect(f.reachable(6.5, 0.5)).toBe(true);
+    // Outside the window the field cannot tell, so it does not veto.
+    expect(f.reachable(80.5, 0.5)).toBe(true);
+  });
+
   it('reports cells outside its window', () => {
     const f = new FlowField(10);
     f.update(0.5, 0.5, gridWith(() => false));

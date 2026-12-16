@@ -1,0 +1,368 @@
+import {
+  ENEMIES,
+  HEAL_FRACTION,
+  PISTOL,
+  RUN,
+  SCALING,
+  SIM,
+  SPAWN,
+  XP_VALUE,
+  type EnemyKind,
+  type ViewBox,
+} from '../config/balance';
+import { Rng } from '../core/rng';
+import { PLAYER_START } from './city-layout';
+import { removeCorpses, updateEnemies, updateSpits } from './enemy-sim';
+import type { Bullet, Enemy, Orb, Player, Spit } from './entities';
+import type { RunEvent } from './events';
+import { FlowField } from './flowfield';
+import type { AimMode, InputState } from './input';
+import { addXp } from './leveling';
+import { dropOrb, updateOrbs } from './pickup-sim';
+import { updatePlayer } from './player-sim';
+import { SpatialHash } from './spatial-hash';
+import { SpawnDirector } from './spawner';
+import { computeStats, hpBonus, initialLevels } from './stats';
+import { applyChoice, rollChoices, type UpgradeChoice } from './upgrades';
+import { updateBullets, updateWeapon } from './weapon-sim';
+import { WorldMap } from './world-map';
+
+export type RunState = 'playing' | 'levelup' | 'victory' | 'defeat';
+
+export interface RunOptions {
+  seed: number;
+  aimMode: AimMode;
+  /** False turns off the spawn director (tests place zombies by hand). */
+  spawning?: boolean;
+}
+
+export interface SpawnOptions {
+  /** Seconds the zombie spends rising from the ground before it acts. */
+  emerge?: number;
+}
+
+/**
+ * One play-through, from 00:00 to victory or defeat. Pure simulation: it
+ * never touches the DOM or three.js. The app calls step() at a fixed rate and
+ * reads the public fields and drained events to draw and play sounds.
+ */
+export class Run {
+  readonly map: WorldMap;
+  readonly player: Player;
+  readonly enemies: Enemy[] = [];
+  readonly bullets: Bullet[] = [];
+  readonly spits: Spit[] = [];
+  readonly orbs: Orb[] = [];
+  readonly spawner: SpawnDirector;
+  readonly flow = new FlowField(SIM.flowRadiusCells);
+  readonly hash = new SpatialHash(SIM.hashCell);
+
+  time = 0;
+  kills = 0;
+  state: RunState = 'playing';
+  choices: UpgradeChoice[] = [];
+  boss: Enemy | null = null;
+  /** The zombie auto aim is locked on, if any. */
+  target: Enemy | null = null;
+  aimMode: AimMode;
+  invulnerable = false;
+  readonly spawning: boolean;
+  /** Visible ground around the player; the renderer keeps this current. */
+  view: ViewBox = { ...SPAWN.defaultView };
+  /** Seconds since victory or defeat (for the outro). */
+  endTime = 0;
+  /** Level-ups earned but not yet chosen. */
+  pendingLevels = 0;
+  nextEnemyId = 1;
+  nextOrbId = 1;
+
+  private events: RunEvent[] = [];
+  private bossDefeated = false;
+  private readonly cardRng: Rng;
+  private readonly lootRng: Rng;
+  private flowTimer = 0;
+  private flowCellX = Number.NaN;
+  private flowCellZ = Number.NaN;
+  private pruneTimer = SIM.pruneIntervalSec;
+
+  constructor(opts: RunOptions) {
+    const root = new Rng(opts.seed);
+    this.map = new WorldMap(opts.seed);
+    this.spawner = new SpawnDirector(root.fork(1));
+    this.cardRng = root.fork(2);
+    this.lootRng = root.fork(3);
+    this.aimMode = opts.aimMode;
+    this.spawning = opts.spawning ?? true;
+    const levels = initialLevels();
+    const stats = computeStats(levels);
+    this.player = {
+      x: PLAYER_START.x,
+      z: PLAYER_START.z,
+      prevX: PLAYER_START.x,
+      prevZ: PLAYER_START.z,
+      vx: 0,
+      vz: 0,
+      hp: stats.maxHp,
+      maxHp: stats.maxHp,
+      iframes: 0,
+      facing: Math.PI,
+      aimX: 0,
+      aimZ: -1,
+      aiming: false,
+      fireCooldown: 0,
+      animPhase: 0,
+      levels,
+      stats,
+      xp: { level: 1, xp: 0 },
+    };
+    this.updateFlow(0, true);
+  }
+
+  /** Advances the run by one fixed step. Does nothing while cards are shown. */
+  step(dt: number, input: InputState): void {
+    if (this.state === 'levelup') return;
+    if (this.state === 'victory' || this.state === 'defeat') {
+      // Let falls, orbs and corpses finish behind the result screen.
+      this.endTime += dt;
+      for (const e of this.enemies) {
+        e.prevX = e.x;
+        e.prevZ = e.z;
+        if (!e.alive) e.deathTime += dt;
+      }
+      removeCorpses(this);
+      return;
+    }
+
+    this.time += dt;
+    this.rebuildHash();
+    updatePlayer(this, dt, input);
+    updateWeapon(this, dt, input);
+    updateBullets(this, dt);
+    this.updateFlow(dt, false);
+    updateEnemies(this, dt);
+    updateSpits(this, dt);
+    updateOrbs(this, dt);
+    this.spawner.update(this, dt);
+    removeCorpses(this);
+
+    this.pruneTimer -= dt;
+    if (this.pruneTimer <= 0) {
+      this.pruneTimer += SIM.pruneIntervalSec;
+      this.map.prune(this.player.x, this.player.z, SIM.pruneKeepChunks);
+    }
+
+    this.resolveOutcome();
+  }
+
+  /** Picks card i of the current level-up; shows the next round if one is queued. */
+  choose(i: number): void {
+    if (this.state !== 'levelup') return;
+    const choice = this.choices[i];
+    if (!choice) return;
+    this.applyUpgrade(choice);
+    this.pendingLevels = Math.max(0, this.pendingLevels - 1);
+    if (this.pendingLevels > 0) {
+      this.choices = rollChoices(this.player.levels, this.cardRng);
+    } else {
+      this.choices = [];
+      this.state = 'playing';
+    }
+  }
+
+  /** Applies a card's effect to the player (also used by tests and debug). */
+  applyUpgrade(choice: UpgradeChoice): void {
+    const p = this.player;
+    if (choice.kind === 'heal') {
+      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * HEAL_FRACTION);
+      return;
+    }
+    const before = hpBonus(p.levels.hp);
+    p.levels = applyChoice(p.levels, choice);
+    p.stats = computeStats(p.levels);
+    const gained = hpBonus(p.levels.hp) - before;
+    p.maxHp = p.stats.maxHp;
+    if (gained > 0) p.hp = Math.min(p.maxHp, p.hp + gained);
+  }
+
+  setAimMode(mode: AimMode): void {
+    this.aimMode = mode;
+    if (mode === 'manual') this.target = null;
+  }
+
+  setView(view: ViewBox): void {
+    this.view = { ...view };
+  }
+
+  emit(e: RunEvent): void {
+    this.events.push(e);
+  }
+
+  drainEvents(): RunEvent[] {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  aliveCount(): number {
+    let n = 0;
+    for (const e of this.enemies) if (e.alive) n++;
+    return n;
+  }
+
+  /** Elapsed minutes (fractional), used for enemy scaling. */
+  minutes(): number {
+    return this.time / 60;
+  }
+
+  /** Creates a zombie at (x, z) with stats scaled to the current time. */
+  spawnEnemy(kind: EnemyKind, x: number, z: number, opts: SpawnOptions = {}): Enemy {
+    const def = ENEMIES[kind];
+    const m = def.scalesWithTime ? this.minutes() : 0;
+    const maxHp = def.hp * (1 + SCALING.hpPerMin * m);
+    const damage = def.damage * (1 + SCALING.dmgPerMin * m);
+    const speed = def.speed * (1 + this.lootRng.range(-def.speedJitter, def.speedJitter));
+    const p = this.player;
+    const e: Enemy = {
+      id: this.nextEnemyId++,
+      kind,
+      x,
+      z,
+      prevX: x,
+      prevZ: z,
+      hp: maxHp,
+      maxHp,
+      speed,
+      damage,
+      radius: def.radius,
+      scale: def.scale,
+      state: 'chase',
+      stateTime: 0,
+      cooldown: kind === 'spitter' ? SIM.spitterFirstDelay : 0,
+      facing: Math.atan2(p.x - x, p.z - z),
+      flash: 0,
+      animPhase: this.lootRng.range(0, 1),
+      deathTime: 0,
+      alive: true,
+      age: 0,
+      emerge: opts.emerge ?? 0,
+      knockX: 0,
+      knockZ: 0,
+      deathDirX: 0,
+      deathDirZ: 0,
+      strideAcc: 0,
+    };
+    this.enemies.push(e);
+    if (kind === 'boss') this.boss = e;
+    return e;
+  }
+
+  /** Deals damage; returns true if this blow killed the zombie. */
+  damageEnemy(e: Enemy, amount: number, dirX: number, dirZ: number): boolean {
+    if (!e.alive) return false;
+    e.hp -= amount;
+    e.flash = 1;
+    if (e.hp <= 0) {
+      e.hp = 0;
+      this.killEnemy(e, dirX, dirZ);
+      return true;
+    }
+    const resist = ENEMIES[e.kind].knockbackResist;
+    const push = PISTOL.knockback * SIM.knockbackRate * (1 - resist);
+    e.knockX += dirX * push;
+    e.knockZ += dirZ * push;
+    return false;
+  }
+
+  killEnemy(e: Enemy, dirX: number, dirZ: number): void {
+    if (!e.alive) return;
+    e.alive = false;
+    e.state = 'dying';
+    e.stateTime = 0;
+    e.deathTime = 0;
+    e.deathDirX = dirX;
+    e.deathDirZ = dirZ;
+    e.knockX = 0;
+    e.knockZ = 0;
+    this.kills++;
+    if (this.target === e) this.target = null;
+    this.emit({ type: 'enemyDied', id: e.id, kind: e.kind, x: e.x, z: e.z, dirX, dirZ });
+    dropOrb(this, e.x, e.z, XP_VALUE[e.kind], this.lootRng);
+    if (e.kind === 'boss') this.bossDefeated = true;
+  }
+
+  dropOrb(x: number, z: number, value: number): Orb | null {
+    return dropOrb(this, x, z, value, this.lootRng);
+  }
+
+  // ---- debug (only reachable with ?debug) ----
+
+  debugGrantXp(amount: number): void {
+    const gained = addXp(this.player.xp, amount);
+    for (let i = 0; i < gained; i++) {
+      this.pendingLevels++;
+      this.emit({ type: 'levelUp', level: this.player.xp.level - gained + 1 + i });
+    }
+    if (this.state === 'playing') this.openLevelUp();
+  }
+
+  debugSkipTo(sec: number): void {
+    this.time = Math.max(this.time, sec);
+    this.spawner.onTimeSkip(this.time);
+  }
+
+  debugSpawnBoss(): void {
+    if (this.boss) return;
+    this.debugSkipTo(RUN.bossTimeSec);
+  }
+
+  debugKillAll(): void {
+    for (const e of this.enemies) if (e.alive) this.killEnemy(e, 0, 1);
+  }
+
+  // ---- internals ----
+
+  private rebuildHash(): void {
+    this.hash.clear();
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i] as Enemy;
+      if (e.alive) this.hash.insert(i, e.x, e.z);
+    }
+  }
+
+  /** Recomputes the path field when the player changes cell, at most every flowIntervalSec. */
+  private updateFlow(dt: number, force: boolean): void {
+    this.flowTimer -= dt;
+    const cx = Math.floor(this.player.x);
+    const cz = Math.floor(this.player.z);
+    const moved = cx !== this.flowCellX || cz !== this.flowCellZ;
+    if (force || (moved && this.flowTimer <= 0)) {
+      this.flow.update(this.player.x, this.player.z, this.map);
+      this.flowCellX = cx;
+      this.flowCellZ = cz;
+      this.flowTimer = SIM.flowIntervalSec;
+    }
+  }
+
+  private openLevelUp(): void {
+    if (this.pendingLevels <= 0) return;
+    this.state = 'levelup';
+    this.choices = rollChoices(this.player.levels, this.cardRng);
+  }
+
+  /** Victory beats defeat, defeat beats a level-up, all in the same step. */
+  private resolveOutcome(): void {
+    if (this.bossDefeated) {
+      this.state = 'victory';
+      this.choices = [];
+      this.emit({ type: 'victory' });
+      return;
+    }
+    if (this.player.hp <= 0) {
+      this.state = 'defeat';
+      this.choices = [];
+      this.emit({ type: 'defeat' });
+      return;
+    }
+    this.openLevelUp();
+  }
+}

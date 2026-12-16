@@ -12,6 +12,8 @@ export const CHUNK_SIZE = 40;
 export const ASPHALT = 4;
 export const BLOCK_MIN = 6;
 export const BLOCK_MAX = 34;
+/** The survivor starts in the middle of the start plaza (chunk 0,0). */
+export const PLAYER_START = { x: 20, z: 20 } as const;
 
 export const Cell = { Walk: 0, Low: 1, Tall: 2 } as const;
 export type Cell = (typeof Cell)[keyof typeof Cell];

@@ -90,6 +90,19 @@ export class FlowField {
   }
 
   /**
+   * Whether (x, z) can walk to the target. Cells outside the window are
+   * unknown and reported as reachable so the caller does not over-reject.
+   */
+  reachable(x: number, z: number): boolean {
+    if (!this.ready) return true;
+    const n = this.size;
+    const cx = Math.floor(x) - this.originX;
+    const cz = Math.floor(z) - this.originZ;
+    if (cx < 0 || cz < 0 || cx >= n || cz >= n) return true;
+    return this.dist[cz * n + cx] !== UNREACHED;
+  }
+
+  /**
    * Unit direction to walk from (x, z). False when outside the window or
    * unreachable — callers then fall back to steering straight at the target.
    */

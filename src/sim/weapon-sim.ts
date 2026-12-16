@@ -1,0 +1,179 @@
+import { PISTOL } from '../config/balance';
+import { headingOf } from '../core/vec2';
+import type { Bullet } from './entities';
+import type { InputState } from './input';
+import type { Run } from './run';
+import { findTarget } from './targeting';
+
+/** The bullet starts inside the survivor so point-blank zombies still get hit. */
+const BULLET_START = 0.2;
+/** Largest zombie radius plus the bullet's, for the broad-phase query. */
+const HIT_QUERY_PAD = 1.25;
+
+const near: number[] = [];
+
+/**
+ * Chooses the aim direction (nearest visible zombie in auto mode, the stick
+ * or mouse in manual mode) and fires when the pistol is ready.
+ */
+export function updateWeapon(run: Run, dt: number, input: InputState): void {
+  const p = run.player;
+  p.fireCooldown -= dt;
+  let dirX = 0;
+  let dirZ = 0;
+  let wantsFire = false;
+
+  if (run.aimMode === 'auto') {
+    const t = findTarget(p.x, p.z, PISTOL.range, run.enemies, run.hash, run.map);
+    run.target = t;
+    if (t) {
+      // Lead the target by its current velocity over the bullet's flight time.
+      const dx = t.x - p.x;
+      const dz = t.z - p.z;
+      const flight = Math.hypot(dx, dz) / PISTOL.bulletSpeed;
+      const vx = (t.x - t.prevX) / dt;
+      const vz = (t.z - t.prevZ) / dt;
+      const ax = dx + vx * flight;
+      const az = dz + vz * flight;
+      const l = Math.hypot(ax, az);
+      if (l > 1e-6) {
+        dirX = ax / l;
+        dirZ = az / l;
+        wantsFire = true;
+      }
+    }
+    p.aiming = wantsFire;
+  } else {
+    run.target = null;
+    const a = input.aim;
+    const l = a ? Math.hypot(a.x, a.z) : 0;
+    p.aiming = l > 1e-6;
+    if (a && p.aiming) {
+      dirX = a.x / l;
+      dirZ = a.z / l;
+      wantsFire = input.fire;
+    }
+  }
+
+  if (p.aiming) {
+    p.aimX = dirX;
+    p.aimZ = dirZ;
+    p.facing = headingOf(dirX, dirZ);
+  }
+
+  if (!wantsFire) {
+    // Holding fire does not bank shots.
+    if (p.fireCooldown < 0) p.fireCooldown = 0;
+    return;
+  }
+  if (p.fireCooldown > 0) return;
+  p.fireCooldown += p.stats.fireInterval;
+  if (p.fireCooldown < 0) p.fireCooldown = 0;
+
+  run.emit({
+    type: 'shot',
+    x: p.x + dirX * PISTOL.muzzleForward,
+    z: p.z + dirZ * PISTOL.muzzleForward,
+    dirX,
+    dirZ,
+  });
+  const bx = p.x + dirX * BULLET_START;
+  const bz = p.z + dirZ * BULLET_START;
+  run.bullets.push({
+    x: bx,
+    z: bz,
+    prevX: bx,
+    prevZ: bz,
+    dirX,
+    dirZ,
+    traveled: 0,
+    damage: p.stats.damage,
+    alive: true,
+  });
+}
+
+/** Moves bullets with a swept test against zombies and Tall cells. */
+export function updateBullets(run: Run, dt: number): void {
+  for (const b of run.bullets) {
+    if (!b.alive) continue;
+    b.prevX = b.x;
+    b.prevZ = b.z;
+    let len = PISTOL.bulletSpeed * dt;
+    if (b.traveled + len > PISTOL.range) len = PISTOL.range - b.traveled;
+    if (len <= 0) {
+      b.alive = false;
+      continue;
+    }
+    const ex = b.x + b.dirX * len;
+    const ez = b.z + b.dirZ * len;
+
+    const wallT = run.map.shotBlockedAt(b.x, b.z, ex, ez);
+    const wallDist = wallT === Infinity ? Infinity : wallT * len;
+
+    let hitIndex = -1;
+    let hitDist = Infinity;
+    near.length = 0;
+    run.hash.query(b.x + b.dirX * len * 0.5, b.z + b.dirZ * len * 0.5, len * 0.5 + HIT_QUERY_PAD, near);
+    for (const i of near) {
+      const e = run.enemies[i];
+      if (!e || !e.alive) continue;
+      const d = rayCircle(b, e.x, e.z, e.radius + PISTOL.bulletRadius, len);
+      if (d < hitDist) {
+        hitDist = d;
+        hitIndex = i;
+      }
+    }
+
+    if (hitIndex >= 0 && hitDist <= wallDist) {
+      const e = run.enemies[hitIndex];
+      if (!e) continue;
+      const hx = b.x + b.dirX * hitDist;
+      const hz = b.z + b.dirZ * hitDist;
+      b.x = hx;
+      b.z = hz;
+      b.alive = false;
+      const killed = run.damageEnemy(e, b.damage, b.dirX, b.dirZ);
+      run.emit({ type: 'bulletHit', x: hx, z: hz, dirX: b.dirX, dirZ: b.dirZ, enemyId: e.id, killed });
+      continue;
+    }
+    if (wallDist !== Infinity) {
+      b.x += b.dirX * wallDist;
+      b.z += b.dirZ * wallDist;
+      b.alive = false;
+      run.emit({ type: 'bulletHit', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, enemyId: null, killed: false });
+      continue;
+    }
+    b.x = ex;
+    b.z = ez;
+    b.traveled += len;
+    if (b.traveled >= PISTOL.range - 1e-9) b.alive = false;
+  }
+  compact(run.bullets);
+}
+
+/**
+ * Distance along the bullet's ray to where it enters a circle, or Infinity if
+ * it misses within maxLen. A bullet starting inside the circle hits at 0.
+ */
+function rayCircle(b: Bullet, cx: number, cz: number, r: number, maxLen: number): number {
+  const ox = b.x - cx;
+  const oz = b.z - cz;
+  const c = ox * ox + oz * oz - r * r;
+  if (c <= 0) return 0;
+  const bb = ox * b.dirX + oz * b.dirZ;
+  if (bb > 0) return Infinity;
+  const disc = bb * bb - c;
+  if (disc < 0) return Infinity;
+  const t = -bb - Math.sqrt(disc);
+  return t >= 0 && t <= maxLen ? t : Infinity;
+}
+
+/** Removes dead entries in place, keeping order. */
+export function compact<T extends { alive: boolean }>(list: T[]): void {
+  let w = 0;
+  for (let r = 0; r < list.length; r++) {
+    const item = list[r] as T;
+    if (item.alive) list[w++] = item;
+  }
+  list.length = w;
+}

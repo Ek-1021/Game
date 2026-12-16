@@ -48,8 +48,16 @@ export class WorldMap implements Walkability {
     return this.cell(x, z) === Cell.Tall;
   }
 
-  /** Grid traversal (Amanatides–Woo) from a to b; false if any Tall cell is crossed. */
+  /** True if no Tall cell lies between a and b. */
   lineOfSight(ax: number, az: number, bx: number, bz: number): boolean {
+    return this.shotBlockedAt(ax, az, bx, bz) === Infinity;
+  }
+
+  /**
+   * Grid traversal (Amanatides–Woo) from a to b. Returns the fraction 0..1 of
+   * the segment at which it first enters a Tall cell, or Infinity if none.
+   */
+  shotBlockedAt(ax: number, az: number, bx: number, bz: number): number {
     let ix = Math.floor(ax);
     let iz = Math.floor(az);
     const ex = Math.floor(bx);
@@ -62,20 +70,23 @@ export class WorldMap implements Walkability {
     const tDeltaZ = dz !== 0 ? Math.abs(1 / dz) : Infinity;
     let tMaxX = dx !== 0 ? (dx > 0 ? ix + 1 - ax : ax - ix) * tDeltaX : Infinity;
     let tMaxZ = dz !== 0 ? (dz > 0 ? iz + 1 - az : az - iz) * tDeltaZ : Infinity;
-    for (let guard = 0; guard < 512; guard++) {
-      if (this.cell(ix + 0.5, iz + 0.5) === Cell.Tall) return false;
-      if (ix === ex && iz === ez) return true;
+    let tEnter = 0;
+    for (let guard = 0; guard < 1024; guard++) {
+      if (this.cell(ix + 0.5, iz + 0.5) === Cell.Tall) return tEnter;
+      if (ix === ex && iz === ez) return Infinity;
       if (tMaxX < tMaxZ) {
-        if (tMaxX > 1) return true;
+        if (tMaxX > 1) return Infinity;
+        tEnter = tMaxX;
         tMaxX += tDeltaX;
         ix += stepX;
       } else {
-        if (tMaxZ > 1) return true;
+        if (tMaxZ > 1) return Infinity;
+        tEnter = tMaxZ;
         tMaxZ += tDeltaZ;
         iz += stepZ;
       }
     }
-    return true;
+    return Infinity;
   }
 
   /**

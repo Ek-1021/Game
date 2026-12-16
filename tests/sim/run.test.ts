@@ -1,0 +1,217 @@
+import { describe, expect, it } from 'vitest';
+import { RUN, SCALING, WALKER } from '../../src/config/balance';
+import type { AimMode, InputState } from '../../src/sim/input';
+import type { RunEvent } from '../../src/sim/events';
+import { Run } from '../../src/sim/run';
+
+const DT = RUN.fixedDt;
+const IDLE: InputState = { move: { x: 0, z: 0 }, aim: null, fire: false };
+
+/** A run on seed 1 with no director spawns, so each test places its own zombies. */
+function quietRun(aimMode: AimMode = 'manual'): Run {
+  return new Run({ seed: 1, aimMode, spawning: false });
+}
+
+function stepFor(run: Run, seconds: number, input: InputState = IDLE): RunEvent[] {
+  const events: RunEvent[] = [];
+  const n = Math.round(seconds / DT);
+  for (let i = 0; i < n; i++) {
+    run.step(DT, input);
+    events.push(...run.drainEvents());
+  }
+  return events;
+}
+
+function count(events: RunEvent[], type: RunEvent['type']): number {
+  return events.filter((e) => e.type === type).length;
+}
+
+describe('Run: player', () => {
+  it('starts in the plaza and walks at base speed', () => {
+    const run = quietRun();
+    expect(run.player.x).toBe(20);
+    expect(run.player.z).toBe(20);
+    stepFor(run, 1, { move: { x: 1, z: 0 }, aim: null, fire: false });
+    expect(Math.abs(run.player.x - 25)).toBeLessThan(0.05);
+    expect(Math.abs(run.player.z - 20)).toBeLessThan(0.05);
+  });
+});
+
+describe('Run: pistol', () => {
+  it('auto aim hits the nearest zombie for 10 damage', () => {
+    const run = quietRun('auto');
+    const w = run.spawnEnemy('walker', 25, 20);
+    let hit = false;
+    for (let i = 0; i < Math.round(2 / DT) && !hit; i++) {
+      run.step(DT, IDLE);
+      hit = run.drainEvents().some((e) => e.type === 'bulletHit' && e.enemyId === w.id);
+    }
+    expect(hit).toBe(true);
+    expect(w.hp).toBe(WALKER.hp - 10);
+  });
+
+  it('manual aim does not fire while the trigger is up', () => {
+    const run = quietRun('manual');
+    run.spawnEnemy('walker', 25, 20);
+    const events = stepFor(run, 2);
+    expect(count(events, 'shot')).toBe(0);
+  });
+
+  it('manual aim fires along the aim direction', () => {
+    const run = quietRun('manual');
+    run.step(DT, { move: { x: 0, z: 0 }, aim: { x: 0, z: 1 }, fire: true });
+    const shot = run.drainEvents().find((e) => e.type === 'shot');
+    expect(shot).toBeDefined();
+    if (shot?.type !== 'shot') return;
+    expect(shot.dirX).toBeCloseTo(0, 6);
+    expect(shot.dirZ).toBeCloseTo(1, 6);
+  });
+
+  it('fires 1.6 shots per second at level 1', () => {
+    const run = quietRun('auto');
+    run.invulnerable = true;
+    run.spawnEnemy('boss', 14, 26);
+    const events = stepFor(run, 10);
+    const shots = count(events, 'shot');
+    expect(shots).toBeGreaterThanOrEqual(15);
+    expect(shots).toBeLessThanOrEqual(17);
+  });
+});
+
+describe('Run: walker', () => {
+  it('winds up for 0.45 s, then hits for 10', () => {
+    const run = quietRun();
+    run.spawnEnemy('walker', 21, 20);
+    const early = stepFor(run, 0.4);
+    expect(count(early, 'walkerWindup')).toBe(1);
+    expect(run.player.hp).toBe(100);
+    const late = stepFor(run, 0.15);
+    expect(count(late, 'playerHurt')).toBe(1);
+    expect(run.player.hp).toBe(90);
+  });
+
+  it('misses if the player steps away during the windup', () => {
+    const run = quietRun();
+    run.spawnEnemy('walker', 21, 20);
+    stepFor(run, 0.6, { move: { x: -1, z: 0 }, aim: null, fire: false });
+    expect(run.player.hp).toBe(100);
+  });
+
+  it('two hits inside the 0.4 s invulnerability window deal damage once', () => {
+    const run = quietRun();
+    run.spawnEnemy('walker', 21, 20);
+    run.spawnEnemy('walker', 19, 20);
+    const events = stepFor(run, 0.6);
+    expect(count(events, 'playerHurt')).toBe(1);
+    expect(run.player.hp).toBe(90);
+  });
+
+  it('kills the player and ends the run in defeat', () => {
+    const run = quietRun();
+    run.player.hp = 5;
+    run.spawnEnemy('walker', 21, 20);
+    const events = stepFor(run, 0.6);
+    expect(run.state).toBe('defeat');
+    expect(count(events, 'defeat')).toBe(1);
+  });
+});
+
+describe('Run: spitter', () => {
+  it('holds its range and spits acid for 12', () => {
+    const run = quietRun();
+    expect(run.map.isWalkable(20, 28)).toBe(true);
+    const s = run.spawnEnemy('spitter', 20, 28);
+    const events = stepFor(run, 3);
+    expect(count(events, 'spitCharge')).toBeGreaterThanOrEqual(1);
+    expect(count(events, 'spitFired')).toBeGreaterThanOrEqual(1);
+    expect(run.player.hp).toBe(88);
+    expect(Math.hypot(s.x - 20, s.z - 28)).toBeLessThan(0.2);
+  });
+});
+
+describe('Run: XP and level-ups', () => {
+  it('a dead walker drops 1 XP and a dead spitter 3; orbs in range are collected', () => {
+    const run = quietRun();
+    run.spawnEnemy('walker', 21.5, 20);
+    run.debugKillAll();
+    expect(run.orbs.map((o) => o.value)).toEqual([1]);
+    const first = stepFor(run, 1);
+    expect(count(first, 'xpCollected')).toBe(1);
+    expect(run.player.xp.xp).toBe(1);
+    run.spawnEnemy('spitter', 21.5, 20);
+    run.debugKillAll();
+    expect(run.orbs.map((o) => o.value)).toEqual([3]);
+    stepFor(run, 1);
+    expect(run.player.xp.xp).toBe(4);
+    expect(run.kills).toBe(2);
+  });
+
+  it('a double level-up shows two card rounds in a row', () => {
+    const run = quietRun();
+    run.debugGrantXp(13);
+    expect(run.state).toBe('levelup');
+    expect(run.choices).toHaveLength(3);
+    run.choose(0);
+    expect(run.state).toBe('levelup');
+    expect(run.choices).toHaveLength(3);
+    run.choose(0);
+    expect(run.state).toBe('playing');
+    expect(run.player.xp.level).toBe(3);
+  });
+
+  it('the hp card raises max HP and heals by the same amount', () => {
+    const run = quietRun();
+    run.player.hp = 50;
+    run.debugGrantXp(5);
+    run.applyUpgrade({ kind: 'upgrade', id: 'hp', from: 0, to: 1 });
+    expect(run.player.maxHp).toBe(120);
+    expect(run.player.hp).toBe(70);
+  });
+
+  it('the first-aid card heals 30% of max HP without overflowing', () => {
+    const run = quietRun();
+    run.player.hp = 90;
+    run.applyUpgrade({ kind: 'heal' });
+    expect(run.player.hp).toBe(100);
+    run.player.hp = 40;
+    run.applyUpgrade({ kind: 'heal' });
+    expect(run.player.hp).toBe(70);
+  });
+});
+
+describe('Run: boss and time', () => {
+  it('the boss arrives at 10:00 with 2200 HP at 2.6x scale', () => {
+    const run = new Run({ seed: 1, aimMode: 'auto' });
+    run.debugSkipTo(RUN.bossTimeSec);
+    run.step(DT, IDLE);
+    const events = run.drainEvents();
+    expect(run.boss).not.toBeNull();
+    expect(run.boss?.hp).toBe(2200);
+    expect(run.boss?.maxHp).toBe(2200);
+    expect(run.boss?.scale).toBe(2.6);
+    expect(count(events, 'bossSpawned')).toBe(1);
+  });
+
+  it('victory wins over a level-up in the same step', () => {
+    const run = new Run({ seed: 1, aimMode: 'auto' });
+    run.debugSkipTo(RUN.bossTimeSec);
+    run.step(DT, IDLE);
+    run.debugGrantXp(4);
+    expect(run.state).toBe('playing');
+    run.dropOrb(run.player.x, run.player.z, 1);
+    run.debugKillAll();
+    run.step(DT, IDLE);
+    const events = run.drainEvents();
+    expect(count(events, 'levelUp')).toBe(1);
+    expect(run.state).toBe('victory');
+    expect(count(events, 'victory')).toBe(1);
+  });
+
+  it('zombies spawned at minute 5 have 90% more HP', () => {
+    const run = quietRun();
+    run.debugSkipTo(300);
+    const w = run.spawnEnemy('walker', 25, 20);
+    expect(w.maxHp).toBe(20 * (1 + SCALING.hpPerMin * 5));
+    expect(w.hp).toBe(w.maxHp);
+  });
+});

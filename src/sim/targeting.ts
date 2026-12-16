@@ -1,0 +1,39 @@
+import { SIM } from '../config/balance';
+import type { Enemy } from './entities';
+import type { SpatialHash } from './spatial-hash';
+import type { WorldMap } from './world-map';
+
+const candidates: number[] = [];
+const order: { i: number; d2: number }[] = [];
+
+/**
+ * Nearest living zombie within `range` that the player can see. Only the
+ * closest few are line-of-sight tested; a zombie hidden behind a building is
+ * skipped in favour of the next one in view.
+ */
+export function findTarget(
+  px: number,
+  pz: number,
+  range: number,
+  enemies: readonly Enemy[],
+  hash: SpatialHash,
+  map: WorldMap,
+): Enemy | null {
+  candidates.length = 0;
+  hash.query(px, pz, range, candidates);
+  order.length = 0;
+  for (const i of candidates) {
+    const e = enemies[i];
+    if (!e || !e.alive || e.emerge > 0) continue;
+    const dx = e.x - px;
+    const dz = e.z - pz;
+    order.push({ i, d2: dx * dx + dz * dz });
+  }
+  order.sort((a, b) => a.d2 - b.d2 || a.i - b.i);
+  const n = Math.min(order.length, SIM.targetLosChecks);
+  for (let k = 0; k < n; k++) {
+    const e = enemies[(order[k] as { i: number }).i] as Enemy;
+    if (map.lineOfSight(px, pz, e.x, e.z)) return e;
+  }
+  return null;
+}

@@ -203,6 +203,14 @@ export const BOSS_PHASE_SPAWN: SpawnRow = { targetAlive: 30, perSec: 1.0, spitte
 /** A ring of zombies at second 30 of every minute: base + perMinute · minute. */
 export const SURGE = { atSecond: 30, base: 12, perMinute: 2, ringRadius: 11 } as const;
 
+/** Visible ground around the player, in metres (x right, z down-screen). */
+export interface ViewBox {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
 export const SPAWN = {
   /** Spawn this far beyond the visible edge. */
   margin: 3,
@@ -210,15 +218,68 @@ export const SPAWN = {
   relocateFactor: 2.2,
   /** Hard cap on live enemies (performance). */
   maxAlive: 180,
+  /** Chance a spawn is placed in the direction the player is walking. */
+  aheadChance: 0.6,
+  /** Half-angle (radians) of the "ahead" spawn cone. */
+  aheadSpread: 1.2,
+  /** Used until the renderer reports the real visible area. */
+  defaultView: { minX: -15, maxX: 15, minZ: -14, maxZ: 10 } as ViewBox,
 } as const;
 
 export const ORBS = {
   maxCount: 400,
   magnetAccel: 45,
   magnetMaxSpeed: 20,
+  /** Initial pop speed when an orb drops. */
+  popSpeed: 1.6,
+  /** Exponential slow-down of the pop (per second). */
+  friction: 6,
 } as const;
 
-export const ENEMY_SEPARATION = {
-  /** Push strength between overlapping zombies. */
-  strength: 6,
+/** Timings and steering constants for the simulation (not spec values). */
+export const SIM = {
+  /** How long a dead zombie stays for its fall animation. */
+  corpseSec: 1.4,
+  /** Pause after a melee swing before chasing again. */
+  meleeRecoverSec: 0.35,
+  /** Pause after a spit before moving again. */
+  spitRecoverSec: 0.4,
+  /** A new spitter waits this long before its first spit. */
+  spitterFirstDelay: 0.5,
+  /** A spit flies this far past the point it was aimed at (capped by range). */
+  spitOvershoot: 2,
+  /** Spit leaves the mouth this far in front of the spitter. */
+  spitMouthForward: 0.4,
+  /** Inside this distance with line of sight, zombies steer straight at the player. */
+  directChaseRange: 5,
+  /** Flow field refresh interval while the player changes cell. */
+  flowIntervalSec: 0.15,
+  /** Flow field window radius in cells. */
+  flowRadiusCells: 40,
+  relocateIntervalSec: 0.5,
+  pruneIntervalSec: 5,
+  /** Chunks kept around the player in the collision map. */
+  pruneKeepChunks: 3,
+  /** Surge zombies rise from the ground for this long before acting. */
+  surgeEmergeSec: 0.7,
+  /** Distance the boss walks per footstep (camera shake cue). */
+  bossStride: 1.9,
+  /** Distance a zombie walks per animation cycle. */
+  walkerStride: 1.3,
+  /** Distance the survivor runs per animation cycle. */
+  playerStride: 1.35,
+  /** Hit flash fade rate (per second). */
+  hitFlashDecay: 7,
+  /** Knockback velocity decay (per second); total push = knockback distance. */
+  knockbackRate: 10,
+  /** Fraction of zombie–zombie overlap resolved per step. */
+  overlapResolve: 0.5,
+  /** The boss collides with the map as if this thin, so it fits city streets. */
+  bossMapRadius: 0.6,
+  /** Nearest candidates tested for line of sight when auto-aiming. */
+  targetLosChecks: 6,
+  /** Cell size of the enemy spatial hash. */
+  hashCell: 2,
+  /** Spawn tries per zombie before giving up for this step. */
+  spawnAttempts: 12,
 } as const;

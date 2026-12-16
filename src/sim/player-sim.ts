@@ -1,0 +1,48 @@
+import { PLAYER, SIM } from '../config/balance';
+import { headingOf } from '../core/vec2';
+import type { InputState } from './input';
+import type { Run } from './run';
+
+/** Moves the survivor from the input and keeps them out of solid cells. */
+export function updatePlayer(run: Run, dt: number, input: InputState): void {
+  const p = run.player;
+  p.prevX = p.x;
+  p.prevZ = p.z;
+  if (p.iframes > 0) p.iframes = Math.max(0, p.iframes - dt);
+
+  let mx = input.move.x;
+  let mz = input.move.z;
+  const ml = Math.hypot(mx, mz);
+  if (ml > 1) {
+    mx /= ml;
+    mz /= ml;
+  }
+  const speed = p.stats.moveSpeed;
+  p.x += mx * speed * dt;
+  p.z += mz * speed * dt;
+  run.map.resolveCircle(p, PLAYER.radius);
+  p.vx = (p.x - p.prevX) / dt;
+  p.vz = (p.z - p.prevZ) / dt;
+  const moved = Math.hypot(p.x - p.prevX, p.z - p.prevZ);
+  p.animPhase += moved / SIM.playerStride;
+  if (!p.aiming && ml > 0.05) p.facing = headingOf(mx, mz);
+}
+
+/**
+ * Applies damage unless the player is inside the post-hit grace window.
+ * Returns true if the hit landed.
+ */
+export function hurtPlayer(
+  run: Run,
+  amount: number,
+  fromX: number,
+  fromZ: number,
+  source: 'melee' | 'boss' | 'spit',
+): boolean {
+  const p = run.player;
+  if (run.invulnerable || p.iframes > 0 || p.hp <= 0) return false;
+  p.hp = Math.max(0, p.hp - amount);
+  p.iframes = PLAYER.iframesSec;
+  run.emit({ type: 'playerHurt', amount, hp: p.hp, fromX, fromZ, source });
+  return true;
+}

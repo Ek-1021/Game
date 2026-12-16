@@ -1,0 +1,163 @@
+import {
+  BOSS_PHASE_SPAWN,
+  RUN,
+  SIM,
+  SPAWN,
+  SPAWN_TABLE,
+  SURGE,
+  type SpawnRow,
+  type ViewBox,
+} from '../config/balance';
+import type { Rng } from '../core/rng';
+import { headingOf } from '../core/vec2';
+import type { Run } from './run';
+
+/** Number of minutes with a surge before the boss (surges at m:30 for m < this). */
+const SURGE_MINUTES = Math.floor(RUN.bossTimeSec / 60);
+
+/**
+ * Decides when, where and what zombies appear: a steady trickle that tracks
+ * the per-minute table, a ring-shaped surge every minute at :30, the boss at
+ * 10:00, and relocation of zombies the player has left far behind.
+ */
+export class SpawnDirector {
+  private budget = 1;
+  private nextSurgeMinute = 0;
+  private relocateTimer = SIM.relocateIntervalSec;
+  bossSpawned = false;
+
+  constructor(private readonly rng: Rng) {}
+
+  /** Nearest distance from the player at which a zombie may appear. */
+  spawnRadius(view: ViewBox): number {
+    return Math.min(-view.minX, view.maxX, -view.minZ, view.maxZ) + SPAWN.margin * 0.5;
+  }
+
+  /** Zombies farther than this are moved back in front of the player. */
+  relocateDistance(view: ViewBox): number {
+    return SPAWN.relocateFactor * (Math.max(-view.minX, view.maxX, -view.minZ, view.maxZ) + SPAWN.margin);
+  }
+
+  /** Re-aligns the surge schedule after a debug time jump. */
+  onTimeSkip(time: number): void {
+    this.nextSurgeMinute = Math.max(0, Math.ceil((time - SURGE.atSecond) / 60));
+  }
+
+  /** The spawn row in effect now. */
+  row(run: Run): SpawnRow {
+    if (run.boss && run.boss.alive) return BOSS_PHASE_SPAWN;
+    const minute = Math.min(SPAWN_TABLE.length - 1, Math.floor(run.time / 60));
+    return SPAWN_TABLE[minute] as SpawnRow;
+  }
+
+  update(run: Run, dt: number): void {
+    this.relocateTimer -= dt;
+    if (this.relocateTimer <= 0) {
+      this.relocateTimer += SIM.relocateIntervalSec;
+      this.relocate(run);
+    }
+    if (!run.spawning) return;
+
+    if (!this.bossSpawned && run.time >= RUN.bossTimeSec) {
+      const spot = this.pickSpawnPoint(run);
+      if (spot) {
+        this.bossSpawned = true;
+        const boss = run.spawnEnemy('boss', spot.x, spot.z);
+        run.emit({ type: 'bossSpawned', id: boss.id, x: boss.x, z: boss.z });
+      }
+    }
+
+    while (this.nextSurgeMinute < SURGE_MINUTES && run.time >= this.nextSurgeMinute * 60 + SURGE.atSecond) {
+      this.surge(run, this.nextSurgeMinute);
+      this.nextSurgeMinute++;
+    }
+
+    const row = this.row(run);
+    let alive = run.aliveCount();
+    if (alive >= row.targetAlive) {
+      this.budget = Math.min(this.budget, 1);
+      return;
+    }
+    this.budget += row.perSec * dt;
+    while (this.budget >= 1 && alive < row.targetAlive && alive < SPAWN.maxAlive) {
+      const spot = this.pickSpawnPoint(run);
+      if (!spot) break;
+      run.spawnEnemy(this.rng.chance(row.spitterShare) ? 'spitter' : 'walker', spot.x, spot.z);
+      alive++;
+      this.budget -= 1;
+    }
+  }
+
+  private surge(run: Run, minute: number): void {
+    const row = SPAWN_TABLE[Math.min(minute, SPAWN_TABLE.length - 1)] as SpawnRow;
+    const wanted = Math.min(SURGE.base + SURGE.perMinute * minute, SPAWN.maxAlive - run.aliveCount());
+    const p = run.player;
+    const offset = this.rng.range(0, Math.PI * 2);
+    let spawned = 0;
+    for (let k = 0; k < wanted; k++) {
+      const a = offset + (k / wanted) * Math.PI * 2;
+      const spot = run.map.findWalkableNear(p.x + Math.sin(a) * SURGE.ringRadius, p.z + Math.cos(a) * SURGE.ringRadius, 3);
+      if (!spot || !run.flow.reachable(spot.x, spot.z)) continue;
+      const kind = this.rng.chance(row.spitterShare) ? 'spitter' : 'walker';
+      run.spawnEnemy(kind, spot.x, spot.z, { emerge: SIM.surgeEmergeSec });
+      spawned++;
+    }
+    if (spawned > 0) run.emit({ type: 'surge', count: spawned });
+  }
+
+  private relocate(run: Run): void {
+    const far = this.relocateDistance(run.view);
+    const p = run.player;
+    for (const e of run.enemies) {
+      if (!e.alive) continue;
+      if (Math.hypot(e.x - p.x, e.z - p.z) <= far) continue;
+      const spot = this.pickSpawnPoint(run);
+      if (!spot) continue;
+      e.x = e.prevX = spot.x;
+      e.z = e.prevZ = spot.z;
+      e.knockX = 0;
+      e.knockZ = 0;
+      if (e.state !== 'dying') {
+        e.state = 'chase';
+        e.stateTime = 0;
+      }
+    }
+  }
+
+  /**
+   * A walkable, reachable cell just outside the visible area, usually in the
+   * direction the player is walking. Null if no spot was found this time.
+   */
+  pickSpawnPoint(run: Run): { x: number; z: number } | null {
+    const p = run.player;
+    const v = run.view;
+    const m = SPAWN.margin;
+    const half = m * 0.5;
+    const speed = Math.hypot(p.vx, p.vz);
+    for (let attempt = 0; attempt < SIM.spawnAttempts; attempt++) {
+      const ang =
+        speed > 0.5 && this.rng.chance(SPAWN.aheadChance)
+          ? headingOf(p.vx, p.vz) + this.rng.range(-SPAWN.aheadSpread, SPAWN.aheadSpread)
+          : this.rng.range(0, Math.PI * 2);
+      const dx = Math.sin(ang);
+      const dz = Math.cos(ang);
+      const t = rayToBoxEdge(dx, dz, v.minX - m, v.maxX + m, v.minZ - m, v.maxZ + m);
+      const spot = run.map.findWalkableNear(p.x + dx * t, p.z + dz * t, 3);
+      if (!spot) continue;
+      const rx = spot.x - p.x;
+      const rz = spot.z - p.z;
+      const inside = rx > v.minX - half && rx < v.maxX + half && rz > v.minZ - half && rz < v.maxZ + half;
+      if (inside) continue;
+      if (!run.flow.reachable(spot.x, spot.z)) continue;
+      return spot;
+    }
+    return null;
+  }
+}
+
+/** Distance from the origin along (dx, dz) to the edge of a box containing the origin. */
+function rayToBoxEdge(dx: number, dz: number, minX: number, maxX: number, minZ: number, maxZ: number): number {
+  const tx = dx > 1e-9 ? maxX / dx : dx < -1e-9 ? minX / dx : Infinity;
+  const tz = dz > 1e-9 ? maxZ / dz : dz < -1e-9 ? minZ / dz : Infinity;
+  return Math.min(tx, tz);
+}

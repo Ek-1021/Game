@@ -29,6 +29,20 @@ describe('WorldMap', () => {
     if (leftOk && rightOk) expect(map.lineOfSight(l.x - 0.4, l.z + 0.5, l.x + 1.4, l.z + 0.5)).toBe(true);
   });
 
+  it('reports where a shot first enters a Tall cell', () => {
+    const map = new WorldMap(SEED);
+    const t = findCell(map, Cell.Tall);
+    // Start 2 m west of the tall cell's west face, inside open or low ground.
+    const ax = t.x - 2;
+    const az = t.z + 0.5;
+    const clearRun = [1, 2].every((k) => map.cell(t.x - k + 0.5, az) !== Cell.Tall);
+    if (clearRun) {
+      const f = map.shotBlockedAt(ax, az, t.x + 2, az);
+      expect(f).toBeCloseTo(0.5, 6); // the face at x = t.x is halfway along the 4 m segment
+    }
+    expect(map.shotBlockedAt(16, 20, 24, 20)).toBe(Infinity);
+  });
+
   it('has clear line of sight across the open start plaza', () => {
     const map = new WorldMap(SEED);
     expect(map.lineOfSight(16, 20, 24, 20)).toBe(true);

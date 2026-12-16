@@ -1,0 +1,134 @@
+import type { EnemyKind } from '../config/balance';
+import type { XpState } from './leveling';
+import type { PlayerStats, UpgradeLevels } from './stats';
+
+/**
+ * Plain data records the simulation mutates and the view reads. prevX/prevZ
+ * hold the position at the start of the last step so the renderer can
+ * interpolate between fixed steps.
+ */
+
+export interface Player {
+  x: number;
+  z: number;
+  prevX: number;
+  prevZ: number;
+  /** Current velocity (m/s), used for animation and spawn placement. */
+  vx: number;
+  vz: number;
+  hp: number;
+  maxHp: number;
+  /** Seconds of invulnerability left after a hit. */
+  iframes: number;
+  /** Body heading (radians, 0 = +Z). */
+  facing: number;
+  /** Last direction the pistol pointed (unit). */
+  aimX: number;
+  aimZ: number;
+  /** True while the pistol has something to shoot at (or the trigger is held). */
+  aiming: boolean;
+  /** Seconds until the pistol can fire again. */
+  fireCooldown: number;
+  /** Walk cycle phase in strides. */
+  animPhase: number;
+  levels: UpgradeLevels;
+  stats: PlayerStats;
+  xp: XpState;
+}
+
+export type EnemyState = 'chase' | 'windup' | 'recover' | 'dying';
+
+export interface Enemy {
+  id: number;
+  kind: EnemyKind;
+  x: number;
+  z: number;
+  prevX: number;
+  prevZ: number;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  /** Damage this zombie deals (scaled at spawn time). */
+  damage: number;
+  radius: number;
+  scale: number;
+  state: EnemyState;
+  stateTime: number;
+  /** Seconds until the next attack may start. */
+  cooldown: number;
+  /** Heading (radians, 0 = +Z). */
+  facing: number;
+  /** 1 on hit, fades to 0. */
+  flash: number;
+  /** Walk cycle phase in strides. */
+  animPhase: number;
+  /** Seconds since death (dying only). */
+  deathTime: number;
+  alive: boolean;
+  /** Seconds since spawn. */
+  age: number;
+  /** Seconds left rising out of the ground (surge zombies); inactive meanwhile. */
+  emerge: number;
+  /** Knockback velocity, decays to zero. */
+  knockX: number;
+  knockZ: number;
+  /** Direction of the killing blow, for the fall animation. */
+  deathDirX: number;
+  deathDirZ: number;
+  /** Distance walked since the last boss footstep. */
+  strideAcc: number;
+}
+
+export interface Bullet {
+  x: number;
+  z: number;
+  prevX: number;
+  prevZ: number;
+  dirX: number;
+  dirZ: number;
+  traveled: number;
+  damage: number;
+  alive: boolean;
+}
+
+export class Spit {
+  prevX: number;
+  prevZ: number;
+  traveled = 0;
+  alive = true;
+
+  constructor(
+    public x: number,
+    public z: number,
+    readonly dirX: number,
+    readonly dirZ: number,
+    /** Ground distance the spit flies before it lands. */
+    readonly maxDist: number,
+    readonly speed: number,
+    readonly damage: number,
+    readonly radius: number,
+  ) {
+    this.prevX = x;
+    this.prevZ = z;
+  }
+
+  /** 0 at the mouth, 1 on landing; the view turns this into an arc. */
+  progress(): number {
+    return this.maxDist > 0 ? Math.min(1, this.traveled / this.maxDist) : 1;
+  }
+}
+
+export interface Orb {
+  id: number;
+  x: number;
+  z: number;
+  prevX: number;
+  prevZ: number;
+  value: number;
+  vx: number;
+  vz: number;
+  /** Once true the orb flies to the player and never lets go. */
+  magnet: boolean;
+  alive: boolean;
+  age: number;
+}
