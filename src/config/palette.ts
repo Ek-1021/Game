@@ -1,0 +1,168 @@
+/**
+ * The only place colours are defined (art + UI). The look is a desaturated
+ * night city; saturated colour is reserved for things that matter in play:
+ * XP (light green), acid (turquoise), damage (red), fire/light (warm orange).
+ */
+
+export const PAL = {
+  // ── ground ──────────────────────────────────────────────
+  asphalt: 0x2b2f36,
+  asphaltDark: 0x23272d,
+  asphaltPatch: 0x33373e,
+  roadLine: 0xa89a6c,
+  crosswalk: 0x8f8d86,
+  curb: 0x6e6a63,
+  sidewalk: 0x57534d,
+  sidewalkDark: 0x4b4843,
+  manhole: 0x2f3236,
+  puddle: 0x1a2128,
+
+  // ── buildings ───────────────────────────────────────────
+  concrete: 0x787369,
+  concreteDark: 0x5c5850,
+  concreteLight: 0x918b80,
+  brick: 0x6d4235,
+  brickDark: 0x56342a,
+  plaster: 0x8a7f70,
+  plasterDark: 0x6c6457,
+  plasterTeal: 0x55645f,
+  windowDark: 0x12161b,
+  windowGlass: 0x293640,
+  windowLit: 0xffbf73,
+  shutter: 0x666a6e,
+  shutterDark: 0x4d5155,
+  awningRed: 0x6a3a36,
+  awningTeal: 0x3b5655,
+  awningMustard: 0x786837,
+  signBoard: 0x3a3d40,
+  rebar: 0x4a3a30,
+
+  // ── props ───────────────────────────────────────────────
+  metal: 0x5b6067,
+  metalDark: 0x3a3e44,
+  metalLight: 0x80868d,
+  rust: 0x7a4a2c,
+  rustDark: 0x5a3522,
+  tire: 0x1b1c1f,
+  glassCar: 0x1e2830,
+  carPaints: [0x7a3b34, 0x3e5465, 0xb2a88f, 0x5c6a51, 0x878a8d, 0x30353a] as readonly number[],
+  burnt: 0x1e1b19,
+  burntRust: 0x5b3423,
+  barrier: 0x8b877e,
+  barrierStripe: 0xa4552f,
+  cone: 0xc2632a,
+  coneStripe: 0xd8d2c4,
+  bench: 0x5a4332,
+  trashBag: 0x1d2023,
+  trashBagHi: 0x2b3035,
+  dumpster: 0x34503f,
+  hydrant: 0x8e3a2e,
+  barrel: 0x4a4f45,
+  rubble: 0x6b665d,
+  rubbleDark: 0x4e4a43,
+  paper: 0x9d978a,
+
+  // ── nature ──────────────────────────────────────────────
+  grass: 0x37452c,
+  grassDry: 0x55543a,
+  dirt: 0x4a4034,
+  foliage: 0x3d4f30,
+  foliageDark: 0x2d3b25,
+  foliageDry: 0x5c5634,
+  bark: 0x45372a,
+  deadWood: 0x59504a,
+  water: 0x1c2a2c,
+  stone: 0x7d786e,
+
+  // ── survivor ────────────────────────────────────────────
+  skin: 0xb88a6b,
+  skinShadow: 0x8d664f,
+  hair: 0x2a221d,
+  beard: 0x3b2e26,
+  jacket: 0x555b38,
+  jacketDark: 0x42472b,
+  jacketLight: 0x676d46,
+  tee: 0x8a8985,
+  pants: 0x35373b,
+  pantsDark: 0x2a2c30,
+  glove: 0x1f2022,
+  boot: 0x5b3e2b,
+  bootSole: 0x231b16,
+  backpack: 0x6b5a3e,
+  backpackDark: 0x4f4230,
+  strap: 0x2e2a24,
+  holster: 0x222120,
+  eye: 0x1a1512,
+
+  // ── zombies (dark toxic green) ──────────────────────────
+  zombieSkin: 0x41602a,
+  zombieSkinDark: 0x2d4520,
+  zombieSkinLight: 0x5b7d36,
+  zombieEye: 0xd5e09a,
+  zombieMouth: 0x16130f,
+  zombieTeeth: 0xb7ad8c,
+  zombieShirt: 0x8b887d,
+  zombieShirtDark: 0x6c695f,
+  zombiePants: 0x393a38,
+  zombiePantsDark: 0x2c2d2b,
+  zombieShoe: 0x2a241f,
+  zombieBlood: 0x24331a,
+  spitterHood: 0x4a4234,
+  spitterHoodDark: 0x383226,
+  spitterSac: 0x2fe6d6,
+  spitterVein: 0x1aa89d,
+
+  // ── gun (Glock 17) ──────────────────────────────────────
+  gunFrame: 0x25272a,
+  gunSlide: 0x3b3e43,
+  gunSlideEdge: 0x5a5e64,
+  gunSight: 0xd8d2c4,
+
+  // ── gameplay accents ────────────────────────────────────
+  xp: 0xa6f05a,
+  xpCore: 0xeaffcf,
+  acid: 0x2fe6d6,
+  acidCore: 0xd8fffb,
+  muzzle: 0xffd27a,
+  tracer: 0xffe3ab,
+  spark: 0xffc070,
+  hurt: 0xe5484d,
+  lampWarm: 0xffb25e,
+  fire: 0xff8a3d,
+
+  // ── sky & light ─────────────────────────────────────────
+  sky: 0x0f141e,
+  fog: 0x131923,
+  hemiSky: 0x3b4769,
+  hemiGround: 0x1b1713,
+  moon: 0xa3b6dc,
+  dawnSky: 0x6b5b6c,
+  dawnFog: 0x7e6a62,
+  dawnHemiSky: 0xd9ab86,
+  dawnSun: 0xffc48a,
+} as const;
+
+/** UI tokens, exported to CSS custom properties at startup. */
+export const UI = {
+  bg: '#0f1218',
+  ink: '#0b0d11',
+  panel: 'rgba(16, 19, 25, 0.88)',
+  panelSolid: '#161a21',
+  panelRaised: '#1d222b',
+  line: 'rgba(236, 230, 216, 0.12)',
+  lineStrong: 'rgba(236, 230, 216, 0.28)',
+  text: '#ece6d8',
+  textDim: '#a29d91',
+  textFaint: '#6f6b63',
+  xp: '#a6f05a',
+  xpDim: '#4c6b2a',
+  hp: '#e5484d',
+  hpDim: '#5a1f22',
+  acid: '#2fe6d6',
+  warm: '#ffb25e',
+  brass: '#c9a66b',
+} as const;
+
+export function hexToCss(hex: number): string {
+  return `#${hex.toString(16).padStart(6, '0')}`;
+}
