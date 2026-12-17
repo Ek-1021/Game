@@ -25,7 +25,7 @@ import { SpawnDirector } from './spawner';
 import { computeStats, hpBonus, initialLevels } from './stats';
 import { applyChoice, rollChoices, type UpgradeChoice } from './upgrades';
 import { updateBullets, updateWeapon } from './weapon-sim';
-import { WorldMap } from './world-map';
+import { WorldMap, type ChunkGenerator } from './world-map';
 
 export type RunState = 'playing' | 'levelup' | 'victory' | 'defeat';
 
@@ -34,6 +34,8 @@ export interface RunOptions {
   aimMode: AimMode;
   /** False turns off the spawn director (tests place zombies by hand). */
   spawning?: boolean;
+  /** Builds the city's chunks; tests pass hand-made ones. */
+  chunks?: ChunkGenerator;
 }
 
 export interface SpawnOptions {
@@ -87,7 +89,7 @@ export class Run {
 
   constructor(opts: RunOptions) {
     const root = new Rng(opts.seed);
-    this.map = new WorldMap(opts.seed);
+    this.map = new WorldMap(opts.seed, opts.chunks);
     this.spawner = new SpawnDirector(root.fork(1));
     this.cardRng = root.fork(2);
     this.lootRng = root.fork(3);

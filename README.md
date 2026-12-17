@@ -76,6 +76,7 @@ sırasında):
 | T | Süreyi 60 saniye ileri al |
 | K | Sahnedeki bütün düşmanları öldür |
 | I | Ölümsüzlüğü aç / kapat |
+| C | Çarpışma şekillerini çiz / gizle |
 
 Diğer adres parametreleri:
 
@@ -101,8 +102,8 @@ Diğer adres parametreleri:
   oyuncunun gördüğü metinler yalnızca `strings/` klasöründe: `en.ts` (varsayılan, biçimi belirler)
   ve `tr.ts`. Yeni bir metin her dile birlikte eklenir; `tests/config/strings.test.ts` iki dilin
   aynı anahtarlara sahip olduğunu ve oyun kodunda Türkçe dize kalmadığını denetler.
-- `tests/`: Vitest. `tests/sim/balance.test.ts` bir kaçış botuyla dört tohumu oynatır ve
-  ilk 3 dakikada ölmediğini denetler.
+- `tests/`: Vitest. `tests/sim/balance.test.ts` bir kaçış botuyla 48 tohumu oynatır ve
+  en çok 3'ünün ilk 3 dakikada öldüğünü denetler.
 - `e2e/run.mjs`: tarayıcı denemesi.
 - `public/`: ana ekran bilgileri (`manifest.webmanifest`) ve simgeler (`icons/`); simgeleri
   `scripts/make-icons.mjs` (`npm run icons`, Playwright ister) paletten çizer.

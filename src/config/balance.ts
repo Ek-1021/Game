@@ -38,6 +38,11 @@ export const PISTOL = {
   knockback: 0.25,
   /** Muzzle position relative to the player, along the aim direction. */
   muzzleForward: 0.75,
+  /**
+   * Height bullets fly at (m above the ground): the muzzle on the survivor
+   * rig's aim pose. Props lower than this are shot over.
+   */
+  shotHeight: 1.34,
 } as const;
 
 /** Bonuses gained when reaching levels 2..10 (index 0 = level 2). */
@@ -115,6 +120,10 @@ export interface SpitterDef extends EnemyDef {
   projectileRadius: number;
   /** Speed multiplier when backing away. */
   retreatFactor: number;
+  /** Height the spit leaves the mouth (m); it lands on the ground. */
+  mouthHeight: number;
+  /** Extra height at the top of its arc (m). Props under the arc are spat over. */
+  arc: number;
 }
 
 export const WALKER: EnemyDef = {
@@ -152,6 +161,8 @@ export const SPITTER: SpitterDef = {
   projectileRange: 13,
   projectileRadius: 0.35,
   retreatFactor: 0.6,
+  mouthHeight: 1.45,
+  arc: 1.4,
 };
 
 export const BOSS: EnemyDef = {
@@ -201,7 +212,15 @@ export const SPAWN_TABLE: readonly SpawnRow[] = [
 export const BOSS_PHASE_SPAWN: SpawnRow = { targetAlive: 30, perSec: 1.0, spitterShare: 0.15 };
 
 /** A ring of zombies at second 30 of every minute: base + perMinute · minute. */
-export const SURGE = { atSecond: 30, base: 12, perMinute: 2, ringRadius: 11 } as const;
+export const SURGE = {
+  atSecond: 30,
+  base: 12,
+  perMinute: 2,
+  ringRadius: 11,
+  /** A zombie whose ring spot is inside a block slides along the ring in steps this big (rad), this many each way. */
+  slideStepRad: Math.PI / 24,
+  slideSteps: 8,
+} as const;
 
 /** Visible ground around the player, in metres (x right, z down-screen). */
 export interface ViewBox {

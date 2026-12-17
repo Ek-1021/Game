@@ -135,16 +135,18 @@ export class KitingBot {
   }
 }
 
-/** Distance the survivor's body can run along (dx, dz) before a wall, up to PATH. */
+/**
+ * Distance the survivor's body can run along (dx, dz) before a wall, up to PATH.
+ * It judges by the shapes the body really collides with, as a person sees the
+ * street, not by the coarse 1 m grid the zombies route on.
+ */
 function freeRun(run: Run, dx: number, dz: number): number {
   const p = run.player;
   const map = run.map;
   const step = 0.4;
   let free = 0;
   for (let t = step; t <= PATH + 1e-6; t += step) {
-    const x = p.x + dx * t;
-    const z = p.z + dz * t;
-    if (!map.isWalkable(x, z) || !map.isWalkable(x + dz * BODY, z - dx * BODY) || !map.isWalkable(x - dz * BODY, z + dx * BODY)) break;
+    if (map.blockedAt(p.x + dx * t, p.z + dz * t, BODY)) break;
     free = t;
   }
   return free;

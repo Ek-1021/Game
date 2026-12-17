@@ -96,8 +96,14 @@ export class SpawnDirector {
     let spawned = 0;
     for (let k = 0; k < wanted; k++) {
       const a = offset + (k / wanted) * Math.PI * 2;
-      const spot = run.map.findWalkableNear(p.x + Math.sin(a) * SURGE.ringRadius, p.z + Math.cos(a) * SURGE.ringRadius, 3);
-      if (!spot || !run.flow.reachable(spot.x, spot.z)) continue;
+      // On the ring; where that falls inside a block of buildings, slide along the ring to open ground.
+      let spot: { x: number; z: number } | null = null;
+      for (let j = 0; j <= 2 * SURGE.slideSteps && !spot; j++) {
+        const b = a + (j % 2 === 1 ? 1 : -1) * Math.ceil(j / 2) * SURGE.slideStepRad;
+        const at = run.map.findWalkableNear(p.x + Math.sin(b) * SURGE.ringRadius, p.z + Math.cos(b) * SURGE.ringRadius, 3);
+        if (at && run.flow.reachable(at.x, at.z)) spot = at;
+      }
+      if (!spot) continue;
       const kind = this.rng.chance(row.spitterShare) ? 'spitter' : 'walker';
       run.spawnEnemy(kind, spot.x, spot.z, { emerge: SIM.surgeEmergeSec });
       spawned++;

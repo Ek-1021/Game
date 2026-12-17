@@ -1,4 +1,4 @@
-import { SIM } from '../config/balance';
+import { PISTOL, SIM } from '../config/balance';
 import type { Enemy } from './entities';
 import type { SpatialHash } from './spatial-hash';
 import type { WorldMap } from './world-map';
@@ -33,7 +33,8 @@ export function findTarget(
   const n = Math.min(order.length, SIM.targetLosChecks);
   for (let k = 0; k < n; k++) {
     const e = enemies[(order[k] as { i: number }).i] as Enemy;
-    if (map.lineOfSight(px, pz, e.x, e.z)) return e;
+    // Aim only at zombies a bullet can reach: low props in between are shot over.
+    if (map.lineOfSight(px, pz, e.x, e.z, PISTOL.shotHeight)) return e;
   }
   return null;
 }

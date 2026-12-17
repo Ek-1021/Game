@@ -182,6 +182,10 @@ export const PAL = {
   labGround: 0x3a3e45,
   labLight: 0xffffff,
   labLightGround: 0x444444,
+
+  // ── debug drawing (developer tool, ?debug) ──────────────
+  /** Collision outlines (C key): a colour nothing in the night city uses. */
+  debugCollider: 0xff3df0,
 } as const;
 
 /** UI tokens, exported to CSS custom properties at startup. */

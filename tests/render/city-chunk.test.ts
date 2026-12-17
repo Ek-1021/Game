@@ -4,21 +4,13 @@ import { buildChunkGeometry, PropTemplates } from '../../src/render/city-chunk';
 import { triCount } from '../../src/render/art/geo';
 import { SIDEWALK_Y } from '../../src/render/art/ground';
 import { LAMP_HEADS } from '../../src/render/art/props';
-import { CHUNK_SIZE, type ChunkLayout, generateChunk, type PropPlacement } from '../../src/sim/city-layout';
+import { assembleChunk, CHUNK_SIZE, type ChunkLayout, generateChunk, type PropPlacement } from '../../src/sim/city-layout';
 
 const templates = new PropTemplates({ aoSamples: 4 });
 
 /** An empty chunk (all walkable) at (cx, cz) with the given props and lights. */
 function synthetic(cx: number, cz: number, props: PropPlacement[], lights: ChunkLayout['lights'] = []): ChunkLayout {
-  return {
-    cx,
-    cz,
-    kind: 'plaza',
-    cells: new Uint8Array(CHUNK_SIZE * CHUNK_SIZE),
-    props,
-    buildings: [],
-    lights,
-  };
+  return assembleChunk(cx, cz, 'plaza', new Uint8Array(CHUNK_SIZE * CHUNK_SIZE), props, [], lights);
 }
 
 function bounds(g: BufferGeometry): Box3 {

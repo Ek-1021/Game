@@ -72,6 +72,16 @@ describe('debug keys', () => {
     expect(t.run.boss?.alive).toBe(true);
   });
 
+  it('C switches the collision outlines on and off', () => {
+    let toggles = 0;
+    const t = { ...target(), toggleColliders: () => toggles++ };
+    expect(debugKey('KeyC', t)).toBe(true);
+    expect(debugKey('KeyC', t)).toBe(true);
+    expect(toggles).toBe(2);
+    // Without an overlay to switch, C is not a debug key.
+    expect(debugKey('KeyC', target())).toBe(false);
+  });
+
   it('does nothing off the playing screen or for other keys', () => {
     const t = target('paused');
     expect(debugKey('KeyT', t)).toBe(false);

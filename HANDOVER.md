@@ -156,13 +156,14 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 300 zombi (yüksek kalite, gölge geçişi dahil): 76 çizim çağrısı; düşük kalitede 39 (şehir öncesi ölçüm). Şehir 3×3 parça × 4 ağ = 36 çizim çağrısı ekler.
 
 Şu an `npm run dev` ana menüyle açılır (canlı şehir arkada); BAŞLA ile oyun, seviye atlayınca kartlar, Esc ile duraklatma, ayarlar ve sonuç ekranı çalışır. `?autostart` menüyü atlar. İlk tıklama/dokunuştan sonra ses gelir. İlk parçalar worker'da ~2–3 sn'de gelir (bu sırada alt ortada yükleme işareti).
-`?debug` ile sol altta kare hızı ve G/B/T/K/I tuşları açılır. Grafik ayarı Otomatik iken kare hızı 3 sn 50'nin altında kalırsa çözünürlük, sonra kalite düşer. Planın 17 görevi bitti.
+`?debug` ile sol altta kare hızı ve G/B/T/K/I/C tuşları açılır (C: çarpışma şekillerini çizer). Grafik ayarı Otomatik iken kare hızı 3 sn 50'nin altında kalırsa çözünürlük, sonra kalite düşer. Planın 17 görevi bitti.
 
 ## 4. Şu anki iş: Eren'in 2026-12-17 istekleri (T0–T7)
 
 - **Görev listesinin tamamı:** `docs/handover/tasks-2026-12-17.md`.
   Her görevin durumu, gerekçesi, kabul ölçütleri ve test planı orada. **İşe oradan devam et.**
 - Sıra: T0 çevrimdışı (yarıda) → T5 dil → T1 çarpışma → T3 XP sekmesi → T4 menzil → T6 can sayısı → T7 ekstra bilgiler → T2 istatistik.
+- Durum: T0 kodu bitti (main'e yayın bekliyor), T5 bitti, T1 bitti; **sıradaki T3**.
 - Önceki durum:
   - plan ve son inceleme bitti;
   - oyun yayında: https://ek-1021.github.io/Game/
@@ -199,6 +200,9 @@ src/sim/                      saf TS, three yok, 60 Hz
   player-sim.ts, weapon-sim.ts, enemy-sim.ts, pickup-sim.ts, spawner.ts, targeting.ts
   stats.ts, upgrades.ts, leveling.ts
   city-layout.ts, world-map.ts, flowfield.ts, spatial-hash.ts, input.ts
+  prop-shapes.ts              her nesne türünün çarpışma şekli + tepe yüksekliği (çizimle ortak şablon rastgeleliği)
+  colliders.ts                Collider (kutu/daire + top), pushOut, distanceTo, segmentSpan, Flight, blockAlong
+  spit-arc.ts                 tükürük parabolü (spitHeight, spitFlight); renderer da bunu kullanır
 src/input/
   input-manager.ts, keyboard-mouse.ts, touch-controls.ts, stick-tracker.ts, screen-to-world.ts
 src/settings/settings.ts
@@ -206,7 +210,7 @@ src/app/
   app.ts                      App + AppSystem {onRunStart, onEvents, frame, onScreen, onQuality, onResize};
                               FrameContext {run, alpha, dt, frameSec, time, screen, camera, setup, renderer, quality};
                               otomatik kalitede QualityGovernor'u her karede besler
-  debug.ts                    ?debug: crowd, at, debugKey/bindDebugKeys (G/B/T/K/I)
+  debug.ts                    ?debug: crowd, at, debugKey/bindDebugKeys (G/B/T/K/I/C)
   loop.ts                     sabit adım; sekme dönüşünde dt sınırı
 src/render/
   renderer.ts, scene-setup.ts (scene, hemi, moon, fog, baseGround), camera-rig.ts, camera-math.ts
@@ -230,6 +234,7 @@ src/render/
   city-worker.ts              modül worker
   city-view.ts                CityView (AppSystem): 3×3 akış, en çok 2 istek, karede 1 parça
   occlusion.ts                occlusionPatch, occlusionAt (CPU aynası), capPatch, capPlanePoint, updateOcclusion
+  debug-colliders.ts          ?debug + C: çarpışma şekillerinin çizgisi (ColliderOverlay, colliderOutline, collidersNear)
   game-view.ts, crowd.ts, enemy-anim.ts
   fx-view.ts                  FxView (AppSystem): olay → efekt; litSpotsOf(layout) (yanan lamba/ateş noktaları)
   fx/
@@ -340,6 +345,7 @@ http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|gl
   Oyuncu ışığı (T12), lamba ve ateş ışık havuzları (T14) var.
 - Şehir ilk açılışta ~2–3 sn boş görünür (worker AO pişiriyor); bu sırada alt ortada yükleme işareti görünür.
 - Denge (Task 17 ölçümü, kaçan bot `tests/sim/kiting-bot.ts`): 48 tohumdan 47'si ilk 3 dakikayı atlatıyor (tohum 124, 2:30'da çıkmaz sokakta ölüyor; botun 7 m ileri bakışının sınırı). Tohum 1–12 tam koşu: 2'si Dev'e kadar yaşıyor, 10'u 3:36–9:35 arası ölüyor (ortanca ~7:30). `balance.ts` değişmedi; gerçek oyuncu zorluğu Eren'in denemesiyle karara bağlanacak.
+- Denge, T1 sonrası (tam şekilli çarpışma): 48 tohumdan 46'sı ilk 3 dakikayı atlatıyor; tohum 1–16 tam koşu ortalaması 7:38. Bot artık engelleri gerçek şekillerle görüyor; test 48 tohumluk orana çevrildi. Gerekçe ve diğer T1 kararları: `docs/handover/tasks-2026-12-17.md` T1.
 - GitHub Pages yayını yalnızca `main`'e push'ta çalışır. İlk yayın 2026-12-17'de Eren'in onayıyla yapıldı; adres https://ek-1021.github.io/Game/. Pages kaynağı zaten "GitHub Actions" ayarlıymış (yayın işi başarılı geçti); ayar API'si bu ortamdan kapalı.
 - Yayın sonrası düzeltme (2026-12-17): canlı sitede otomatik kalite, saniyede 4 kareden yavaş cihazlarda hiç devreye girmiyordu; 0,25 sn'den uzun her kare "takılma" sayılıp ölçümden atılıyordu. Eşik 1 sn yapıldı (`AUTO_QUALITY.maxFrameSec`). 3 FPS'te çözünürlük artık ~3 sn içinde düşüyor; tek bir uzun kare düşüş tetiklemiyor (testli). e2e yerelde 17/17.
 - Ana ekran bilgileri (2026-12-17, Eren'in isteğiyle): `public/manifest.webmanifest` + `public/icons/` + `index.html`'de manifest, favicon ve `apple-touch-icon` bağlantıları. `display: fullscreen` (Android'de tam ekran; belirtime göre desteklemeyen tarayıcı `standalone`'a düşer, iOS durum çubuğunu gösterir). Service worker yükleme için gerekmiyor (Chrome 108'den, Android); çevrimdışı oynama için ayrıca eklendi (aşağıda).

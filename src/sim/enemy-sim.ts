@@ -4,6 +4,7 @@ import type { Enemy } from './entities';
 import { Spit } from './entities';
 import { hurtPlayer } from './player-sim';
 import type { Run } from './run';
+import { spitFlight } from './spit-arc';
 import { compact } from './weapon-sim';
 
 const dir = { x: 0, z: 0 };
@@ -132,7 +133,8 @@ function spitterBrain(run: Run, e: Enemy, dt: number, dist: number, dx: number, 
   switch (e.state) {
     case 'chase': {
       const inFireRange = dist <= SPITTER.fireRange;
-      const sees = inFireRange && run.map.lineOfSight(e.x, e.z, p.x, p.z);
+      // Seen from the mouth: a car or a low wall between them does not hide the player.
+      const sees = inFireRange && run.map.lineOfSight(e.x, e.z, p.x, p.z, SPITTER.mouthHeight);
       if (sees && e.cooldown <= 0) {
         setState(e, 'windup');
         faceToward(e, p.x, p.z);
@@ -202,7 +204,8 @@ export function updateSpits(run: Run, dt: number): void {
     const cx = s.x + s.dirX * along;
     const cz = s.z + s.dirZ * along;
     const hitR = PLAYER.radius + s.radius;
-    const wallT = run.map.shotBlockedAt(s.x, s.z, ex, ez);
+    // Spit follows its arc: it clears what stays under it and splashes on what does not.
+    const wallT = run.map.shotBlockedAt(s.x, s.z, ex, ez, spitFlight(s.traveled / s.maxDist, len / s.maxDist));
     const wallDist = wallT === Infinity ? Infinity : wallT * len;
 
     if ((cx - p.x) ** 2 + (cz - p.z) ** 2 <= hitR * hitR && along <= wallDist) {

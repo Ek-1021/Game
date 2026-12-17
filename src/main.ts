@@ -7,6 +7,7 @@ import { SoundSystem } from './audio/sound-director';
 import { buildGlock } from './render/art/models/glock';
 import { WorkerChunkBuilder } from './render/city-builders';
 import { CityView } from './render/city-view';
+import { ColliderOverlay } from './render/debug-colliders';
 import { FxView } from './render/fx-view';
 import { GameView } from './render/game-view';
 import { renderModelThumbnail } from './render/thumbnail';
@@ -56,7 +57,9 @@ if (params.has('autostart')) app.newRun(seedParam ? Number(seedParam) >>> 0 : un
 if (debug) {
   (window as unknown as { __app: App }).__app = app;
   (window as unknown as { __audio: AudioEngine }).__audio = audio;
-  bindDebugKeys(window, () => app);
+  const colliders = new ColliderOverlay(app.setup.scene);
+  app.addSystem(colliders);
+  bindDebugKeys(window, () => ({ screen: app.screen, run: app.run, toggleColliders: () => colliders.toggle() }));
   const at = parseAt(params.get('at'));
   if (at) {
     teleportDebug(app.run, at.x, at.z);

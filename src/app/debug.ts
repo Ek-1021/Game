@@ -1,7 +1,7 @@
 /**
  * Developer helpers reachable only with ?debug in the URL: a test crowd,
  * teleporting, and keyboard shortcuts (G +XP, B boss, T +60 s, K kill all,
- * I invulnerable). The FPS readout lives in the interface (src/ui/fps-view.ts).
+ * I invulnerable, C collision outlines). The FPS readout lives in the interface (src/ui/fps-view.ts).
  */
 import { Rng } from '../core/rng';
 import { xpToNext } from '../sim/leveling';
@@ -54,6 +54,8 @@ export const DEBUG_SKIP_SEC = 60;
 export interface DebugTarget {
   readonly screen: Screen;
   readonly run: Run;
+  /** Shows or hides the collision outlines (src/render/debug-colliders.ts). */
+  readonly toggleColliders?: () => void;
 }
 
 /**
@@ -81,6 +83,10 @@ export function debugKey(code: string, t: DebugTarget): boolean {
       return true;
     case 'KeyI':
       run.invulnerable = !run.invulnerable;
+      return true;
+    case 'KeyC':
+      if (!t.toggleColliders) return false;
+      t.toggleColliders();
       return true;
     default:
       return false;

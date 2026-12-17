@@ -22,6 +22,7 @@ import type { Spit } from '../../sim/entities';
 import { groundHeightAt } from '../art/ground';
 import { FX } from './fx-config';
 import type { ParticleSystem } from './particles';
+import { spitHeight } from '../../sim/spit-arc';
 import { radialTexture } from './shared';
 
 const UP = new Vector3(0, 1, 0);
@@ -31,11 +32,8 @@ const _p = new Vector3();
 const _s = new Vector3();
 const _v = new Vector3();
 
-/** Height of a spit at flight progress `p` (0 mouth → 1 landing) over ground at `groundY`. */
-export function spitHeight(p: number, groundY: number): number {
-  const mouth = FX.spit.mouthHeight;
-  return mouth + (groundY - mouth) * p + 4 * FX.spit.arc * p * (1 - p);
-}
+/** Height of a spit at flight progress `p` (0 mouth → 1 landing): the simulation's arc. */
+export { spitHeight };
 
 export class SpitView {
   readonly globs: InstancedMesh<BufferGeometry, MeshLambertMaterial>;

@@ -1,5 +1,6 @@
 import { PISTOL } from '../config/balance';
 import { headingOf } from '../core/vec2';
+import { level } from './colliders';
 import type { Bullet } from './entities';
 import type { InputState } from './input';
 import type { Run } from './run';
@@ -92,7 +93,9 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
   });
 }
 
-/** Moves bullets with a swept test against zombies and Tall cells. */
+const BULLET_FLIGHT = level(PISTOL.shotHeight);
+
+/** Moves bullets with a swept test against zombies and the props and buildings standing in their way. */
 export function updateBullets(run: Run, dt: number): void {
   for (const b of run.bullets) {
     if (!b.alive) continue;
@@ -107,7 +110,8 @@ export function updateBullets(run: Run, dt: number): void {
     const ex = b.x + b.dirX * len;
     const ez = b.z + b.dirZ * len;
 
-    const wallT = run.map.shotBlockedAt(b.x, b.z, ex, ez);
+    // Bullets fly level at the muzzle's height: they pass over anything lower.
+    const wallT = run.map.shotBlockedAt(b.x, b.z, ex, ez, BULLET_FLIGHT);
     const wallDist = wallT === Infinity ? Infinity : wallT * len;
 
     let hitIndex = -1;

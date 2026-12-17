@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHUNK_SIZE, Cell, generateChunk, localIndex } from '../../src/sim/city-layout';
+import { bounds, distanceTo, propColliders } from '../../src/sim/colliders';
 
 const SEED = 1234;
 
@@ -91,6 +92,54 @@ describe('generateChunk', () => {
           if (p.type !== 'streetlight') continue;
           const onPole = c.lights.some((l) => l.kind === 'street' && Math.hypot(l.x - p.x, l.z - p.z) < 0.01);
           expect(p.variant === 2).toBe(onPole);
+        }
+      }
+    }
+  });
+});
+
+describe('chunk colliders', () => {
+  it('keep every collider inside its own chunk, so the map finds it from that chunk', () => {
+    let total = 0;
+    for (let cz = -4; cz <= 4; cz++) {
+      for (let cx = -4; cx <= 4; cx++) {
+        const c = generateChunk(cx, cz, 99);
+        const x0 = cx * CHUNK_SIZE;
+        const z0 = cz * CHUNK_SIZE;
+        for (const col of c.colliders) {
+          const [ax, az, bx, bz] = bounds(col);
+          expect(ax, `chunk ${cx},${cz}`).toBeGreaterThanOrEqual(x0 - 1e-9);
+          expect(az, `chunk ${cx},${cz}`).toBeGreaterThanOrEqual(z0 - 1e-9);
+          expect(bx, `chunk ${cx},${cz}`).toBeLessThanOrEqual(x0 + CHUNK_SIZE + 1e-9);
+          expect(bz, `chunk ${cx},${cz}`).toBeLessThanOrEqual(z0 + CHUNK_SIZE + 1e-9);
+        }
+        // The props the renderer draws sit where their colliders are.
+        const fresh = c.props.flatMap((p) => propColliders(p));
+        expect(fresh.length + c.buildings.length).toBe(c.colliders.length);
+        for (const [i, f] of fresh.entries()) {
+          const col = c.colliders[i]!;
+          expect(f.x).toBeCloseTo(col.x, 9);
+          expect(f.z).toBeCloseTo(col.z, 9);
+        }
+        total += c.colliders.length;
+      }
+    }
+    expect(total).toBeGreaterThan(500);
+  });
+
+  it('lists each collider in every cell it touches and blocks those cells for walkers', () => {
+    const c = generateChunk(1, 0, 7);
+    for (const [ci, col] of c.colliders.entries()) {
+      const [ax, az, bx, bz] = bounds(col);
+      for (let lz = Math.max(0, Math.floor(az - c.cz * CHUNK_SIZE)); lz <= Math.min(CHUNK_SIZE - 1, Math.floor(bz - c.cz * CHUNK_SIZE)); lz++) {
+        for (let lx = Math.max(0, Math.floor(ax - c.cx * CHUNK_SIZE)); lx <= Math.min(CHUNK_SIZE - 1, Math.floor(bx - c.cx * CHUNK_SIZE)); lx++) {
+          const wx = c.cx * CHUNK_SIZE + lx + 0.5;
+          const wz = c.cz * CHUNK_SIZE + lz + 0.5;
+          if (distanceTo(col, wx, wz) > 0) continue; // only cells whose centre it covers, which it surely touches
+          const i = localIndex(lx, lz);
+          const listed = Array.from(c.cellItems.subarray(c.cellStart[i]!, c.cellStart[i + 1]!));
+          expect(listed).toContain(ci);
+          expect(c.blocked[i]).toBe(1);
         }
       }
     }

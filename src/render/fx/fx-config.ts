@@ -3,9 +3,11 @@
  * sizes in metres, times in seconds, light intensities in candela. Tuned
  * from screenshots; colours come from PAL.
  */
+import { PISTOL, SPITTER } from '../../config/balance';
+
 export const FX = {
-  /** Muzzle height while aiming, measured on the survivor rig (aim pose). */
-  gunHeight: 1.34,
+  /** Muzzle height while aiming (the simulation's bullets fly at it). */
+  gunHeight: PISTOL.shotHeight,
   tracer: { length: 1.4, width: 0.045, max: 64 },
   muzzle: {
     life: 0.06,
@@ -31,10 +33,10 @@ export const FX = {
   /** Light-green glints when XP is picked up. */
   pickup: { count: 6, speed: [1, 2.4], life: [0.25, 0.45], size: [0.04, 0.07] },
   spit: {
-    /** Height the spit leaves the spitter's mouth. */
-    mouthHeight: 1.45,
-    /** Extra height at the top of the arc. */
-    arc: 1.4,
+    /** Height the spit leaves the spitter's mouth (shared with the simulation). */
+    mouthHeight: SPITTER.mouthHeight,
+    /** Extra height at the top of the arc (shared with the simulation). */
+    arc: SPITTER.arc,
     size: 0.23,
     /** Ground distance between two trail glints (m). */
     trailSpacing: 0.16,

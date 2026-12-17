@@ -7,6 +7,7 @@
  * Two neighbouring chunks therefore form an 8 m road with sidewalks on both sides.
  */
 import { Rng, hash2 } from '../core/rng';
+import { bounds, buildingCollider, overlapsRect, propColliders, shifted, type Collider } from './colliders';
 
 export const CHUNK_SIZE = 40;
 export const ASPHALT = 4;
@@ -90,10 +91,18 @@ export interface ChunkLayout {
   cx: number;
   cz: number;
   kind: BlockKind;
+  /** What the layout reserved per cell (placement and ground shading). */
   cells: Uint8Array;
   props: PropPlacement[];
   buildings: BuildingSpec[];
   lights: LightSpot[];
+  /** Exact collision shapes of the props and buildings, world space, all inside the chunk. */
+  colliders: Collider[];
+  /** Per cell: 1 where a walker may not path (reserved, or touched by any collider). */
+  blocked: Uint8Array;
+  /** Colliders touching each cell: indices cellItems[cellStart[i] .. cellStart[i + 1]). */
+  cellStart: Uint32Array;
+  cellItems: Uint16Array;
 }
 
 export function localIndex(lx: number, lz: number): number {
@@ -625,5 +634,76 @@ export function generateChunk(cx: number, cz: number, seed: number): ChunkLayout
   buildSidewalks(b);
   buildRoads(b, seed);
 
-  return { cx, cz, kind, cells: b.cells, props: b.props, buildings: b.buildings, lights: b.lights };
+  return assembleChunk(cx, cz, kind, b.cells, b.props, b.buildings, b.lights);
+}
+
+/**
+ * Completes a chunk: builds its colliders and the per-cell lists the map
+ * queries. A prop whose shape would cross the chunk's edge (a tilted car on
+ * the outer lane) is nudged inside, so every collider can be found from the
+ * cells of its own chunk. Tests use it to build chunks by hand.
+ */
+export function assembleChunk(
+  cx: number,
+  cz: number,
+  kind: BlockKind,
+  cells: Uint8Array,
+  props: PropPlacement[],
+  buildings: BuildingSpec[],
+  lights: LightSpot[],
+): ChunkLayout {
+  const colliders: Collider[] = [];
+  const x0 = cx * CHUNK_SIZE;
+  const z0 = cz * CHUNK_SIZE;
+  const x1 = x0 + CHUNK_SIZE;
+  const z1 = z0 + CHUNK_SIZE;
+  for (const p of props) {
+    let list = propColliders(p);
+    if (list.length === 0) continue;
+    let minX = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxZ = -Infinity;
+    for (const c of list) {
+      const [ax, az, bx, bz] = bounds(c);
+      minX = Math.min(minX, ax);
+      minZ = Math.min(minZ, az);
+      maxX = Math.max(maxX, bx);
+      maxZ = Math.max(maxZ, bz);
+    }
+    const dx = Math.max(0, x0 - minX) - Math.max(0, maxX - x1);
+    const dz = Math.max(0, z0 - minZ) - Math.max(0, maxZ - z1);
+    if (dx !== 0 || dz !== 0) {
+      p.x += dx;
+      p.z += dz;
+      list = list.map((c) => shifted(c, dx, dz));
+    }
+    colliders.push(...list);
+  }
+  for (const bld of buildings) colliders.push(buildingCollider(bld));
+
+  const n = CHUNK_SIZE * CHUNK_SIZE;
+  const blocked = new Uint8Array(n);
+  for (let i = 0; i < n; i++) blocked[i] = cells[i] === Cell.Walk ? 0 : 1;
+  const touched: number[][] = Array.from({ length: n }, () => []);
+  for (const [ci, c] of colliders.entries()) {
+    const [ax, az, bx, bz] = bounds(c);
+    const lx0 = Math.max(0, Math.floor(ax - x0));
+    const lz0 = Math.max(0, Math.floor(az - z0));
+    const lx1 = Math.min(CHUNK_SIZE - 1, Math.floor(bx - x0));
+    const lz1 = Math.min(CHUNK_SIZE - 1, Math.floor(bz - z0));
+    for (let lz = lz0; lz <= lz1; lz++) {
+      for (let lx = lx0; lx <= lx1; lx++) {
+        if (!overlapsRect(c, x0 + lx, z0 + lz, x0 + lx + 1, z0 + lz + 1)) continue;
+        const i = localIndex(lx, lz);
+        (touched[i] as number[]).push(ci);
+        blocked[i] = 1;
+      }
+    }
+  }
+  const cellStart = new Uint32Array(n + 1);
+  for (let i = 0; i < n; i++) cellStart[i + 1] = (cellStart[i] as number) + (touched[i] as number[]).length;
+  const cellItems = new Uint16Array(cellStart[n] as number);
+  for (let i = 0; i < n; i++) cellItems.set(touched[i] as number[], cellStart[i] as number);
+  return { cx, cz, kind, cells, props, buildings, lights, colliders, blocked, cellStart, cellItems };
 }
