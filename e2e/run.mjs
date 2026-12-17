@@ -6,7 +6,8 @@
 // Flows: desktop (menu → start → move → level-up card by key → pick → play on,
 // tab hidden → paused, Escape → resume, slow frames → lower resolution),
 // phone (start by tap, drag the left stick with real touch events through the
-// Chrome DevTools Protocol → the survivor moves), and the model lab page.
+// Chrome DevTools Protocol → the survivor moves), home-screen install (Chrome's
+// manifest parser finds the install fields and the icons load), and the model lab page.
 // Every page must log zero console errors. Exit code 0 only when all pass.
 //
 // Needs Playwright with its Chromium (preinstalled in the Claude Code cloud
@@ -175,6 +176,50 @@ async function phone(browser) {
   await ctx.close();
 }
 
+/** Home-screen install: Chrome's own manifest parser and installability check (DevTools Protocol). */
+async function install(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await page.goto(BASE);
+  await page.waitForSelector('#app[data-ready="1"]', { timeout: 60000 });
+  const cdp = await ctx.newCDPSession(page);
+  const man = await cdp.send('Page.getAppManifest');
+  const parsed = man.manifest ?? {};
+  check(
+    'install: Chrome reads the manifest without errors',
+    man.url === `${BASE}manifest.webmanifest` && man.errors.length === 0,
+    man.errors.map((e) => e.message).join(' | '),
+  );
+  check(
+    'install: it opens full screen at the game page',
+    parsed.display === 'kFullscreen' && parsed.startUrl === BASE && parsed.scope === BASE,
+    `${parsed.display} ${parsed.startUrl}`,
+  );
+  // Chrome's install criteria (web.dev "install criteria"): a name, a start URL, a non-browser
+  // display, no prefer_related_applications, and loadable 192 px and 512 px icons. Checked
+  // field by field because Page.getInstallabilityErrors answers [] even for a page with no
+  // manifest in headless Chromium here, so it proves nothing on its own.
+  const icons = parsed.icons ?? [];
+  const iconStatus = [];
+  for (const size of ['192x192', '512x512']) {
+    const icon = icons.find((i) => i.sizes === size && i.type === 'image/png');
+    const res = icon ? await page.request.get(icon.url) : null;
+    iconStatus.push(`${size} ${res ? `${res.status()} ${res.headers()['content-type']}` : 'missing'}`);
+  }
+  check(
+    'install: Chrome finds a name and loadable 192 px and 512 px PNG icons',
+    !!parsed.name && parsed.preferRelatedApplications !== true && iconStatus.every((s) => / 200 image\/png$/.test(s)),
+    iconStatus.join(', '),
+  );
+  const touchIcon = await page.evaluate(() => document.querySelector('link[rel="apple-touch-icon"]')?.href ?? '');
+  const touchIconStatus = touchIcon ? (await page.request.get(touchIcon)).status() : 0;
+  check('install: the iOS home-screen icon loads', touchIconStatus === 200, `${touchIconStatus} ${touchIcon}`);
+  check('install: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
 async function lab(browser) {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 1 });
@@ -204,6 +249,7 @@ async function main() {
     try {
       await desktop(browser);
       await phone(browser);
+      await install(browser);
       await lab(browser);
     } finally {
       await browser.close();

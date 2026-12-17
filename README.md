@@ -31,6 +31,9 @@ seçimler tarayıcıda saklanır.
   tuttukça ateş eder.
 - Kartlara dokunarak geliştirme seçilir; sağ üstteki düğme oyunu duraklatır.
 - Sekme değişir ya da ekran kilitlenirse oyun kendiliğinden duraklar.
+- Ana ekrana eklenebilir: iPhone/iPad'de Safari'de **Paylaş → Ana Ekrana Ekle**; Android'de
+  Chrome'un ⋮ menüsündeki ana ekrana ekleme / uygulamayı yükleme seçeneği. Simgeden açılınca
+  adres çubuğu olmadan açılır; Android'de tam ekran, iOS'ta durum çubuğu görünür kalır.
 
 Grafik ayarı **Otomatik** iken oyun cihaza göre başlar; kare hızı 3 saniye boyunca 50'nin
 altında kalırsa önce çözünürlüğü, sonra kalite düzeyini düşürür.
@@ -47,12 +50,14 @@ npm run typecheck   # TypeScript denetimi
 npm run build       # üretim derlemesi → dist/
 npm run preview     # dist/'i yerelde sun
 npm run e2e         # derler, sunar, tarayıcıda uçtan uca dener
+npm run icons       # ana ekran simgelerini paletten yeniden çizer → public/icons/
 ```
 
 `npm run e2e` Playwright ve Chromium ister; ikisi de `package.json`'da değildir.
 Kendi makinende bir kez `npm i -D playwright && npx playwright install chromium` çalıştır.
 Betik masaüstü akışını (başla → hareket → kart → seçim → duraklat → devam, yavaş karede
-otomatik kalite), telefonda dokunmatik joystick'i ve model laboratuvarını dener; her sayfada
+otomatik kalite), telefonda dokunmatik joystick'i, ana ekrana ekleme bilgilerini (manifest,
+simgeler) ve model laboratuvarını dener; her sayfada
 konsol hatası sıfır olmalıdır. Hepsi geçerse çıkış kodu 0'dır.
 
 ### Hata ayıklama adresi
@@ -93,6 +98,8 @@ Diğer adres parametreleri:
 - `tests/`: Vitest. `tests/sim/balance.test.ts` bir kaçış botuyla dört tohumu oynatır ve
   ilk 3 dakikada ölmediğini denetler.
 - `e2e/run.mjs`: tarayıcı denemesi.
+- `public/`: ana ekran bilgileri (`manifest.webmanifest`) ve simgeler (`icons/`); simgeleri
+  `scripts/make-icons.mjs` (`npm run icons`, Playwright ister) paletten çizer.
 
 Ayrıntılı devir notları `HANDOVER.md`'de, tasarım belgesi `docs/superpowers/specs/`'te.
 
