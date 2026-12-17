@@ -114,6 +114,15 @@ describe('Run: walker', () => {
     expect(run.state).toBe('defeat');
     expect(count(events, 'defeat')).toBe(1);
   });
+  it('the hit flash of a killed zombie fades like a living one', () => {
+    const run = quietRun();
+    const w = run.spawnEnemy('walker', 6, 0);
+    run.damageEnemy(w, 1000, 1, 0);
+    expect(w.alive).toBe(false);
+    expect(w.flash).toBe(1);
+    stepFor(run, 0.3);
+    expect(w.flash).toBeLessThan(0.1);
+  });
 });
 
 describe('Run: spitter', () => {

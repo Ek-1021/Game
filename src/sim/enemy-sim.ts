@@ -17,12 +17,12 @@ export function updateEnemies(run: Run, dt: number): void {
   for (const e of run.enemies) {
     e.prevX = e.x;
     e.prevZ = e.z;
+    if (e.flash > 0) e.flash = Math.max(0, e.flash - SIM.hitFlashDecay * dt);
     if (!e.alive) {
       e.deathTime += dt;
       continue;
     }
     e.age += dt;
-    if (e.flash > 0) e.flash = Math.max(0, e.flash - SIM.hitFlashDecay * dt);
     if (e.cooldown > 0) e.cooldown -= dt;
     if (e.emerge > 0) {
       e.emerge = Math.max(0, e.emerge - dt);

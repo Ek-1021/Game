@@ -130,6 +130,12 @@ export const PAL = {
   hurt: 0xe5484d,
   lampWarm: 0xffb25e,
   fire: 0xff8a3d,
+  /** Warm light carried around the survivor (night readability). */
+  playerLight: 0xffc58a,
+  /** Emissive colour a zombie blinks when hit. */
+  hitFlash: 0xfff2e6,
+  /** Contact shadow under characters. */
+  blobShadow: 0x05070c,
 
   // ── sky & light ─────────────────────────────────────────
   sky: 0x0f141e,

@@ -90,4 +90,14 @@ describe('BlobShadows', () => {
     expect(pos.y).toBeGreaterThan(0);
     expect(pos.y).toBeLessThan(0.05);
   });
+
+  it('fades the disc out toward its rim in the channel three.js reads for alphaMap (green)', () => {
+    const blobs = new BlobShadows(1);
+    const tex = (blobs.mesh.material as MeshBasicMaterial).alphaMap!;
+    const { data, width, height } = tex.image as { data: Uint8Array; width: number; height: number };
+    const green = (x: number, y: number) => data[(y * width + x) * 4 + 1]!;
+    expect(green(width >> 1, height >> 1)).toBeGreaterThan(200);
+    expect(green(0, 0)).toBe(0);
+    expect(green(width - 1, height >> 1)).toBeLessThan(40);
+  });
 });

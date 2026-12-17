@@ -1,0 +1,247 @@
+/**
+ * Simulation → scene for the characters: the survivor (one RigView), every
+ * zombie (one CrowdRenderer per rig: walkers, spitters, the boss), contact
+ * shadows and the warm light carried around the survivor.
+ *
+ * Positions blend between the last two fixed steps with ctx.alpha; headings
+ * turn smoothly the short way round. Animation runs on simulation time, so
+ * everything freezes while the game is paused or on the level-up cards.
+ */
+import { Color, Matrix4, PointLight, type Scene, Vector3 } from 'three';
+import type { AppSystem, FrameContext } from '../app/app';
+import { RUN } from '../config/balance';
+import { PAL } from '../config/palette';
+import { headingOf } from '../core/vec2';
+import type { Enemy } from '../sim/entities';
+import type { RunEvent } from '../sim/events';
+import type { Run } from '../sim/run';
+import { createFlatMaterial, flashPatch } from './art/material';
+import { buildSpitterRig } from './art/models/spitter';
+import { buildSurvivorRig } from './art/models/survivor';
+import { buildWalkerRig } from './art/models/walker';
+import { CrowdRenderer } from './crowd';
+import { approachAngle, attackStage, enemyDying, enemyRootY } from './enemy-anim';
+import { BlobShadows } from './fx/blob-shadows';
+import type { QualityProfile } from './quality';
+import { poseSpitter, poseSurvivor, poseWalker, type SpitterPoseInput, type WalkerPoseInput } from './rig/poses';
+import { createPose, type Pose } from './rig/rig';
+import { RigView } from './rig/rig-view';
+
+/** Look of the character layer; tuned from screenshots. */
+export const CHARACTER_VIEW = {
+  maxWalkers: 320,
+  maxSpitters: 160,
+  maxBosses: 2,
+  /** Emissive strength of a full hit flash (1 = the whole flash colour). */
+  hitFlash: 0.6,
+  /** Heading catch-up rates (per second). */
+  enemyTurnRate: 10,
+  playerTurnRate: 18,
+  /** Walk blend catch-up rate (per second). */
+  movingRate: 8,
+  /** Low ready ↔ aimed blend rate (per second). */
+  aimRate: 9,
+  /** Recoil decay (per second, exponential). */
+  recoilDecay: 14,
+  /** Largest upper-body twist toward the aim (rad). */
+  maxAimTwist: 1.1,
+  /** Contact shadow radius = collision radius × this. */
+  blobScale: 1.45,
+  playerBlobRadius: 0.5,
+  /** Warm light around the survivor (night readability). */
+  playerLight: { intensity: 9, distance: 12, decay: 1.5, height: 3.2 },
+} as const;
+
+interface EnemyVisual {
+  facing: number;
+  moving: number;
+  /** Frame stamp of the last frame the zombie was seen (vanished ones are swept). */
+  seen: number;
+}
+
+const _root = new Matrix4();
+const _scale = new Vector3();
+const walkerIn: WalkerPoseInput = { phase: 0, moving: 0, attack: 'none', attackT: 0, dying: 0, seed: 0 };
+const spitterIn: SpitterPoseInput = { phase: 0, moving: 0, attack: 'none', attackT: 0, dying: 0, seed: 0 };
+
+const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Per-instance variety 0..1 from the zombie id (golden-ratio scatter). */
+const seedOf = (id: number) => (id * 0.6180339887) % 1;
+
+export class GameView implements AppSystem {
+  readonly walkers: CrowdRenderer;
+  readonly spitters: CrowdRenderer;
+  readonly bosses: CrowdRenderer;
+  readonly survivor: RigView;
+  readonly blobs: BlobShadows;
+  readonly light: PointLight;
+  /** Survivor recoil 0..1 (1 right after a shot). */
+  recoil = 0;
+
+  private run: Run | null = null;
+  private readonly visuals = new Map<number, EnemyVisual>();
+  private stamp = 0;
+  private lastSimTime = 0;
+  private playerFacing = 0;
+  private aim = 0;
+  private readonly survivorPose: Pose;
+  private readonly walkerPose: Pose;
+  private readonly spitterPose: Pose;
+
+  constructor(scene: Scene, quality: QualityProfile) {
+    const flash = new Color(PAL.hitFlash).multiplyScalar(CHARACTER_VIEW.hitFlash);
+    const crowdMaterial = createFlatMaterial({ patches: [flashPatch(flash)] });
+    const walkerRig = buildWalkerRig();
+    const spitterRig = buildSpitterRig();
+    this.walkers = new CrowdRenderer(walkerRig, CHARACTER_VIEW.maxWalkers, crowdMaterial);
+    this.spitters = new CrowdRenderer(spitterRig, CHARACTER_VIEW.maxSpitters, crowdMaterial);
+    this.bosses = new CrowdRenderer(buildWalkerRig(), CHARACTER_VIEW.maxBosses, crowdMaterial);
+    this.walkerPose = createPose(walkerRig);
+    this.spitterPose = createPose(spitterRig);
+
+    const survivorRig = buildSurvivorRig();
+    this.survivor = new RigView(survivorRig, createFlatMaterial(), quality.shadows);
+    this.survivor.name = 'survivor';
+    this.survivorPose = createPose(survivorRig);
+
+    this.blobs = new BlobShadows(CHARACTER_VIEW.maxWalkers + CHARACTER_VIEW.maxSpitters + CHARACTER_VIEW.maxBosses + 1);
+
+    const L = CHARACTER_VIEW.playerLight;
+    this.light = new PointLight(PAL.playerLight, L.intensity, L.distance, L.decay);
+    this.light.name = 'playerLight';
+
+    scene.add(this.walkers.group, this.spitters.group, this.bosses.group, this.survivor, this.blobs.mesh, this.light);
+    this.onQuality(quality);
+  }
+
+  onRunStart(run: Run): void {
+    this.run = run;
+    this.visuals.clear();
+    this.lastSimTime = run.time;
+    this.playerFacing = run.player.facing;
+    this.aim = 0;
+    this.recoil = 0;
+  }
+
+  onEvents(events: readonly RunEvent[]): void {
+    for (const ev of events) if (ev.type === 'shot') this.recoil = 1;
+  }
+
+  onQuality(profile: QualityProfile): void {
+    // Hundreds of zombies in the shadow pass only where the GPU can afford it;
+    // blob shadows ground them everywhere.
+    const crowdShadows = profile.shadows && profile.level === 'high';
+    this.walkers.setShadows(crowdShadows);
+    this.spitters.setShadows(crowdShadows);
+    this.bosses.setShadows(profile.shadows);
+    for (const m of this.survivor.meshes) m.castShadow = profile.shadows;
+  }
+
+  frame(ctx: FrameContext): void {
+    const run = ctx.run;
+    if (run !== this.run) this.onRunStart(run);
+    // Animation clock = simulation clock: frozen while paused.
+    const dt = clamp(run.time - this.lastSimTime, 0, 0.1);
+    this.lastSimTime = run.time;
+    const a = ctx.alpha;
+    const t = run.time;
+    this.stamp++;
+
+    this.blobs.begin();
+    this.drawSurvivor(run, a, t, dt);
+    this.walkers.begin();
+    this.spitters.begin();
+    this.bosses.begin();
+    const turnK = 1 - Math.exp(-CHARACTER_VIEW.enemyTurnRate * dt);
+    const moveK = 1 - Math.exp(-CHARACTER_VIEW.movingRate * dt);
+    for (const e of run.enemies) this.drawEnemy(e, a, t, turnK, moveK);
+    this.walkers.end();
+    this.spitters.end();
+    this.bosses.end();
+    this.blobs.end();
+
+    for (const [id, v] of this.visuals) if (v.seen !== this.stamp) this.visuals.delete(id);
+  }
+
+  /** Zombies with a remembered heading/walk blend (for tests and debugging). */
+  trackedEnemies(): number {
+    return this.visuals.size;
+  }
+
+  private drawSurvivor(run: Run, a: number, t: number, dt: number): void {
+    const p = run.player;
+    const V = CHARACTER_VIEW;
+    const x = p.prevX + (p.x - p.prevX) * a;
+    const z = p.prevZ + (p.z - p.prevZ) * a;
+    this.playerFacing = approachAngle(this.playerFacing, p.facing, 1 - Math.exp(-V.playerTurnRate * dt));
+    this.aim += ((p.aiming ? 1 : 0) - this.aim) * (1 - Math.exp(-V.aimRate * dt));
+    this.recoil *= Math.exp(-V.recoilDecay * dt);
+
+    const speed = Math.hypot(p.vx, p.vz);
+    const moveRel = speed > 0.05 ? wrap(headingOf(p.vx, p.vz) - this.playerFacing) : 0;
+    const aimRel = p.aiming ? clamp(wrap(headingOf(p.aimX, p.aimZ) - this.playerFacing), -V.maxAimTwist, V.maxAimTwist) : 0;
+    poseSurvivor(this.survivorPose, t, {
+      phase: p.animPhase,
+      moveSpeed: speed,
+      moveAngleRel: moveRel,
+      aimAngleRel: aimRel,
+      aim: this.aim,
+      recoil: this.recoil,
+    });
+    this.survivor.position.set(x, 0, z);
+    this.survivor.rotation.y = this.playerFacing;
+    this.survivor.apply(this.survivorPose);
+
+    const L = V.playerLight;
+    this.light.position.set(x, L.height, z);
+    this.blobs.add(x, z, V.playerBlobRadius);
+  }
+
+  private drawEnemy(e: Enemy, a: number, t: number, turnK: number, moveK: number): void {
+    let v = this.visuals.get(e.id);
+    if (!v) {
+      v = { facing: e.facing, moving: 0, seen: 0 };
+      this.visuals.set(e.id, v);
+    }
+    v.seen = this.stamp;
+    v.facing = approachAngle(v.facing, e.facing, turnK);
+    // Walk blend from the last step's displacement relative to the zombie's own speed.
+    const stepSpeed = Math.hypot(e.x - e.prevX, e.z - e.prevZ) / (RUN.fixedDt * Math.max(0.1, e.speed));
+    v.moving += (clamp(e.alive ? stepSpeed : 0, 0, 1) - v.moving) * moveK;
+
+    const x = e.prevX + (e.x - e.prevX) * a;
+    const z = e.prevZ + (e.z - e.prevZ) * a;
+    const y = enemyRootY(e);
+    const s = e.scale;
+    _root.makeRotationY(v.facing).scale(_scale.set(s, s, s)).setPosition(x, y, z);
+
+    const stage = attackStage(e);
+    const dying = enemyDying(e);
+    const seed = seedOf(e.id);
+    if (e.kind === 'spitter') {
+      spitterIn.phase = e.animPhase;
+      spitterIn.moving = v.moving;
+      spitterIn.attack = stage.attack === 'charge' || stage.attack === 'spit' ? stage.attack : 'none';
+      spitterIn.attackT = stage.attackT;
+      spitterIn.dying = dying;
+      spitterIn.seed = seed;
+      poseSpitter(this.spitterPose, t, spitterIn);
+      this.spitters.add(_root, this.spitterPose, e.flash);
+    } else {
+      walkerIn.phase = e.animPhase;
+      walkerIn.moving = v.moving;
+      walkerIn.attack = stage.attack === 'windup' || stage.attack === 'strike' ? stage.attack : 'none';
+      walkerIn.attackT = stage.attackT;
+      walkerIn.dying = dying;
+      walkerIn.seed = seed;
+      poseWalker(this.walkerPose, t, walkerIn);
+      (e.kind === 'boss' ? this.bosses : this.walkers).add(_root, this.walkerPose, e.flash);
+    }
+
+    // Contact shadow: grows as the zombie surfaces, shrinks as the corpse sinks.
+    const sunk = y < 0 ? clamp(1 + y / (1.2 * s), 0, 1) : 1;
+    if (sunk > 0.05) this.blobs.add(x, z, e.radius * CHARACTER_VIEW.blobScale * sunk);
+  }
+}
+

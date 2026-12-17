@@ -9,11 +9,15 @@
  * per distinct patch set.
  */
 import {
+  type Color,
   MeshLambertMaterial,
   MeshStandardMaterial,
   type Side,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
+
+/** Name of the per-instance hit-flash attribute read by `flashPatch`. */
+export const FLASH_ATTRIBUTE = 'aFlash';
 
 export interface ShaderPatch {
   /** Stable id; part of the program cache key. */
@@ -66,6 +70,37 @@ function glowPatch(uniform: { value: number }): ShaderPatch {
         shader.fragmentShader,
         '#include <emissivemap_fragment>',
         'totalEmissiveRadiance += diffuseColor.rgb * vGlow * uGlowStrength;',
+      );
+    },
+  };
+}
+
+/**
+ * Per-instance hit flash for crowds: reads `attribute float aFlash` (0..1,
+ * one value per instance on an InstancedBufferAttribute) and adds the flash
+ * colour as emissive light, so a struck zombie blinks bright for a moment.
+ */
+export function flashPatch(color: Color): ShaderPatch {
+  const uniform = { value: color };
+  return {
+    key: 'flash',
+    apply(shader) {
+      shader.uniforms.uFlashColor = uniform;
+      shader.vertexShader = insertAfter(
+        shader.vertexShader,
+        '#include <common>',
+        `attribute float ${FLASH_ATTRIBUTE};\nvarying float vFlash;`,
+      );
+      shader.vertexShader = insertAfter(shader.vertexShader, '#include <color_vertex>', `vFlash = ${FLASH_ATTRIBUTE};`);
+      shader.fragmentShader = insertAfter(
+        shader.fragmentShader,
+        '#include <common>',
+        'varying float vFlash;\nuniform vec3 uFlashColor;',
+      );
+      shader.fragmentShader = insertAfter(
+        shader.fragmentShader,
+        '#include <emissivemap_fragment>',
+        'totalEmissiveRadiance += uFlashColor * vFlash;',
       );
     },
   };
