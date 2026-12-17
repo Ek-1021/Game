@@ -1,9 +1,12 @@
 /**
- * Developer helpers reachable only with ?debug in the URL.
- * (Task 17 adds the keyboard shortcuts and the FPS readout here.)
+ * Developer helpers reachable only with ?debug in the URL: a test crowd,
+ * teleporting, and keyboard shortcuts (G +XP, B boss, T +60 s, K kill all,
+ * I invulnerable). The FPS readout lives in the interface (src/ui/fps-view.ts).
  */
 import { Rng } from '../core/rng';
+import { xpToNext } from '../sim/leveling';
 import type { Run } from '../sim/run';
+import type { Screen } from './app';
 
 /** Share of walkers in a debug crowd (the rest are spitters). */
 const DEBUG_WALKER_SHARE = 0.8;
@@ -43,4 +46,54 @@ export function parseAt(value: string | null): { x: number; z: number } | null {
   const [x, z] = parts.map(Number);
   if (x === undefined || z === undefined || !Number.isFinite(x) || !Number.isFinite(z)) return null;
   return { x, z };
+}
+
+/** Seconds one press of T moves the clock forward. */
+export const DEBUG_SKIP_SEC = 60;
+
+export interface DebugTarget {
+  readonly screen: Screen;
+  readonly run: Run;
+}
+
+/**
+ * Runs the debug action bound to a key code. Works only while playing, so a
+ * stray key on a menu or under the cards changes nothing. Returns true when
+ * the key was a debug key and acted.
+ */
+export function debugKey(code: string, t: DebugTarget): boolean {
+  if (t.screen !== 'playing') return false;
+  const run = t.run;
+  switch (code) {
+    case 'KeyG': {
+      const xp = run.player.xp;
+      run.debugGrantXp(xpToNext(xp.level) - xp.xp);
+      return true;
+    }
+    case 'KeyB':
+      run.debugSpawnBoss();
+      return true;
+    case 'KeyT':
+      run.debugSkipTo(run.time + DEBUG_SKIP_SEC);
+      return true;
+    case 'KeyK':
+      run.debugKillAll();
+      return true;
+    case 'KeyI':
+      run.invulnerable = !run.invulnerable;
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** Listens for debug keys; held repeats and Ctrl/Cmd/Alt chords are left alone. Returns an unbind function. */
+export function bindDebugKeys(events: EventTarget, target: () => DebugTarget): () => void {
+  const onKey = (ev: Event) => {
+    const e = ev as KeyboardEvent;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    debugKey(e.code, target());
+  };
+  events.addEventListener('keydown', onKey);
+  return () => events.removeEventListener('keydown', onKey);
 }

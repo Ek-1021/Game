@@ -86,7 +86,7 @@ describe('UiSystem', () => {
   });
 
   const ctx = (screen: Screen): FrameContext =>
-    ({ run: host.run, alpha: 1, dt: 1 / 60, time: 0, screen, camera: new CameraRig() }) as unknown as FrameContext;
+    ({ run: host.run, alpha: 1, dt: 1 / 60, frameSec: 1 / 60, time: 0, screen, camera: new CameraRig() }) as unknown as FrameContext;
   const visible = (sel: string) => {
     const el = root.querySelector<HTMLElement>(sel);
     return !!el && !el.hidden;
@@ -143,6 +143,31 @@ describe('UiSystem', () => {
     host.go('playing');
     root.querySelector<HTMLButtonElement>('.pause-btn')!.click();
     expect(host.calls).toEqual(['pause']);
+  });
+
+  it('shows the frame rate when the setting asks for it, or always in debug', () => {
+    host.go('playing');
+    const frames = (n: number, dt: number) => {
+      for (let i = 0; i < n; i++) ui.frame({ ...ctx('playing'), dt, frameSec: dt } as FrameContext);
+    };
+    frames(40, 1 / 50);
+    expect(visible('.fps')).toBe(false);
+    host.settings.update({ showFps: true });
+    frames(40, 1 / 50);
+    expect(visible('.fps')).toBe(true);
+    expect(root.querySelector('.fps')!.textContent).toBe(`50 ${STR.debug.fps}`);
+    host.settings.update({ showFps: false });
+    frames(1, 1 / 50);
+    expect(visible('.fps')).toBe(false);
+
+    const dbgRoot = document.createElement('div');
+    document.body.append(dbgRoot);
+    const dbg = new UiSystem(dbgRoot, host, { debug: true });
+    // a struggling device: animation dt is clamped to 0.1 s, the readout must still tell the truth
+    for (let i = 0; i < 8; i++) dbg.frame({ ...ctx('playing'), dt: 0.1, frameSec: 1 / 8 } as FrameContext);
+    const el = dbgRoot.querySelector<HTMLElement>('.fps')!;
+    expect(el.hidden).toBe(false);
+    expect(el.textContent).toBe(`8 ${STR.debug.fps}`);
   });
 
   it('marks the open screen on its root for the stylesheet', () => {

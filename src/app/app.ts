@@ -1,7 +1,14 @@
 import { RUN } from '../config/balance';
 import { InputManager } from '../input/input-manager';
 import { CameraRig } from '../render/camera-rig';
-import { browserHints, initialQuality, QUALITY, type QualityLevel, type QualityProfile } from '../render/quality';
+import {
+  browserHints,
+  initialQuality,
+  QUALITY,
+  QualityGovernor,
+  type QualityLevel,
+  type QualityProfile,
+} from '../render/quality';
 import { GameRenderer } from '../render/renderer';
 import { SceneSetup } from '../render/scene-setup';
 import { browserStorage, SettingsStore } from '../settings/settings';
@@ -16,8 +23,10 @@ export interface FrameContext {
   run: Run;
   /** Blend between the previous and current simulation step (0..1). */
   alpha: number;
-  /** Real seconds since the last frame (clamped). */
+  /** Real seconds since the last frame (clamped to 0.1 s for animation). */
   dt: number;
+  /** Real seconds since the last frame, unclamped (frame rate readout). */
+  frameSec: number;
   /** Real seconds since the app started. */
   time: number;
   screen: Screen;
@@ -62,6 +71,8 @@ export class App {
   private raf = 0;
   private seedCounter: number;
   private ctx: FrameContext;
+  /** Automatic quality while the setting is 'auto'; null for an explicit choice. */
+  private governor: QualityGovernor | null;
 
   constructor(
     readonly root: HTMLElement,
@@ -70,6 +81,7 @@ export class App {
     this.settings = new SettingsStore(browserStorage());
     this.quality = QUALITY[initialQuality(this.settings.get().quality, browserHints())];
     this.renderer = new GameRenderer(root, this.quality);
+    this.governor = this.settings.get().quality === 'auto' ? new QualityGovernor(this.quality.level) : null;
     this.setup = new SceneSetup(this.quality);
     this.cameraRig = new CameraRig();
     this.seedCounter = opts.seed ?? (Date.now() >>> 0);
@@ -87,6 +99,13 @@ export class App {
       this.input.reset();
       const level: QualityLevel = s.quality === 'auto' ? this.quality.level : s.quality;
       if (level !== this.quality.level) this.setQuality(QUALITY[level]);
+      // Automatic quality only under 'auto'; an explicit choice gets full resolution.
+      if (s.quality !== 'auto') {
+        this.governor = null;
+        this.renderer.setResolutionScale(1);
+      } else if (!this.governor) {
+        this.governor = new QualityGovernor(this.quality.level);
+      }
     });
 
     const onResize = () => this.resize();
@@ -189,8 +208,10 @@ export class App {
 
   /** One rendered frame: step the simulation, hand events to systems, draw. */
   frame(now: number): void {
-    const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
+    const rawDt = Math.max(0, (now - this.last) / 1000);
+    const dt = Math.min(0.1, rawDt);
     this.last = now;
+    this.adaptQuality(rawDt);
     this.clock += dt;
     const run = this.run;
 
@@ -203,7 +224,7 @@ export class App {
       run.step(dt, this.input.read());
     }
 
-    const ctx = this.makeContext(dt);
+    const ctx = this.makeContext(dt, rawDt);
     const events = run.drainEvents();
     if (events.length > 0) for (const s of this.systems) s.onEvents?.(events, ctx);
 
@@ -229,11 +250,20 @@ export class App {
     this.renderer.render(this.setup.scene, this.cameraRig.camera);
   }
 
-  private makeContext(dt: number): FrameContext {
+  /** Automatic quality: lower the resolution, then the level, while frames stay slow. */
+  private adaptQuality(rawDt: number): void {
+    const act = this.governor?.sample(rawDt);
+    if (!act) return;
+    if (act.kind === 'scale') this.renderer.setResolutionScale(act.scale);
+    else this.setQuality(QUALITY[act.level]);
+  }
+
+  private makeContext(dt: number, frameSec = dt): FrameContext {
     const ctx: FrameContext = {
       run: this.run,
       alpha: this.screen === 'playing' ? this.loop.alpha : 1,
       dt,
+      frameSec,
       time: this.clock,
       screen: this.screen,
       camera: this.cameraRig,

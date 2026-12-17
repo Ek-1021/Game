@@ -13,6 +13,7 @@ import type { RunEvent } from '../sim/events';
 import type { UpgradeChoice } from '../sim/upgrades';
 import type { SfxPlayer } from '../audio/sound-director';
 import { applyTheme, h } from './dom';
+import { FpsView } from './fps-view';
 import { Hud, type HudSource } from './hud';
 import { JoystickView } from './joystick-view';
 import { LevelUpView } from './levelup';
@@ -50,6 +51,8 @@ export interface UiDeps {
   thumbnail?: () => string | null;
   /** True while the city around the survivor is still being built. */
   loading?: () => boolean;
+  /** ?debug: the frame rate readout is always on. */
+  debug?: boolean;
 }
 
 export class UiSystem implements AppSystem {
@@ -59,6 +62,7 @@ export class UiSystem implements AppSystem {
   readonly levelUp: LevelUpView;
   private readonly sticks: JoystickView;
   private readonly loadingEl: HTMLElement;
+  private readonly fps: FpsView;
   private readonly feet = new Vector3();
   private loadingShown = false;
 
@@ -96,6 +100,7 @@ export class UiSystem implements AppSystem {
     ]);
     this.loadingEl.hidden = true;
     this.el.append(this.loadingEl);
+    this.fps = new FpsView(this.el);
 
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'Escape' || e.repeat) return;
@@ -140,6 +145,7 @@ export class UiSystem implements AppSystem {
   frame(ctx: FrameContext): void {
     if (!this.hud.el.hidden) this.hud.update(this.host.run, () => this.projectFeet(ctx));
     this.sticks.update();
+    this.fps.update(ctx.frameSec, this.deps.debug === true || this.host.settings.get().showFps);
     const loading = this.deps.loading?.() ?? false;
     if (loading !== this.loadingShown) {
       this.loadingShown = loading;

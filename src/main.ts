@@ -1,5 +1,5 @@
 import { App } from './app/app';
-import { parseAt, spawnDebugCrowd, teleportDebug } from './app/debug';
+import { bindDebugKeys, parseAt, spawnDebugCrowd, teleportDebug } from './app/debug';
 import { AudioEngine } from './audio/audio-engine';
 import { connectAudio } from './audio/connect';
 import { SoundSystem } from './audio/sound-director';
@@ -46,6 +46,7 @@ app.addSystem(
       return gunPicture;
     },
     loading: () => cityView.loading,
+    debug,
   }),
 );
 app.start();
@@ -53,6 +54,7 @@ if (params.has('autostart')) app.newRun(seedParam ? Number(seedParam) >>> 0 : un
 if (debug) {
   (window as unknown as { __app: App }).__app = app;
   (window as unknown as { __audio: AudioEngine }).__audio = audio;
+  bindDebugKeys(window, () => app);
   const at = parseAt(params.get('at'));
   if (at) {
     teleportDebug(app.run, at.x, at.z);

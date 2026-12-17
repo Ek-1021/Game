@@ -408,6 +408,21 @@
   opacity: 0.85;
 }
 
+/* frame rate readout: small, out of the way, above the menus */
+.fps {
+  position: absolute;
+  left: calc(var(--safe-l) + var(--edge-x));
+  bottom: calc(var(--safe-b) + var(--edge-y));
+  z-index: 20;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: var(--c-text-dim);
+  text-shadow: 0 1px 0 var(--c-shadow);
+}
+
 /* ── screens (menus, cards) ──────────────────────────────── */
 
 .menus,

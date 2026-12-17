@@ -1,1 +1,108 @@
-# Game
+# SON NÖBET
+
+Tarayıcıda oynanan, low poly 3B bir hayatta kalma oyunu. Salgının kırk birinci gecesinde
+Kerem şehirde tek başına nöbet tutuyor: zombiler dalga dalga gelir, silah kendiliğinden
+ateş eder, sen hareket eder, yeşil küreleri toplar, seviye atladıkça bir geliştirme seçersin.
+Şafağa on dakika var; onuncu dakikada Dev gelir ve onu yenince gece biter.
+
+PC, telefon ve tablette aynı linkten çalışır. Kurulum ya da sunucu gerekmez.
+
+## Nasıl oynanır
+
+**Bilgisayarda**
+
+| Tuş | İş |
+| --- | --- |
+| WASD ya da ok tuşları | Hareket |
+| Fare + sol tık (Manuel nişan) | Nişan al, basılı tuttukça ateş et |
+| 1, 2, 3 (sayısal tuş takımında da) | Seviye atlayınca kartı seç (fareyle de seçilir) |
+| Esc | Duraklat / devam et; alt ekranlarda geri |
+
+Otomatik nişanda (varsayılan) silah, görüş hattındaki en yakın zombiye kendisi ateş eder.
+Nişan biçimi, ses düzeyi, grafik kalitesi ve kare hızı göstergesi **AYARLAR**'dan değişir;
+seçimler tarayıcıda saklanır.
+
+**Telefonda ve tablette**
+
+- Ekranda bir yere dokunup sürükle: başparmağın altında bir joystick açılır, Kerem o yöne yürür.
+- Manuel nişanda ekran ikiye ayrılır: sol yarı hareket, sağ yarı nişan; sağda basılı
+  tuttukça ateş eder.
+- Kartlara dokunarak geliştirme seçilir; sağ üstteki düğme oyunu duraklatır.
+- Sekme değişir ya da ekran kilitlenirse oyun kendiliğinden duraklar.
+
+Grafik ayarı **Otomatik** iken oyun cihaza göre başlar; kare hızı 3 saniye boyunca 50'nin
+altında kalırsa önce çözünürlüğü, sonra kalite düzeyini düşürür.
+
+## Geliştirme
+
+Node 22.12 ya da üstü gerekir.
+
+```bash
+npm ci              # bağımlılıklar
+npm run dev         # geliştirme sunucusu: http://localhost:5173/Game/
+npm test            # birim testleri (Vitest; denge testi ~30 sn sürer)
+npm run typecheck   # TypeScript denetimi
+npm run build       # üretim derlemesi → dist/
+npm run preview     # dist/'i yerelde sun
+npm run e2e         # derler, sunar, tarayıcıda uçtan uca dener
+```
+
+`npm run e2e` Playwright ve Chromium ister; ikisi de `package.json`'da değildir.
+Kendi makinende bir kez `npm i -D playwright && npx playwright install chromium` çalıştır.
+Betik masaüstü akışını (başla → hareket → kart → seçim → duraklat → devam, yavaş karede
+otomatik kalite), telefonda dokunmatik joystick'i ve model laboratuvarını dener; her sayfada
+konsol hatası sıfır olmalıdır. Hepsi geçerse çıkış kodu 0'dır.
+
+### Hata ayıklama adresi
+
+Adrese `?debug` eklenince kare hızı sol altta görünür ve şu tuşlar açılır (yalnızca oyun
+sırasında):
+
+| Tuş | İş |
+| --- | --- |
+| G | Bir sonraki seviyeye yetecek kadar XP ver |
+| B | Süreyi 10. dakikaya atla, Dev'i çağır |
+| T | Süreyi 60 saniye ileri al |
+| K | Sahnedeki bütün düşmanları öldür |
+| I | Ölümsüzlüğü aç / kapat |
+
+Diğer adres parametreleri:
+
+- `?seed=7`: aynı tohumla aynı şehir ve aynı dalgalar.
+- `?autostart`: menüyü atlayıp doğrudan başlar.
+- `?debug&at=60,20`: oyuncuyu haritada o noktaya taşır.
+- `?debug&crowd=300`: ölümsüz oyuncunun çevresine 300 zombi koyar (performans denemesi).
+
+`?debug` ile `window.__app` (oyun) ve `window.__audio` (ses) konsoldan erişilebilir olur.
+
+### Model laboratuvarı
+
+`http://localhost:5173/Game/lab.html` modelleri tek tek gösterir:
+`?model=survivor|walker|spitter|boss|glock|toolkit|props|buildings|chunk`,
+`&anim=<ad>`, `&light=studio`, `&cam=game`, `&angle=35`, `&zoom=1`, `&still`.
+
+### Kod düzeni
+
+- `src/sim/`: oyun kuralları; three.js'e dokunmaz, testlerle sürülür.
+- `src/render/`, `src/fx/`, `src/audio/`, `src/ui/`, `src/input/`: çizim, efekt, ses,
+  arayüz, girdi.
+- `src/config/`: renkler yalnızca `palette.ts`'de, denge sayıları yalnızca `balance.ts`'de,
+  oyuncunun gördüğü metinler yalnızca `strings.tr.ts`'de.
+- `tests/`: Vitest. `tests/sim/balance.test.ts` bir kaçış botuyla dört tohumu oynatır ve
+  ilk 3 dakikada ölmediğini denetler.
+- `e2e/run.mjs`: tarayıcı denemesi.
+
+Ayrıntılı devir notları `HANDOVER.md`'de, tasarım belgesi `docs/superpowers/specs/`'te.
+
+## Yayın
+
+GitHub Actions iki iş akışı çalıştırır:
+
+- `ci.yml`: `main` dışındaki her push'ta tip denetimi, testler ve derleme.
+- `deploy.yml`: `main`'e her push'ta aynı denetimlerden sonra `dist/`'i GitHub Pages'e
+  yükler. Actions sekmesinden elle de başlatılabilir.
+
+İlk yayından önce depoda bir kez: **Settings → Pages → Build and deployment → Source →
+GitHub Actions**. Vite'ın `base` ayarı `/Game/` olduğu için oyun
+`https://<kullanıcı>.github.io/Game/` altında çalışır; depo adı değişirse `vite.config.ts`'teki
+`base` da değişmelidir.

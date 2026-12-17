@@ -1,0 +1,227 @@
+// End-to-end check of the built game in headless Chromium.
+//
+//   npm run e2e            builds, serves dist/ with `vite preview`, runs the flows
+//   npm run e2e -- --no-build   reuses an existing dist/
+//
+// Flows: desktop (menu → start → move → level-up card by key → pick → play on,
+// tab hidden → paused, Escape → resume, slow frames → lower resolution),
+// phone (start by tap, drag the left stick with real touch events through the
+// Chrome DevTools Protocol → the survivor moves), and the model lab page.
+// Every page must log zero console errors. Exit code 0 only when all pass.
+//
+// Needs Playwright with its Chromium (preinstalled in the Claude Code cloud
+// container; elsewhere: `npm i -D playwright && npx playwright install chromium`).
+import { spawn, spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require('playwright');
+
+const PORT = 4317;
+const BASE = `http://localhost:${PORT}/Game/`;
+const CHROMIUM_ARGS = ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'];
+
+const results = [];
+function check(name, ok, detail = '') {
+  results.push({ name, ok: !!ok, detail });
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+}
+
+async function waitForServer(url, timeoutMs) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    try {
+      const r = await fetch(url);
+      if (r.ok) return true;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return false;
+}
+
+/** Collects console errors and uncaught exceptions of a page. */
+function watchErrors(page, into) {
+  page.on('console', (m) => {
+    if (m.type() === 'error') into.push(`console: ${m.text()}`);
+  });
+  page.on('pageerror', (e) => into.push(`pageerror: ${e.message}`));
+}
+
+const screen = (page) => page.evaluate(() => window.__app.screen);
+const player = (page) => page.evaluate(() => ({ x: window.__app.run.player.x, z: window.__app.run.player.z }));
+
+async function desktop(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await page.goto(`${BASE}?debug&seed=5`);
+  await page.waitForSelector('#app[data-ready="1"]');
+  check('desktop: main menu shows', await page.isVisible('.menus h1.title'));
+
+  await page.click('.menus .btn.primary');
+  await page.waitForFunction(() => window.__app.screen === 'playing');
+  check('desktop: start button begins a run', (await screen(page)) === 'playing');
+
+  const a = await player(page);
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(1500);
+  await page.keyboard.up('KeyD');
+  const b = await player(page);
+  check('desktop: D key moves the survivor', Math.hypot(b.x - a.x, b.z - a.z) > 0.5, `moved ${Math.hypot(b.x - a.x, b.z - a.z).toFixed(2)} m`);
+
+  // G (debug) grants exactly one level: the cards open.
+  const level0 = await page.evaluate(() => window.__app.run.player.xp.level);
+  await page.keyboard.press('KeyG');
+  await page.waitForFunction(() => window.__app.screen === 'levelup', null, { timeout: 5000 }).catch(() => {});
+  const cards = await page.$$eval('.levelup:not([hidden]) button.card', (els) => els.length);
+  check('desktop: a level-up deals cards', (await screen(page)) === 'levelup' && cards >= 1, `${cards} cards`);
+  await page.waitForTimeout(500); // the cards ignore input for their first 300 ms
+  await page.keyboard.press('Digit1');
+  await page.waitForFunction(() => window.__app.screen === 'playing', null, { timeout: 5000 }).catch(() => {});
+  const level1 = await page.evaluate(() => window.__app.run.player.xp.level);
+  check('desktop: key 1 picks a card and play goes on', (await screen(page)) === 'playing' && level1 === level0 + 1);
+
+  const t0 = await page.evaluate(() => window.__app.run.time);
+  await page.waitForTimeout(1000);
+  const t1 = await page.evaluate(() => window.__app.run.time);
+  check('desktop: the clock runs after the pick', t1 > t0);
+
+  // Tab hidden (phone locked, tab switched): the game pauses itself.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForTimeout(200);
+  const pausedTime = await page.evaluate(() => window.__app.run.time);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForTimeout(800);
+  const stillTime = await page.evaluate(() => window.__app.run.time);
+  check(
+    'desktop: hiding the tab pauses, and it stays paused on return',
+    (await screen(page)) === 'paused' && (await page.isVisible('.menus .menu-panel h2')) && stillTime === pausedTime,
+  );
+
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  check('desktop: Escape resumes from the pause menu', (await screen(page)) === 'playing');
+
+  // Slow frames (busy main thread) lower the render resolution under 'auto' quality.
+  await page.evaluate(() => {
+    const spin = () => {
+      const t = performance.now();
+      while (performance.now() - t < 40);
+      window.__spin = requestAnimationFrame(spin);
+    };
+    window.__spin = requestAnimationFrame(spin);
+  });
+  await page.waitForTimeout(6000);
+  await page.evaluate(() => cancelAnimationFrame(window.__spin));
+  const scale = await page.evaluate(() => window.__app.renderer.resolutionScale);
+  check('desktop: slow frames lower the resolution (auto quality)', scale < 1, `scale ${scale.toFixed(2)}`);
+
+  check('desktop: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+async function phone(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await page.goto(`${BASE}?debug&seed=5`);
+  await page.waitForSelector('#app[data-ready="1"]');
+  await page.tap('.menus .btn.primary');
+  await page.waitForFunction(() => window.__app.screen === 'playing');
+  check('phone: tapping start begins a run', (await screen(page)) === 'playing');
+
+  // Drag the left half of the screen upward like a thumb, with real touch events.
+  const cdp = await ctx.newCDPSession(page);
+  const vp = page.viewportSize();
+  const x0 = Math.round(vp.width * 0.25);
+  const y0 = Math.round(vp.height * 0.7);
+  const touch = (type, x, y) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  const a = await player(page);
+  await touch('touchStart', x0, y0);
+  for (let i = 1; i <= 10; i++) {
+    await touch('touchMove', x0, y0 - i * 6);
+    await page.waitForTimeout(30);
+  }
+  const stickShown = await page.evaluate(() => {
+    const s = document.querySelector('.stick.move');
+    return !!s && !s.hidden;
+  });
+  await page.waitForTimeout(1500);
+  const device = await page.evaluate(() => document.querySelector('.ui')?.getAttribute('data-device'));
+  await touch('touchEnd');
+  const b = await player(page);
+  const moved = Math.hypot(b.x - a.x, b.z - a.z);
+  check('phone: the touch stick appears under the thumb', stickShown && device === 'touch', `device ${device}`);
+  check('phone: dragging the stick moves the survivor', moved > 0.5, `moved ${moved.toFixed(2)} m`);
+  const c = await player(page);
+  await page.waitForTimeout(500);
+  const d = await player(page);
+  check('phone: releasing the stick stops the survivor', Math.hypot(d.x - c.x, d.z - c.z) < 0.05);
+
+  check('phone: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+async function lab(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await page.goto(`${BASE}lab.html?model=survivor&anim=run&still`);
+  const ready = await page
+    .waitForSelector('[data-ready="1"]', { timeout: 15000 })
+    .then(() => true)
+    .catch(() => false);
+  check('lab: the model page draws', ready);
+  check('lab: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+async function main() {
+  if (!process.argv.includes('--no-build')) {
+    console.log('building…');
+    const b = spawnSync('npm', ['run', 'build'], { stdio: 'inherit' });
+    if (b.status !== 0) process.exit(b.status ?? 1);
+  }
+  const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', detached: true });
+  let code = 1;
+  try {
+    if (!(await waitForServer(BASE, 20000))) throw new Error(`vite preview did not answer on ${BASE}`);
+    const browser = await chromium.launch({ args: CHROMIUM_ARGS });
+    try {
+      await desktop(browser);
+      await phone(browser);
+      await lab(browser);
+    } finally {
+      await browser.close();
+    }
+    const failed = results.filter((r) => !r.ok);
+    console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+    code = failed.length === 0 ? 0 : 1;
+  } catch (e) {
+    console.error(e);
+    code = 1;
+  } finally {
+    try {
+      process.kill(-server.pid, 'SIGTERM');
+    } catch {
+      /* already gone */
+    }
+  }
+  process.exit(code);
+}
+
+main();

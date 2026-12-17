@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QUALITY, initialQuality, stepQuality } from '../../src/render/quality';
+import { AUTO_QUALITY, FpsMeter, QUALITY, QualityGovernor, initialQuality, stepQuality } from '../../src/render/quality';
 
 describe('quality', () => {
   it('honours an explicit setting', () => {
@@ -28,5 +28,73 @@ describe('quality', () => {
     expect(QUALITY.high.shadows).toBe(true);
     expect(QUALITY.low.shadows).toBe(false);
     expect(QUALITY.high.pixelRatioCap).toBeGreaterThan(QUALITY.low.pixelRatioCap);
+  });
+});
+
+/** Feeds `sec` seconds of frames at `fps` and returns every action taken. */
+function run(g: QualityGovernor, fps: number, sec: number) {
+  const out = [];
+  for (let t = 0; t < sec; t += 1 / fps) {
+    const a = g.sample(1 / fps);
+    if (a) out.push(a);
+  }
+  return out;
+}
+
+describe('FpsMeter', () => {
+  it('reports the average rate of each half second', () => {
+    const m = new FpsMeter();
+    const reports: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      const r = m.sample(1 / 40);
+      if (r !== null) reports.push(r);
+    }
+    expect(reports).toHaveLength(3);
+    for (const r of reports) expect(r).toBeCloseTo(40, 0);
+    expect(m.fps).toBeCloseTo(40, 0);
+  });
+
+  it('does not count a long gap (tab return, hitch) as a slow frame', () => {
+    const m = new FpsMeter();
+    m.sample(1 / 60);
+    expect(m.sample(1.5)).toBeNull();
+    const reports: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      const r = m.sample(1 / 60);
+      if (r !== null) reports.push(r);
+    }
+    expect(reports[0]).toBeCloseTo(60, 0);
+  });
+});
+
+describe('QualityGovernor', () => {
+  it('leaves a smooth game alone', () => {
+    expect(run(new QualityGovernor('high'), 58, 30)).toEqual([]);
+  });
+
+  it('lowers the resolution after 3 s below 50 FPS, not before', () => {
+    const g = new QualityGovernor('high');
+    expect(run(g, 40, AUTO_QUALITY.slowSec - 0.6)).toEqual([]);
+    const acts = run(g, 40, 1);
+    expect(acts).toEqual([{ kind: 'scale', scale: AUTO_QUALITY.scaleStep }]);
+  });
+
+  it('a brief dip does not count: the slow time must be unbroken', () => {
+    const g = new QualityGovernor('high');
+    run(g, 40, 2);
+    run(g, 60, 1);
+    expect(run(g, 40, 2)).toEqual([]);
+  });
+
+  it('keeps stepping down to the floor, then drops a quality level, and stops at low', () => {
+    const g = new QualityGovernor('high');
+    const acts = run(g, 20, 120);
+    const scales = acts.filter((a) => a.kind === 'scale').map((a) => (a.kind === 'scale' ? a.scale : 0));
+    for (let i = 1; i < scales.length; i++) expect(scales[i]).toBeLessThan(scales[i - 1] as number);
+    expect(Math.min(...scales)).toBeCloseTo(AUTO_QUALITY.minScale, 5);
+    const levels = acts.filter((a) => a.kind === 'level').map((a) => (a.kind === 'level' ? a.level : ''));
+    expect(levels).toEqual(['medium', 'low']);
+    expect(g.scale).toBeCloseTo(AUTO_QUALITY.minScale, 5);
+    expect(g.level).toBe('low');
   });
 });

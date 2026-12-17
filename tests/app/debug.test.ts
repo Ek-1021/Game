@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseAt, spawnDebugCrowd, teleportDebug } from '../../src/app/debug';
+import type { Screen } from '../../src/app/app';
+import { bindDebugKeys, DEBUG_SKIP_SEC, debugKey, parseAt, spawnDebugCrowd, teleportDebug } from '../../src/app/debug';
+import { emptyInput } from '../../src/sim/input';
 import { Run } from '../../src/sim/run';
 
 describe('spawnDebugCrowd', () => {
@@ -35,5 +37,65 @@ describe('parseAt', () => {
     expect(parseAt(null)).toBeNull();
     expect(parseAt('12')).toBeNull();
     expect(parseAt('a,b')).toBeNull();
+  });
+});
+
+describe('debug keys', () => {
+  function target(screen: Screen = 'playing') {
+    const run = new Run({ seed: 3, aimMode: 'auto' });
+    return { screen, run };
+  }
+
+  it('G grants exactly the XP for the next level and opens the cards', () => {
+    const t = target();
+    t.run.player.xp.xp = 2;
+    const level = t.run.player.xp.level;
+    expect(debugKey('KeyG', t)).toBe(true);
+    expect(t.run.player.xp.level).toBe(level + 1);
+    expect(t.run.player.xp.xp).toBe(0);
+    expect(t.run.state).toBe('levelup');
+  });
+
+  it('B calls the boss, T skips a minute, K kills every zombie, I toggles invulnerability', () => {
+    const t = target();
+    expect(debugKey('KeyT', t)).toBe(true);
+    expect(t.run.time).toBe(DEBUG_SKIP_SEC);
+    spawnDebugCrowd(t.run, 6);
+    expect(debugKey('KeyK', t)).toBe(true);
+    expect(t.run.enemies.filter((e) => e.alive)).toHaveLength(0);
+    expect(debugKey('KeyI', t)).toBe(true);
+    expect(t.run.invulnerable).toBe(true);
+    expect(debugKey('KeyI', t)).toBe(true);
+    expect(t.run.invulnerable).toBe(false);
+    expect(debugKey('KeyB', t)).toBe(true);
+    t.run.step(1 / 60, emptyInput());
+    expect(t.run.boss?.alive).toBe(true);
+  });
+
+  it('does nothing off the playing screen or for other keys', () => {
+    const t = target('paused');
+    expect(debugKey('KeyT', t)).toBe(false);
+    expect(t.run.time).toBe(0);
+    const p = target();
+    expect(debugKey('KeyW', p)).toBe(false);
+  });
+
+  it('listens to key presses and ignores held repeats and shortcut chords', () => {
+    const t = target();
+    const events = new EventTarget();
+    const stop = bindDebugKeys(events, () => t);
+    const press = (init: Record<string, unknown>) => {
+      const e = Object.assign(new Event('keydown'), { code: 'KeyT', repeat: false, ctrlKey: false, metaKey: false, altKey: false }, init);
+      events.dispatchEvent(e);
+    };
+    press({});
+    expect(t.run.time).toBe(DEBUG_SKIP_SEC);
+    press({ repeat: true });
+    press({ ctrlKey: true });
+    press({ metaKey: true });
+    expect(t.run.time).toBe(DEBUG_SKIP_SEC);
+    stop();
+    press({});
+    expect(t.run.time).toBe(DEBUG_SKIP_SEC);
   });
 });
