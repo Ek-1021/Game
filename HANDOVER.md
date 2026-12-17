@@ -67,6 +67,10 @@
 - Kilometre taşları:
   - her görev bitince commit + push;
   - bu belgeyi ve `docs/handover/progress.md` kopyasını güncelle.
+- **İki dil kuralı (2026-12-17, kalıcı):** oyunun varsayılan dili İngilizce, ek dili Türkçe.
+  Bundan sonraki **her** ekleme ve düzenlemede metinler iki dilde birden yazılır
+  (yeni zombi, silah, ayar, düğme…). Eren'in sözüyle: "İngilizce bir yeni zombi eklediğimizde
+  onun Türkçe karşılığını da yazmanı istiyorum. Bunu unutmamak lazım." 
 
 **Sanat yönü**
 - Low poly, yüksek kalite, **"AI slop" değil**.
@@ -154,12 +158,15 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 Şu an `npm run dev` ana menüyle açılır (canlı şehir arkada); BAŞLA ile oyun, seviye atlayınca kartlar, Esc ile duraklatma, ayarlar ve sonuç ekranı çalışır. `?autostart` menüyü atlar. İlk tıklama/dokunuştan sonra ses gelir. İlk parçalar worker'da ~2–3 sn'de gelir (bu sırada alt ortada yükleme işareti).
 `?debug` ile sol altta kare hızı ve G/B/T/K/I tuşları açılır. Grafik ayarı Otomatik iken kare hızı 3 sn 50'nin altında kalırsa çözünürlük, sonra kalite düşer. Planın 17 görevi bitti.
 
-## 4. Şu anki iş: yok — oyun yayında, Eren'in denemesi bekleniyor
+## 4. Şu anki iş: Eren'in 2026-12-17 istekleri (T0–T7)
 
-- Planın 17 görevi ve son inceleme bitti (öz inceleme; Critical ve Important bulgu yok).
-- 2026-12-17: Eren'in onayıyla dal `main`'e hızlı ileri sarmayla birleştirildi (`59d636f..f6dfa8b`). "Deploy to GitHub Pages" iş akışı (derleme + yayın) başarılı.
-- **Canlı adres: https://ek-1021.github.io/Game/** (GitHub dağıtım kaydı `success`).
-- `main` ile `claude/bold-goldberg-222li8` aynı tutuluyor; main'e her push siteyi yeniden yayınlar.
+- **Görev listesinin tamamı:** `docs/handover/tasks-2026-12-17.md`.
+  Her görevin durumu, gerekçesi, kabul ölçütleri ve test planı orada. **İşe oradan devam et.**
+- Sıra: T0 çevrimdışı (yarıda) → T5 dil → T1 çarpışma → T3 XP sekmesi → T4 menzil → T6 can sayısı → T7 ekstra bilgiler → T2 istatistik.
+- Önceki durum:
+  - plan ve son inceleme bitti;
+  - oyun yayında: https://ek-1021.github.io/Game/
+  - `main` = `claude/bold-goldberg-222li8`; main'e her push siteyi yeniden yayınlar.
 
 ## 5. Sıradaki adımlar
 

@@ -1,5 +1,6 @@
 import { App } from './app/app';
 import { bindDebugKeys, parseAt, spawnDebugCrowd, teleportDebug } from './app/debug';
+import { registerOffline } from './app/offline';
 import { AudioEngine } from './audio/audio-engine';
 import { connectAudio } from './audio/connect';
 import { SoundSystem } from './audio/sound-director';
@@ -67,3 +68,10 @@ if (debug) {
   }
 }
 root.dataset.ready = '1';
+// Offline play (built game only; the dev server has no sw.js). Registered after the page has
+// loaded so caching the game never competes with starting it.
+if (import.meta.env.PROD) {
+  const register = (): void => void registerOffline(navigator, import.meta.env.BASE_URL);
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register, { once: true });
+}

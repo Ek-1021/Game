@@ -1,9 +1,12 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
+import { offline } from './build/offline';
 
 // GitHub Pages project site lives under /<repo>/.
 export default defineConfig({
   base: '/Game/',
+  // Offline play: writes dist/sw.js, which caches the whole game after the first visit.
+  plugins: [offline(resolve(import.meta.dirname, 'build/sw.js'))],
   input: {
     main: resolve(import.meta.dirname, 'index.html'),
     lab: resolve(import.meta.dirname, 'lab.html'),

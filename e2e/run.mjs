@@ -7,7 +7,8 @@
 // tab hidden → paused, Escape → resume, slow frames → lower resolution),
 // phone (start by tap, drag the left stick with real touch events through the
 // Chrome DevTools Protocol → the survivor moves), home-screen install (Chrome's
-// manifest parser finds the install fields and the icons load), and the model lab page.
+// manifest parser finds the install fields and the icons load), offline play (visit,
+// network off, reload, start a run from the service worker's cache), and the model lab page.
 // Every page must log zero console errors. Exit code 0 only when all pass.
 //
 // Needs Playwright with its Chromium (preinstalled in the Claude Code cloud
@@ -226,6 +227,66 @@ async function install(browser) {
   await ctx.close();
 }
 
+/** Offline play: visit once, cut the network, reload, and play from the service worker's cache. */
+async function offline(browser) {
+  const errors = [];
+  const workerWarnings = [];
+  const failed = [];
+  const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  page.on('console', (m) => {
+    if (m.type() === 'warning' && /city worker/i.test(m.text())) workerWarnings.push(m.text());
+  });
+  await page.goto(`${BASE}?debug&seed=5`);
+  await page.waitForSelector('#app[data-ready="1"]', { timeout: 60000 });
+  // The worker registers after the page has loaded, caches the game, then takes control of the page.
+  const cached = await page
+    .evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
+      }
+      const keys = (await caches.keys()).filter((k) => k.startsWith('son-nobet-'));
+      const entries = keys.length === 1 ? (await (await caches.open(keys[0])).keys()).length : 0;
+      return { keys: keys.length, entries };
+    })
+    .catch((e) => ({ keys: 0, entries: 0, error: String(e) }));
+  check(
+    'offline: the first visit caches the game and the worker takes over',
+    cached.keys === 1 && cached.entries > 10,
+    `${cached.keys} cache, ${cached.entries} files${cached.error ? ` — ${cached.error}` : ''}`,
+  );
+
+  await ctx.setOffline(true);
+  page.on('requestfailed', (r) => failed.push(r.url()));
+  const opened = await page
+    .reload()
+    .then(() => page.waitForSelector('#app[data-ready="1"]', { timeout: 60000 }))
+    .then(() => true)
+    .catch(() => false);
+  check('offline: with the network off, the game page opens', opened);
+  let playing = false;
+  let t0 = 0;
+  let t1 = 0;
+  if (opened) {
+    await page.tap('.menus .btn.primary');
+    await page.waitForTimeout(500);
+    t0 = await page.evaluate(() => window.__app.run.time);
+    await page.waitForTimeout(2500);
+    t1 = await page.evaluate(() => window.__app.run.time);
+    playing = (await screen(page)) === 'playing';
+  }
+  check('offline: a run starts and the clock runs', playing && t1 > t0, `t ${t0.toFixed(1)} → ${t1.toFixed(1)}`);
+  check(
+    'offline: nothing failed to load and the city worker started',
+    failed.length === 0 && workerWarnings.length === 0,
+    [...failed.slice(0, 3), ...workerWarnings.slice(0, 2)].join(' | '),
+  );
+  check('offline: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
 async function lab(browser) {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 1 });
@@ -256,6 +317,7 @@ async function main() {
       await desktop(browser);
       await phone(browser);
       await install(browser);
+      await offline(browser);
       await lab(browser);
     } finally {
       await browser.close();
