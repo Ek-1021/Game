@@ -56,6 +56,7 @@ export interface PropPlacement {
   /** Rotation around Y (radians). Models face +Z at rot 0. */
   rot: number;
   variant: number;
+  /** Uniform size factor; for 'wallRuin' the wall length (m), for 'rubblePile' the footprint side (m). */
   scale: number;
 }
 
@@ -188,12 +189,13 @@ class ChunkBuilder {
     rot: number,
     cell: Cell,
     variant = 0,
+    scale = 1,
   ): boolean {
     const hx = (alongX ? along : across) / 2;
     const hz = (alongX ? across : along) / 2;
     if (!this.isFree(lx - hx, lz - hz, lx + hx, lz + hz)) return false;
     this.mark(lx - hx, lz - hz, lx + hx, lz + hz, cell);
-    this.prop(type, lx, lz, rot, variant);
+    this.prop(type, lx, lz, rot, variant, scale);
     return true;
   }
 }
@@ -391,7 +393,7 @@ function buildBuildingsBlock(b: ChunkBuilder): void {
         const s = r.range(1.6, 2.8);
         const px = r.range(x0 + s, x1 - s);
         const pz = r.range(z0 + s, z1 - s);
-        b.solid('rubblePile', px, pz, s, s, true, r.range(0, 6.28), Cell.Low, r.int(0, 2));
+        b.solid('rubblePile', px, pz, s, s, true, r.range(0, 6.28), Cell.Low, r.int(0, 2), s);
       }
       continue;
     }
@@ -437,7 +439,7 @@ function buildBuildingsBlock(b: ChunkBuilder): void {
         const px = side === 1 ? ix0 + w + s / 2 : side === 3 ? ix0 - s / 2 : ix0 + w * along;
         const pz = side === 2 ? iz0 + d + s / 2 : side === 0 ? iz0 - s / 2 : iz0 + d * along;
         if (px - s / 2 >= m && px + s / 2 <= M && pz - s / 2 >= m && pz + s / 2 <= M) {
-          b.solid('rubblePile', px, pz, s, s, true, r.range(0, 6.28), Cell.Low, r.int(0, 2));
+          b.solid('rubblePile', px, pz, s, s, true, r.range(0, 6.28), Cell.Low, r.int(0, 2), s);
         }
       }
     }
@@ -502,7 +504,7 @@ function buildPark(b: ChunkBuilder): void {
   ]) {
     const x = c + (dx as number);
     const z = c + (dz as number);
-    if (b.solid('streetlight', x, z, 0.6, 0.6, true, r.range(0, 6.28), Cell.Low, 1)) b.light(x, z, r.chance(0.5), 'street');
+    if (b.solid('streetlight', x, z, 0.6, 0.6, true, r.range(0, 6.28), Cell.Low, 2)) b.light(x, z, r.chance(0.5), 'street');
   }
 }
 
@@ -543,7 +545,7 @@ function buildPlaza(b: ChunkBuilder, isStart: boolean): void {
     [20, 32],
   ] as [number, number][]) {
     if (keepClear(px, pz)) continue;
-    if (b.solid('streetlight', px, pz, 0.6, 0.6, true, r.range(0, 6.28), Cell.Low, 1)) b.light(px, pz, r.chance(0.55), 'street');
+    if (b.solid('streetlight', px, pz, 0.6, 0.6, true, r.range(0, 6.28), Cell.Low, 2)) b.light(px, pz, r.chance(0.55), 'street');
   }
   if (isStart) {
     // The survivor's corner: a burning barrel and a crashed car frame the start.
@@ -577,7 +579,7 @@ function buildParking(b: ChunkBuilder): void {
     [9, 20],
     [21, 20],
   ] as [number, number][]) {
-    if (b.solid('streetlight', px, pz, 0.6, 0.6, true, 0, Cell.Low, 1)) b.light(px, pz, r.chance(0.4), 'street');
+    if (b.solid('streetlight', px, pz, 0.6, 0.6, true, 0, Cell.Low, 2)) b.light(px, pz, r.chance(0.4), 'street');
   }
 }
 
@@ -589,17 +591,14 @@ function buildRubble(b: ChunkBuilder): void {
     const x = r.range(BLOCK_MIN + len / 2 + 1, BLOCK_MAX - len / 2 - 1);
     const z = r.range(BLOCK_MIN + 2, BLOCK_MAX - 2);
     const [px, pz] = alongX ? [x, z] : [z, x];
-    if (b.solid('wallRuin', px, pz, len, 0.7, alongX, alongX ? 0 : Math.PI / 2, Cell.Tall, r.int(0, 2))) {
-      // record length via scale so the renderer can match the footprint
-      const last = b.props[b.props.length - 1];
-      if (last) last.scale = len;
-    }
+    // The wall's length rides in `scale` so the renderer can match the footprint.
+    b.solid('wallRuin', px, pz, len, 0.7, alongX, alongX ? 0 : Math.PI / 2, Cell.Tall, r.int(0, 2), len);
   }
   for (let k = r.int(4, 8); k > 0; k--) {
     const s = r.range(1.8, 3.4);
     const x = r.range(BLOCK_MIN + s, BLOCK_MAX - s);
     const z = r.range(BLOCK_MIN + s, BLOCK_MAX - s);
-    b.solid('rubblePile', x, z, s, s, true, r.range(0, 6.28), Cell.Low, r.int(0, 2));
+    b.solid('rubblePile', x, z, s, s, true, r.range(0, 6.28), Cell.Low, r.int(0, 2), s);
   }
   if (r.chance(0.45)) b.solid('carBurnt', r.range(10, 30), r.range(10, 30), 4.3, 2.2, r.chance(0.5), r.range(0, 6.28), Cell.Tall, 0);
   if (r.chance(0.5)) {

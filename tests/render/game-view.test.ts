@@ -1,8 +1,9 @@
-import { Scene } from 'three';
+import { Matrix4, Scene } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { FrameContext } from '../../src/app/app';
 import { RUN } from '../../src/config/balance';
 import { GameView } from '../../src/render/game-view';
+import { SIDEWALK_Y } from '../../src/render/art/ground';
 import { QUALITY } from '../../src/render/quality';
 import { Run } from '../../src/sim/run';
 
@@ -55,5 +56,37 @@ describe('GameView', () => {
     expect(view.walkers.meshes.every((m) => !m.castShadow)).toBe(true);
     view.onQuality(QUALITY.high);
     expect(view.walkers.meshes.every((m) => m.castShadow)).toBe(true);
+  });
+
+  it('stands characters and their contact shadows on the raised sidewalk, not inside it', () => {
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    view.onRunStart(run);
+    // Chunk (0, 0): asphalt for local x < 4, raised paving inside the curbs.
+    run.player.x = run.player.prevX = 20;
+    run.player.z = run.player.prevZ = 20;
+    run.spawnEnemy('walker', 2, 12);
+    run.spawnEnemy('walker', 9, 12);
+    const rootY: number[] = [];
+    const add = view.walkers.add.bind(view.walkers);
+    view.walkers.add = (root, pose, flash) => {
+      rootY.push(root.elements[13] as number);
+      return add(root, pose, flash);
+    };
+    view.frame(ctx(run));
+    view.walkers.add = add;
+    expect(view.survivor.position.y).toBeCloseTo(SIDEWALK_Y, 6);
+    expect((rootY[1] as number) - (rootY[0] as number)).toBeCloseTo(SIDEWALK_Y, 6);
+    const m = new Matrix4();
+    const blobY = (i: number) => {
+      view.blobs.mesh.getMatrixAt(i, m);
+      return m.elements[13];
+    };
+    // Blob 0 is the survivor's, then one per zombie in order.
+    expect(blobY(2) - blobY(1)).toBeCloseTo(SIDEWALK_Y, 6);
+    expect(blobY(0)).toBeCloseTo(blobY(2), 6);
+
+    run.player.x = run.player.prevX = 2;
+    view.frame(ctx(run));
+    expect(view.survivor.position.y).toBeCloseTo(0, 6);
   });
 });

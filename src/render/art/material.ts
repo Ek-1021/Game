@@ -44,9 +44,16 @@ export type FlatMaterial = (MeshStandardMaterial | MeshLambertMaterial) & {
   userData: { glow: { value: number } };
 };
 
-function insertAfter(src: string, marker: string, code: string): string {
+/** Inserts `code` on the line after `marker` (throws if the marker is missing). */
+export function insertAfter(src: string, marker: string, code: string): string {
   if (!src.includes(marker)) throw new Error(`shader marker missing: ${marker}`);
   return src.replace(marker, `${marker}\n${code}`);
+}
+
+/** Inserts `code` on the line before `marker` (throws if the marker is missing). */
+export function insertBefore(src: string, marker: string, code: string): string {
+  if (!src.includes(marker)) throw new Error(`shader marker missing: ${marker}`);
+  return src.replace(marker, `${code}\n${marker}`);
 }
 
 /** Adds `attribute float glow` → emissive = diffuse colour × glow × strength. */

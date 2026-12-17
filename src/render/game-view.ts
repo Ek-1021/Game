@@ -15,6 +15,7 @@ import { headingOf } from '../core/vec2';
 import type { Enemy } from '../sim/entities';
 import type { RunEvent } from '../sim/events';
 import type { Run } from '../sim/run';
+import { groundHeightAt } from './art/ground';
 import { createFlatMaterial, flashPatch } from './art/material';
 import { buildSpitterRig } from './art/models/spitter';
 import { buildSurvivorRig } from './art/models/survivor';
@@ -189,13 +190,14 @@ export class GameView implements AppSystem {
       aim: this.aim,
       recoil: this.recoil,
     });
-    this.survivor.position.set(x, 0, z);
+    const gy = groundHeightAt(x, z);
+    this.survivor.position.set(x, gy, z);
     this.survivor.rotation.y = this.playerFacing;
     this.survivor.apply(this.survivorPose);
 
     const L = V.playerLight;
-    this.light.position.set(x, L.height, z);
-    this.blobs.add(x, z, V.playerBlobRadius);
+    this.light.position.set(x, gy + L.height, z);
+    this.blobs.add(x, z, V.playerBlobRadius, gy);
   }
 
   private drawEnemy(e: Enemy, a: number, t: number, turnK: number, moveK: number): void {
@@ -213,8 +215,9 @@ export class GameView implements AppSystem {
     const x = e.prevX + (e.x - e.prevX) * a;
     const z = e.prevZ + (e.z - e.prevZ) * a;
     const y = enemyRootY(e);
+    const gy = groundHeightAt(x, z);
     const s = e.scale;
-    _root.makeRotationY(v.facing).scale(_scale.set(s, s, s)).setPosition(x, y, z);
+    _root.makeRotationY(v.facing).scale(_scale.set(s, s, s)).setPosition(x, gy + y, z);
 
     const stage = attackStage(e);
     const dying = enemyDying(e);
@@ -241,7 +244,7 @@ export class GameView implements AppSystem {
 
     // Contact shadow: grows as the zombie surfaces, shrinks as the corpse sinks.
     const sunk = y < 0 ? clamp(1 + y / (1.2 * s), 0, 1) : 1;
-    if (sunk > 0.05) this.blobs.add(x, z, e.radius * CHARACTER_VIEW.blobScale * sunk);
+    if (sunk > 0.05) this.blobs.add(x, z, e.radius * CHARACTER_VIEW.blobScale * sunk, gy);
   }
 }
 

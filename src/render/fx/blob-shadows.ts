@@ -79,11 +79,11 @@ export class BlobShadows {
     this.count = 0;
   }
 
-  /** One disc of `radius` metres centred under (x, z). */
-  add(x: number, z: number, radius: number): void {
+  /** One disc of `radius` metres centred under (x, z), on ground of height `groundY`. */
+  add(x: number, z: number, radius: number, groundY = 0): void {
     if (this.count >= this.max) return;
     const d = radius * 2;
-    this.m.makeScale(d, 1, d).setPosition(x, LIFT, z);
+    this.m.makeScale(d, 1, d).setPosition(x, groundY + LIFT, z);
     this.mesh.setMatrixAt(this.count++, this.m);
   }
 

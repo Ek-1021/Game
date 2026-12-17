@@ -16,11 +16,20 @@ export const PAL = {
   sidewalkDark: 0x4b4843,
   manhole: 0x2f3236,
   puddle: 0x1a2128,
+  /** Concrete gutter along the curbs, oil stains on asphalt and lot paving. */
+  gutter: 0x3a3a3a,
+  oil: 0x1b1d21,
+  /** Darker stone frame around a plaza, and the pads of demolished houses. */
+  plazaBorder: 0x48463f,
+  foundation: 0x5f5b53,
 
   // ── buildings ───────────────────────────────────────────
   concrete: 0x787369,
   concreteDark: 0x5c5850,
   concreteLight: 0x918b80,
+  /** Section cap where the occlusion cut opens a building, and its diagonal hatch. */
+  cutCap: 0x2b2d31,
+  cutCapLine: 0x3b3e44,
   brick: 0x6d4235,
   brickDark: 0x56342a,
   plaster: 0x8a7f70,
@@ -61,6 +70,17 @@ export const PAL = {
   rubble: 0x6b665d,
   rubbleDark: 0x4e4a43,
   paper: 0x9d978a,
+  bumper: 0x26282b,
+  headlight: 0xb4ae9e,
+  taillight: 0x5a2421,
+  glassBroken: 0x4a5761,
+  lampLens: 0x5f5d55,
+  signalRed: 0x3d1f1c,
+  signalAmber: 0x403520,
+  signalGreen: 0x1f3529,
+  crack: 0x17191d,
+  ember: 0xff6a2a,
+  plank: 0x6a5642,
 
   // ── nature ──────────────────────────────────────────────
   grass: 0x37452c,

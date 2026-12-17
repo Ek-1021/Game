@@ -10,6 +10,7 @@ import { poseSpitter, poseSurvivor, poseWalker } from '../rig/poses';
 import { createPose, type RigDef } from '../rig/rig';
 import { RigView } from '../rig/rig-view';
 import { bakeAO } from './ao';
+import { buildingGallery, chunkGallery, PROP_CATEGORIES, propGallery } from './city-catalog';
 import { chamferBox, extrudeProfile, glow, hull, jitter, lathe, merge, place, prism, taperBox } from './geo';
 import { createFlatMaterial } from './material';
 import { buildGlock, type GunDetail } from './models/glock';
@@ -28,6 +29,8 @@ export interface CatalogEntry {
   build(anim: string): CatalogModel;
   note: string;
   anims?: readonly string[];
+  /** Close-up camera pitch (degrees); large layouts read better from higher up. */
+  pitchDeg?: number;
 }
 
 const still = (object: Object3D): CatalogModel => ({ object });
@@ -180,5 +183,23 @@ export const CATALOG: Record<string, CatalogEntry> = {
   toolkit: {
     build: () => still(toolkitSample()),
     note: 'Araç seti örneği: pahlı kutu, incelen kutu, torna, prizma, profil, kaya',
+  },
+  props: {
+    build: (anim) => still(propGallery(anim)),
+    note: 'Şehir eşyaları — kategori başına her tür ve varyant (AO pişmiş)',
+    anims: Object.keys(PROP_CATEGORIES),
+    pitchDeg: 40,
+  },
+  buildings: {
+    build: (anim) => still(buildingGallery(anim)),
+    note: 'Binalar — her stil az, yarı ve çok yıkılmış hâlde',
+    anims: ['shop', 'apartment', 'tower'],
+    pitchDeg: 24,
+  },
+  chunk: {
+    build: (anim) => still(chunkGallery(anim)),
+    note: 'Şehir bloğu — oyundaki gibi kurulmuş tam parça (tohum 7)',
+    anims: ['buildings', 'park', 'plaza', 'parking', 'rubble'],
+    pitchDeg: 50,
   },
 };

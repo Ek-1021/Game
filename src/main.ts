@@ -1,5 +1,7 @@
 import { App } from './app/app';
-import { spawnDebugCrowd } from './app/debug';
+import { parseAt, spawnDebugCrowd, teleportDebug } from './app/debug';
+import { WorkerChunkBuilder } from './render/city-builders';
+import { CityView } from './render/city-view';
 import { GameView } from './render/game-view';
 
 const root = document.getElementById('app');
@@ -9,11 +11,21 @@ const params = new URLSearchParams(location.search);
 const seedParam = params.get('seed');
 const debug = params.has('debug');
 const app = new App(root, seedParam ? { seed: Number(seedParam) >>> 0 } : {});
+// City chunks are built in a worker so streaming never stalls a frame.
+const cityBuilder = new WorkerChunkBuilder(() =>
+  typeof Worker === 'undefined' ? null : new Worker(new URL('./render/city-worker.ts', import.meta.url), { type: 'module' }),
+);
+app.addSystem(new CityView(app.setup.scene, app.quality, { builder: cityBuilder }));
 app.addSystem(new GameView(app.setup.scene, app.quality));
 app.start();
 if (params.has('autostart')) app.newRun(seedParam ? Number(seedParam) >>> 0 : undefined);
 if (debug) {
   (window as unknown as { __app: App }).__app = app;
+  const at = parseAt(params.get('at'));
+  if (at) {
+    teleportDebug(app.run, at.x, at.z);
+    app.cameraRig.snap(app.run.player.x, app.run.player.z);
+  }
   const crowd = Number(params.get('crowd') ?? 0);
   if (crowd > 0) {
     app.run.invulnerable = true;

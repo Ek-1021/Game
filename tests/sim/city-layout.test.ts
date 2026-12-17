@@ -67,4 +67,32 @@ describe('generateChunk', () => {
     for (let cx = -4; cx <= 4; cx++) for (let cz = -4; cz <= 4; cz++) kinds.add(generateChunk(cx, cz, SEED).kind);
     expect([...kinds].sort()).toEqual(['buildings', 'park', 'parking', 'plaza', 'rubble']);
   });
+
+  it('records each rubble pile footprint size in its scale so the model can match it', () => {
+    let piles = 0;
+    for (let cz = -4; cz <= 4; cz++) {
+      for (let cx = -4; cx <= 4; cx++) {
+        for (const p of generateChunk(cx, cz, SEED).props) {
+          if (p.type !== 'rubblePile') continue;
+          piles++;
+          expect(p.scale).toBeGreaterThanOrEqual(1.4);
+          expect(p.scale).toBeLessThanOrEqual(3.4);
+        }
+      }
+    }
+    expect(piles).toBeGreaterThan(10);
+  });
+
+  it('uses lamp variant 2 (post top) where the light sits on the pole, arm lamps elsewhere', () => {
+    for (let cz = -3; cz <= 3; cz++) {
+      for (let cx = -3; cx <= 3; cx++) {
+        const c = generateChunk(cx, cz, SEED);
+        for (const p of c.props) {
+          if (p.type !== 'streetlight') continue;
+          const onPole = c.lights.some((l) => l.kind === 'street' && Math.hypot(l.x - p.x, l.z - p.z) < 0.01);
+          expect(p.variant === 2).toBe(onPole);
+        }
+      }
+    }
+  });
 });

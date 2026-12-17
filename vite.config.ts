@@ -13,6 +13,8 @@ export default defineConfig({
     sourcemap: true,
     chunkSizeWarningLimit: 1500,
   },
+  // The city chunk builder runs as a module worker (new Worker(..., { type: 'module' })).
+  worker: { format: 'es' },
   server: { host: true },
   preview: { host: true },
   test: {

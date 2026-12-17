@@ -40,10 +40,6 @@ const viewRadius = Number(params.get('radius')) || CAMERA.viewRadius;
 const profile = QUALITY.high;
 const view = new GameRenderer(root, profile);
 const setup = new SceneSetup(profile);
-setup.frame({ minX: -8, maxX: 8, minZ: -8, maxZ: 8 }, 10);
-setup.fog.near = 200;
-setup.fog.far = 400;
-setup.follow(0, 0);
 if (light === 'studio') {
   (setup.scene.background as Color).set(PAL.labSky);
   setup.hemi.color.set(PAL.labLight);
@@ -63,6 +59,12 @@ model.updateMatrixWorld(true);
 
 const bounds = new Box3().setFromObject(model);
 const sphere = bounds.getBoundingSphere(new Sphere());
+// The moon's shadow box covers the whole model (galleries and city blocks are large).
+const reach = Math.max(8, Math.ceil(Math.max(-bounds.min.x, bounds.max.x, -bounds.min.z, bounds.max.z)));
+setup.frame({ minX: -reach, maxX: reach, minZ: -reach, maxZ: reach }, 10);
+setup.fog.near = 200;
+setup.fog.far = 400;
+setup.follow(0, 0);
 const focus = sphere.center.clone();
 
 function placeCamera(): void {
@@ -75,7 +77,7 @@ function placeCamera(): void {
     distance = cameraDistanceForRadius(viewRadius, CAMERA.fovDeg, aspect, CAMERA.pitchDeg);
     focus.set(0, CAMERA.lookHeight, 0);
   } else {
-    pitch = 18 * DEG;
+    pitch = (entry.pitchDeg ?? 18) * DEG;
     const fit = sphere.radius / Math.sin((camera.fov * DEG) / 2) / Math.min(1, aspect);
     distance = (fit * 1.08) / zoom;
   }
