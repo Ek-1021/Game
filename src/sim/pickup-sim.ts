@@ -37,11 +37,22 @@ export function dropOrb(run: Run, x: number, z: number, value: number, rng: Rng)
   return orb;
 }
 
-/** Orbs inside the pickup radius are pulled in; touching the player collects them. */
+/** Below this travel per step (m) an orb is at rest and skips the collision test. */
+const REST_TRAVEL = 1e-5;
+const _at = { x: 0, z: 0 };
+const _steer = { x: 0, z: 0 };
+
+/**
+ * Orbs inside the pickup radius are pulled in; touching the player collects
+ * them. Orbs are small circles against the city: a loose orb bounces off what
+ * it hits, a pulled one slides along it and, when the survivor is out of
+ * sight behind something, follows the zombies' flow field around it.
+ */
 export function updateOrbs(run: Run, dt: number): void {
   const p = run.player;
   const pickup2 = PLAYER.pickupRadius * PLAYER.pickupRadius;
   const friction = Math.exp(-ORBS.friction * dt);
+  const turn = Math.exp(-ORBS.magnetTurn * dt);
   for (const o of run.orbs) {
     if (!o.alive) continue;
     o.prevX = o.x;
@@ -53,32 +64,32 @@ export function updateOrbs(run: Run, dt: number): void {
     if (!o.magnet && d2 <= pickup2) o.magnet = true;
     if (o.magnet) {
       const d = Math.sqrt(d2) || 1;
-      o.vx += (dx / d) * ORBS.magnetAccel * dt;
-      o.vz += (dz / d) * ORBS.magnetAccel * dt;
+      let sx = dx / d;
+      let sz = dz / d;
+      if (!run.map.lineOfSight(o.x, o.z, p.x, p.z) && run.flow.directionNear(o.x, o.z, _steer)) {
+        sx = _steer.x;
+        sz = _steer.z;
+      }
+      o.vx += sx * ORBS.magnetAccel * dt;
+      o.vz += sz * ORBS.magnetAccel * dt;
       const sp = Math.hypot(o.vx, o.vz);
       if (sp > ORBS.magnetMaxSpeed) {
         o.vx = (o.vx / sp) * ORBS.magnetMaxSpeed;
         o.vz = (o.vz / sp) * ORBS.magnetMaxSpeed;
       }
-      // Bend the velocity toward the player so orbs never orbit.
-      const along = (o.vx * dx + o.vz * dz) / d;
-      if (along < 0) {
-        o.vx -= (dx / d) * along * 0.5;
-        o.vz -= (dz / d) * along * 0.5;
-      }
+      // Bend the velocity toward the way on so orbs never orbit: what points backward
+      // is halved, what points sideways dies out.
+      const along = o.vx * sx + o.vz * sz;
+      const ax = o.vx - sx * along;
+      const az = o.vz - sz * along;
+      const keep = along < 0 ? along * 0.5 : along;
+      o.vx = sx * keep + ax * turn;
+      o.vz = sz * keep + az * turn;
     } else {
       o.vx *= friction;
       o.vz *= friction;
     }
-    const nx = o.x + o.vx * dt;
-    const nz = o.z + o.vz * dt;
-    if (o.magnet || run.map.isWalkable(nx, nz)) {
-      o.x = nx;
-      o.z = nz;
-    } else {
-      o.vx = 0;
-      o.vz = 0;
-    }
+    moveOrb(run, o, dt);
     // Collect if this step's path passed through the collect radius.
     if (segmentNear(o.prevX, o.prevZ, o.x, o.z, p.x, p.z, PLAYER.collectRadius)) {
       o.alive = false;
@@ -91,6 +102,44 @@ export function updateOrbs(run: Run, dt: number): void {
     }
   }
   compact(run.orbs);
+}
+
+/**
+ * Moves the orb by its velocity in steps no longer than its radius, so it
+ * cannot pass through even the thinnest pole. Where it is pushed out of a
+ * shape, the part of the velocity into the shape is reflected (loose orb,
+ * damped by ORBS.bounce) or dropped (pulled orb, which then slides along).
+ */
+function moveOrb(run: Run, o: Orb, dt: number): void {
+  const travel = Math.hypot(o.vx, o.vz) * dt;
+  if (travel < REST_TRAVEL) {
+    o.vx = 0;
+    o.vz = 0;
+    return;
+  }
+  const steps = Math.ceil(travel / ORBS.radius);
+  const h = dt / steps;
+  for (let k = 0; k < steps; k++) {
+    const bx = o.x + o.vx * h;
+    const bz = o.z + o.vz * h;
+    _at.x = bx;
+    _at.z = bz;
+    if (run.map.resolveCircle(_at, ORBS.radius)) {
+      const nx = _at.x - bx;
+      const nz = _at.z - bz;
+      const l = Math.hypot(nx, nz);
+      if (l > 0) {
+        const vn = (o.vx * nx + o.vz * nz) / l;
+        if (vn < 0) {
+          const k2 = o.magnet ? 1 : 1 + ORBS.bounce;
+          o.vx -= (k2 * vn * nx) / l;
+          o.vz -= (k2 * vn * nz) / l;
+        }
+      }
+    }
+    o.x = _at.x;
+    o.z = _at.z;
+  }
 }
 
 function segmentNear(ax: number, az: number, bx: number, bz: number, px: number, pz: number, r: number): boolean {

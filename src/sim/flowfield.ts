@@ -103,6 +103,37 @@ export class FlowField {
   }
 
   /**
+   * Like direction(), but from a cell an obstacle covers (a body pressed
+   * against it) it points at the open neighbour nearest the target.
+   */
+  directionNear(x: number, z: number, out: { x: number; z: number }): boolean {
+    if (this.direction(x, z, out)) return true;
+    if (!this.ready) return false;
+    const n = this.size;
+    const cx = Math.floor(x) - this.originX;
+    const cz = Math.floor(z) - this.originZ;
+    let best = UNREACHED;
+    let tx = 0;
+    let tz = 0;
+    for (const [dx, dz] of NEIGHBOURS) {
+      const nx = cx + dx;
+      const nz = cz + dz;
+      if (nx < 0 || nz < 0 || nx >= n || nz >= n) continue;
+      const d = this.dist[nz * n + nx] as number;
+      if (d < best) {
+        best = d;
+        tx = this.originX + nx + 0.5;
+        tz = this.originZ + nz + 0.5;
+      }
+    }
+    if (best === UNREACHED) return false;
+    const l = Math.hypot(tx - x, tz - z) || 1;
+    out.x = (tx - x) / l;
+    out.z = (tz - z) / l;
+    return true;
+  }
+
+  /**
    * Unit direction to walk from (x, z). False when outside the window or
    * unreachable — callers then fall back to steering straight at the target.
    */

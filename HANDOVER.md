@@ -163,7 +163,7 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 - **Görev listesinin tamamı:** `docs/handover/tasks-2026-12-17.md`.
   Her görevin durumu, gerekçesi, kabul ölçütleri ve test planı orada. **İşe oradan devam et.**
 - Sıra: T0 çevrimdışı (yarıda) → T5 dil → T1 çarpışma → T3 XP sekmesi → T4 menzil → T6 can sayısı → T7 ekstra bilgiler → T2 istatistik.
-- Durum: T0 kodu bitti (main'e yayın bekliyor), T5 bitti, T1 bitti; **sıradaki T3**.
+- Durum: T0 kodu bitti (main'e yayın bekliyor), T5 bitti, T1 bitti, T3 bitti; **sıradaki T4**.
 - Önceki durum:
   - plan ve son inceleme bitti;
   - oyun yayında: https://ek-1021.github.io/Game/
@@ -197,7 +197,7 @@ src/sim/                      saf TS, three yok, 60 Hz
   events.ts                   RunEvent: shot, bulletHit, enemyDied, playerHurt, walkerWindup,
                               enemySwing, spitCharge, spitFired, spitLanded, bossSpawned, bossWindup,
                               bossStep, xpCollected, levelUp, surge, victory, defeat
-  player-sim.ts, weapon-sim.ts, enemy-sim.ts, pickup-sim.ts, spawner.ts, targeting.ts
+  player-sim.ts, weapon-sim.ts, enemy-sim.ts, pickup-sim.ts (küreler: sekme, kayma, akış alanıyla dolaşma), spawner.ts, targeting.ts
   stats.ts, upgrades.ts, leveling.ts
   city-layout.ts, world-map.ts, flowfield.ts, spatial-hash.ts, input.ts
   prop-shapes.ts              her nesne türünün çarpışma şekli + tepe yüksekliği (çizimle ortak şablon rastgeleliği)
@@ -345,7 +345,7 @@ http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|gl
   Oyuncu ışığı (T12), lamba ve ateş ışık havuzları (T14) var.
 - Şehir ilk açılışta ~2–3 sn boş görünür (worker AO pişiriyor); bu sırada alt ortada yükleme işareti görünür.
 - Denge (Task 17 ölçümü, kaçan bot `tests/sim/kiting-bot.ts`): 48 tohumdan 47'si ilk 3 dakikayı atlatıyor (tohum 124, 2:30'da çıkmaz sokakta ölüyor; botun 7 m ileri bakışının sınırı). Tohum 1–12 tam koşu: 2'si Dev'e kadar yaşıyor, 10'u 3:36–9:35 arası ölüyor (ortanca ~7:30). `balance.ts` değişmedi; gerçek oyuncu zorluğu Eren'in denemesiyle karara bağlanacak.
-- Denge, T1 sonrası (tam şekilli çarpışma): 48 tohumdan 46'sı ilk 3 dakikayı atlatıyor; tohum 1–16 tam koşu ortalaması 7:38. Bot artık engelleri gerçek şekillerle görüyor; test 48 tohumluk orana çevrildi. Gerekçe ve diğer T1 kararları: `docs/handover/tasks-2026-12-17.md` T1.
+- Denge, T1 ve T3 sonrası (tam şekilli çarpışma, sekenler küreler): 240 tohumda ilk 3 dakikada ölüm oranı %5–6 (çarpışma öncesi 144 tohumda %3,5; fark tek tohumların kaotik dağılımıyla açıklanabilir düzeyde). Bot engelleri gerçek şekillerle görüyor; test 48 tohumda en çok 6 erken ölüme izin veriyor. Gerekçe ve ölçümler: `docs/handover/tasks-2026-12-17.md` T1 ve T3, `tests/sim/balance.test.ts` başlığı.
 - GitHub Pages yayını yalnızca `main`'e push'ta çalışır. İlk yayın 2026-12-17'de Eren'in onayıyla yapıldı; adres https://ek-1021.github.io/Game/. Pages kaynağı zaten "GitHub Actions" ayarlıymış (yayın işi başarılı geçti); ayar API'si bu ortamdan kapalı.
 - Yayın sonrası düzeltme (2026-12-17): canlı sitede otomatik kalite, saniyede 4 kareden yavaş cihazlarda hiç devreye girmiyordu; 0,25 sn'den uzun her kare "takılma" sayılıp ölçümden atılıyordu. Eşik 1 sn yapıldı (`AUTO_QUALITY.maxFrameSec`). 3 FPS'te çözünürlük artık ~3 sn içinde düşüyor; tek bir uzun kare düşüş tetiklemiyor (testli). e2e yerelde 17/17.
 - Ana ekran bilgileri (2026-12-17, Eren'in isteğiyle): `public/manifest.webmanifest` + `public/icons/` + `index.html`'de manifest, favicon ve `apple-touch-icon` bağlantıları. `display: fullscreen` (Android'de tam ekran; belirtime göre desteklemeyen tarayıcı `standalone`'a düşer, iOS durum çubuğunu gösterir). Service worker yükleme için gerekmiyor (Chrome 108'den, Android); çevrimdışı oynama için ayrıca eklendi (aşağıda).

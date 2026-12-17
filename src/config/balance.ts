@@ -249,10 +249,16 @@ export const ORBS = {
   maxCount: 400,
   magnetAccel: 45,
   magnetMaxSpeed: 20,
+  /** A pulled orb's sideways speed (across its way on) dies out at this rate (per second), so it never circles. */
+  magnetTurn: 10,
   /** Initial pop speed when an orb drops. */
   popSpeed: 1.6,
   /** Exponential slow-down of the pop (per second). */
   friction: 6,
+  /** Collision radius against the city (m): about the gem's half width. */
+  radius: 0.12,
+  /** Share of the speed into a wall a loose orb keeps when it bounces off. */
+  bounce: 0.5,
 } as const;
 
 /** Timings and steering constants for the simulation (not spec values). */

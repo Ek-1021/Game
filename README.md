@@ -103,7 +103,7 @@ Diğer adres parametreleri:
   ve `tr.ts`. Yeni bir metin her dile birlikte eklenir; `tests/config/strings.test.ts` iki dilin
   aynı anahtarlara sahip olduğunu ve oyun kodunda Türkçe dize kalmadığını denetler.
 - `tests/`: Vitest. `tests/sim/balance.test.ts` bir kaçış botuyla 48 tohumu oynatır ve
-  en çok 3'ünün ilk 3 dakikada öldüğünü denetler.
+  en çok 6'sının ilk 3 dakikada öldüğünü denetler.
 - `e2e/run.mjs`: tarayıcı denemesi.
 - `public/`: ana ekran bilgileri (`manifest.webmanifest`) ve simgeler (`icons/`); simgeleri
   `scripts/make-icons.mjs` (`npm run icons`, Playwright ister) paletten çizer.

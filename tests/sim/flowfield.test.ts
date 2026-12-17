@@ -26,6 +26,23 @@ describe('FlowField', () => {
     expect(out.z).toBeLessThan(-0.5);
   });
 
+  it('from inside a blocked cell, points to the open neighbour nearest the target', () => {
+    // A blocked column at x = 5 (z = -3..3); the target is east, so from the column's cell
+    // the way on is its east neighbour.
+    const wall = gridWith((cx, cz) => cx === 5 && cz >= -3 && cz <= 3);
+    const f = new FlowField(20);
+    f.update(10.5, 0.5, wall);
+    const out = { x: 0, z: 0 };
+    expect(f.direction(5.3, 0.5, out)).toBe(false);
+    expect(f.directionNear(5.3, 0.5, out)).toBe(true);
+    expect(out.x).toBeGreaterThan(0.9);
+    // In an open cell it is the plain direction.
+    const plain = { x: 0, z: 0 };
+    f.direction(3.5, 0.5, plain);
+    expect(f.directionNear(3.5, 0.5, out)).toBe(true);
+    expect(out).toEqual(plain);
+  });
+
   it('reports unreachable cells', () => {
     const box = gridWith((cx, cz) => (Math.abs(cx) === 2 && Math.abs(cz) <= 2) || (Math.abs(cz) === 2 && Math.abs(cx) <= 2));
     const f = new FlowField(20);
