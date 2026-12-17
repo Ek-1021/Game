@@ -1,0 +1,471 @@
+/**
+ * Every sound effect, synthesised with Web Audio nodes (no audio files, no
+ * licences). A recipe builds one voice from oscillators, noise and filters,
+ * starts it at `v.t` and returns how long it rings. The engine can swap any
+ * recipe for a real recording later (AudioEngine.setSample).
+ *
+ * Frequencies are in Hz, times in seconds from the voice's start; `v.rate`
+ * scales every pitch (1 = as written).
+ */
+
+export const SFX_NAMES = [
+  'pistol',
+  'moan',
+  'hit',
+  'ricochet',
+  'death',
+  'spitCharge',
+  'spitFire',
+  'acidSizzle',
+  'hurt',
+  'xp',
+  'levelUp',
+  'cardPick',
+  'menu',
+  'bossRoar',
+  'bossStep',
+  'victory',
+  'defeat',
+] as const;
+
+export type SfxName = (typeof SFX_NAMES)[number];
+
+export interface PlayOptions {
+  /** Multiplies the sound's own mix level (0..1+). */
+  volume?: number;
+  /** Pitch / playback-rate multiplier (1 = as written). */
+  pitch?: number;
+  /** Stereo position −1 (left) … 1 (right). */
+  pan?: number;
+}
+
+/** Mix level of each sound before the player's volume. */
+export const MIX: Readonly<Record<SfxName, number>> = {
+  pistol: 0.5,
+  moan: 0.32,
+  hit: 0.38,
+  ricochet: 0.22,
+  death: 0.4,
+  spitCharge: 0.3,
+  spitFire: 0.36,
+  acidSizzle: 0.26,
+  hurt: 0.6,
+  xp: 0.24,
+  levelUp: 0.42,
+  cardPick: 0.38,
+  menu: 0.22,
+  bossRoar: 0.7,
+  bossStep: 0.6,
+  victory: 0.5,
+  defeat: 0.5,
+};
+
+/** Copies of one sound that may ring at once; extra requests are dropped. */
+export const MAX_VOICES: Readonly<Record<SfxName, number>> = {
+  pistol: 5,
+  moan: 3,
+  hit: 6,
+  ricochet: 3,
+  death: 5,
+  spitCharge: 3,
+  spitFire: 3,
+  acidSizzle: 3,
+  hurt: 2,
+  xp: 5,
+  levelUp: 1,
+  cardPick: 2,
+  menu: 3,
+  bossRoar: 2,
+  bossStep: 3,
+  victory: 1,
+  defeat: 1,
+};
+
+/** Shared noise for one AudioContext. */
+export interface NoiseBank {
+  white: AudioBuffer;
+  /** Brown (integrated) noise: rumble and breath. */
+  brown: AudioBuffer;
+}
+
+/** What a recipe builds with. */
+export interface Voice {
+  readonly ctx: AudioContext;
+  /** Voice input: volume and pan are already applied after it. */
+  readonly out: AudioNode;
+  readonly t: number;
+  readonly rate: number;
+  readonly noise: NoiseBank;
+  /** Uniform random 0..1 (variety between copies). */
+  readonly rnd: () => number;
+  /** Called once per source the recipe starts (cleanup bookkeeping). */
+  readonly track: (src: AudioScheduledSourceNode) => void;
+}
+
+export type Recipe = (v: Voice) => number;
+
+/** Smallest level an exponential ramp may reach (it cannot reach 0). */
+const QUIET = 0.0001;
+
+/** Two seconds of white and brown noise from a fixed seed. */
+export function makeNoise(ctx: AudioContext, rnd: () => number): NoiseBank {
+  const len = Math.floor(ctx.sampleRate * 2);
+  const white = ctx.createBuffer(1, len, ctx.sampleRate);
+  const brown = ctx.createBuffer(1, len, ctx.sampleRate);
+  const w = white.getChannelData(0);
+  const b = brown.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    const r = rnd() * 2 - 1;
+    w[i] = r;
+    last = (last + 0.02 * r) / 1.02;
+    b[i] = last * 3.5;
+  }
+  return { white, brown };
+}
+
+// ── building blocks ─────────────────────────────────────────────────────────
+
+function gainNode(v: Voice, level = 1): GainNode {
+  const g = v.ctx.createGain();
+  g.gain.setValueAtTime(level, v.t);
+  return g;
+}
+
+/** Attack to `peak` in `attack` s, then an exponential fall over `decay` s. */
+function envelope(g: GainNode, t: number, attack: number, peak: number, decay: number): void {
+  g.gain.cancelScheduledValues(t);
+  g.gain.setValueAtTime(QUIET, t);
+  g.gain.linearRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(QUIET, t + attack + decay);
+}
+
+function filter(v: Voice, type: BiquadFilterType, freq: number, q = 0.7): BiquadFilterNode {
+  const f = v.ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.setValueAtTime(freq, v.t);
+  f.Q.setValueAtTime(q, v.t);
+  return f;
+}
+
+function osc(v: Voice, type: OscillatorType, freq: number, start: number, dur: number): OscillatorNode {
+  const o = v.ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, start);
+  o.start(start);
+  o.stop(start + dur);
+  v.track(o);
+  return o;
+}
+
+function noise(v: Voice, kind: keyof NoiseBank, start: number, dur: number): AudioBufferSourceNode {
+  const s = v.ctx.createBufferSource();
+  s.buffer = v.noise[kind];
+  s.loop = true;
+  // A random offset so two copies never sound identical.
+  s.start(start, v.rnd() * 1.5);
+  s.stop(start + dur);
+  v.track(s);
+  return s;
+}
+
+/** Connects nodes in a row and returns the last. */
+function chain(...nodes: AudioNode[]): AudioNode {
+  for (let i = 0; i < nodes.length - 1; i++) nodes[i]!.connect(nodes[i + 1]!);
+  return nodes[nodes.length - 1]!;
+}
+
+/** A low-frequency oscillator wobbling `param` by ±depth. */
+function lfo(v: Voice, param: AudioParam, rate: number, depth: number, dur: number, type: OscillatorType = 'sine'): void {
+  const o = osc(v, type, rate, v.t, dur);
+  const g = gainNode(v, depth);
+  o.connect(g);
+  g.connect(param);
+}
+
+/** Soft clipper for grit. */
+function drive(v: Voice, amount: number): WaveShaperNode {
+  const n = 256;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    curve[i] = Math.tanh(x * amount) / Math.tanh(amount);
+  }
+  const s = v.ctx.createWaveShaper();
+  s.curve = curve;
+  s.oversample = '2x';
+  return s;
+}
+
+/** One enveloped tone into the voice. */
+function tone(v: Voice, type: OscillatorType, freq: number, start: number, attack: number, peak: number, decay: number): OscillatorNode {
+  const o = osc(v, type, freq, start, attack + decay + 0.05);
+  const g = gainNode(v, 0);
+  envelope(g, start, attack, peak, decay);
+  chain(o, g, v.out);
+  return o;
+}
+
+/** One enveloped noise burst through a filter into the voice. */
+function burst(v: Voice, kind: keyof NoiseBank, type: BiquadFilterType, freq: number, q: number, start: number, attack: number, peak: number, decay: number): BiquadFilterNode {
+  const n = noise(v, kind, start, attack + decay + 0.05);
+  const f = filter(v, type, freq, q);
+  f.frequency.setValueAtTime(freq, start);
+  const g = gainNode(v, 0);
+  envelope(g, start, attack, peak, decay);
+  chain(n, f, g, v.out);
+  return f;
+}
+
+// ── recipes ─────────────────────────────────────────────────────────────────
+
+const pistol: Recipe = (v) => {
+  const { t, rate: r } = v;
+  // Crack: bright noise, gone in a tenth of a second.
+  const crack = burst(v, 'white', 'bandpass', 2400 * r, 0.9, t, 0.001, 1, 0.09);
+  crack.frequency.exponentialRampToValueAtTime(900 * r, t + 0.09);
+  // Body: a falling thump.
+  const body = tone(v, 'sine', 170 * r, t, 0.002, 0.9, 0.12);
+  body.frequency.exponentialRampToValueAtTime(48 * r, t + 0.1);
+  // Mechanical click of the slide.
+  tone(v, 'square', 3100 * r, t + 0.004, 0.001, 0.08, 0.02);
+  // Short street echo.
+  burst(v, 'brown', 'lowpass', 900 * r, 0.5, t + 0.02, 0.01, 0.3, 0.35);
+  return 0.45;
+};
+
+const moan: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const f = 92 * r * (0.94 + v.rnd() * 0.12);
+  const len = 1.1 + v.rnd() * 0.5;
+  const src = gainNode(v, 0.5);
+  for (const k of [1, 1.013]) {
+    const o = osc(v, 'sawtooth', f * k * 1.08, t, len + 0.1);
+    o.frequency.linearRampToValueAtTime(f * k * 0.84, t + len);
+    lfo(v, o.frequency, 4.6 + v.rnd(), f * 0.025, len + 0.1);
+    o.connect(src);
+  }
+  // Vowel "oh": two formants in parallel.
+  const amp = gainNode(v, 0);
+  amp.gain.setValueAtTime(QUIET, t);
+  amp.gain.linearRampToValueAtTime(0.9, t + 0.28);
+  amp.gain.setValueAtTime(0.9, t + len * 0.6);
+  amp.gain.exponentialRampToValueAtTime(QUIET, t + len);
+  chain(src, filter(v, 'bandpass', 480 * r, 5), amp);
+  chain(src, filter(v, 'bandpass', 820 * r, 6), amp);
+  chain(amp, filter(v, 'lowpass', 1500, 0.7), v.out);
+  // Breath.
+  burst(v, 'brown', 'bandpass', 600 * r, 1.2, t, 0.2, 0.25, len);
+  return len + 0.1;
+};
+
+const hit: Recipe = (v) => {
+  const { t, rate: r } = v;
+  burst(v, 'white', 'lowpass', 1000 * r, 0.8, t, 0.001, 0.9, 0.07);
+  const thud = tone(v, 'sine', 115 * r, t, 0.002, 0.8, 0.08);
+  thud.frequency.exponentialRampToValueAtTime(55 * r, t + 0.07);
+  // Wet squelch.
+  burst(v, 'white', 'bandpass', 380 * r, 3, t + 0.01, 0.005, 0.5, 0.1);
+  return 0.2;
+};
+
+const ricochet: Recipe = (v) => {
+  const { t, rate: r } = v;
+  burst(v, 'white', 'bandpass', 3600 * r, 4, t, 0.001, 0.7, 0.05);
+  const ping = tone(v, 'sine', 2500 * r, t + 0.005, 0.002, 0.25, 0.14);
+  ping.frequency.exponentialRampToValueAtTime(1700 * r, t + 0.15);
+  return 0.22;
+};
+
+const death: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const len = 0.55;
+  const o = osc(v, 'sawtooth', 150 * r, t, len + 0.05);
+  o.frequency.exponentialRampToValueAtTime(52 * r, t + len);
+  // Gurgle: fast tremolo.
+  const trem = gainNode(v, 0.5);
+  lfo(v, trem.gain, 17 + v.rnd() * 5, 0.45, len + 0.05);
+  const amp = gainNode(v, 0);
+  envelope(amp, t, 0.02, 0.7, len);
+  chain(o, filter(v, 'lowpass', 750 * r, 2), trem, amp, v.out);
+  // Splat.
+  burst(v, 'white', 'bandpass', 520 * r, 1.4, t, 0.002, 0.7, 0.16);
+  return len + 0.1;
+};
+
+const spitCharge: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const len = 0.72;
+  const n = noise(v, 'white', t, len + 0.05);
+  const bp = filter(v, 'bandpass', 260 * r, 9);
+  bp.frequency.exponentialRampToValueAtTime(1300 * r, t + len);
+  const trem = gainNode(v, 0.55);
+  lfo(v, trem.gain, 23, 0.45, len + 0.05);
+  const amp = gainNode(v, 0);
+  amp.gain.setValueAtTime(QUIET, t);
+  amp.gain.linearRampToValueAtTime(0.9, t + len * 0.9);
+  amp.gain.exponentialRampToValueAtTime(QUIET, t + len);
+  chain(n, bp, trem, amp, v.out);
+  // Throat gurgle under it.
+  const g = osc(v, 'triangle', 110 * r, t, len + 0.05);
+  g.frequency.linearRampToValueAtTime(170 * r, t + len);
+  const ga = gainNode(v, 0);
+  ga.gain.setValueAtTime(QUIET, t);
+  ga.gain.linearRampToValueAtTime(0.35, t + len * 0.8);
+  ga.gain.exponentialRampToValueAtTime(QUIET, t + len);
+  chain(g, ga, v.out);
+  return len + 0.08;
+};
+
+const spitFire: Recipe = (v) => {
+  const { t, rate: r } = v;
+  burst(v, 'white', 'bandpass', 950 * r, 2, t, 0.002, 0.9, 0.08);
+  const pop = tone(v, 'sine', 330 * r, t, 0.002, 0.7, 0.14);
+  pop.frequency.exponentialRampToValueAtTime(110 * r, t + 0.12);
+  return 0.25;
+};
+
+const acidSizzle: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const len = 0.75;
+  const n = noise(v, 'white', t, len + 0.05);
+  const hp = filter(v, 'highpass', 2600 * r, 0.7);
+  const crackle = gainNode(v, 0.6);
+  lfo(v, crackle.gain, 41 + v.rnd() * 9, 0.4, len + 0.05, 'sawtooth');
+  const amp = gainNode(v, 0);
+  envelope(amp, t, 0.01, 0.7, len);
+  chain(n, hp, filter(v, 'peaking', 5200 * r, 0.8), crackle, amp, v.out);
+  burst(v, 'white', 'bandpass', 700 * r, 2, t, 0.002, 0.4, 0.08);
+  return len + 0.1;
+};
+
+const hurt: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const thump = tone(v, 'sine', 96 * r, t, 0.002, 1, 0.18);
+  thump.frequency.exponentialRampToValueAtTime(58 * r, t + 0.15);
+  burst(v, 'white', 'lowpass', 1300 * r, 0.7, t, 0.002, 0.7, 0.12);
+  // A rough, short grunt.
+  const o = osc(v, 'square', 175 * r, t + 0.01, 0.16);
+  o.frequency.linearRampToValueAtTime(140 * r, t + 0.15);
+  const a = gainNode(v, 0);
+  envelope(a, t + 0.01, 0.01, 0.35, 0.12);
+  chain(o, filter(v, 'lowpass', 850, 1.5), a, v.out);
+  return 0.3;
+};
+
+const xp: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const f = 1046.5 * r;
+  const a = tone(v, 'sine', f, t, 0.004, 0.8, 0.17);
+  a.frequency.linearRampToValueAtTime(f * 1.03, t + 0.05);
+  tone(v, 'triangle', f * 2, t, 0.003, 0.18, 0.09);
+  return 0.26;
+};
+
+const levelUp: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const notes = [523.25, 659.25, 783.99, 1046.5];
+  notes.forEach((n, i) => {
+    tone(v, 'triangle', n * r, t + i * 0.07, 0.005, 0.55, 0.38);
+    tone(v, 'sine', n * 2 * r, t + i * 0.07, 0.005, 0.12, 0.25);
+  });
+  return 0.8;
+};
+
+const cardPick: Recipe = (v) => {
+  const { t, rate: r } = v;
+  tone(v, 'triangle', 783.99 * r, t, 0.003, 0.55, 0.16);
+  tone(v, 'triangle', 1174.66 * r, t + 0.06, 0.003, 0.55, 0.22);
+  return 0.35;
+};
+
+const menu: Recipe = (v) => {
+  const { t, rate: r } = v;
+  tone(v, 'sine', 660 * r, t, 0.002, 0.5, 0.06);
+  tone(v, 'triangle', 1320 * r, t, 0.002, 0.15, 0.04);
+  return 0.12;
+};
+
+const bossRoar: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const len = 1.7;
+  const src = gainNode(v, 0.4);
+  for (const k of [1, 1.5, 0.66]) {
+    const o = osc(v, 'sawtooth', 74 * k * r, t, len + 0.1);
+    o.frequency.linearRampToValueAtTime(50 * k * r, t + len);
+    o.connect(src);
+  }
+  const growl = gainNode(v, 0.55);
+  lfo(v, growl.gain, 27, 0.45, len + 0.1);
+  const amp = gainNode(v, 0);
+  amp.gain.setValueAtTime(QUIET, t);
+  amp.gain.linearRampToValueAtTime(1, t + 0.22);
+  amp.gain.setValueAtTime(1, t + 1.1);
+  amp.gain.exponentialRampToValueAtTime(QUIET, t + len);
+  chain(src, drive(v, 2.5), growl, filter(v, 'bandpass', 420 * r, 1.6), filter(v, 'lowpass', 1200, 0.7), amp, v.out);
+  burst(v, 'brown', 'bandpass', 700 * r, 1, t, 0.15, 0.5, len);
+  return len + 0.15;
+};
+
+const bossStep: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const sub = tone(v, 'sine', 56 * r, t, 0.003, 1, 0.42);
+  sub.frequency.exponentialRampToValueAtTime(30 * r, t + 0.3);
+  burst(v, 'brown', 'lowpass', 240 * r, 0.7, t, 0.005, 0.9, 0.38);
+  burst(v, 'white', 'bandpass', 1500 * r, 1, t + 0.01, 0.003, 0.15, 0.12);
+  return 0.5;
+};
+
+/** A held chord note: soft attack, slow release. */
+function pad(v: Voice, type: OscillatorType, freq: number, start: number, hold: number, release: number, peak: number): void {
+  const o = osc(v, type, freq, start, hold + release + 0.05);
+  const g = gainNode(v, 0);
+  g.gain.setValueAtTime(QUIET, start);
+  g.gain.linearRampToValueAtTime(peak, start + 0.06);
+  g.gain.setValueAtTime(peak, start + hold);
+  g.gain.exponentialRampToValueAtTime(QUIET, start + hold + release);
+  chain(o, g, v.out);
+}
+
+const victory: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const notes = [261.63, 329.63, 392.0, 523.25, 659.25];
+  notes.forEach((n, i) => pad(v, 'triangle', n * r, t + i * 0.12, 1.4 - i * 0.08, 1.0, 0.3));
+  pad(v, 'sine', 1046.5 * r, t + 0.6, 0.8, 1.0, 0.1);
+  return 2.7;
+};
+
+const defeat: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const notes = [392.0, 311.13, 261.63, 196.0];
+  notes.forEach((n, i) => pad(v, 'triangle', n * r, t + i * 0.32, 0.3, 0.6, 0.32));
+  // Low drone underneath.
+  const o = osc(v, 'sawtooth', 65.41 * r, t, 2.6);
+  const g = gainNode(v, 0);
+  g.gain.setValueAtTime(QUIET, t);
+  g.gain.linearRampToValueAtTime(0.35, t + 0.5);
+  g.gain.setValueAtTime(0.35, t + 1.6);
+  g.gain.exponentialRampToValueAtTime(QUIET, t + 2.5);
+  chain(o, filter(v, 'lowpass', 520, 0.8), g, v.out);
+  return 2.65;
+};
+
+export const RECIPES: Readonly<Record<SfxName, Recipe>> = {
+  pistol,
+  moan,
+  hit,
+  ricochet,
+  death,
+  spitCharge,
+  spitFire,
+  acidSizzle,
+  hurt,
+  xp,
+  levelUp,
+  cardPick,
+  menu,
+  bossRoar,
+  bossStep,
+  victory,
+  defeat,
+};

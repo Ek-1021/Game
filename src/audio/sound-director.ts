@@ -1,0 +1,231 @@
+/**
+ * Turns what happens in a run into sound: picks the effect for each event,
+ * places it left or right of the survivor and fades it with distance, keeps
+ * a crowd from drowning the mix (moans at most once a second, a few hits per
+ * frame), and climbs the XP pitch while pickups come in quick succession.
+ *
+ * `SoundSystem` hooks a director and an AudioEngine into the App.
+ */
+import type { App, AppSystem, FrameContext, Screen } from '../app/app';
+import { Rng } from '../core/rng';
+import type { RunEvent } from '../sim/events';
+import type { Run } from '../sim/run';
+import type { PlayOptions, SfxName } from './sfx';
+
+/** Presentation tuning (not game balance). Times in seconds, distances in metres. */
+export const SOUND = {
+  /** Shortest time between two zombie moans. */
+  moanCooldown: 1,
+  /** XP pickups closer together than this keep climbing in pitch. */
+  xpChainGap: 0.4,
+  /** Semitones per pickup and the highest step of the climb. */
+  xpStep: 1,
+  xpMaxSteps: 15,
+  /** Copies of one sound a single batch of events may start. */
+  maxPerFrame: 3,
+  /** Distance at which a positional sound is at half volume. */
+  halfVolumeAt: 12,
+  /** Quietest a positional sound gets. */
+  minVolume: 0.08,
+  /** Sideways distance that pans a sound fully (clamped to ±maxPan). */
+  panWidth: 14,
+  maxPan: 0.8,
+  /** Ambient moans: zombies within this radius count, chance per second at most this. */
+  ambientRadius: 14,
+  ambientMaxChance: 0.65,
+  /** Zombies near the survivor for the highest ambient chance. */
+  ambientCrowd: 25,
+} as const;
+
+/** Anything that plays named sounds (the AudioEngine, or a test recorder). */
+export interface SfxPlayer {
+  play(name: SfxName, opts?: PlayOptions): void;
+}
+
+export class SoundDirector {
+  private lx = 0;
+  private lz = 0;
+  private lastMoan = -Infinity;
+  private lastXp = -Infinity;
+  private xpSteps = 0;
+  private readonly batch = new Map<SfxName, number>();
+  private readonly rng: Rng;
+
+  constructor(
+    private readonly out: SfxPlayer,
+    seed = 0x50d,
+  ) {
+    this.rng = new Rng(seed);
+  }
+
+  /** Where the survivor (the listener) stands. */
+  setListener(x: number, z: number): void {
+    this.lx = x;
+    this.lz = z;
+  }
+
+  /** New run: forget cooldowns and the XP climb. */
+  reset(): void {
+    this.lastMoan = -Infinity;
+    this.lastXp = -Infinity;
+    this.xpSteps = 0;
+  }
+
+  /** Plays the sounds for one batch of events at time `now` (s). */
+  handle(events: readonly RunEvent[], now: number): void {
+    this.batch.clear();
+    for (const ev of events) this.event(ev, now);
+  }
+
+  /** Occasional moan from the crowd around the survivor, `dt` seconds after the last call. */
+  ambient(nearby: number, dt: number, now: number, fromX: number, fromZ: number): void {
+    if (nearby <= 0 || dt <= 0) return;
+    const chance = SOUND.ambientMaxChance * Math.min(1, nearby / SOUND.ambientCrowd) * dt;
+    if (this.rng.next() < chance) this.moan(now, fromX, fromZ);
+  }
+
+  private event(ev: RunEvent, now: number): void {
+    switch (ev.type) {
+      case 'shot':
+        this.emit('pistol', { pitch: this.vary(0.04) });
+        break;
+      case 'bulletHit':
+        if (ev.enemyId === null) this.emit('ricochet', this.at(ev.x, ev.z, this.vary(0.12)));
+        else this.emit('hit', this.at(ev.x, ev.z, this.vary(0.1)));
+        break;
+      case 'enemyDied':
+        this.emit('death', this.at(ev.x, ev.z, ev.kind === 'boss' ? 0.55 : this.vary(0.15)));
+        break;
+      case 'walkerWindup':
+        this.moan(now, this.lx, this.lz);
+        break;
+      case 'spitCharge':
+        this.emit('spitCharge', { pitch: this.vary(0.08) });
+        break;
+      case 'spitFired':
+        this.emit('spitFire', this.at(ev.x, ev.z, this.vary(0.08)));
+        break;
+      case 'spitLanded':
+        this.emit('acidSizzle', this.at(ev.x, ev.z, this.vary(0.1)));
+        break;
+      case 'playerHurt':
+        this.emit('hurt', { pitch: ev.source === 'boss' ? 0.8 : this.vary(0.06) });
+        break;
+      case 'xpCollected': {
+        const steps = now - this.lastXp < SOUND.xpChainGap ? Math.min(SOUND.xpMaxSteps, this.xpSteps + 1) : 0;
+        this.xpSteps = steps;
+        this.lastXp = now;
+        this.emit('xp', { pitch: 2 ** ((steps * SOUND.xpStep) / 12) });
+        break;
+      }
+      case 'levelUp':
+        this.emit('levelUp', {});
+        break;
+      case 'bossSpawned':
+        this.emit('bossRoar', this.at(ev.x, ev.z, 1, true));
+        break;
+      case 'bossWindup':
+        this.emit('bossRoar', { volume: 0.6, pitch: 1.15 });
+        break;
+      case 'bossStep':
+        this.emit('bossStep', this.at(ev.x, ev.z, this.vary(0.06), true));
+        break;
+      case 'surge':
+        this.moan(now, this.lx, this.lz);
+        break;
+      case 'victory':
+        this.emit('victory', {});
+        break;
+      case 'defeat':
+        this.emit('defeat', {});
+        break;
+      default:
+        break;
+    }
+  }
+
+  private moan(now: number, x: number, z: number): void {
+    if (now - this.lastMoan < SOUND.moanCooldown) return;
+    this.lastMoan = now;
+    // The cooldown already limits moans; the per-batch cap would also block
+    // ambient moans, which come between event batches.
+    this.out.play('moan', this.at(x, z, this.vary(0.18)));
+  }
+
+  /** Pan and distance fade for a sound at (x, z); `loud` sounds (boss) keep more volume far away. */
+  private at(x: number, z: number, pitch: number, loud = false): PlayOptions {
+    const dx = x - this.lx;
+    const d = Math.hypot(dx, z - this.lz);
+    const half = SOUND.halfVolumeAt * (loud ? 2 : 1);
+    const volume = Math.max(SOUND.minVolume, 1 / (1 + (d / half) ** 2));
+    // The camera looks north (yaw 0): screen right is +x.
+    const pan = Math.max(-SOUND.maxPan, Math.min(SOUND.maxPan, dx / SOUND.panWidth));
+    return { volume, pan, pitch };
+  }
+
+  /** Random pitch 1 ± spread, so repeats never sound machine-gunned. */
+  private vary(spread: number): number {
+    return 1 + (this.rng.next() * 2 - 1) * spread;
+  }
+
+  private emit(name: SfxName, opts: PlayOptions): void {
+    const n = this.batch.get(name) ?? 0;
+    if (n >= SOUND.maxPerFrame) return;
+    this.batch.set(name, n + 1);
+    this.out.play(name, opts);
+  }
+}
+
+/**
+ * App hook: unlocks audio on the first gesture, follows the volume and mute
+ * settings, quiets the page when hidden and voices every run event.
+ */
+export class SoundSystem implements AppSystem {
+  readonly director: SoundDirector;
+  private run: Run | null = null;
+  private lastTime = 0;
+
+  constructor(readonly engine: SfxPlayer) {
+    this.director = new SoundDirector(engine);
+  }
+
+  onRunStart(run: Run, _app?: App): void {
+    this.run = run;
+    this.lastTime = run.time;
+    this.director.reset();
+  }
+
+  onEvents(events: readonly RunEvent[], ctx: FrameContext): void {
+    if (ctx.run !== this.run) this.onRunStart(ctx.run);
+    const p = ctx.run.player;
+    this.director.setListener(p.x, p.z);
+    this.director.handle(events, ctx.run.time);
+  }
+
+  frame(ctx: FrameContext): void {
+    const run = ctx.run;
+    if (run !== this.run) this.onRunStart(run);
+    const dt = Math.max(0, Math.min(0.25, run.time - this.lastTime));
+    this.lastTime = run.time;
+    if (dt <= 0 || ctx.screen !== 'playing') return;
+    const p = run.player;
+    const r2 = SOUND.ambientRadius ** 2;
+    let near = 0;
+    let fx = p.x;
+    let fz = p.z;
+    for (const e of run.enemies) {
+      if (!e.alive) continue;
+      if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 < r2) {
+        near++;
+        // The moan comes from one of them (the last counted).
+        fx = e.x;
+        fz = e.z;
+      }
+    }
+    this.director.ambient(near, dt, run.time, fx, fz);
+  }
+
+  onScreen(screen: Screen): void {
+    if (screen === 'menu') this.director.reset();
+  }
+}

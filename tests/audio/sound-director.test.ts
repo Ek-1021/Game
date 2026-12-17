@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import type { PlayOptions, SfxName } from '../../src/audio/sfx';
+import { SOUND, SoundDirector } from '../../src/audio/sound-director';
+import type { RunEvent } from '../../src/sim/events';
+
+function recorder() {
+  const calls: { name: SfxName; opts: PlayOptions }[] = [];
+  return { calls, play: (name: SfxName, opts: PlayOptions = {}) => void calls.push({ name, opts }) };
+}
+
+describe('SoundDirector', () => {
+  it('lets at most one zombie moan through per second', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    for (let i = 0; i < 10; i++) d.handle([{ type: 'walkerWindup', id: i }], i * 0.09);
+    expect(r.calls.filter((c) => c.name === 'moan').length).toBe(1);
+    d.handle([{ type: 'walkerWindup', id: 99 }], 1.2);
+    expect(r.calls.filter((c) => c.name === 'moan').length).toBe(2);
+  });
+
+  it('raises the XP pitch on quick pickups and starts over after a pause', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    const xp = (t: number) => {
+      d.handle([{ type: 'xpCollected', value: 1, x: 0, z: 0 }], t);
+      return r.calls.at(-1)!.opts.pitch ?? 1;
+    };
+    const p0 = xp(0);
+    const p1 = xp(0.1);
+    const p2 = xp(0.2);
+    expect(p1).toBeGreaterThan(p0);
+    expect(p2).toBeGreaterThan(p1);
+    const after = xp(0.2 + SOUND.xpChainGap + 0.01);
+    expect(after).toBeCloseTo(p0, 6);
+    // Just inside the gap the chain goes on.
+    const q = xp(0.2 + SOUND.xpChainGap + 0.01 + SOUND.xpChainGap * 0.9);
+    expect(q).toBeGreaterThan(after);
+  });
+
+  it('turns run events into the matching sounds', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    const events: RunEvent[] = [
+      { type: 'shot', x: 0, z: 0, dirX: 1, dirZ: 0 },
+      { type: 'spitCharge', id: 1 },
+      { type: 'spitFired', id: 1, x: 3, z: 0 },
+      { type: 'spitLanded', x: 1, z: 0, hitPlayer: false },
+      { type: 'playerHurt', amount: 5, hp: 95, fromX: 1, fromZ: 0, source: 'melee' },
+      { type: 'enemyDied', id: 2, kind: 'walker', x: 2, z: 0, dirX: 1, dirZ: 0 },
+      { type: 'levelUp', level: 2 },
+      { type: 'bossSpawned', id: 3, x: 10, z: 0 },
+      { type: 'victory' },
+    ];
+    d.handle(events, 0);
+    expect(r.calls.map((c) => c.name)).toEqual(['pistol', 'spitCharge', 'spitFire', 'acidSizzle', 'hurt', 'death', 'levelUp', 'bossRoar', 'victory']);
+  });
+
+  it('pans sounds toward their side and fades far boss steps', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    d.setListener(0, 0);
+    d.handle([{ type: 'bossStep', x: 4, z: 0 }], 0);
+    d.handle([{ type: 'bossStep', x: -30, z: 0 }], 1);
+    const [near, far] = r.calls;
+    expect(near!.opts.pan!).toBeGreaterThan(0);
+    expect(far!.opts.pan!).toBeLessThan(0);
+    expect(far!.opts.volume!).toBeLessThan(near!.opts.volume!);
+  });
+
+  it('keeps the crowd moaning between event batches (ambient is not capped per batch)', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    const times: number[] = [];
+    let t = 0;
+    for (let i = 0; i < 1200; i++) {
+      t += 1 / 30;
+      const before = r.calls.length;
+      d.ambient(SOUND.ambientCrowd, 1 / 30, t, 2, 0);
+      if (r.calls.length > before) times.push(t);
+    }
+    // 0.65 tries a second behind a 1 s cooldown: about one moan every 2.5 s.
+    expect(times.length).toBeGreaterThan(8);
+    for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(SOUND.moanCooldown - 1e-9);
+  });
+
+  it('thins out a hail of hits and deaths in one frame', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    const hits: RunEvent[] = Array.from({ length: 30 }, (_, i) => ({ type: 'bulletHit', x: i, z: 0, dirX: 1, dirZ: 0, enemyId: i, killed: false }));
+    d.handle(hits, 0);
+    expect(r.calls.filter((c) => c.name === 'hit').length).toBeLessThanOrEqual(SOUND.maxPerFrame);
+  });
+});
