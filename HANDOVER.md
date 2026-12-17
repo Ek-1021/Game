@@ -2,7 +2,7 @@
 
 > Sohbet geçmişi olmayan yeni bir Claude Code oturumu bu belgeyle işi kaldığı yerden
 > sürdürebilsin diye yazıldı. Her kilometre taşında güncellenir.
-> Son güncelleme: 2026-12-17 — Task 1–12 bitti, sıradaki Task 13.
+> Son güncelleme: 2026-12-17 — Task 1–17 bitti; sıradaki iş son inceleme ve dalın bitirilmesi.
 
 ---
 
@@ -18,7 +18,7 @@
    Aynı geçmişi sürdürürsün. `main`'e push yok, PR yok (Eren istemedikçe).
 2. **Kurulum ve doğrulama.** Hepsi temiz olmalı:
    - `npm ci`
-   - `npm test`: **154 test geçmeli**
+   - `npm test`: **353 test geçmeli** (denge testi ~30 sn sürer)
    - `npx tsc --noEmit`
    - `npx vite build`
 3. **Kayıt defterini geri koy.** `.superpowers/` git dışıdır; kopyası depoda:
@@ -27,7 +27,7 @@
    cp docs/handover/progress.md .superpowers/sdd/2026-12-16-son-nobet-v1/progress.md
    ```
 4. (Task 12'nin yarım testi artık gerçek test: `tests/render/crowd.test.ts`. Geri koyulacak dosya yok.)
-5. **Belgeleri oku:** bu belgenin tamamını, sonra spec'i ve plandaki Task 12–17'yi.
+5. **Belgeleri oku:** bu belgenin tamamını, sonra spec'i ve planın Task 17'den sonraki bölümlerini.
    - Spec (bağlayıcı otorite): `docs/superpowers/specs/2026-12-16-son-nobet-design.md`
    - Plan: `docs/superpowers/plans/2026-12-16-son-nobet-v1.md`
 6. **Becerileri yükle:**
@@ -145,47 +145,40 @@
 | T14 | 5525806 | Efektler: `render/fx-view.ts` (FxView, AppSystem: olay → efekt, sim saatinde), `fx/particles.ts` (halka tamponlu InstancedMesh parçacık), `fx/tracers.ts`, `fx/muzzle.ts` (+nokta ışık), `fx/orbs.ts` (XP kristali + zemin parıltısı), `fx/spit.ts` (ark, iz, gölge), `fx/decals.ts` (örnek başına solan leke), `fx/streetlights.ts` (sabit ışık havuzu + zemin havuzları), `fx/damage.ts` + `ui/damage-overlay.ts` (kırmızı kenar), `fx/fx-config.ts` (FX), `fx/shared.ts` |
 | T15 | 0c2df5e | Ses: `audio/sfx.ts` (17 sentez tarifi, MIX, MAX_VOICES, gürültü bankası), `audio/audio-engine.ts` (dokunuşla açılan AudioContext, ana ses + sessiz, ses başına ve toplam ses sınırı, kompresör, `setSample` ile gerçek kayıt kancası), `audio/sound-director.ts` (SoundDirector: olay → ses, yön/uzaklık, inleme bekleme süresi, yükselen XP perdesi, kare sınırı; SoundSystem: çevredeki kalabalığın ara sıra inlemesi), `audio/connect.ts` (dokunuş, ayarlar, sekme gizlenince durdurma) |
 | T16 | d5260f5 | Arayüz: `ui/ui-system.ts` (UiSystem, AppSystem: ekran → görünüm, Esc, ayak izdüşümü), `ui/hud.ts` (XP çubuğu, seviye, saat, öldürülen, geliştirme yuvaları, duraklat, boss çubuğu, uyarı bandı, ayak altı can çubuğu), `ui/levelup.ts` (kartlar, 1/2/3, 10 basamaklı seviye merdiveni), `ui/menus.ts` (ana, nasıl oynanır, duraklat, ayarlar, sonuç), `ui/joystick-view.ts`, `ui/icons.ts` (8 SVG), `ui/dom.ts` (applyTheme: palet → CSS değişkeni), `ui/fonts.ts`, `ui/styles.css`, `render/thumbnail.ts` (kart için tabanca resmi) |
+| T17 | 760caf1 | `app/debug.ts` (`?debug` tuşları G/B/T/K/I, yalnız oyun ekranında), `ui/fps-view.ts` (kare hızı; ayarla ya da `?debug` ile), `FrameContext.frameSec`, `render/quality.ts` `FpsMeter` + `QualityGovernor` (otomatik kalite), `e2e/run.mjs` (Playwright, 17 denetim), `tests/sim/kiting-bot.ts` + `tests/sim/balance.test.ts` (denge testi), `README.md` |
 
-Task 16 sonunda 341 test geçiyor (Task 15: 294); tip denetimi ve derleme temiz (worker paketi `dist/assets/city-worker-*.js`, Barlow woff2 dosyaları `dist/assets/`).
+Task 17 sonunda 353 test geçiyor (Task 16: 341); `npm run e2e` 17/17 geçiyor; tip denetimi ve derleme temiz (worker paketi `dist/assets/city-worker-*.js`, Barlow woff2 dosyaları `dist/assets/`).
 Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey ve yatay, iPad Pro 11 (güvenli alanlar CSS değişkeniyle taklit edildi).
 300 zombi (yüksek kalite, gölge geçişi dahil): 76 çizim çağrısı; düşük kalitede 39 (şehir öncesi ölçüm). Şehir 3×3 parça × 4 ağ = 36 çizim çağrısı ekler.
 
 Şu an `npm run dev` ana menüyle açılır (canlı şehir arkada); BAŞLA ile oyun, seviye atlayınca kartlar, Esc ile duraklatma, ayarlar ve sonuç ekranı çalışır. `?autostart` menüyü atlar. İlk tıklama/dokunuştan sonra ses gelir. İlk parçalar worker'da ~2–3 sn'de gelir (bu sırada alt ortada yükleme işareti).
-Henüz yok: FPS göstergesi (ayar anahtarı var, çizimi Task 17), otomatik kalite düşürme, e2e, README.
+`?debug` ile sol altta kare hızı ve G/B/T/K/I tuşları açılır. Grafik ayarı Otomatik iken kare hızı 3 sn 50'nin altında kalırsa çözünürlük, sonra kalite düşer. Planın 17 görevi bitti.
 
-## 4. Şu anki iş: Task 17 — Hata ayıklama, kalite, e2e, denge, README
+## 4. Şu anki iş: Bitiş — son inceleme ve dalın bitirilmesi
 
-- **BASE commit** (task-done için): `d5260f5` (Task 16'nın commit'i; defterde `Task 16: complete`).
-- Brief: `.superpowers/sdd/2026-12-16-son-nobet-v1/task-17-brief.md` (`task-start PLAN 17` yeniden üretir).
-- Henüz kod yazılmadı. Maddeler §5'te.
-- Task 16'dan kalan notlar:
-  - FPS ayarı (`settings.showFps`) arayüzde var ama göstergesi yok; Task 17 çizecek (`ui/` altında, metinler strings.tr'de).
-  - `src/app/debug.ts` zaten var (T12: `?debug&crowd=N`, `?debug&at=x,z`); Task 17 tuşları buraya eklenir.
-  - Arayüz ekran görüntüsü betiği scratchpad'deydi; yeniden yazmak gerekirse akış: `?debug&autostart&seed=7&crowd=24`, `__app.run.debugGrantXp(n)`, `__app.run.debugSpawnBoss()`, `.ui` üzerinde `--safe-*` değişkenleri.
+- Planın 17 görevi bitti; defterde `Task 17: complete (commits d5260f5..760caf1 …)`.
+- İnceleme aralığı: `MERGE_BASE` = `59d636f` (main'deki tek commit, `git merge-base origin/main HEAD`) → `HEAD`.
+- İnceleme paketi: `bash <skills>/subagent-driven-development/scripts/review-package docs/superpowers/plans/2026-12-16-son-nobet-v1.md 59d636f HEAD`.
+- Alt ajan yoksa inceleme `superpowers:requesting-code-review` içindeki `code-reviewer.md`'ye göre öz inceleme olarak yapılır.
 
 ## 5. Sıradaki adımlar (sırayla)
 
-1. **Task 17:**
-   - `?debug` tuşları: G +XP, B boss, T +60 sn, K hepsini öldür, I ölümsüz; FPS göstergesi;
-   - otomatik kalite: 3 sn boyunca < 50 FPS ise piksel oranı düşer;
-   - `e2e/run.mjs`: vite preview, masaüstü akışı, `visibilitychange` ile duraklatma, CDP ile dokunmatik joystick, konsol hatası 0;
-   - `tests/sim/balance.test.ts`: kaçıp ateş eden bot 3 dakikadan önce ölmemeli;
-   - README. Commit + push.
-2. **Bitiş:**
+1. **Bitiş:**
    - son inceleme: alt ajan yoksa öz inceleme; deftere `Final review: self-review (no subagent tool)`;
-   - Critical ve Important bulgular TDD ile düzeltilir; küçükler ertelenir;
-   - `superpowers:finishing-a-development-branch`, push.
+   - Critical ve Important bulgular TDD ile düzeltilir (`Final: fixed …`); küçükler `Final: minor (deferred): …`;
+   - `superpowers:finishing-a-development-branch` (main'e push yok, PR yok), push.
    - Eren'e son mesaj içeriği:
      - "Verdiğim kararlar": defterdeki tüm `Ruling:` satırları;
      - "Ertelenen küçükler";
+     - son incelemenin öz inceleme olduğu;
      - Verity eklentisi kurulu ama bu projede ayarlı değil: Eren `/verity:init` yazmalı;
-     - GitHub Pages'te yayın için main'e birleştirme Eren'in onayıyla yapılır.
+     - GitHub Pages'te yayın için main'e birleştirme Eren'in onayıyla yapılır; ilk yayından önce Settings → Pages → Source → GitHub Actions.
 
 ## 6. Dosya ve modül haritası
 
 ```
 index.html, lab.html          oyun ve model laboratuvarı girişleri
-src/main.ts                   App kurulumu (?seed, ?autostart)
+src/main.ts                   App kurulumu (?seed, ?autostart, ?debug)
 src/config/
   balance.ts                  TÜM denge sayıları
                               (PLAYER, PISTOL, WALKER, SPITTER, BOSS, SPAWN, SIM, CAMERA, …)
@@ -211,12 +204,15 @@ src/input/
 src/settings/settings.ts
 src/app/
   app.ts                      App + AppSystem {onRunStart, onEvents, frame, onScreen, onQuality, onResize};
-                              FrameContext {run, alpha, dt, time, screen, camera, setup, renderer, quality}
+                              FrameContext {run, alpha, dt, frameSec, time, screen, camera, setup, renderer, quality};
+                              otomatik kalitede QualityGovernor'u her karede besler
+  debug.ts                    ?debug: crowd, at, debugKey/bindDebugKeys (G/B/T/K/I)
   loop.ts                     sabit adım; sekme dönüşünde dt sınırı
 src/render/
   renderer.ts, scene-setup.ts (scene, hemi, moon, fog, baseGround), camera-rig.ts, camera-math.ts
   quality.ts                  QualityProfile {level, pixelRatioCap, shadows, shadowMapSize,
-                              maxPointLights, particleScale, aoSamples}
+                              maxPointLights, particleScale, aoSamples}; initialQuality;
+                              AUTO_QUALITY, FpsMeter, QualityGovernor (önce çözünürlük, sonra düzey)
   art/
     geo.ts                    low poly ilkel şekiller (chamferBox, hull, limb, ellipsoid, …)
     ao.ts                     BVH köşe AO
@@ -265,9 +261,14 @@ src/ui/
   icons.ts, dom.ts, fonts.ts  SVG ikonlar; h(), applyTheme() (UI paleti → --c-*); Barlow içe aktarımı
   styles.css                  tüm arayüz stili (renk sabiti yok; pah köşeler, dikey/yatay/kısa yatay kuralları)
   damage-overlay.ts           hasar vinyeti (T14)
+  fps-view.ts                 kare hızı göstergesi (sol alt; showFps ya da ?debug)
 src/render/thumbnail.ts       renderModelThumbnail(geometry, size): kısa ömürlü WebGL ile data URL
 src/lab/lab.ts                lab.html denetimleri
-tests/                        sim/, render/, audio/, ui/ (happy-dom), input/, app/, settings/, core/ (341 test)
+tests/                        sim/, render/, audio/, ui/ (happy-dom), input/, app/, settings/, core/ (353 test)
+  sim/kiting-bot.ts           yalnız test: kaçıp ateş eden bot (playWithBot)
+  sim/balance.test.ts         [yavaş] 4 tohum × 10 dk; 3:00'ten önce ölüm yok
+e2e/run.mjs                   tarayıcı denemesi (npm run e2e)
+README.md                     oynama, geliştirme, yayın (Türkçe)
 docs/superpowers/             specs/ (tasarım), plans/ (uygulama planı)
 docs/handover/
   progress.md                 kayıt defteri kopyası
@@ -303,6 +304,10 @@ http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|gl
 
 **Oyunda herhangi bir nokta:** `?debug&autostart&seed=7&at=x,z` Kerem'i oraya ışınlar.
 
+**Hata ayıklama tuşları** (`?debug`, yalnız oyun ekranında): G sonraki seviye, B Dev (süre 10:00), T +60 sn, K hepsini öldür, I ölümsüz. Konsoldan `window.__app`, `window.__audio`.
+
+**Uçtan uca deneme:** `npm run e2e` (derler; `--no-build` ile mevcut `dist/`). `vite preview`'u 4317 portunda açar, başsız Chromium'da masaüstü akışı, telefonda CDP dokunuşuyla joystick ve lab sayfasını dener; her sayfada konsol hatası 0 olmalı. 17/17 geçince çıkış kodu 0. Bu kapsayıcıda Playwright hazır; yerelde `npm i -D playwright && npx playwright install chromium` gerekir. CI'da çalışmaz (bilinçli).
+
 **Ekran görüntüsü araçları** (`docs/handover/tools/`):
 - Kapsayıcıda Playwright ve Chromium kurulu. `playwright install` çalıştırma.
 - `node docs/handover/tools/shot.mjs <url> <out.png> [w] [h] [beklemeMs] [cihaz adı]`:
@@ -328,8 +333,7 @@ http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|gl
 - Gece okunurluğu: oyun kamerasında (viewRadius 10) Kerem 720p'de ~45 px.
   Oyuncu ışığı (T12), lamba ve ateş ışık havuzları (T14) var.
 - Şehir ilk açılışta ~2–3 sn boş görünür (worker AO pişiriyor); bu sırada alt ortada yükleme işareti görünür.
-- Denge: başsız (headless) kaçan-ateş eden bot 1,4–3,5 dakikada ölüyor; ölümsüz koşular ~11,5 dakikada kazanıyor.
-  Denge turu Task 17'de.
+- Denge (Task 17 ölçümü, kaçan bot `tests/sim/kiting-bot.ts`): 48 tohumdan 47'si ilk 3 dakikayı atlatıyor (tohum 124, 2:30'da çıkmaz sokakta ölüyor; botun 7 m ileri bakışının sınırı). Tohum 1–12 tam koşu: 2'si Dev'e kadar yaşıyor, 10'u 3:36–9:35 arası ölüyor (ortanca ~7:30). `balance.ts` değişmedi; gerçek oyuncu zorluğu Eren'in denemesiyle karara bağlanacak.
 - GitHub Pages yayını yalnızca `main`'e push'ta çalışır. `main`'e birleştirme Eren'in kararı; o zamana kadar canlı link yok.
 
 **İncelenecek kararlar (Decisions to review).** Tam liste ve maliyetleri `docs/handover/progress.md` içindeki `Ruling:` satırlarında. Öne çıkanlar:
@@ -391,10 +395,19 @@ T16 kararları:
 - Kısa yatay telefonda kart başlığı saatin yerine düştüğü için kartlar açıkken üst HUD gizlenir.
 - Yazı tipleri yalnız latin + latin-ext alt kümeleri (Türkçe için yeterli).
 
+T17 kararları:
+- Hata ayıklama tuşları yalnız oyun ekranında çalışır; basılı tutma tekrarı ve Ctrl/Alt/Meta kombinasyonları yok sayılır. G tam bir seviyelik XP verir.
+- Kare hızı göstergesi hem `?debug`'da hem "Kare hızını göster" ayarıyla görünür (ayar T5'ten beri vardı). `FrameContext.frameSec` eklendi: kırpılmış dt 10 FPS'in altını gösteremiyordu.
+- Otomatik kalite yalnız ayar "Otomatik" iken çalışır, önce çözünürlüğü (×0,85, en az 0,5) sonra düzeyi düşürür, geri çıkmaz. Eşikler `quality.ts`'te (`AUTO_QUALITY`), `balance.ts`'te değil.
+- Piksel oranı başlangıç ipucu olarak kullanılmadı; her düzeyin `pixelRatioCap`'i (2 / 1,5 / 1) zaten sınırlıyor.
+- E2E CI'a eklenmedi, Playwright bağımlılık olarak eklenmedi (her CI koşusunda tarayıcı indirmek gerekirdi).
+- Denge testi `npm test` içinde koşar (~30 sn, başlığında [yavaş]); `it.skip` değil.
+- `balance.ts` değişmedi (ölçümler yukarıda).
+
 **Eren'e açık sorular.** Oyun oynanabilir hale gelince sorulacak; şimdilik varsayılanlar geçerli.
 - Kamera uzaklığı ve karakter boyutu telefonda yeterli mi?
 - "SON NÖBET", "Kerem" ve "Dev" adları kalsın mı?
-- İlk dakikaların zorluğu nasıl?
+- İlk dakikaların zorluğu nasıl? (Bot ölçümü: ilk 3 dk ~%98 atlatılıyor, tam koşuda ortanca ölüm ~7:30.)
 - Sentez sesler (önizleme WAV'ı) yeterli mi, yoksa gerçek kayıtlar mı eklensin? (`setSample` hazır.)
 - Arayüz görünümü (pah köşeler, turuncu vurgu, Barlow) beğenildi mi?
 

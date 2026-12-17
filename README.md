@@ -78,7 +78,7 @@ Diğer adres parametreleri:
 ### Model laboratuvarı
 
 `http://localhost:5173/Game/lab.html` modelleri tek tek gösterir:
-`?model=survivor|walker|spitter|boss|glock|toolkit|props|buildings|chunk`,
+`?model=survivor|walker|spitter|boss|glock|glock-game|toolkit|props|buildings|chunk`,
 `&anim=<ad>`, `&light=studio`, `&cam=game`, `&angle=35`, `&zoom=1`, `&still`.
 
 ### Kod düzeni
