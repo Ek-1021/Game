@@ -18,7 +18,7 @@
    Aynı geçmişi sürdürürsün. `main`'e push yok, PR yok (Eren istemedikçe).
 2. **Kurulum ve doğrulama.** Hepsi temiz olmalı:
    - `npm ci`
-   - `npm test`: **365 test geçmeli** (denge testi ~30 sn sürer)
+   - `npm test`: **378 test geçmeli** (denge testi ~30 sn sürer)
    - `npx tsc --noEmit`
    - `npx vite build`
 3. **Kayıt defterini geri koy.** `.superpowers/` git dışıdır; kopyası depoda:
@@ -151,7 +151,7 @@
 | T16 | d5260f5 | Arayüz: `ui/ui-system.ts` (UiSystem, AppSystem: ekran → görünüm, Esc, ayak izdüşümü), `ui/hud.ts` (XP çubuğu, seviye, saat, öldürülen, geliştirme yuvaları, duraklat, boss çubuğu, uyarı bandı, ayak altı can çubuğu), `ui/levelup.ts` (kartlar, 1/2/3, 10 basamaklı seviye merdiveni), `ui/menus.ts` (ana, nasıl oynanır, duraklat, ayarlar, sonuç), `ui/joystick-view.ts`, `ui/icons.ts` (8 SVG), `ui/dom.ts` (applyTheme: palet → CSS değişkeni), `ui/fonts.ts`, `ui/styles.css`, `render/thumbnail.ts` (kart için tabanca resmi) |
 | T17 | 760caf1 | `app/debug.ts` (`?debug` tuşları G/B/T/K/I, yalnız oyun ekranında), `ui/fps-view.ts` (kare hızı; ayarla ya da `?debug` ile), `FrameContext.frameSec`, `render/quality.ts` `FpsMeter` + `QualityGovernor` (otomatik kalite), `e2e/run.mjs` (Playwright, 17 denetim), `tests/sim/kiting-bot.ts` + `tests/sim/balance.test.ts` (denge testi), `README.md` |
 
-Task 17 sonunda 353 test geçiyordu (Task 16: 341); yayın sonrası düzeltme ve ana ekran bilgileriyle 365; `npm run e2e` 22/22 geçiyor; tip denetimi ve derleme temiz (worker paketi `dist/assets/city-worker-*.js`, Barlow woff2 dosyaları `dist/assets/`).
+Task 17 sonunda 353 test geçiyordu (Task 16: 341); yayın sonrası düzeltme ve ana ekran bilgileriyle 365, çevrimdışı oynamayla 378; `npm run e2e` 27/27 geçiyor; tip denetimi ve derleme temiz (worker paketi `dist/assets/city-worker-*.js`, Barlow woff2 dosyaları `dist/assets/`).
 Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey ve yatay, iPad Pro 11 (güvenli alanlar CSS değişkeniyle taklit edildi).
 300 zombi (yüksek kalite, gölge geçişi dahil): 76 çizim çağrısı; düşük kalitede 39 (şehir öncesi ölçüm). Şehir 3×3 parça × 4 ağ = 36 çizim çağrısı ekler.
 
@@ -264,13 +264,16 @@ src/ui/
   fps-view.ts                 kare hızı göstergesi (sol alt; showFps ya da ?debug)
 src/render/thumbnail.ts       renderModelThumbnail(geometry, size): kısa ömürlü WebGL ile data URL
 src/lab/lab.ts                lab.html denetimleri
-tests/                        sim/, render/, audio/, ui/ (happy-dom), input/, app/, settings/, core/ (365 test)
+tests/                        sim/, render/, audio/, ui/ (happy-dom), input/, app/, settings/, core/, build/ (378 test)
   sim/kiting-bot.ts           yalnız test: kaçıp ateş eden bot (playWithBot)
   sim/balance.test.ts         [yavaş] 4 tohum × 10 dk; 3:00'ten önce ölüm yok
 e2e/run.mjs                   tarayıcı denemesi (npm run e2e)
 public/manifest.webmanifest   ana ekran bilgileri (ad, tam ekran, başlangıç ./, renkler, simgeler); Vite /Game/ altına kopyalar
 public/icons/                 192/512 any, 512 maskable, 180 apple-touch (npm run icons ile üretilir)
 scripts/make-icons.mjs        simgeleri paletten çizer (Playwright Chromium; Node TS içe aktarımı)
+build/offline.ts              Vite eklentisi (yalnızca derlemede): dist/sw.js'i üretir — önbellek listesi, içerikten sürüm, index.html SHA-256
+build/sw.js                   service worker: yükle (tümünü önbelleğe al, index.html özetini doğrula), etkinleş (yalnızca eski son-nobet- önbelleklerini sil, clients.claim), getir (önbellek, ignoreVary)
+src/app/offline.ts            üretimde load sonrası service worker kaydı; hata konsola bir kez uyarı
 README.md                     oynama, geliştirme, yayın (Türkçe)
 docs/superpowers/             specs/ (tasarım), plans/ (uygulama planı)
 docs/handover/
@@ -309,7 +312,7 @@ http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|gl
 
 **Hata ayıklama tuşları** (`?debug`, yalnız oyun ekranında): G sonraki seviye, B Dev (süre 10:00), T +60 sn, K hepsini öldür, I ölümsüz. Konsoldan `window.__app`, `window.__audio`.
 
-**Uçtan uca deneme:** `npm run e2e` (derler; `--no-build` ile mevcut `dist/`). `vite preview`'u 4317 portunda açar, başsız Chromium'da masaüstü akışı, telefonda CDP dokunuşuyla joystick, ana ekran bilgilerini (Chrome'un ayrıştırdığı manifest, simgelerin PNG olarak yüklenmesi, iOS simgesi) ve lab sayfasını dener; her sayfada konsol hatası 0 olmalı. 22/22 geçince çıkış kodu 0. Bu kapsayıcıda Playwright hazır; yerelde `npm i -D playwright && npx playwright install chromium` gerekir. CI'da çalışmaz (bilinçli).
+**Uçtan uca deneme:** `npm run e2e` (derler; `--no-build` ile mevcut `dist/`). `vite preview`'u 4317 portunda açar, başsız Chromium'da masaüstü akışı, telefonda CDP dokunuşuyla joystick, ana ekran bilgilerini (Chrome'un ayrıştırdığı manifest, simgelerin PNG olarak yüklenmesi, iOS simgesi), internetsiz açılışı (ilk ziyarette önbellek, ağ kapalıyken yeniden yükleme, oyun başlıyor, şehir worker'ı açılıyor) ve lab sayfasını dener; her sayfada konsol hatası 0 olmalı. 27/27 geçince çıkış kodu 0. Bu kapsayıcıda Playwright hazır; yerelde `npm i -D playwright && npx playwright install chromium` gerekir. CI'da çalışmaz (bilinçli).
 
 **Ekran görüntüsü araçları** (`docs/handover/tools/`):
 - Kapsayıcıda Playwright ve Chromium kurulu. `playwright install` çalıştırma.
@@ -339,9 +342,18 @@ http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|gl
 - Denge (Task 17 ölçümü, kaçan bot `tests/sim/kiting-bot.ts`): 48 tohumdan 47'si ilk 3 dakikayı atlatıyor (tohum 124, 2:30'da çıkmaz sokakta ölüyor; botun 7 m ileri bakışının sınırı). Tohum 1–12 tam koşu: 2'si Dev'e kadar yaşıyor, 10'u 3:36–9:35 arası ölüyor (ortanca ~7:30). `balance.ts` değişmedi; gerçek oyuncu zorluğu Eren'in denemesiyle karara bağlanacak.
 - GitHub Pages yayını yalnızca `main`'e push'ta çalışır. İlk yayın 2026-12-17'de Eren'in onayıyla yapıldı; adres https://ek-1021.github.io/Game/. Pages kaynağı zaten "GitHub Actions" ayarlıymış (yayın işi başarılı geçti); ayar API'si bu ortamdan kapalı.
 - Yayın sonrası düzeltme (2026-12-17): canlı sitede otomatik kalite, saniyede 4 kareden yavaş cihazlarda hiç devreye girmiyordu; 0,25 sn'den uzun her kare "takılma" sayılıp ölçümden atılıyordu. Eşik 1 sn yapıldı (`AUTO_QUALITY.maxFrameSec`). 3 FPS'te çözünürlük artık ~3 sn içinde düşüyor; tek bir uzun kare düşüş tetiklemiyor (testli). e2e yerelde 17/17.
-- Ana ekran bilgileri (2026-12-17, Eren'in isteğiyle): `public/manifest.webmanifest` + `public/icons/` + `index.html`'de manifest, favicon ve `apple-touch-icon` bağlantıları. `display: fullscreen` (Android'de tam ekran; belirtime göre desteklemeyen tarayıcı `standalone`'a düşer, iOS durum çubuğunu gösterir). Service worker yok: Chrome 108'den (Android) beri yükleme için gerekmiyor; çevrimdışı oynama yok.
+- Ana ekran bilgileri (2026-12-17, Eren'in isteğiyle): `public/manifest.webmanifest` + `public/icons/` + `index.html`'de manifest, favicon ve `apple-touch-icon` bağlantıları. `display: fullscreen` (Android'de tam ekran; belirtime göre desteklemeyen tarayıcı `standalone`'a düşer, iOS durum çubuğunu gösterir). Service worker yükleme için gerekmiyor (Chrome 108'den, Android); çevrimdışı oynama için ayrıca eklendi (aşağıda).
   - Karar: manifest JSON olduğu için `UI.bg` ve `STR.gameTitle` dosyada tekrar yazılı; `tests/app/manifest.test.ts` ikisinin paletle ve metin dosyasıyla aynı kaldığını denetliyor (index.html'deki `theme-color` dahil). Yanlışsa: palet değişince test kırmızı olur ve JSON elle güncellenir.
   - Bulgu: bu ortamdaki başsız Chromium 158'de `Page.getInstallabilityErrors`, manifesti hiç olmayan sayfa için de `[]` döndürüyor; kanıt değil. e2e bu yüzden Chrome'un ölçütlerini alan alan denetliyor (manifest okunuyor, tam ekran + `/Game/`, ad, 192/512 PNG simgeler 200 + image/png). Olumsuz deneme yapıldı: manifest ya da 512 simge silinince ilgili kontroller kırmızı.
+- Çevrimdışı oynama (2026-12-17, Eren'in isteğiyle): `build/offline.ts` + `build/sw.js` + `src/app/offline.ts`.
+  - Karar: elle yazılmış service worker ve küçük bir Vite eklentisi; yeni bağımlılık yok. Yanlışsa: bir PWA eklentisine geçmek dosya listesini ve sürümlemeyi hazır verir.
+  - Karar: `skipWaiting` yok. Yeni sürüm, oyunun bütün sekmeleri kapanınca gelir; gece ortasında oyun değişmez. Yanlışsa: güncelleme bir açılış gecikir.
+  - Karar: `clients.claim()` ile ilk ziyaret de korunur. Yalnızca `son-nobet-` ile başlayan önbellekler silinir, çünkü `ek-1021.github.io` başka projelerle paylaşılıyor.
+  - Karar: kurulumda önbelleğe alınan `index.html`'in SHA-256'sı derlemedekiyle karşılaştırılır; karışık bir yayın (CDN geçişi) önbelleğe girmez, tarayıcı sonra yeniden dener. `assets/` adları içerik özetli olduğu için HTTP önbelleğinden alınabilir; adı sabit dosyalar (`index.html`, manifest, simgeler) `cache: 'reload'` ile ağdan alınır.
+  - Karar: hem .woff hem .woff2 önbellekte (toplam ~400 KB); her tarayıcının woff2 desteklediğini varsaymamak için. `lab.js` (9,6 KB) gereksiz yere önbelleğe giriyor; kabul.
+  - Bulgu: ilk e2e koşusunda ağ kapalıyken ana JS, CSS ve bir modül yüklenmedi. `vite preview` her yanıta `Vary: Origin` ekliyor; sayfanın modül/CSS istekleri `Origin` taşıyor, önbellektekiler taşımıyor → `cache.match` eşleşmiyordu. Düzeltme: `ignoreVary: true` (önbellekte her adres için tek yanıt var). GitHub Pages `Vary: Accept-Encoding` gönderiyor (curl ile görüldü).
+  - Bulgu: olumsuz denemede (`dist/sw.js` silindi) e2e takılıyordu (`serviceWorker.ready` hiç çözülmüyor). Akışa 30 sn sınır eklendi; olumsuz deneme artık 5 çevrimdışı kontrolünün hepsinde FAIL, çıkış 1.
+  - Not: `vite.config.ts` eklentiyi `./build/offline.ts` diye uzantılı içe aktarıyor (`allowImportingTsExtensions`); Vite 8'in yerli yapılandırma yükleyicisi uyarısı böylece gitti.
   - Doğrulanmadı: gerçek bir telefonda ana ekrana ekleme ve oradan açılış denenmedi.
 
 **İncelenecek kararlar (Decisions to review).** Tam liste ve maliyetleri `docs/handover/progress.md` içindeki `Ruling:` satırlarında. Öne çıkanlar:

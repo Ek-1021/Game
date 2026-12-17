@@ -243,10 +243,15 @@ async function offline(browser) {
   // The worker registers after the page has loaded, caches the game, then takes control of the page.
   const cached = await page
     .evaluate(async () => {
-      await navigator.serviceWorker.ready;
-      if (!navigator.serviceWorker.controller) {
-        await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
-      }
+      // A missing or broken worker never becomes ready: give up after 30 s instead of hanging.
+      const ready = (async () => {
+        await navigator.serviceWorker.ready;
+        if (!navigator.serviceWorker.controller) {
+          await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
+        }
+      })();
+      const late = new Promise((_, no) => setTimeout(() => no(new Error('no worker took over within 30 s')), 30000));
+      await Promise.race([ready, late]);
       const keys = (await caches.keys()).filter((k) => k.startsWith('son-nobet-'));
       const entries = keys.length === 1 ? (await (await caches.open(keys[0])).keys()).length : 0;
       return { keys: keys.length, entries };

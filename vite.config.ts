@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
-import { offline } from './build/offline';
+import { offline } from './build/offline.ts';
 
 // GitHub Pages project site lives under /<repo>/.
 export default defineConfig({

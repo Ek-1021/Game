@@ -30,7 +30,7 @@ self.addEventListener('install', (event) => {
       await cache.addAll(
         files.map((f) => new Request(at(f), { cache: f.startsWith('assets/') ? 'default' : 'reload' })),
       );
-      const page = await cache.match(PAGE);
+      const page = await cache.match(PAGE, { ignoreVary: true });
       const hash = page ? await sha256Hex(await page.arrayBuffer()) : '';
       if (hash !== index) {
         await caches.delete(CACHE);
@@ -60,7 +60,10 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);
-      const hit = await cache.match(isGamePage ? PAGE : request);
+      // One response per address in this cache, so Vary is ignored: a host that sends
+      // `Vary: Origin` (vite preview does) would otherwise miss every module script and
+      // stylesheet, whose requests carry an Origin header the cached ones lack.
+      const hit = await cache.match(isGamePage ? PAGE : request, { ignoreVary: true });
       return hit ?? fetch(request);
     })(),
   );

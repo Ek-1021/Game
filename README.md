@@ -34,6 +34,8 @@ seçimler tarayıcıda saklanır.
 - Ana ekrana eklenebilir: iPhone/iPad'de Safari'de **Paylaş → Ana Ekrana Ekle**; Android'de
   Chrome'un ⋮ menüsündeki ana ekrana ekleme / uygulamayı yükleme seçeneği. Simgeden açılınca
   adres çubuğu olmadan açılır; Android'de tam ekran, iOS'ta durum çubuğu görünür kalır.
+- İnternetsiz de oynanır: oyun bir kez internetle açıldıktan sonra bütün dosyaları cihazda
+  saklar. Yeni bir sürüm yayınlandığında, oyun (bütün sekmeleri) kapatılıp yeniden açılınca gelir.
 
 Grafik ayarı **Otomatik** iken oyun cihaza göre başlar; kare hızı 3 saniye boyunca 50'nin
 altında kalırsa önce çözünürlüğü, sonra kalite düzeyini düşürür.
@@ -57,7 +59,7 @@ npm run icons       # ana ekran simgelerini paletten yeniden çizer → public/i
 Kendi makinende bir kez `npm i -D playwright && npx playwright install chromium` çalıştır.
 Betik masaüstü akışını (başla → hareket → kart → seçim → duraklat → devam, yavaş karede
 otomatik kalite), telefonda dokunmatik joystick'i, ana ekrana ekleme bilgilerini (manifest,
-simgeler) ve model laboratuvarını dener; her sayfada
+simgeler), internetsiz açılışı ve model laboratuvarını dener; her sayfada
 konsol hatası sıfır olmalıdır. Hepsi geçerse çıkış kodu 0'dır.
 
 ### Hata ayıklama adresi
@@ -100,6 +102,9 @@ Diğer adres parametreleri:
 - `e2e/run.mjs`: tarayıcı denemesi.
 - `public/`: ana ekran bilgileri (`manifest.webmanifest`) ve simgeler (`icons/`); simgeleri
   `scripts/make-icons.mjs` (`npm run icons`, Playwright ister) paletten çizer.
+- `build/`: derlemede `sw.js` (internetsiz oynama için service worker) üreten Vite eklentisi
+  (`offline.ts`) ve service worker'ın kendisi (`sw.js`). Yalnızca `npm run build` ile çalışır;
+  geliştirme sunucusunda service worker yoktur.
 
 Ayrıntılı devir notları `HANDOVER.md`'de, tasarım belgesi `docs/superpowers/specs/`'te.
 
