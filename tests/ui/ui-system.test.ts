@@ -1,0 +1,185 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { FrameContext, Screen } from '../../src/app/app';
+import { STR } from '../../src/config/strings.tr';
+import { StickTracker } from '../../src/input/stick-tracker';
+import { CameraRig } from '../../src/render/camera-rig';
+import { DEFAULT_SETTINGS, type Settings } from '../../src/settings/settings';
+import type { UpgradeChoice } from '../../src/sim/upgrades';
+import { initialLevels } from '../../src/sim/stats';
+import { UiSystem, type UiHost, type UiRun } from '../../src/ui/ui-system';
+
+function fakeRun(): UiRun {
+  return {
+    state: 'playing',
+    time: 125,
+    kills: 9,
+    player: { x: 0, z: 0, prevX: 0, prevZ: 0, hp: 90, maxHp: 100, levels: initialLevels(), xp: { level: 2, xp: 1 } },
+    boss: null,
+    choices: [
+      { kind: 'upgrade', id: 'damage', from: 0, to: 1 },
+      { kind: 'upgrade', id: 'move', from: 0, to: 1 },
+      { kind: 'heal' },
+    ] as UpgradeChoice[],
+  };
+}
+
+function fakeHost() {
+  let value: Settings = { ...DEFAULT_SETTINGS };
+  const listeners = new Set<(s: Readonly<Settings>) => void>();
+  const calls: string[] = [];
+  const host: Omit<UiHost, 'screen'> & { screen: Screen; calls: string[]; go(s: Screen): void; ui?: UiSystem } = {
+    calls,
+    screen: 'menu',
+    run: fakeRun(),
+    settings: {
+      get: () => value,
+      update(p: Partial<Settings>) {
+        value = { ...value, ...p };
+        for (const fn of listeners) fn(value);
+      },
+      subscribe(fn: (s: Readonly<Settings>) => void) {
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      },
+    },
+    input: {
+      device: 'keyboard',
+      onDeviceChange: null,
+      touch: { move: new StickTracker({ radius: 50, deadzone: 0.1 }), aim: new StickTracker({ radius: 50, deadzone: 0.1 }) },
+    },
+    newRun: () => calls.push('newRun'),
+    pause: () => {
+      calls.push('pause');
+      host.go('paused');
+    },
+    resume: () => {
+      calls.push('resume');
+      host.go('playing');
+    },
+    toMenu: () => calls.push('toMenu'),
+    chooseCard: (i: number) => calls.push(`choose${i}`),
+    go(s: Screen) {
+      host.screen = s;
+      host.ui?.onScreen(s);
+    },
+  };
+  return host;
+}
+
+describe('UiSystem', () => {
+  let root: HTMLElement;
+  let host: ReturnType<typeof fakeHost>;
+  let ui: UiSystem;
+  let sounds: string[];
+  let loading: boolean;
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    root = document.createElement('div');
+    document.body.append(root);
+    host = fakeHost();
+    sounds = [];
+    loading = false;
+    ui = new UiSystem(root, host, { sfx: { play: (n) => void sounds.push(n) }, loading: () => loading });
+    host.ui = ui;
+  });
+
+  const ctx = (screen: Screen): FrameContext =>
+    ({ run: host.run, alpha: 1, dt: 1 / 60, time: 0, screen, camera: new CameraRig() }) as unknown as FrameContext;
+  const visible = (sel: string) => {
+    const el = root.querySelector<HTMLElement>(sel);
+    return !!el && !el.hidden;
+  };
+
+  it('opens on the main menu and starts a run from it, with the menu sound', () => {
+    ui.onScreen('menu');
+    expect(visible('.menus')).toBe(true);
+    expect(visible('.hud')).toBe(false);
+    [...root.querySelectorAll<HTMLButtonElement>('.menus button')].find((b) => b.textContent === STR.menu.play)!.click();
+    expect(host.calls).toEqual(['newRun']);
+    expect(sounds).toEqual(['menu']);
+  });
+
+  it('shows the HUD in play and keeps it current every frame', () => {
+    host.go('playing');
+    expect(visible('.menus')).toBe(false);
+    expect(visible('.hud')).toBe(true);
+    ui.frame(ctx('playing'));
+    expect(root.querySelector('.hud .time')?.textContent).toBe('02:05');
+  });
+
+  it('deals the run’s cards on a level-up and passes the pick on with its sound', () => {
+    host.go('levelup');
+    const cards = root.querySelectorAll<HTMLButtonElement>('.levelup button.card');
+    expect(cards.length).toBe(3);
+    expect(cards[0]!.textContent).toContain(STR.upgrades.damage.name);
+    // Past the arming delay.
+    const t = performance.now;
+    performance.now = () => t.call(performance) + 1000;
+    cards[1]!.click();
+    performance.now = t;
+    expect(host.calls).toEqual(['choose1']);
+    expect(sounds).toEqual(['cardPick']);
+    host.go('playing');
+    expect(visible('.levelup')).toBe(false);
+  });
+
+  it('pauses and resumes with Escape, and backs out of the settings first', () => {
+    host.go('playing');
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+    expect(host.calls).toEqual(['pause']);
+    expect(root.querySelector('.menus h2')?.textContent).toBe(STR.menu.paused);
+    [...root.querySelectorAll<HTMLButtonElement>('.menus button')].find((b) => b.textContent === STR.menu.settings)!.click();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+    expect(root.querySelector('.menus h2')?.textContent).toBe(STR.menu.paused);
+    expect(host.calls).toEqual(['pause']);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+    expect(host.calls).toEqual(['pause', 'resume']);
+    expect(visible('.menus')).toBe(false);
+  });
+
+  it('pauses from the HUD button', () => {
+    host.go('playing');
+    root.querySelector<HTMLButtonElement>('.pause-btn')!.click();
+    expect(host.calls).toEqual(['pause']);
+  });
+
+  it('marks the open screen on its root for the stylesheet', () => {
+    const ui = root.querySelector('.ui')!;
+    expect(ui.getAttribute('data-screen')).toBe('menu');
+    host.go('playing');
+    expect(ui.getAttribute('data-screen')).toBe('playing');
+    host.go('paused');
+    expect(ui.getAttribute('data-screen')).toBe('paused');
+  });
+
+  it('shows the result of a finished run and offers another', () => {
+    host.run.state = 'defeat';
+    host.go('result');
+    expect(root.querySelector('.menus h2')?.textContent).toBe(STR.result.defeat);
+    expect(visible('.hud')).toBe(false);
+    [...root.querySelectorAll<HTMLButtonElement>('.menus button')].find((b) => b.textContent === STR.menu.retry)!.click();
+    expect(host.calls).toEqual(['newRun']);
+  });
+
+  it('warns when the boss arrives', () => {
+    host.go('playing');
+    ui.onEvents([{ type: 'bossSpawned', id: 1, x: 0, z: 0 }], ctx('playing'));
+    expect(root.querySelector('.banner')?.textContent).toBe(STR.boss.incoming);
+    expect(visible('.banner')).toBe(true);
+  });
+
+  it('follows the input device and shows the city loading state', () => {
+    expect(root.querySelector('.ui')?.getAttribute('data-device')).toBe('keyboard');
+    host.input.onDeviceChange?.('touch');
+    expect(root.querySelector('.ui')?.getAttribute('data-device')).toBe('touch');
+    loading = true;
+    ui.frame(ctx('menu'));
+    expect(visible('.loading')).toBe(true);
+    expect(root.querySelector('.loading')?.textContent).toContain(STR.loading);
+    loading = false;
+    ui.frame(ctx('menu'));
+    expect(visible('.loading')).toBe(false);
+  });
+});

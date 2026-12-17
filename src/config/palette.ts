@@ -202,7 +202,17 @@ export const UI = {
   hpDim: '#5a1f22',
   acid: '#2fe6d6',
   warm: '#ffb25e',
+  /** Sodium light at low strength: selected-option wash, focus halo. */
+  warmDim: 'rgba(255, 178, 94, 0.16)',
   brass: '#c9a66b',
+  /** Darkening behind menus and cards so text reads over the city. */
+  scrim: 'rgba(11, 13, 17, 0.9)',
+  scrimSoft: 'rgba(11, 13, 17, 0.62)',
+  /** Text shadow for HUD numbers over the 3D view. */
+  shadow: 'rgba(5, 6, 8, 0.9)',
+  /** Touch joystick ring and knob. */
+  stickBase: 'rgba(236, 230, 216, 0.1)',
+  stickKnob: 'rgba(236, 230, 216, 0.5)',
 } as const;
 
 export function hexToCss(hex: number): string {

@@ -1,0 +1,79 @@
+/**
+ * The interface's own icon set: solid, faceted glyphs on a 24 grid, cut with
+ * straight lines only, so they match the low poly art instead of a stock
+ * line-icon look. Every shape is filled with `currentColor`; CSS colours it.
+ */
+
+export const ICON_NAMES = ['pistol', 'damage', 'attackSpeed', 'hp', 'move', 'heal', 'pause', 'kills'] as const;
+export type IconName = (typeof ICON_NAMES)[number];
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** A regular star polygon (outer/inner radii alternate), as path data. */
+function star(cx: number, cy: number, points: number, outer: number, inner: number, turn = 0): string {
+  const out: string[] = [];
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = turn + (i * Math.PI) / points;
+    out.push(`${(cx + Math.sin(a) * r).toFixed(2)} ${(cy - Math.cos(a) * r).toFixed(2)}`);
+  }
+  return `M${out.join(' L')} Z`;
+}
+
+/** One cartridge standing on `bottom`, left edge at `x`. */
+function cartridge(x: number, bottom: number): string {
+  const top = bottom - 13.2;
+  const caseTop = top + 5;
+  return (
+    // Bullet: a cut ogive.
+    `M${x} ${caseTop - 0.7} V${top + 2.2} L${x + 1.2} ${top} H${x + 2.8} L${x + 4} ${top + 2.2} V${caseTop - 0.7} Z ` +
+    // Case, with the extractor groove cut out near the base.
+    `M${x} ${caseTop} H${x + 4} V${bottom - 2.4} H${x + 3.4} V${bottom - 1.6} H${x + 4} V${bottom} H${x} V${bottom - 1.6} ` +
+    `H${x + 0.6} V${bottom - 2.4} H${x} Z`
+  );
+}
+
+/** Path data per icon; `evenodd` cuts the inner subpaths out. */
+const PATHS: Readonly<Record<IconName, string>> = {
+  // Glock silhouette, muzzle right: slide with rear serrations, dust cover,
+  // trigger guard with the trigger inside, raked grip.
+  pistol:
+    'M2 6.2 H21.2 L22 7 V10.4 H2 Z ' +
+    'M3.2 6.9 H3.8 V9.7 H3.2 Z M4.5 6.9 H5.1 V9.7 H4.5 Z M5.8 6.9 H6.4 V9.7 H5.8 Z ' +
+    'M4.3 11 H21 V12.4 H13.9 L13.2 15.4 H9.1 L7.9 20.2 H3.7 L3 19.2 L3.9 13.3 Z ' +
+    'M9.8 12.9 H13 L12.6 14.6 H10 Z ' +
+    'M11.2 12.9 H11.8 L11.4 14.2 H11 Z',
+  // Faceted burst: a hit landing.
+  damage: `${star(12, 12, 8, 10, 4.4, Math.PI / 8)} ${star(12, 12, 4, 2.6, 1.2)}`,
+  // Three cartridges climbing: faster fire.
+  attackSpeed: `${cartridge(3, 21)} ${cartridge(10, 19.5)} ${cartridge(17, 18)}`,
+  // Low poly heart: straight facets, no cut (a centre cut reads as a broken heart).
+  hp: 'M12 20.6 L2.8 11.2 V6.8 L6 3.6 H9.2 L12 6.4 L14.8 3.6 H18 L21.2 6.8 V11.2 Z',
+  // Double chevron: moving on.
+  move: 'M2.5 5 H7.6 L14 12 L7.6 19 H2.5 L8.9 12 Z M10.5 5 H15.6 L22 12 L15.6 19 H10.5 L16.9 12 Z',
+  // First aid case: chamfered box, handle, cross cut out.
+  heal:
+    'M3.8 7.6 H20.2 L21 8.4 V18.8 L20.2 19.6 H3.8 L3 18.8 V8.4 Z ' +
+    'M10.8 10.2 H13.2 V12.5 H15.5 V14.9 H13.2 V17.2 H10.8 V14.9 H8.5 V12.5 H10.8 Z ' +
+    'M8.6 7 V4.6 H15.4 V7 H13.9 V5.9 H10.1 V7 Z',
+  pause: 'M6.9 4.5 H10.2 V19.5 H6 V5.4 Z M14.7 4.5 H18 V19.5 H13.8 V5.4 Z',
+  // A watchman's tally: four strokes and the slash across them.
+  kills:
+    'M4.2 5 H6 V19 H4.2 Z M7.9 5 H9.7 V19 H7.9 Z M11.6 5 H13.4 V19 H11.6 Z M15.3 5 H17.1 V19 H15.3 Z ' +
+    'M2.2 15.4 L19.8 5.2 L20.8 6.9 L3.2 17.1 Z',
+};
+
+/** A fresh SVG element for `name` (class `icon icon-<name>`). */
+export function icon(name: IconName, extraClass = ''): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('class', `icon icon-${name}${extraClass ? ` ${extraClass}` : ''}`);
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', PATHS[name]);
+  path.setAttribute('fill', 'currentColor');
+  path.setAttribute('fill-rule', 'evenodd');
+  svg.append(path);
+  return svg;
+}

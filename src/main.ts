@@ -3,11 +3,14 @@ import { parseAt, spawnDebugCrowd, teleportDebug } from './app/debug';
 import { AudioEngine } from './audio/audio-engine';
 import { connectAudio } from './audio/connect';
 import { SoundSystem } from './audio/sound-director';
+import { buildGlock } from './render/art/models/glock';
 import { WorkerChunkBuilder } from './render/city-builders';
 import { CityView } from './render/city-view';
 import { FxView } from './render/fx-view';
 import { GameView } from './render/game-view';
+import { renderModelThumbnail } from './render/thumbnail';
 import { createDamageOverlay } from './ui/damage-overlay';
+import { UiSystem } from './ui/ui-system';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app missing');
@@ -20,7 +23,8 @@ const app = new App(root, seedParam ? { seed: Number(seedParam) >>> 0 } : {});
 const cityBuilder = new WorkerChunkBuilder(() =>
   typeof Worker === 'undefined' ? null : new Worker(new URL('./render/city-worker.ts', import.meta.url), { type: 'module' }),
 );
-app.addSystem(new CityView(app.setup.scene, app.quality, { builder: cityBuilder }));
+const cityView = new CityView(app.setup.scene, app.quality, { builder: cityBuilder });
+app.addSystem(cityView);
 app.addSystem(new GameView(app.setup.scene, app.quality));
 app.addSystem(new FxView(app.setup.scene, app.quality, { onVignette: createDamageOverlay(root) }));
 // Audio waits for the first touch, click or key (browsers forbid sound before one).
@@ -32,6 +36,18 @@ const audio = new AudioEngine(() => {
 });
 connectAudio(audio, app.settings, window, document);
 app.addSystem(new SoundSystem(audio));
+// The gun picture for the pistol card is drawn once, the first time it is needed.
+let gunPicture: string | null | undefined;
+app.addSystem(
+  new UiSystem(root, app, {
+    sfx: audio,
+    thumbnail: () => {
+      if (gunPicture === undefined) gunPicture = renderModelThumbnail(buildGlock('hero'), 256) || null;
+      return gunPicture;
+    },
+    loading: () => cityView.loading,
+  }),
+);
 app.start();
 if (params.has('autostart')) app.newRun(seedParam ? Number(seedParam) >>> 0 : undefined);
 if (debug) {
