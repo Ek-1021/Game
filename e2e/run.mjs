@@ -176,7 +176,14 @@ async function phone(browser) {
   await ctx.close();
 }
 
-/** Home-screen install: Chrome's own manifest parser and installability check (DevTools Protocol). */
+/** Status and content type of a URL as the page itself fetches it (the browser's own network path). */
+const fetchedBy = (page, url) =>
+  page.evaluate(async (u) => {
+    const r = await fetch(u, { cache: 'no-store' });
+    return `${r.status} ${r.headers.get('content-type')}`;
+  }, url);
+
+/** Home-screen install: Chrome's own manifest parser (DevTools Protocol) and the icon files. */
 async function install(browser) {
   const errors = [];
   const ctx = await browser.newContext({ ...devices['Pixel 7'] });
@@ -205,8 +212,7 @@ async function install(browser) {
   const iconStatus = [];
   for (const size of ['192x192', '512x512']) {
     const icon = icons.find((i) => i.sizes === size && i.type === 'image/png');
-    const res = icon ? await page.request.get(icon.url) : null;
-    iconStatus.push(`${size} ${res ? `${res.status()} ${res.headers()['content-type']}` : 'missing'}`);
+    iconStatus.push(`${size} ${icon ? await fetchedBy(page, icon.url) : 'missing'}`);
   }
   check(
     'install: Chrome finds a name and loadable 192 px and 512 px PNG icons',
@@ -214,8 +220,8 @@ async function install(browser) {
     iconStatus.join(', '),
   );
   const touchIcon = await page.evaluate(() => document.querySelector('link[rel="apple-touch-icon"]')?.href ?? '');
-  const touchIconStatus = touchIcon ? (await page.request.get(touchIcon)).status() : 0;
-  check('install: the iOS home-screen icon loads', touchIconStatus === 200, `${touchIconStatus} ${touchIcon}`);
+  const touchIconStatus = touchIcon ? await fetchedBy(page, touchIcon) : 'missing';
+  check('install: the iOS home-screen icon loads', touchIconStatus === '200 image/png', `${touchIconStatus} ${touchIcon}`);
   check('install: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 }

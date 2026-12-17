@@ -26,6 +26,11 @@ function pngSize(path: string): { w: number; h: number } {
   return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
 }
 
+/** PNG colour type from IHDR: 2 is RGB without alpha, so the icon is fully opaque. */
+function pngColourType(path: string): number {
+  return readFileSync(path)[25]!;
+}
+
 /** Icon paths in the manifest resolve against the manifest's own URL, which sits at the public root. */
 function iconFile(src: string): string {
   return resolve(publicDir, src);
@@ -71,6 +76,11 @@ describe('web app manifest (home-screen install)', () => {
     expect(mask!.sizes).toBe('512x512');
     expect(pngSize(iconFile(mask!.src))).toEqual({ w: 512, h: 512 });
     for (const i of icons) expect((i.purpose ?? 'any').split(/\s+/)).toHaveLength(1);
+  });
+
+  it('keeps every icon opaque (iOS and Android fill transparency with a colour of their own)', () => {
+    const files = [...readManifest().icons.map((i) => iconFile(i.src)), resolve(publicDir, 'icons/apple-touch-icon.png')];
+    for (const f of files) expect(pngColourType(f), f).toBe(2);
   });
 });
 

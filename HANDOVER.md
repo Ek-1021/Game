@@ -18,7 +18,7 @@
    Aynı geçmişi sürdürürsün. `main`'e push yok, PR yok (Eren istemedikçe).
 2. **Kurulum ve doğrulama.** Hepsi temiz olmalı:
    - `npm ci`
-   - `npm test`: **364 test geçmeli** (denge testi ~30 sn sürer)
+   - `npm test`: **365 test geçmeli** (denge testi ~30 sn sürer)
    - `npx tsc --noEmit`
    - `npx vite build`
 3. **Kayıt defterini geri koy.** `.superpowers/` git dışıdır; kopyası depoda:
@@ -147,7 +147,7 @@
 | T16 | d5260f5 | Arayüz: `ui/ui-system.ts` (UiSystem, AppSystem: ekran → görünüm, Esc, ayak izdüşümü), `ui/hud.ts` (XP çubuğu, seviye, saat, öldürülen, geliştirme yuvaları, duraklat, boss çubuğu, uyarı bandı, ayak altı can çubuğu), `ui/levelup.ts` (kartlar, 1/2/3, 10 basamaklı seviye merdiveni), `ui/menus.ts` (ana, nasıl oynanır, duraklat, ayarlar, sonuç), `ui/joystick-view.ts`, `ui/icons.ts` (8 SVG), `ui/dom.ts` (applyTheme: palet → CSS değişkeni), `ui/fonts.ts`, `ui/styles.css`, `render/thumbnail.ts` (kart için tabanca resmi) |
 | T17 | 760caf1 | `app/debug.ts` (`?debug` tuşları G/B/T/K/I, yalnız oyun ekranında), `ui/fps-view.ts` (kare hızı; ayarla ya da `?debug` ile), `FrameContext.frameSec`, `render/quality.ts` `FpsMeter` + `QualityGovernor` (otomatik kalite), `e2e/run.mjs` (Playwright, 17 denetim), `tests/sim/kiting-bot.ts` + `tests/sim/balance.test.ts` (denge testi), `README.md` |
 
-Task 17 sonunda 353 test geçiyordu (Task 16: 341); yayın sonrası düzeltme ve ana ekran bilgileriyle 364; `npm run e2e` 22/22 geçiyor; tip denetimi ve derleme temiz (worker paketi `dist/assets/city-worker-*.js`, Barlow woff2 dosyaları `dist/assets/`).
+Task 17 sonunda 353 test geçiyordu (Task 16: 341); yayın sonrası düzeltme ve ana ekran bilgileriyle 365; `npm run e2e` 22/22 geçiyor; tip denetimi ve derleme temiz (worker paketi `dist/assets/city-worker-*.js`, Barlow woff2 dosyaları `dist/assets/`).
 Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey ve yatay, iPad Pro 11 (güvenli alanlar CSS değişkeniyle taklit edildi).
 300 zombi (yüksek kalite, gölge geçişi dahil): 76 çizim çağrısı; düşük kalitede 39 (şehir öncesi ölçüm). Şehir 3×3 parça × 4 ağ = 36 çizim çağrısı ekler.
 
@@ -257,7 +257,7 @@ src/ui/
   fps-view.ts                 kare hızı göstergesi (sol alt; showFps ya da ?debug)
 src/render/thumbnail.ts       renderModelThumbnail(geometry, size): kısa ömürlü WebGL ile data URL
 src/lab/lab.ts                lab.html denetimleri
-tests/                        sim/, render/, audio/, ui/ (happy-dom), input/, app/, settings/, core/ (364 test)
+tests/                        sim/, render/, audio/, ui/ (happy-dom), input/, app/, settings/, core/ (365 test)
   sim/kiting-bot.ts           yalnız test: kaçıp ateş eden bot (playWithBot)
   sim/balance.test.ts         [yavaş] 4 tohum × 10 dk; 3:00'ten önce ölüm yok
 e2e/run.mjs                   tarayıcı denemesi (npm run e2e)
