@@ -71,3 +71,17 @@ Task 13: Ruling: lab galleries props (by category), buildings (style × 3 ruin l
 Task 13: Ruling: added teleportDebug/parseAt (?debug&at=x,z) in app/debug.ts for screenshots of any spot — cost if wrong: none (debug only).
 Task 13: Note: lighting kept as Task 12 left it; the lamp and fire-barrel light pools are Task 14 (pooled point lights). Ground build ~5–10 ms per chunk in the worker, 2.4–5k triangles.
 Task 13: complete (commits 106f7de..b07cb4e, tests: npm test → exit 0 —              at least ~1.11s faster with isolate: false — reuses workers across files instead of one per file (log: task-13-tests.log))
+Task 14: Ruling: effects live in a separate FxView AppSystem (src/render/fx-view.ts) instead of GameView dispatching them — GameView already owns characters; one system per concern keeps both testable — cost if wrong: a later merge of two small systems.
+Task 14: Ruling: effect look/timing constants in src/render/fx/fx-config.ts (FX), colours in palette.ts — the spec leaves effect timings to the implementer and they are not gameplay balance — cost if wrong: moving one object.
+Task 14: Ruling: effects run on the simulation clock (run.time delta, clamped 0.1 s) — they freeze with the pause screen like the characters — cost if wrong: none visible.
+Task 14: Ruling: a fixed pool of maxPointLights street/fire lights given to the nearest lit spots plus an always-present muzzle light; every lit spot also gets a cheap additive ground pool — constant light count avoids shader recompiles mid-run — cost if wrong: far lamps look slightly less lit.
+Task 14: Ruling: lamp light height comes from the matching lamp prop variant (LAMP_HEADS, same match as lampIsLit); fires at 1.3 m — cost if wrong: light a little off the lamp head.
+Task 14: Ruling: tracers, sparks and blood spray sit at gun height (1.34 m, measured on the aim pose) above the shooter's ground, not at a per-zombie hit height — the tracer ends where the spray starts — cost if wrong: spray on a boss hits its knees.
+Task 14: Ruling: no landing marker for spit — the spec does not ask for one and it would make dodging easier; readability comes from colour (turquoise), round goo shape, arc, ground shadow and trail versus the light-green crystal XP gem with a soft glow — cost if wrong: add a ring later.
+Task 14: Ruling: acid puddles only where spit lands (a dying spitter bursts in glints, no puddle) — puddles must mean one thing — cost if wrong: none.
+Task 14: Ruling: damage vignette is a DOM overlay (src/ui/damage-overlay.ts) driven by the pure DamageVignette, created in main.ts ahead of Task 16 — cost if wrong: Task 16 restyles it.
+Task 14: Ruling: the muzzle flash always shows on the first frame after a shot, however long the frame — on slow devices it otherwise vanished undrawn — cost if wrong: none.
+Task 14: minor (deferred): a stain laid at a curb edge floats 5 cm over the road side (decals take the centre's ground height).
+Task 14: minor (deferred): ParticleSystem.emit and Decals.add allocate small arrays per particle (GC churn under heavy fire).
+Task 14: minor (deferred): particles shorter-lived than one frame (muzzle glints, 0.04–0.09 s) are never drawn on very slow frames.
+Task 14: complete (commits b07cb4e..5525806, tests: npm test → exit 0 —              at least ~1.37s faster with isolate: false — reuses workers across files instead of one per file (log: task-14-tests.log))
