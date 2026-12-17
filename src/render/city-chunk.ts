@@ -13,12 +13,12 @@
  * transformed template vertices, so streaming a new chunk stays cheap.
  */
 import { BufferGeometry, Float32BufferAttribute, Matrix3, Matrix4, Vector3 } from 'three';
-import { hash2, Rng } from '../core/rng';
 import { CHUNK_SIZE, type ChunkLayout, type PropPlacement, type PropType } from '../sim/city-layout';
+import { PROP_SIZE_STEP, sizeKeyOf, templateRng } from '../sim/prop-shapes';
 import { bakeAO } from './art/ao';
 import { buildBuilding } from './art/buildings';
 import { buildGround, groundHeightAt } from './art/ground';
-import { buildProp, LAMP_HEADS, lampGlow, PROP_LAYER, PROP_TYPES, PROP_VARIANTS, propSizeKind } from './art/props';
+import { buildProp, LAMP_HEADS, lampGlow, PROP_LAYER, PROP_VARIANTS, propSizeKind } from './art/props';
 
 export interface ChunkGeometry {
   ground: BufferGeometry;
@@ -31,8 +31,8 @@ export interface ChunkGeometry {
 export const PROP_AO = {
   distance: 0.7,
   strength: 0.75,
-  /** Size buckets (m) for props generated at their layout size. */
-  sizeStep: { wallRuin: 0.25, rubblePile: 0.2 } as Partial<Record<PropType, number>>,
+  /** Size buckets (m) for props generated at their layout size; shared with the collision shapes. */
+  sizeStep: PROP_SIZE_STEP,
   /** Lamp head ↔ light spot matching tolerance (m). */
   lampMatch: 0.05,
 } as const;
@@ -52,13 +52,12 @@ export class PropTemplates {
 
   get(type: PropType, variant: number, size: number): BufferGeometry {
     const v = ((variant % PROP_VARIANTS[type]) + PROP_VARIANTS[type]) % PROP_VARIANTS[type];
-    const step = propSizeKind(type) === 'size' ? (PROP_AO.sizeStep[type] ?? 0.25) : 0;
-    const sizeKey = step > 0 ? Math.max(1, Math.round(size / step)) : 0;
+    const step = PROP_SIZE_STEP[type] ?? 0;
+    const sizeKey = sizeKeyOf(type, size);
     const key = `${type}:${v}:${sizeKey}`;
     let g = this.cache.get(key);
     if (!g) {
-      const rng = new Rng(hash2(PROP_TYPES.indexOf(type), v * 131 + sizeKey, 0x9a11));
-      g = buildProp(type, v, rng, step > 0 ? sizeKey * step : 1);
+      g = buildProp(type, v, templateRng(type, v, sizeKey), step > 0 ? sizeKey * step : 1);
       if (PROP_LAYER[type] === 'solid' && this.aoSamples > 0) {
         bakeAO(g, { samples: this.aoSamples, distance: PROP_AO.distance, strength: PROP_AO.strength, groundY: 0 });
       }

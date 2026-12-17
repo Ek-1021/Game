@@ -6,19 +6,14 @@ import type { BufferGeometry } from 'three';
 import { PAL } from '../../../config/palette';
 import type { Rng } from '../../../core/rng';
 import { chamferBox, computeFlatNormals, ellipsoid, extrudeProfile, glow, hull, jitter, lathe, limb, merge, prism, shade, taperBox, type Pt2, type Vec3 } from '../geo';
+import { rubbleLayout, trashBagSpots, wallRuinTop } from '../../../sim/prop-shapes';
 import { TriBuilder } from '../tri-builder';
 import { at, box, clampToGround, rock } from './shared';
 
 export function trashBags(variant: number, rng: Rng): BufferGeometry {
   const parts: BufferGeometry[] = [];
-  const n = [3, 5, 6][variant] ?? 4;
-  for (let i = 0; i < n; i++) {
-    const rx = rng.range(0.24, 0.34);
-    const ry = rng.range(0.2, 0.28);
-    const x = rng.range(-0.5, 0.5);
-    const z = rng.range(-0.3, 0.3);
-    const stacked = i >= 4;
-    const y = stacked ? 0.38 : ry * 0.9;
+  // Where the bags lie comes from the simulation, which gives each bag a collision circle.
+  for (const { x, z, rx, ry, y } of trashBagSpots(rng, variant)) {
     const color = rng.chance(0.7) ? PAL.trashBag : PAL.trashBagHi;
     const bag = jitter(ellipsoid(rx, ry, rx * 0.9, 6, 4, color), 0.035, rng);
     parts.push(at(bag, x, y, z, [rng.range(-0.25, 0.25), rng.range(0, 6.28), rng.range(-0.2, 0.2)]));
@@ -182,50 +177,38 @@ export function rubblePile(variant: number, rng: Rng, side: number): BufferGeome
   const s = side;
   const parts: BufferGeometry[] = [];
   const base = variant === 1 ? PAL.brick : PAL.rubble;
-  // Main mound: a ring on the ground, a cap of points above.
-  const pts: Vec3[] = [];
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + rng.range(-0.2, 0.2);
-    const r = s * rng.range(0.4, 0.47);
-    pts.push([Math.cos(a) * r, 0, Math.sin(a) * r]);
-  }
-  for (let i = 0; i < 6; i++) {
-    const a = rng.range(0, Math.PI * 2);
-    const r = s * rng.range(0.05, 0.26);
-    pts.push([Math.cos(a) * r, s * rng.range(0.18, 0.34), Math.sin(a) * r]);
-  }
-  const hullMound = jitter(hull(pts, base), [s * 0.025, s * 0.02, s * 0.025], rng);
-  // Keep the base on the ground after jittering.
-  const p = hullMound.getAttribute('position');
-  for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, 0);
-  parts.push(shade(hullMound, rng.range(0.85, 1.0)));
+  // Where the mound, rocks and rebar go comes from the simulation, which blocks the pile as one circle.
+  const pile = rubbleLayout(rng, s, variant);
+  const pts: Vec3[] = [...pile.ring.map(([x, z]): Vec3 => [x, 0, z]), ...pile.cap];
+  const mound = shade(hull(pts, base), rng.range(0.85, 1.0));
   // Chunks around and on top.
-  for (let i = rng.int(4, 7); i > 0; i--) {
-    const a = rng.range(0, Math.PI * 2);
-    const d = s * rng.range(0.1, 0.36);
-    const r = s * rng.range(0.06, 0.11);
+  for (const k of pile.rocks) {
     const color = variant === 1 ? (rng.chance(0.6) ? PAL.brick : PAL.brickDark) : rng.chance(0.5) ? PAL.concreteLight : PAL.rubbleDark;
-    parts.push(rock(rng, [Math.cos(a) * d, s * rng.range(0.05, 0.22), Math.sin(a) * d], [r, r * 0.7, r], color, 8));
+    parts.push(rock(rng, [k.x, k.y, k.z], [k.r, k.r * 0.7, k.r], color, 8));
   }
   // A broken slab and bent rebar.
   parts.push(at(chamferBox(s * 0.42, s * 0.05, s * 0.3, 0.01, PAL.concrete), rng.range(-0.1, 0.1) * s, s * 0.16, rng.range(-0.1, 0.1) * s, [rng.range(-0.35, 0.35), rng.range(0, 6.28), rng.range(-0.3, 0.3)]));
-  for (let i = 0; i < (variant === 2 ? 3 : 1); i++) {
-    const a = rng.range(0, 6.28);
+  for (const { a, h } of pile.rebar) {
     const from: Vec3 = [Math.cos(a) * s * 0.12, s * 0.2, Math.sin(a) * s * 0.12];
-    const to: Vec3 = [Math.cos(a) * s * 0.38, s * rng.range(0.3, 0.5), Math.sin(a) * s * 0.38];
+    const to: Vec3 = [Math.cos(a) * s * 0.38, h, Math.sin(a) * s * 0.38];
     parts.push(limb(from, to, 0.014, 0.012, 4, PAL.rebar));
   }
   if (variant === 2) parts.push(at(prism(8, s * 0.07, s * 0.07, s * 0.5, PAL.metalDark), 0, s * 0.12, s * 0.2, [0.15, 0.8, Math.PI / 2]));
-  // Clamp everything inside the footprint square.
-  const g = merge(parts);
-  const q = g.getAttribute('position');
-  const lim = s * 0.52;
+  // Loose pieces stay inside the pile's collision circle, so nothing sticks out of what blocks.
+  const loose = merge(parts);
+  const q = loose.getAttribute('position');
   for (let i = 0; i < q.count; i++) {
-    q.setX(i, Math.max(-lim, Math.min(lim, q.getX(i))));
-    q.setZ(i, Math.max(-lim, Math.min(lim, q.getZ(i))));
+    const dx = q.getX(i) - pile.cx;
+    const dz = q.getZ(i) - pile.cz;
+    const d = Math.hypot(dx, dz);
+    if (d > pile.r) {
+      q.setX(i, pile.cx + (dx / d) * pile.r);
+      q.setZ(i, pile.cz + (dz / d) * pile.r);
+    }
     if (q.getY(i) < 0) q.setY(i, 0);
   }
   q.needsUpdate = true;
+  const g = merge([mound, loose]);
   computeFlatNormals(g);
   return g;
 }
@@ -233,17 +216,8 @@ export function rubblePile(variant: number, rng: Rng, side: number): BufferGeome
 /** A broken wall `len` metres long along X, 0.5 m thick. */
 export function wallRuin(variant: number, rng: Rng, len: number): BufferGeometry {
   const L = len;
-  const top: Pt2[] = [];
-  const steps = Math.max(4, Math.round(L / 0.7));
-  const peak = rng.range(0.3, 0.7);
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const x = -L / 2 + t * L;
-    const shape = 1 - Math.abs(t - peak) * 1.4;
-    let h = 0.9 + Math.max(0, shape) * rng.range(2.0, 2.6) + rng.range(-0.25, 0.25);
-    if (rng.chance(0.18)) h *= 0.6;
-    top.push([x, Math.max(0.55, Math.min(3.4, h))]);
-  }
+  // The broken top edge comes from the simulation, which cuts the wall into collision boxes along it.
+  const { peak, top } = wallRuinTop(rng, L);
   const outline: Pt2[] = [[-L / 2, 0], [L / 2, 0], ...top.slice().reverse()];
   const heightAt = (x0: number, x1: number) => {
     let m = Infinity;

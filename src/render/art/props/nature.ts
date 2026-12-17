@@ -82,12 +82,13 @@ function branch(parts: BufferGeometry[], rng: Rng, from: Vec3, dir: Vec3, len: n
 export function deadTree(variant: number, rng: Rng): BufferGeometry {
   const parts: BufferGeometry[] = [];
   if (variant === 1) {
-    // Snapped trunk with its top lying beside it.
+    // Snapped trunk with its top lying flat beside it: one log along +Z and two
+    // twigs, all resting on the ground so the collision box can follow the log.
     parts.push(jitter(limb([0, 0, 0], [0.05, 1.5, 0], 0.22, 0.17, 7, PAL.deadWood), 0.03, rng));
     parts.push(rock(rng, [0.05, 1.5, 0], [0.18, 0.12, 0.16], PAL.deadWood, 8));
-    const fallen: BufferGeometry[] = [];
-    branch(fallen, rng, [0, 0.16, 0], [0, 0, 1], 2.0, 0.15, 2);
-    parts.push(place(merge(fallen), { rot: [0, rng.range(0, 6.28), 0], pos: [0.6, 0, 0.2] }));
+    parts.push(jitter(limb([0.5, 0.17, 0.32], [0.5, 0.14, 2.7], 0.17, 0.14, 6, PAL.deadWood), 0.015, rng));
+    parts.push(limb([0.55, 0.12, 1.3], [1.15, 0.06, 1.75], 0.06, 0.03, 4, PAL.deadWood));
+    parts.push(limb([0.45, 0.1, 2.0], [-0.05, 0.05, 2.45], 0.05, 0.03, 4, PAL.deadWood));
     return clampToGround(merge(parts));
   }
   const lean: Vec3 = variant === 2 ? [0.32, 0.95, 0.1] : [0.03, 1, 0];
