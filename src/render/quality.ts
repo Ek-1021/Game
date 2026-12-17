@@ -70,8 +70,12 @@ export const AUTO_QUALITY = {
   minScale: 0.5,
   /** Length of one frame-rate measurement. */
   bucketSec: 0.5,
-  /** A frame longer than this is a hitch or a tab return, not a frame rate: it restarts the measurement. */
-  maxFrameSec: 0.25,
+  /**
+   * A frame longer than this is a pause (tab return, debugger), not a frame rate: it restarts the
+   * measurement. Shorter long frames count, so a device stuck under 4 FPS is still measured and
+   * rescued; a lone hitch cannot trigger a drop because the next smooth window clears the slow time.
+   */
+  maxFrameSec: 1,
 } as const;
 
 export type AutoQualityConfig = typeof AUTO_QUALITY;

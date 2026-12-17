@@ -65,6 +65,17 @@ describe('FpsMeter', () => {
     }
     expect(reports[0]).toBeCloseTo(60, 0);
   });
+
+  it('measures a device stuck at 3 FPS instead of throwing its frames away as hitches', () => {
+    const m = new FpsMeter();
+    const reports: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const r = m.sample(1 / 3);
+      if (r !== null) reports.push(r);
+    }
+    expect(reports.length).toBeGreaterThan(0);
+    expect(reports[0]).toBeCloseTo(3, 0);
+  });
 });
 
 describe('QualityGovernor', () => {
@@ -79,11 +90,26 @@ describe('QualityGovernor', () => {
     expect(acts).toEqual([{ kind: 'scale', scale: AUTO_QUALITY.scaleStep }]);
   });
 
+  it('rescues a device stuck at 3 FPS: the resolution drops within about 3 s', () => {
+    const g = new QualityGovernor('medium');
+    const acts = run(g, 3, AUTO_QUALITY.slowSec + 1);
+    expect(acts[0]).toEqual({ kind: 'scale', scale: AUTO_QUALITY.scaleStep });
+  });
+
   it('a brief dip does not count: the slow time must be unbroken', () => {
     const g = new QualityGovernor('high');
     run(g, 40, 2);
     run(g, 60, 1);
     expect(run(g, 40, 2)).toEqual([]);
+  });
+
+  it('a lone long frame (just under a second) between smooth stretches does not lower quality', () => {
+    const g = new QualityGovernor('high');
+    const acts = [...run(g, 60, 2)];
+    const a = g.sample(0.9);
+    if (a) acts.push(a);
+    acts.push(...run(g, 60, 5));
+    expect(acts).toEqual([]);
   });
 
   it('keeps stepping down to the floor, then drops a quality level, and stops at low', () => {
