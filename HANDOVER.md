@@ -141,47 +141,41 @@
 | T11 | 0238662 | Kerem, Yürüyen, Tükürükçü ve Glock 17 modelleri; rig ve iskeletler; prosedürel pozlar (yürüme, koşu, nişan, geri adım, saldırı aşamaları, ölüm düşüşü) |
 | Devir | f7257ce | `HANDOVER.md`, `HANDOVER_PROMPT.txt`, `docs/handover/` |
 | T12 | 13f7436 | `render/crowd.ts` (parça başına InstancedMesh + örnek başına `aFlash`), `art/material.ts` `flashPatch`, `fx/blob-shadows.ts`, `render/enemy-anim.ts` (durum → poz, saf), `render/game-view.ts` (AppSystem), `app/debug.ts` (`?debug&crowd=N`). Sim düzeltmesi: ölen zombinin vuruş parlaması artık söner |
-
 | T13 | b07cb4e | Şehir: `art/props/*` (kategori modülleri, şablon başına bir kez AO), `art/buildings.ts`, `art/ground.ts` (2 m karo tonları, aşınma, enkaz kabartısı), `city-chunk.ts`, `city-builders.ts` + `city-worker.ts` (Web Worker, eşzamanlı yedek), `city-view.ts` (3×3 akış), `occlusion.ts` (zemin-disk kesimi + yakın kat kesimi + taralı kesit kapağı), lab galerileri (`art/city-catalog.ts`), `?debug&at=x,z` |
 | T14 | 5525806 | Efektler: `render/fx-view.ts` (FxView, AppSystem: olay → efekt, sim saatinde), `fx/particles.ts` (halka tamponlu InstancedMesh parçacık), `fx/tracers.ts`, `fx/muzzle.ts` (+nokta ışık), `fx/orbs.ts` (XP kristali + zemin parıltısı), `fx/spit.ts` (ark, iz, gölge), `fx/decals.ts` (örnek başına solan leke), `fx/streetlights.ts` (sabit ışık havuzu + zemin havuzları), `fx/damage.ts` + `ui/damage-overlay.ts` (kırmızı kenar), `fx/fx-config.ts` (FX), `fx/shared.ts` |
+| T15 | 0c2df5e | Ses: `audio/sfx.ts` (17 sentez tarifi, MIX, MAX_VOICES, gürültü bankası), `audio/audio-engine.ts` (dokunuşla açılan AudioContext, ana ses + sessiz, ses başına ve toplam ses sınırı, kompresör, `setSample` ile gerçek kayıt kancası), `audio/sound-director.ts` (SoundDirector: olay → ses, yön/uzaklık, inleme bekleme süresi, yükselen XP perdesi, kare sınırı; SoundSystem: çevredeki kalabalığın ara sıra inlemesi), `audio/connect.ts` (dokunuş, ayarlar, sekme gizlenince durdurma) |
 
-Task 14 sonunda 275 test geçiyor; tip denetimi ve derleme temiz (worker paketi `dist/assets/city-worker-*.js`).
+Task 15 sonunda 294 test geçiyor (Task 14: 275); tip denetimi ve derleme temiz (worker paketi `dist/assets/city-worker-*.js`).
 300 zombi (yüksek kalite, gölge geçişi dahil): 76 çizim çağrısı; düşük kalitede 39 (şehir öncesi ölçüm). Şehir 3×3 parça × 4 ağ = 36 çizim çağrısı ekler.
 
-Henüz oyunda görünmeyenler: ses (T15), arayüz (T16; şimdilik yalnız hasar vinyeti var).
-Şu an `npm run dev` + `?autostart` Kerem'i, zombileri, yıkık şehri ve efektleri gösterir; ilk parçalar worker'da ~2–3 sn'de gelir.
+Henüz oyunda görünmeyen: arayüz (T16; şimdilik yalnız hasar vinyeti var).
+Şu an `npm run dev` + `?autostart` Kerem'i, zombileri, yıkık şehri ve efektleri gösterir; ilk tıklama/dokunuştan sonra ses gelir. İlk parçalar worker'da ~2–3 sn'de gelir.
 
-## 4. Şu anki iş: Task 15 — Ses
+## 4. Şu anki iş: Task 16 — Arayüz
 
-- **BASE commit** (task-done için): `5525806` (Task 14'ün commit'i; defterde `Task 14: complete`).
-- Brief: `.superpowers/sdd/2026-12-16-son-nobet-v1/task-15-brief.md` (`task-start PLAN 15` yeniden üretir).
-- Henüz kod yazılmadı. Plan maddeleri §5'te; ses tarifleri spec §7'de.
-- Task 14'ten kalan notlar:
-  - Olaylar `RunEvent` (sim/events.ts); FxView ile aynı yoldan (`onEvents`) bir SoundDirector sistemi bağlanabilir.
-  - Efekt sabitleri `render/fx/fx-config.ts` içinde (FX); ses sabitleri de denge dışı sunum değerleri olduğu için benzer bir yapılandırmada durabilir.
-  - Efekt ekran görüntüsü betikleri (tükürük uçarken, namlu alevi anında duraklatma): `__app.pause()` + `scene.getObjectByName('muzzleFlash').visible` ya da `run.spits` koşulu ile `page.waitForFunction`.
+- **BASE commit** (task-done için): `0c2df5e` (Task 15'in commit'i; defterde `Task 15: complete`).
+- Brief: `.superpowers/sdd/2026-12-16-son-nobet-v1/task-16-brief.md` (`task-start PLAN 16` yeniden üretir).
+- Henüz kod yazılmadı. Plan maddeleri §5'te; arayüz tarifi spec §6'da.
+- Task 15'ten kalan notlar:
+  - Kart seçimi ve menü sesleri arayüzden çağrılacak: `audio.play('cardPick')`, `audio.play('menu')` (`AudioEngine` main.ts'te `audio`; `?debug` ile `window.__audio`).
+  - Ses ayarı (0..1) ve sessiz anahtarı `app.settings.update({ volume, muted })` ile; `connectAudio` motoru kendiliğinden günceller.
+  - Sentez sesleri kulakla dinlenmedi (bu ortamda ses çıkışı yok); ölçümle denetlendi. Önizleme WAV'ı Eren'e gönderildi; yeniden üretmek için §7'deki ses önizleme notu.
 
 ## 5. Sıradaki adımlar (sırayla)
 
-1. **Task 15 — Ses:**
-   - dosyalar: `audio/audio-engine.ts`, `sfx.ts`, `sound-director.ts`;
-   - önce şu testler yazılır:
-     - `unlock` öncesinde `play` hata atmaz ve bağlam oluşturmaz;
-     - `unlock` iki kez çağrılınca tek bağlam olur;
-     - 1 sn'deki 10 inleme isteğinden en fazla 1'i çalar;
-     - XP toplama zincirinde perde yükselir, 0,4 sn arayla sıfırlanır.
-2. **Task 16 — Arayüz:**
+1. **Task 16 — Arayüz:**
    - `ui/styles.css`, `dom.ts`, `icons.ts`, `hud.ts`, `levelup.ts` (1/2/3 tuşları), `menus.ts`, `joystick-view.ts`, `render/thumbnail.ts`;
    - güvenli alan boşlukları, dikey ve yatay yerleşim;
    - şehir parçaları worker'dan gelirken yükleme durumu (`CityView.loading`);
+   - kart seçimi ve menü sesleri (`cardPick`, `menu`); ses ve sessiz ayarları;
    - ekran görüntüleri: masaüstü 1440×900, Pixel 7 (dikey ve yatay), iPad Pro 11.
-3. **Task 17:**
+2. **Task 17:**
    - `?debug` tuşları: G +XP, B boss, T +60 sn, K hepsini öldür, I ölümsüz; FPS göstergesi;
    - otomatik kalite: 3 sn boyunca < 50 FPS ise piksel oranı düşer;
    - `e2e/run.mjs`: vite preview, masaüstü akışı, `visibilitychange` ile duraklatma, CDP ile dokunmatik joystick, konsol hatası 0;
    - `tests/sim/balance.test.ts`: kaçıp ateş eden bot 3 dakikadan önce ölmemeli;
    - README. Commit + push.
-4. **Bitiş:**
+3. **Bitiş:**
    - son inceleme: alt ajan yoksa öz inceleme; deftere `Final review: self-review (no subagent tool)`;
    - Critical ve Important bulgular TDD ile düzeltilir; küçükler ertelenir;
    - `superpowers:finishing-a-development-branch`, push.
@@ -261,8 +255,13 @@ src/render/
     skeletons.ts              SURVIVOR_PARTS (13), WALKER_PARTS (11), SPITTER_PARTS (13 = +jaw +sac)
     poses.ts                  poseSurvivor, poseWalker, poseSpitter, applyFall, solveTwoBone
     rig-view.ts               RigView: parça başına bir Mesh (Kerem ve lab için)
+src/audio/
+  sfx.ts                      SFX_NAMES (17), RECIPES (sentez), MIX (ses düzeyi), MAX_VOICES, makeNoise
+  audio-engine.ts             AudioEngine: unlock (dokunuşta), setVolume/setMuted, play, setSample, suspend/resume
+  sound-director.ts           SOUND sabitleri; SoundDirector (olay → ses); SoundSystem (AppSystem, çevre inlemesi)
+  connect.ts                  connectAudio(engine, settings, window, document)
 src/lab/lab.ts                lab.html denetimleri
-tests/                        sim/, render/, input/, app/, settings/, core/ (275 test)
+tests/                        sim/, render/, audio/, input/, app/, settings/, core/ (294 test)
 docs/superpowers/             specs/ (tasarım), plans/ (uygulama planı)
 docs/handover/
   progress.md                 kayıt defteri kopyası
@@ -305,6 +304,12 @@ http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|gl
 - `bash docs/handover/tools/sheet.sh <model> <anim> <light> <out.png> "<ek sorgu>" [açılar…]`: 4 açılı model sayfası.
 - `bash docs/handover/tools/tsheet.sh <model> <anim> <açı> <out.png> "<ek sorgu>" <zamanlar…>`: animasyon şeridi.
 - Montaj ImageMagick ister (`montage`, `convert`). Yoksa `apt-get install -y imagemagick` ya da PIL kullan.
+
+**Ses önizleme ve ölçüm** (bu ortamda hoparlör yok; sesler ölçülerek denetlenir):
+- `node docs/handover/tools/sound-preview.cjs out.wav`: dev sunucusu açıkken 17 sesi sırayla tek WAV'a çizer (OfflineAudioContext), her sesin başlangıç saniyesini yazar. WAV'ı depoya koyma (~2,7 MB).
+- Canlı ölçüm: oyun sayfasında tıkladıktan sonra `__audio.output()` ana kazanç düğümüne bir AudioWorklet tepe ölçer bağla. ScriptProcessor ya da AnalyserNode yoklaması yazılımla 3B çizim yüzünden kısa sesleri kaçırır.
+- Chrome'da sessize alınca `gain.value` okuması 0,8 kalabilir (bağlı ses yokken düğüm işlenmiyor); çıkışı ölçmek doğrusu: sessizde çalan sesin çıkışı 0.
+- Başsız Chromium'da sim zamanı duvar saatinin ~0,37'si hızında akar (yavaş kareler, dt sınırı); "4 sn'de kaç atış" gibi ölçümler buna göre okunmalı.
 
 **Bilinen tuzaklar:**
 - Vitest konsol çıktısını gizler. Hata ayıklama çıktısını geçici bir testten dosyaya yaz, sonra testi sil.
@@ -361,10 +366,20 @@ T14 kararları:
 - Hasar vinyeti DOM katmanı; Task 16 yeniden biçimlendirebilir.
 - Yeni palet anahtarları: `acidDeep`, `acidPool`, `zombieBloodWet`, `zombieBloodStain`, `dust`.
 
+T15 kararları:
+- Ses sabitleri (SOUND, MIX, MAX_VOICES) `balance.ts`'te değil ses modüllerinde: oyun dengesi değil, sunum.
+- Duvara çarpan mermi ayrı bir 'sekme' sesi çalar (17 ses; spec 16 sayıyor).
+- Zombiler yalnız saldırı hazırlığında değil, 14 m içindeki kalabalık büyüdükçe ara sıra da inler (en fazla saniyede bir).
+- Bağlam çalışmıyorken (dokunuş öncesi, gizli sekme) çalma isteği sırada bekletilmez, atlanır.
+- Her dokunuş/tuş `unlock` çağırır: tarayıcının durdurduğu ses bir sonraki dokunuşta geri gelir.
+- Stereo yön kamera kuzeye baktığı için dünya x'iyle hesaplanır; kamera dönerse değişmeli.
+- Sentez kalitesi kulakla değil ölçümle denetlendi (AudioWorklet tepe ölçer + spektrogram); kulak kararı Eren'de.
+
 **Eren'e açık sorular.** Oyun oynanabilir hale gelince sorulacak; şimdilik varsayılanlar geçerli.
 - Kamera uzaklığı ve karakter boyutu telefonda yeterli mi?
 - "SON NÖBET", "Kerem" ve "Dev" adları kalsın mı?
 - İlk dakikaların zorluğu nasıl?
+- Sentez sesler (önizleme WAV'ı) yeterli mi, yoksa gerçek kayıtlar mı eklensin? (`setSample` hazır.)
 
 ## 9. Kayıt defteri biçimi (betik yoksa elle)
 
