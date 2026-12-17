@@ -2,7 +2,7 @@
 
 > Sohbet geçmişi olmayan yeni bir Claude Code oturumu bu belgeyle işi kaldığı yerden
 > sürdürebilsin diye yazıldı. Her kilometre taşında güncellenir.
-> Son güncelleme: 2026-12-17 — Task 1–17 bitti; sıradaki iş son inceleme ve dalın bitirilmesi.
+> Son güncelleme: 2026-12-17 — Task 1–17 ve son inceleme bitti. Dal Eren'in kararını bekliyor (main'e birleştirme, oyun denemesi).
 
 ---
 
@@ -154,25 +154,19 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 Şu an `npm run dev` ana menüyle açılır (canlı şehir arkada); BAŞLA ile oyun, seviye atlayınca kartlar, Esc ile duraklatma, ayarlar ve sonuç ekranı çalışır. `?autostart` menüyü atlar. İlk tıklama/dokunuştan sonra ses gelir. İlk parçalar worker'da ~2–3 sn'de gelir (bu sırada alt ortada yükleme işareti).
 `?debug` ile sol altta kare hızı ve G/B/T/K/I tuşları açılır. Grafik ayarı Otomatik iken kare hızı 3 sn 50'nin altında kalırsa çözünürlük, sonra kalite düşer. Planın 17 görevi bitti.
 
-## 4. Şu anki iş: Bitiş — son inceleme ve dalın bitirilmesi
+## 4. Şu anki iş: yok — Eren'in kararları bekleniyor
 
-- Planın 17 görevi bitti; defterde `Task 17: complete (commits d5260f5..760caf1 …)`.
-- İnceleme aralığı: `MERGE_BASE` = `59d636f` (main'deki tek commit, `git merge-base origin/main HEAD`) → `HEAD`.
-- İnceleme paketi: `bash <skills>/subagent-driven-development/scripts/review-package docs/superpowers/plans/2026-12-16-son-nobet-v1.md 59d636f HEAD`.
-- Alt ajan yoksa inceleme `superpowers:requesting-code-review` içindeki `code-reviewer.md`'ye göre öz inceleme olarak yapılır.
+- Planın 17 görevi ve son inceleme bitti. Son inceleme öz inceleme (alt ajan açılmadı); Critical ve Important bulgu çıkmadı. Ayrıntı defterde `Final review:` satırında.
+- Dal `claude/bold-goldberg-222li8` push edildi; main'e birleştirilmedi, PR açılmadı.
+- İnceleme aralığı `59d636f..HEAD` (main'deki tek commit → dal ucu).
 
-## 5. Sıradaki adımlar (sırayla)
+## 5. Sıradaki adımlar
 
-1. **Bitiş:**
-   - son inceleme: alt ajan yoksa öz inceleme; deftere `Final review: self-review (no subagent tool)`;
-   - Critical ve Important bulgular TDD ile düzeltilir (`Final: fixed …`); küçükler `Final: minor (deferred): …`;
-   - `superpowers:finishing-a-development-branch` (main'e push yok, PR yok), push.
-   - Eren'e son mesaj içeriği:
-     - "Verdiğim kararlar": defterdeki tüm `Ruling:` satırları;
-     - "Ertelenen küçükler";
-     - son incelemenin öz inceleme olduğu;
-     - Verity eklentisi kurulu ama bu projede ayarlı değil: Eren `/verity:init` yazmalı;
-     - GitHub Pages'te yayın için main'e birleştirme Eren'in onayıyla yapılır; ilk yayından önce Settings → Pages → Source → GitHub Actions.
+1. **Eren'in kararı:**
+   - main'e birleştirme (GitHub Pages yayını için). İlk yayından önce depoda: Settings → Pages → Build and deployment → Source → GitHub Actions. Depo herkese açık ve `has_pages: true`; Pages kaynağının şu anki ayarı bu oturumdan okunamadı (API yolu vekil sunucuda kapalı).
+   - Oyun denemesi: §8'deki açık sorular (kamera uzaklığı, adlar, ilk dakikaların zorluğu, sesler, arayüz).
+   - Verity eklentisi kurulu ama projede ayarlı değil: `/verity:init`.
+2. **Ertelenen küçükler** (istenirse, her biri TDD ile): §8 "Ertelenen küçükler".
 
 ## 6. Dosya ve modül haritası
 
@@ -397,12 +391,22 @@ T16 kararları:
 
 T17 kararları:
 - Hata ayıklama tuşları yalnız oyun ekranında çalışır; basılı tutma tekrarı ve Ctrl/Alt/Meta kombinasyonları yok sayılır. G tam bir seviyelik XP verir.
-- Kare hızı göstergesi hem `?debug`'da hem "Kare hızını göster" ayarıyla görünür (ayar T5'ten beri vardı). `FrameContext.frameSec` eklendi: kırpılmış dt 10 FPS'in altını gösteremiyordu.
+- Kare hızı göstergesi hem `?debug`'da hem "Kare hızını göster" ayarıyla görünür (ayar T8'den beri vardı). `FrameContext.frameSec` eklendi: kırpılmış dt 10 FPS'in altını gösteremiyordu.
 - Otomatik kalite yalnız ayar "Otomatik" iken çalışır, önce çözünürlüğü (×0,85, en az 0,5) sonra düzeyi düşürür, geri çıkmaz. Eşikler `quality.ts`'te (`AUTO_QUALITY`), `balance.ts`'te değil.
 - Piksel oranı başlangıç ipucu olarak kullanılmadı; her düzeyin `pixelRatioCap`'i (2 / 1,5 / 1) zaten sınırlıyor.
 - E2E CI'a eklenmedi, Playwright bağımlılık olarak eklenmedi (her CI koşusunda tarayıcı indirmek gerekirdi).
 - Denge testi `npm test` içinde koşar (~30 sn, başlığında [yavaş]); `it.skip` değil.
 - `balance.ts` değişmedi (ölçümler yukarıda).
+
+**Son inceleme (öz inceleme).** Geçişler: genel kısıtlar (grep), Review Focus'un 5 maddesi (her birinin testi var), App/UiSystem ekran ve Esc akışı, Chromium'da art arda 12 tur (geometri 53–62, doku 6–8, sızıntı yok, konsol hatası 0), spec §4 sayıları, daldaki CI koşuları (yeşil) ve yayın iş akışındaki eylem sürümleri (resmî sürüm sayfalarında var). Critical: yok. Important: yok.
+
+**Ertelenen küçükler**
+- `render/renderer.ts` tuvalin `aria-label`'ını ('Oyun alanı') strings.tr.ts yerine satır içinde veriyor (yalnız ekran okuyucu).
+- `e2e/run.mjs` npm/npx'i kabuksuz başlatıyor ve önizlemeyi POSIX süreç grubu sinyaliyle kapatıyor: Windows'ta `npm run e2e` başlamaz.
+- Grafik ayarı açık bir seçimden (Yüksek/Düşük) yeniden Otomatik'e alınınca cihaza göre başlangıç düzeyi yeniden hesaplanmıyor; mevcut düzey kalıyor (sayfa yenilenince hesaplanır).
+- Bu belge Tükürgen'i yer yer "Tükürükçü" diye anıyor; spec ve lab "Tükürgen" diyor (oyuncu metninde geçmiyor).
+- task-done defter satırları "son satır" olarak vitest'in isolate ipucunu alıntılıyor (araç tuhaflığı; gerçek özet log dosyalarında).
+- T14'ten: kaldırım kenarına düşen leke yol tarafında 5 cm havada kalabiliyor; parçacık/leke eklemesi her seferinde küçük dizi ayırıyor; bir kareden kısa ömürlü parıltılar çok yavaş karelerde hiç çizilmeyebiliyor.
 
 **Eren'e açık sorular.** Oyun oynanabilir hale gelince sorulacak; şimdilik varsayılanlar geçerli.
 - Kamera uzaklığı ve karakter boyutu telefonda yeterli mi?

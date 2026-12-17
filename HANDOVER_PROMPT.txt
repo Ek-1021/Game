@@ -7,7 +7,7 @@ Ek-1021/Game deposundaki "SON NÖBET" oyununa (tarayıcıda çalışan, 3B low p
 
 2. Depo kökündeki HANDOVER.md dosyasını baştan sona oku. Ardından "0. İlk 10 dakika" kontrol listesini sırayla uygula: kurulum, testlerin geçtiğini doğrulama (sayı HANDOVER'da), kayıt defterini geri koyma.
 
-3. Sonra "4. Şu anki iş" bölümünden devam et ve bitişe (son inceleme, dalın bitirilmesi) kadar sürdür.
+3. Sonra "4. Şu anki iş" ve "5. Sıradaki adımlar" bölümlerine göre devam et.
 
 Kurallar HANDOVER.md'nin 2. bölümünde:
 - Bana her zaman Türkçe yaz.
