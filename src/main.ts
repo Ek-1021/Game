@@ -2,7 +2,9 @@ import { App } from './app/app';
 import { parseAt, spawnDebugCrowd, teleportDebug } from './app/debug';
 import { WorkerChunkBuilder } from './render/city-builders';
 import { CityView } from './render/city-view';
+import { FxView } from './render/fx-view';
 import { GameView } from './render/game-view';
+import { createDamageOverlay } from './ui/damage-overlay';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app missing');
@@ -17,6 +19,7 @@ const cityBuilder = new WorkerChunkBuilder(() =>
 );
 app.addSystem(new CityView(app.setup.scene, app.quality, { builder: cityBuilder }));
 app.addSystem(new GameView(app.setup.scene, app.quality));
+app.addSystem(new FxView(app.setup.scene, app.quality, { onVignette: createDamageOverlay(root) }));
 app.start();
 if (params.has('autostart')) app.newRun(seedParam ? Number(seedParam) >>> 0 : undefined);
 if (debug) {

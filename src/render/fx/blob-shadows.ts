@@ -4,46 +4,12 @@
  * ground the crowd on every quality level, including 'low' where the moon
  * casts no shadow map.
  */
-import {
-  DataTexture,
-  DynamicDrawUsage,
-  InstancedMesh,
-  LinearFilter,
-  Matrix4,
-  MeshBasicMaterial,
-  PlaneGeometry,
-  RGBAFormat,
-} from 'three';
+import { DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { PAL } from '../../config/palette';
+import { radialTexture } from './shared';
 
 /** Height above the ground (clears the base ground and road decals). */
 const LIFT = 0.012;
-const TEX_SIZE = 64;
-
-function radialTexture(): DataTexture {
-  const data = new Uint8Array(TEX_SIZE * TEX_SIZE * 4);
-  for (let y = 0; y < TEX_SIZE; y++) {
-    for (let x = 0; x < TEX_SIZE; x++) {
-      const dx = (x + 0.5) / TEX_SIZE - 0.5;
-      const dy = (y + 0.5) / TEX_SIZE - 0.5;
-      const r = Math.min(1, Math.hypot(dx, dy) * 2);
-      // Dense core, smooth falloff to zero at the rim.
-      const a = Math.round(Math.pow(1 - r * r, 1.6) * 255);
-      // three.js reads an alphaMap's green channel; fill all four.
-      const i = (y * TEX_SIZE + x) * 4;
-      data[i] = a;
-      data[i + 1] = a;
-      data[i + 2] = a;
-      data[i + 3] = a;
-    }
-  }
-  const tex = new DataTexture(data, TEX_SIZE, TEX_SIZE, RGBAFormat);
-  tex.magFilter = LinearFilter;
-  tex.minFilter = LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
-}
-
 export class BlobShadows {
   readonly mesh: InstancedMesh;
   private count = 0;

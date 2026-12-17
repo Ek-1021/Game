@@ -144,6 +144,15 @@ export const PAL = {
   xpCore: 0xeaffcf,
   acid: 0x2fe6d6,
   acidCore: 0xd8fffb,
+  /** Acid glint colour at the end of its life (fades into the night). */
+  acidDeep: 0x0b4f4a,
+  /** Acid puddle glow on the street. */
+  acidPool: 0x19a89c,
+  /** Fresh zombie blood spray (wet, catches light) and the stain it leaves. */
+  zombieBloodWet: 0x56772a,
+  zombieBloodStain: 0x2a3b19,
+  /** Grit kicked up by the boss's stomp. */
+  dust: 0x6b6358,
   muzzle: 0xffd27a,
   tracer: 0xffe3ab,
   spark: 0xffc070,
