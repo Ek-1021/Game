@@ -2,23 +2,23 @@
 
 > Sohbet geçmişi olmayan yeni bir Claude Code oturumu bu belgeyle işi kaldığı yerden
 > sürdürebilsin diye yazıldı. Her kilometre taşında güncellenir.
-> Son güncelleme: 2026-12-17 — Task 1–11 bitti, Task 12 başında durdu.
+> Son güncelleme: 2026-12-17 — Task 1–12 bitti, sıradaki Task 13.
 
 ---
 
 ## 0. İlk 10 dakika: başlangıç kontrol listesi (sırayla yap)
 
-1. **Dalı al.** Bütün iş `claude/determined-maxwell-3chxag` dalında (`main` yalnızca ilk boş commit).
+1. **Dalı al.** Güncel iş `claude/bold-goldberg-222li8` dalında (Task 1–11 `claude/determined-maxwell-3chxag` dalında yapıldı, bu dal onun devamı; `main` yalnızca ilk boş commit).
    ```bash
-   git fetch origin claude/determined-maxwell-3chxag
-   git checkout -B claude/determined-maxwell-3chxag FETCH_HEAD
+   git fetch origin claude/bold-goldberg-222li8
+   git checkout -B claude/bold-goldberg-222li8 FETCH_HEAD
    ```
    Oturumun sistem talimatı sana **başka bir geliştirme dalı** verdiyse o dala push edeceksin.
    O dalı bu commit'ten oluştur: `git checkout -B <sana-verilen-dal> FETCH_HEAD`.
    Aynı geçmişi sürdürürsün. `main`'e push yok, PR yok (Eren istemedikçe).
 2. **Kurulum ve doğrulama.** Hepsi temiz olmalı:
    - `npm ci`
-   - `npm test`: **135 test geçmeli**
+   - `npm test`: **154 test geçmeli**
    - `npx tsc --noEmit`
    - `npx vite build`
 3. **Kayıt defterini geri koy.** `.superpowers/` git dışıdır; kopyası depoda:
@@ -26,12 +26,7 @@
    mkdir -p .superpowers/sdd/2026-12-16-son-nobet-v1
    cp docs/handover/progress.md .superpowers/sdd/2026-12-16-son-nobet-v1/progress.md
    ```
-4. **Task 12'nin yarım testini geri koy.** Test paketini bozmamak için depoya `.txt` olarak kondu:
-   ```bash
-   cp docs/handover/task12-crowd.test.ts.txt tests/render/crowd.test.ts
-   npx vitest run tests/render/crowd.test.ts
-   ```
-   Beklenen: FAIL, "Cannot find module '../../src/render/crowd'". Bu doğru RED.
+4. (Task 12'nin yarım testi artık gerçek test: `tests/render/crowd.test.ts`. Geri koyulacak dosya yok.)
 5. **Belgeleri oku:** bu belgenin tamamını, sonra spec'i ve plandaki Task 12–17'yi.
    - Spec (bağlayıcı otorite): `docs/superpowers/specs/2026-12-16-son-nobet-design.md`
    - Plan: `docs/superpowers/plans/2026-12-16-son-nobet-v1.md`
@@ -42,7 +37,7 @@
      `find / -path '*skills/executing-plans/scripts/task-start' 2>/dev/null | head -1`.
      `task-done` aynı klasördedir.
    - Betikler yoksa defter satırını aynı biçimde elle yaz (§9).
-7. §4'teki Task 12 adımlarından devam et.
+7. §4'teki işten devam et.
 
 ---
 
@@ -144,109 +139,29 @@
 | T9 | bf3f81f | Render temeli: sabit adımlı döngü, kamera düzeni, gece ışıkları, kalite profilleri, `App` ve `AppSystem` kancaları |
 | T10 | d7da66d | Modelleme araç seti (`art/geo.ts`), BVH ile köşe başına AO (`art/ao.ts`), düz gölgeli parlama malzemesi (`art/material.ts`), `lab.html` |
 | T11 | 0238662 | Kerem, Yürüyen, Tükürükçü ve Glock 17 modelleri; rig ve iskeletler; prosedürel pozlar (yürüme, koşu, nişan, geri adım, saldırı aşamaları, ölüm düşüşü) |
-| Devir | (bu commit) | `HANDOVER.md`, `HANDOVER_PROMPT.txt`, `docs/handover/` |
+| Devir | f7257ce | `HANDOVER.md`, `HANDOVER_PROMPT.txt`, `docs/handover/` |
+| T12 | 13f7436 | `render/crowd.ts` (parça başına InstancedMesh + örnek başına `aFlash`), `art/material.ts` `flashPatch`, `fx/blob-shadows.ts`, `render/enemy-anim.ts` (durum → poz, saf), `render/game-view.ts` (AppSystem), `app/debug.ts` (`?debug&crowd=N`). Sim düzeltmesi: ölen zombinin vuruş parlaması artık söner |
 
-Bu devir commit'inde 135 test geçiyor; tip denetimi ve derleme temiz.
+Task 12 sonunda 154 test geçiyor; tip denetimi ve derleme temiz.
+300 zombi (yüksek kalite, gölge geçişi dahil): 76 çizim çağrısı; düşük kalitede 39.
 
-Henüz oyunda görünmeyenler: zombi ve karakter çizimi (T12), şehir sanatı (T13), efektler, ses, arayüz.
-Şu an `npm run dev` gece sahnesini gösterir, simülasyon arka planda çalışır.
+Henüz oyunda görünmeyenler: şehir sanatı (T13), efektler (T14), ses (T15), arayüz (T16).
+Şu an `npm run dev` + `?autostart` Kerem'i ve zombileri boş gece zemininde gösterir.
 
-## 4. Şu anki iş: Task 12 — Kalabalık çizimi ve oyun görünümü
+## 4. Şu anki iş: Task 13 — Şehir sanatı ve akış
 
-- **BASE commit** (task-done için): `023866272f1c2b86ee89917789d5fcd2fb3bf23d`
-- Plan maddeleri:
-  - Step 1: vuruş parlaması için örnek başına `aFlash` özelliği (`onBeforeCompile`).
-  - Step 2: `?debug` ile 300 zombi; Playwright ekran görüntüsü; `renderer.info.render.calls` < 120. Commit.
-
-### Nerede kalındı
-- Kod yazılmadı.
-- Test yazıldı: `docs/handover/task12-crowd.test.ts.txt` → `tests/render/crowd.test.ts` (§0 adım 4).
-- Testin beklediği arayüz:
-  - **`src/render/crowd.ts`**
-    - `export const FLASH_ATTRIBUTE = 'aFlash'`
-    - `class CrowdRenderer(rig: RigDef, maxInstances, material)`
-    - Alanlar: `meshes: InstancedMesh[]` (parça başına bir tane), `group: Group` (meshler çocukları), `count`.
-    - `begin()`; `add(root: Matrix4, pose: Pose, flash: number): boolean` (kapasite dolunca false); `end()`.
-    - Örnek i, parça p'nin matrisi = `composeRig(rig, root, pose, out)[p]`.
-    - Flash değeri, mesh geometrisindeki `FLASH_ATTRIBUTE` özelliğinde durur.
-    - Boşken meshler `visible = false` ve `count = 0` olur.
-  - **`src/render/art/material.ts`**
-    - `export function flashPatch(color: Color): ShaderPatch`
-    - Vertex: `attribute float aFlash;` ve `varying float vFlash;`; `#include <color_vertex>` sonrasına `vFlash = aFlash;`.
-    - Fragment: `#include <emissivemap_fragment>` sonrasına `totalEmissiveRadiance += uFlashColor * vFlash;`.
-    - `uniforms.uFlashColor` eklenir.
-    - Var olan özel `insertAfter` ve `ShaderPatch` deseni kullanılır.
-  - **`src/render/fx/blob-shadows.ts`**
-    - `class BlobShadows(max)`: `mesh: InstancedMesh`, `begin()`, `add(x, z, radius)`, `end()`.
-    - Örnek ölçeği x/z = 2·radius; y 0 ile 0,05 arası (yaklaşık 0,01).
-    - Radyal alfa `DataTexture` ile üretilir (DOM yok); `MeshBasicMaterial`.
-    - Malzeme ayarları: `PAL.blobShadow`, `transparent`, `depthWrite: false`, `polygonOffset`, `renderOrder 1`.
-
-### Kararlaştırılmış uygulama ayrıntıları
-**`crowd.ts`**
-- Parça başına kaynak geometrinin özelliklerini **paylaşan** yeni bir `BufferGeometry` kurulur.
-- Bu geometriye `InstancedBufferAttribute(new Float32Array(max), 1)` eklenir, `DynamicDrawUsage` ile.
-- `InstancedMesh(material, max)`: `instanceMatrix` `DynamicDrawUsage` olur, `frustumCulled = false`.
-- `end()` içinde:
-  - `clearUpdateRanges()`;
-  - `addUpdateRange(0, n*16)` (matrisler) ve `addUpdateRange(0, n)` (flash);
-  - `needsUpdate = true`.
-  - three r187'de bu yöntemler var; `node_modules` içinden doğrulandı.
-- `setShadows(cast: boolean)`.
-
-**`src/render/game-view.ts`: `class GameView implements AppSystem`**
-- Yapıcı `(scene, quality)` alır. Tur `onRunStart(run)` ile verilir, kare `frame(ctx)` ile işlenir.
-  - Plandaki `GameView(run, renderer)` ve `sync(alpha, dt)` yerine bu yapı seçildi; bu bir **Ruling**, deftere yazılmalı.
-- Kalabalıklar:
-  - yürüyen ~320, tükürükçü ~160 (`SPAWN.maxAlive` 180);
-  - boss 2: yürüyen rig'i, kök ölçeği `e.scale`;
-  - Kerem için `RigView` (`src/render/rig/rig-view.ts`).
-- Konum, `prevX/Z` → `x/z` arasında `ctx.alpha` ile karıştırılır. Yön, kısa yoldan açı yumuşatmayla döner.
-- Düşman başına görsel durum: `Map<id, {facing, …}>`. Kaybolan kimlikler her kare süpürülür.
-- Durum → poz eşlemesi:
-
-  | Sim durumu | Pozlar | Saldırı ilerlemesi |
-  |---|---|---|
-  | `windup` | Yürüyen / boss: 'windup'; Tükürükçü: 'charge' | `stateTime / def.windup` (WALKER.windup 0,45; SPITTER.windup 0,7) |
-  | `recover` | 'strike' / 'spit' | `stateTime / SIM.meleeRecoverSec` (0,35) ya da `SIM.spitRecoverSec` (0,4) |
-  | `dying` | Ölüm düşüşü | `dying = min(1, deathTime / 0.9)` |
-
-  - Ceset `SIM.corpseSec` (1,4 sn) dolunca sim'den silinir; son ~0,4 sn'de yere batırılır.
-  - Topraktan çıkış: kök y = −(e.emerge / `SIM.surgeEmergeSec` 0,7) × 1,8.
-  - `seed` = id; `flash` = `e.flash`; yürüme fazı = `e.animPhase`.
-- Animasyon zamanı `run.time`, yani duraklayınca donar.
-- Oyuncu pozu:
-  - `moveSpeed = hypot(vx, vz)`;
-  - `moveAngleRel` = hareket yönü − yumuşatılmış `facing`;
-  - `aimAngleRel` nişan yönünden hesaplanır;
-  - `aim` değeri `p.aiming` yönünde yumuşatılır;
-  - `recoil` 'shot' olayıyla 1'e çıkar ve `exp(−14t)` ile söner.
-- Işık: oyuncunun çevresinde **sıcak PointLight** (gece okunurluğu için; ekran görüntüsüyle ayarlanır).
-- Gölgeler:
-  - zombiler gölge haritasına yalnızca `quality.level === 'high'` iken gölge düşürür (Ruling);
-  - blob gölgeler her zaman var.
-- Yeni palet anahtarları: `playerLight` (~0xffc58a), `hitFlash` (~0xfff2e6), `blobShadow` (~0x05070c).
-  Hepsi ekran görüntüsüyle ayarlanır.
-- `main.ts`: `app.addSystem(new GameView(...))` (`App.addSystem` zaten var: `src/app/app.ts`).
-- Debug:
-  - `?debug&crowd=N` oyuncunun çevresine N zombi koyar (~%80 yürüyen), `run.spawnEnemy` ile;
-  - `?debug` iken Playwright için `window.__app` açılır.
-  - Task 17'deki tam debug ile çakışmasın diye küçük bir `src/app/debug.ts` başlatılabilir.
-- Doğrulama:
-  1. `npm run dev`, ardından `node docs/handover/tools/shot.mjs "http://localhost:5173/Game/?autostart&seed=1&debug&crowd=300" out.png 1280 720 4000`.
-  2. Çizim çağrısını `renderer.info.render.calls` ile oku: **< 120** olmalı (tahmin ≈ 50, gölgelerle ≈ 98).
-  3. Görüntüyü incele: okunurluk, ışık, ölçek.
-- Bitirme:
-  - tüm test paketi, `tsc`, `vite build`;
-  - commit;
-  - `task-done <plan> 12 0238662… -- npm test`;
-  - bu belgeyi ve `docs/handover/progress.md`'yi güncelle;
-  - push.
+- **BASE commit** (task-done için): Task 12'nin son commit'i (`git log` ile bak; defterdeki `Task 12: complete` satırı).
+- Henüz kod yazılmadı. Plan maddeleri §5'te.
+- Task 12'den kalan notlar:
+  - Oyuncu ışığı (`CHARACTER_VIEW.playerLight` in `game-view.ts`) geçici: 9 cd, 12 m, decay 1,5, 3,2 m. Şehir gelince yeniden ayarla.
+  - Yukarıdan bakışta yürüyenin açık gömleği oyuncu ışığında yeşil teni bastırıyor; şehir ışığıyla tekrar bak.
+  - Sahnedeki gerçek ışıklar: hemi, ay, oyuncu ışığı. Task 14'te sabit sayıda havuzlanmış nokta ışık gerekecek (ışık sayısı değişince shader yeniden derlenir).
+- Ölçüm aracı: `node docs/handover/tools/stats.mjs "<url>" out.png 1280 720 <bekleme> "<JS>"` → çizim çağrısı, üçgen, program sayısı ve konsol uyarıları.
+  SwiftShader'ın "GPU stall due to ReadPixels" uyarıları ekran görüntüsünden gelir, uygulama hatası değildir.
 
 ## 5. Sıradaki adımlar (sırayla)
 
-1. **Task 12'yi bitir** (§4).
-2. **Task 13 — Şehir sanatı ve akış:**
+1. **Task 13 — Şehir sanatı ve akış** (§4):
    - yeni dosyalar: `art/props/*.ts` (PropType başına üretici), `art/buildings.ts`, `city-view.ts`, `occlusion.ts`;
    - `city-view.ts`: oyuncu çevresinde 3×3 parça, karede en fazla 1 yeni parça, parça başına birleştirilmiş tek geometri;
    - `occlusion.ts`: oyuncunun önündeki binada ekran-uzayı daire kesimi, titreşimli `discard`;
@@ -341,8 +256,7 @@ tests/                        sim/, render/, input/, app/, settings/, core/ (135
 docs/superpowers/             specs/ (tasarım), plans/ (uygulama planı)
 docs/handover/
   progress.md                 kayıt defteri kopyası
-  task12-crowd.test.ts.txt    Task 12'nin RED testi
-  tools/                      ekran görüntüsü araçları
+  tools/                      ekran görüntüsü araçları (shot.mjs, stats.mjs, sheet.sh, tsheet.sh)
 .github/workflows/
   ci.yml                      main dışındaki dallar
   deploy.yml                  main → GitHub Pages
@@ -412,10 +326,11 @@ Modeller:
 - Üçgen bütçeleri testlerle sabit: Kerem < 3500, Yürüyen < 1100, Tükürükçü < 1200.
 - Glock 17 Gen5 ölçüleri glock.com'daki resmî değerler; yayımlanmayan ölçüler göz kararı.
 
-T12'de yazılacak kararlar:
-- Zombi gölge politikası.
-- `GameView` yapıcısının plandan farklı olması.
-- Yeni palet anahtarları.
+T12 kararları:
+- Zombiler gölge haritasına yalnızca yüksek kalitede gölge düşürür; boss gölgeler açıkken her zaman; blob gölgeler her seviyede.
+- `GameView(scene, quality)` bir AppSystem; plandaki `GameView(run, renderer).sync()` yerine.
+- Boss ayrı bir CrowdRenderer'da (yalnız yaşarken +11 çizim çağrısı).
+- Yeni palet anahtarları: `playerLight`, `hitFlash`, `blobShadow`.
 
 **Eren'e açık sorular.** Oyun oynanabilir hale gelince sorulacak; şimdilik varsayılanlar geçerli.
 - Kamera uzaklığı ve karakter boyutu telefonda yeterli mi?
