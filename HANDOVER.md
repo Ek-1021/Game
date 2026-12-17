@@ -2,7 +2,7 @@
 
 > Sohbet geçmişi olmayan yeni bir Claude Code oturumu bu belgeyle işi kaldığı yerden
 > sürdürebilsin diye yazıldı. Her kilometre taşında güncellenir.
-> Son güncelleme: 2026-12-17 — Task 1–17 ve son inceleme bitti. Dal Eren'in kararını bekliyor (main'e birleştirme, oyun denemesi).
+> Son güncelleme: 2026-12-17 — Task 1–17 ve son inceleme bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
 
 ---
 
@@ -154,19 +154,18 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 Şu an `npm run dev` ana menüyle açılır (canlı şehir arkada); BAŞLA ile oyun, seviye atlayınca kartlar, Esc ile duraklatma, ayarlar ve sonuç ekranı çalışır. `?autostart` menüyü atlar. İlk tıklama/dokunuştan sonra ses gelir. İlk parçalar worker'da ~2–3 sn'de gelir (bu sırada alt ortada yükleme işareti).
 `?debug` ile sol altta kare hızı ve G/B/T/K/I tuşları açılır. Grafik ayarı Otomatik iken kare hızı 3 sn 50'nin altında kalırsa çözünürlük, sonra kalite düşer. Planın 17 görevi bitti.
 
-## 4. Şu anki iş: yok — Eren'in kararları bekleniyor
+## 4. Şu anki iş: yok — oyun yayında, Eren'in denemesi bekleniyor
 
-- Planın 17 görevi ve son inceleme bitti. Son inceleme öz inceleme (alt ajan açılmadı); Critical ve Important bulgu çıkmadı. Ayrıntı defterde `Final review:` satırında.
-- Dal `claude/bold-goldberg-222li8` push edildi; main'e birleştirilmedi, PR açılmadı.
-- İnceleme aralığı `59d636f..HEAD` (main'deki tek commit → dal ucu).
+- Planın 17 görevi ve son inceleme bitti (öz inceleme; Critical ve Important bulgu yok).
+- 2026-12-17: Eren'in onayıyla dal `main`'e hızlı ileri sarmayla birleştirildi (`59d636f..f6dfa8b`). "Deploy to GitHub Pages" iş akışı (derleme + yayın) başarılı.
+- **Canlı adres: https://ek-1021.github.io/Game/** (GitHub dağıtım kaydı `success`).
+- `main` ile `claude/bold-goldberg-222li8` aynı tutuluyor; main'e her push siteyi yeniden yayınlar.
 
 ## 5. Sıradaki adımlar
 
-1. **Eren'in kararı:**
-   - main'e birleştirme (GitHub Pages yayını için). İlk yayından önce depoda: Settings → Pages → Build and deployment → Source → GitHub Actions. Depo herkese açık ve `has_pages: true`; Pages kaynağının şu anki ayarı bu oturumdan okunamadı (API yolu vekil sunucuda kapalı).
-   - Oyun denemesi: §8'deki açık sorular (kamera uzaklığı, adlar, ilk dakikaların zorluğu, sesler, arayüz).
-   - Verity eklentisi kurulu ama projede ayarlı değil: `/verity:init`.
-2. **Ertelenen küçükler** (istenirse, her biri TDD ile): §8 "Ertelenen küçükler".
+1. **Eren:** oyunu telefonda ve tablette denemek; §8'deki açık sorulara yanıt (kamera uzaklığı, adlar, ilk dakikaların zorluğu, sesler, arayüz).
+2. **Eren:** Verity eklentisi kurulu ama projede ayarlı değil: `/verity:init`.
+3. **İstenirse:** §8 "Ertelenen küçükler" (her biri TDD ile).
 
 ## 6. Dosya ve modül haritası
 
@@ -328,7 +327,7 @@ http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|gl
   Oyuncu ışığı (T12), lamba ve ateş ışık havuzları (T14) var.
 - Şehir ilk açılışta ~2–3 sn boş görünür (worker AO pişiriyor); bu sırada alt ortada yükleme işareti görünür.
 - Denge (Task 17 ölçümü, kaçan bot `tests/sim/kiting-bot.ts`): 48 tohumdan 47'si ilk 3 dakikayı atlatıyor (tohum 124, 2:30'da çıkmaz sokakta ölüyor; botun 7 m ileri bakışının sınırı). Tohum 1–12 tam koşu: 2'si Dev'e kadar yaşıyor, 10'u 3:36–9:35 arası ölüyor (ortanca ~7:30). `balance.ts` değişmedi; gerçek oyuncu zorluğu Eren'in denemesiyle karara bağlanacak.
-- GitHub Pages yayını yalnızca `main`'e push'ta çalışır. `main`'e birleştirme Eren'in kararı; o zamana kadar canlı link yok.
+- GitHub Pages yayını yalnızca `main`'e push'ta çalışır. İlk yayın 2026-12-17'de Eren'in onayıyla yapıldı; adres https://ek-1021.github.io/Game/. Pages kaynağı zaten "GitHub Actions" ayarlıymış (yayın işi başarılı geçti); ayar API'si bu ortamdan kapalı.
 
 **İncelenecek kararlar (Decisions to review).** Tam liste ve maliyetleri `docs/handover/progress.md` içindeki `Ruling:` satırlarında. Öne çıkanlar:
 

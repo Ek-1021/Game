@@ -7,6 +7,8 @@ ateş eder, sen hareket eder, yeşil küreleri toplar, seviye atladıkça bir ge
 
 PC, telefon ve tablette aynı linkten çalışır. Kurulum ya da sunucu gerekmez.
 
+**Oyna:** https://ek-1021.github.io/Game/
+
 ## Nasıl oynanır
 
 **Bilgisayarda**
