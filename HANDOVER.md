@@ -142,32 +142,29 @@
 | Devir | f7257ce | `HANDOVER.md`, `HANDOVER_PROMPT.txt`, `docs/handover/` |
 | T12 | 13f7436 | `render/crowd.ts` (parça başına InstancedMesh + örnek başına `aFlash`), `art/material.ts` `flashPatch`, `fx/blob-shadows.ts`, `render/enemy-anim.ts` (durum → poz, saf), `render/game-view.ts` (AppSystem), `app/debug.ts` (`?debug&crowd=N`). Sim düzeltmesi: ölen zombinin vuruş parlaması artık söner |
 
-Task 12 sonunda 154 test geçiyor; tip denetimi ve derleme temiz.
-300 zombi (yüksek kalite, gölge geçişi dahil): 76 çizim çağrısı; düşük kalitede 39.
+| T13 | b07cb4e | Şehir: `art/props/*` (kategori modülleri, şablon başına bir kez AO), `art/buildings.ts`, `art/ground.ts` (2 m karo tonları, aşınma, enkaz kabartısı), `city-chunk.ts`, `city-builders.ts` + `city-worker.ts` (Web Worker, eşzamanlı yedek), `city-view.ts` (3×3 akış), `occlusion.ts` (zemin-disk kesimi + yakın kat kesimi + taralı kesit kapağı), lab galerileri (`art/city-catalog.ts`), `?debug&at=x,z` |
 
-Henüz oyunda görünmeyenler: şehir sanatı (T13), efektler (T14), ses (T15), arayüz (T16).
-Şu an `npm run dev` + `?autostart` Kerem'i ve zombileri boş gece zemininde gösterir.
+Task 13 sonunda 241 test geçiyor; tip denetimi ve derleme temiz (worker paketi `dist/assets/city-worker-*.js`).
+300 zombi (yüksek kalite, gölge geçişi dahil): 76 çizim çağrısı; düşük kalitede 39 (şehir öncesi ölçüm). Şehir 3×3 parça × 4 ağ = 36 çizim çağrısı ekler.
 
-## 4. Şu anki iş: Task 13 — Şehir sanatı ve akış
+Henüz oyunda görünmeyenler: efektler (T14), ses (T15), arayüz (T16).
+Şu an `npm run dev` + `?autostart` Kerem'i, zombileri ve yıkık şehri gösterir; ilk parçalar worker'da ~2–3 sn'de gelir.
 
-- **BASE commit** (task-done için): Task 12'nin son commit'i (`git log` ile bak; defterdeki `Task 12: complete` satırı).
+## 4. Şu anki iş: Task 14 — Efektler
+
+- **BASE commit** (task-done için): `b07cb4e` (Task 13'ün son commit'i; defterde `Task 13: complete`).
+- Brief: `.superpowers/sdd/2026-12-16-son-nobet-v1/task-14-brief.md` (`task-start PLAN 14` yeniden üretir).
 - Henüz kod yazılmadı. Plan maddeleri §5'te.
-- Task 12'den kalan notlar:
-  - Oyuncu ışığı (`CHARACTER_VIEW.playerLight` in `game-view.ts`) geçici: 9 cd, 12 m, decay 1,5, 3,2 m. Şehir gelince yeniden ayarla.
-  - Yukarıdan bakışta yürüyenin açık gömleği oyuncu ışığında yeşil teni bastırıyor; şehir ışığıyla tekrar bak.
-  - Sahnedeki gerçek ışıklar: hemi, ay, oyuncu ışığı. Task 14'te sabit sayıda havuzlanmış nokta ışık gerekecek (ışık sayısı değişince shader yeniden derlenir).
-- Ölçüm aracı: `node docs/handover/tools/stats.mjs "<url>" out.png 1280 720 <bekleme> "<JS>"` → çizim çağrısı, üçgen, program sayısı ve konsol uyarıları.
-  SwiftShader'ın "GPU stall due to ReadPixels" uyarıları ekran görüntüsünden gelir, uygulama hatası değildir.
+- Task 13'ten kalan notlar:
+  - Işıklar Task 12'deki gibi; lamba ve ateş varili ışık havuzları bu görevde (`QualityProfile.maxPointLights` kadar havuzlanmış nokta ışık; ışık sayısı değişirse shader yeniden derlenir).
+  - Yanan lambaların başında parlama geometrisi zaten var (`lampGlow`); ışık havuzu yerde eksik.
+  - Bina ve prop malzemeleri `occlusionPatch` taşır: yeni efekt malzemeleri kesime girmez, gerek de yok.
+  - Zemin yüksekliği: `groundHeightAt(x, z)` (kaldırımda 0,05 m). Yer lekeleri ve kan bunun üstüne konmalı.
+- Görsel kontrol noktaları (tohum 7): `?debug&autostart&seed=7&at=20,20` meydan, `at=100,0` cadde, `at=60,20` enkaz, `at=-20,20` park, `at=60,-20` otopark.
 
 ## 5. Sıradaki adımlar (sırayla)
 
-1. **Task 13 — Şehir sanatı ve akış** (§4):
-   - yeni dosyalar: `art/props/*.ts` (PropType başına üretici), `art/buildings.ts`, `city-view.ts`, `occlusion.ts`;
-   - `city-view.ts`: oyuncu çevresinde 3×3 parça, karede en fazla 1 yeni parça, parça başına birleştirilmiş tek geometri;
-   - `occlusion.ts`: oyuncunun önündeki binada ekran-uzayı daire kesimi, titreşimli `discard`;
-   - ışıkların son ayarı;
-   - Lab galerisi ile meydan, cadde ve park ekran görüntülerini incele.
-3. **Task 14 — Efektler** (`fx/particles, tracers, muzzle, orbs, spit, decals, streetlights`):
+1. **Task 14 — Efektler** (`fx/particles, tracers, muzzle, orbs, spit, decals, streetlights`):
    - mermi izi, namlu alevi + kısa nokta ışık, kıvılcım;
    - koyu yeşil kan, solan ölüm lekesi;
    - XP küresi: açık yeşil, hale, sallanma;
@@ -175,24 +172,25 @@ Henüz oyunda görünmeyenler: şehir sanatı (T13), efektler (T14), ses (T15), 
    - sokak lambası ve ateş varili ışığı;
    - hasar alınca kırmızı kenar, kamera sarsıntısı;
    - okunurluk kontrolü: tükürük ile XP karışmamalı.
-4. **Task 15 — Ses:**
+2. **Task 15 — Ses:**
    - dosyalar: `audio/audio-engine.ts`, `sfx.ts`, `sound-director.ts`;
    - önce şu testler yazılır:
      - `unlock` öncesinde `play` hata atmaz ve bağlam oluşturmaz;
      - `unlock` iki kez çağrılınca tek bağlam olur;
      - 1 sn'deki 10 inleme isteğinden en fazla 1'i çalar;
      - XP toplama zincirinde perde yükselir, 0,4 sn arayla sıfırlanır.
-5. **Task 16 — Arayüz:**
+3. **Task 16 — Arayüz:**
    - `ui/styles.css`, `dom.ts`, `icons.ts`, `hud.ts`, `levelup.ts` (1/2/3 tuşları), `menus.ts`, `joystick-view.ts`, `render/thumbnail.ts`;
    - güvenli alan boşlukları, dikey ve yatay yerleşim;
+   - şehir parçaları worker'dan gelirken yükleme durumu (`CityView.loading`);
    - ekran görüntüleri: masaüstü 1440×900, Pixel 7 (dikey ve yatay), iPad Pro 11.
-6. **Task 17:**
+4. **Task 17:**
    - `?debug` tuşları: G +XP, B boss, T +60 sn, K hepsini öldür, I ölümsüz; FPS göstergesi;
    - otomatik kalite: 3 sn boyunca < 50 FPS ise piksel oranı düşer;
    - `e2e/run.mjs`: vite preview, masaüstü akışı, `visibilitychange` ile duraklatma, CDP ile dokunmatik joystick, konsol hatası 0;
    - `tests/sim/balance.test.ts`: kaçıp ateş eden bot 3 dakikadan önce ölmemeli;
    - README. Commit + push.
-7. **Bitiş:**
+5. **Bitiş:**
    - son inceleme: alt ajan yoksa öz inceleme; deftere `Final review: self-review (no subagent tool)`;
    - Critical ve Important bulgular TDD ile düzeltilir; küçükler ertelenir;
    - `superpowers:finishing-a-development-branch`, push.
@@ -243,8 +241,19 @@ src/render/
     ao.ts                     BVH köşe AO
     material.ts               createFlatMaterial, ShaderPatch, glow özelliği
     catalog.ts                lab model listesi
+    city-catalog.ts           lab galerileri: props (kategori), buildings (stil × yıkım), chunk (blok türü)
+    tri-builder.ts            köşe renkli ham üçgenler (zemin, çıkartmalar)
+    props/                    vehicles, street, nature, junk, decals, shared, index (buildProp, PROP_LAYER)
+    buildings.ts              buildBuilding(spec) → {solid, glass}
+    ground.ts                 buildGround(layout), groundHeightAt, SIDEWALK_Y, WEAR
     models/                   common.ts (bakeRig, part, at, box), survivor.ts (~3400 üçgen),
                               walker.ts (1046), spitter.ts (1114), glock.ts
+  city-chunk.ts               PropTemplates (AO önbelleği), buildChunkGeometry → {ground, props, buildings, glass}
+  city-builders.ts            ChunkBuilder: SyncChunkBuilder, WorkerChunkBuilder (çökmede eşzamanlı yedek), pack/unpack
+  city-worker.ts              modül worker
+  city-view.ts                CityView (AppSystem): 3×3 akış, en çok 2 istek, karede 1 parça
+  occlusion.ts                occlusionPatch, occlusionAt (CPU aynası), capPatch, capPlanePoint, updateOcclusion
+  game-view.ts, crowd.ts, enemy-anim.ts, fx/blob-shadows.ts
   rig/
     rig.ts                    Pose = Float32Array: parça başına [rx, ry, rz, ölçek] + sonda kök ofseti [x, y, z];
                               composeRig, createPose, setPart, defineRig
@@ -252,7 +261,7 @@ src/render/
     poses.ts                  poseSurvivor, poseWalker, poseSpitter, applyFall, solveTwoBone
     rig-view.ts               RigView: parça başına bir Mesh (Kerem ve lab için)
 src/lab/lab.ts                lab.html denetimleri
-tests/                        sim/, render/, input/, app/, settings/, core/ (135 test)
+tests/                        sim/, render/, input/, app/, settings/, core/ (241 test)
 docs/superpowers/             specs/ (tasarım), plans/ (uygulama planı)
 docs/handover/
   progress.md                 kayıt defteri kopyası
@@ -278,11 +287,15 @@ npx vite build
 
 **Lab:**
 ```
-http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|glock-game|toolkit>&anim=<ad>&light=studio|night&cam=game|close&angle=<derece>&still&time=<sn>&zoom=k&radius=<m>
+http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|glock-game|toolkit|props|buildings|chunk>&anim=<ad>&light=studio|night&cam=game|close&angle=<derece>&still&time=<sn>&zoom=k&radius=<m>
 ```
 - Kerem animasyonları: idle, aim, run, run-aim, strafe, back.
 - Yürüyen: walk, idle, attack, death.
 - Tükürükçü: walk, idle, spit, death.
+- props: vehicles, street, nature, junk, decals. buildings: shop, apartment, tower. chunk: buildings, park, plaza, parking, rubble.
+- Ekran görüntüsü için `&angle=0&still` ekle (yoksa model döner).
+
+**Oyunda herhangi bir nokta:** `?debug&autostart&seed=7&at=x,z` Kerem'i oraya ışınlar.
 
 **Ekran görüntüsü araçları** (`docs/handover/tools/`):
 - Kapsayıcıda Playwright ve Chromium kurulu. `playwright install` çalıştırma.
@@ -301,7 +314,8 @@ http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|gl
 
 **Bilinen sorunlar**
 - Gece okunurluğu: oyun kamerasında (viewRadius 10) Kerem 720p'de ~45 px.
-  Çözüm planı: oyuncu ışığı (T12), son ışık ayarı (T13).
+  Oyuncu ışığı (T12) var; lamba ve ateş ışık havuzları T14'te.
+- Şehir ilk açılışta ~2–3 sn boş görünür (worker AO pişiriyor). Yükleme durumu T16'da.
 - Denge: başsız (headless) kaçan-ateş eden bot 1,4–3,5 dakikada ölüyor; ölümsüz koşular ~11,5 dakikada kazanıyor.
   Denge turu Task 17'de.
 - GitHub Pages yayını yalnızca `main`'e push'ta çalışır. `main`'e birleştirme Eren'in kararı; o zamana kadar canlı link yok.
@@ -331,6 +345,13 @@ T12 kararları:
 - `GameView(scene, quality)` bir AppSystem; plandaki `GameView(run, renderer).sync()` yerine.
 - Boss ayrı bir CrowdRenderer'da (yalnız yaşarken +11 çizim çağrısı).
 - Yeni palet anahtarları: `playerLight`, `hitFlash`, `blobShadow`.
+
+T13 kararları:
+- Engelleme kesimi ekran dairesi değil "zemin-disk" kuralı: oyuncunun çevresindeki zemini gizleyen parça kesilir (alçak cisimde 1,6 m, yüksekte 7 m; yalnız kamera tarafı).
+- Kamera tarafındaki binalar 2,2 m'ye (tek kat) kesilir, iç yüzler düz renkli taralı kesit kapağı olur. Masaüstünde kamera (~25 m) güneydeki kulelerin içinde kalıyordu.
+- Parça başına 4 ağ (zemin, prop, bina, cam); tek birleşik geometri değil.
+- Parçalar Web Worker'da kurulur; worker yoksa ya da çökerse eşzamanlı yedek.
+- Zemin aşınması (karo tonu, yama, yağ, enkaz, ot) dünya konumuna bağlı: aynı koordinatta her koşuda aynı.
 
 **Eren'e açık sorular.** Oyun oynanabilir hale gelince sorulacak; şimdilik varsayılanlar geçerli.
 - Kamera uzaklığı ve karakter boyutu telefonda yeterli mi?
