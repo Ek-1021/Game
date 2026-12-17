@@ -2,11 +2,12 @@
  * The interface as an app system: shows the right screen for the app state
  * (menu, play, pause, level-up, result), keeps the HUD and the joysticks
  * current each frame, maps Escape to pause/back, warns when the boss comes
- * and plays the menu and card sounds.
+ * and plays the menu and card sounds. Keeps the page, the canvas label and
+ * every view in the chosen language.
  */
 import { Vector3 } from 'three';
 import type { AppSystem, FrameContext, Screen } from '../app/app';
-import { STR } from '../config/strings.tr';
+import { stringsFor, type Lang, type Strings } from '../config/strings';
 import type { InputDevice } from '../input/input-manager';
 import type { StickTracker } from '../input/stick-tracker';
 import type { RunEvent } from '../sim/events';
@@ -53,6 +54,8 @@ export interface UiDeps {
   loading?: () => boolean;
   /** ?debug: the frame rate readout is always on. */
   debug?: boolean;
+  /** The game canvas, labelled for screen readers in the chosen language. */
+  canvas?: HTMLElement;
 }
 
 export class UiSystem implements AppSystem {
@@ -65,6 +68,8 @@ export class UiSystem implements AppSystem {
   private readonly fps: FpsView;
   private readonly feet = new Vector3();
   private loadingShown = false;
+  private readonly loadingText: HTMLElement;
+  private lang: Lang;
 
   constructor(
     root: HTMLElement,
@@ -77,10 +82,12 @@ export class UiSystem implements AppSystem {
     host.input.onDeviceChange = (d) => this.el.setAttribute('data-device', d);
 
     const sound = () => deps.sfx?.play('menu');
+    const text = () => this.t;
+    this.lang = host.settings.get().lang;
     this.sticks = new JoystickView(this.el, host.input.touch);
-    this.hud = new Hud(this.el, { onPause: () => host.pause() });
+    this.hud = new Hud(this.el, { onPause: () => host.pause(), text });
     this.hud.el.hidden = true;
-    this.levelUp = new LevelUpView(this.el, deps.thumbnail ? { thumbnail: deps.thumbnail } : {});
+    this.levelUp = new LevelUpView(this.el, deps.thumbnail ? { thumbnail: deps.thumbnail, text } : { text });
     this.menus = new Menus(this.el, {
       actions: {
         play: () => host.newRun(),
@@ -92,15 +99,24 @@ export class UiSystem implements AppSystem {
       settings: host.settings,
       isTouch: () => this.el.getAttribute('data-device') === 'touch',
     });
+    this.loadingText = h('span', {});
     this.loadingEl = h('div', { class: 'loading', role: 'status' }, [
       h('i', { 'aria-hidden': 'true' }),
       h('i', { 'aria-hidden': 'true' }),
       h('i', { 'aria-hidden': 'true' }),
-      h('span', {}, STR.loading),
+      this.loadingText,
     ]);
     this.loadingEl.hidden = true;
     this.el.append(this.loadingEl);
-    this.fps = new FpsView(this.el);
+    this.fps = new FpsView(this.el, text);
+    this.applyLang();
+    host.settings.subscribe((st) => {
+      if (st.lang === this.lang) return;
+      this.lang = st.lang;
+      this.applyLang();
+      this.hud.relabel();
+      this.levelUp.relabel();
+    });
 
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'Escape' || e.repeat) return;
@@ -108,6 +124,18 @@ export class UiSystem implements AppSystem {
     });
     // The app starts on its first screen without announcing it.
     this.onScreen(host.screen);
+  }
+
+  private get t(): Strings {
+    return stringsFor(this.host.settings.get().lang);
+  }
+
+  /** The page language, the canvas label and the loading text (menus redraw themselves). */
+  private applyLang(): void {
+    const t = this.t;
+    document.documentElement.lang = this.host.settings.get().lang;
+    this.deps.canvas?.setAttribute('aria-label', t.a11y.gameCanvas);
+    this.loadingText.textContent = t.loading;
   }
 
   onScreen(screen: Screen): void {
@@ -139,7 +167,7 @@ export class UiSystem implements AppSystem {
   }
 
   onEvents(events: readonly RunEvent[], ctx: FrameContext): void {
-    for (const ev of events) if (ev.type === 'bossSpawned') this.hud.warn(STR.boss.incoming, ctx.run.time);
+    for (const ev of events) if (ev.type === 'bossSpawned') this.hud.warn(() => this.t.boss.incoming, ctx.run.time);
   }
 
   frame(ctx: FrameContext): void {

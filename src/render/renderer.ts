@@ -41,7 +41,7 @@ export class GameRenderer {
     canvas.style.display = 'block';
     canvas.style.width = '100%';
     canvas.style.height = '100%';
-    canvas.setAttribute('aria-label', 'Oyun alanı');
+    // Its screen-reader label follows the chosen language (UiSystem sets it).
     container.prepend(canvas);
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();

@@ -1,12 +1,12 @@
 /**
- * Every player-facing text. Names and story are placeholders (spec header):
- * change them here and nowhere else.
+ * Turkish. Must match the English table's shape (`satisfies Strings`); the
+ * tests check line counts, empty texts and that both languages stay in step.
  */
-import type { UpgradeId } from './balance';
+import type { Strings } from './types';
 
 const pct = (v: number): string => `%${Math.round(v * 100)}`;
 
-export const STR = {
+export const tr = {
   gameTitle: 'SON NÖBET',
   tagline: 'Sabaha kadar dayan.',
   heroName: 'Kerem',
@@ -45,6 +45,7 @@ export const STR = {
 
   settings: {
     title: 'AYARLAR',
+    language: 'Dil',
     aimMode: 'Nişan',
     aimAuto: 'Otomatik',
     aimManual: 'Manuel',
@@ -103,7 +104,7 @@ export const STR = {
       kind: 'Pasif',
       desc: (p: number): string => `Temel hasar +${pct(p)}.`,
     },
-  } satisfies Record<UpgradeId, { name: string; kind: string; desc: (...a: number[]) => string }>,
+  },
 
   heal: {
     name: 'İlk Yardım',
@@ -126,14 +127,11 @@ export const STR = {
     level: 'Seviye',
   },
 
+  a11y: {
+    gameCanvas: 'Oyun alanı',
+  },
+
   debug: {
     fps: 'FPS',
   },
-} as const;
-
-export function formatTime(totalSec: number): string {
-  const s = Math.max(0, Math.floor(totalSec));
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-}
+} satisfies Strings;

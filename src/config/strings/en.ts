@@ -1,0 +1,145 @@
+/**
+ * English, the default language. This table defines the shape every other
+ * language must match (see ./types.ts); a key added here and missing from
+ * another language is a type error, and tests/config/strings.test.ts checks
+ * the rest (line counts, empty texts, letters).
+ * Names and story are placeholders (spec header): change them here and in
+ * every other language, nowhere else.
+ */
+import type { UpgradeId } from '../balance';
+
+const pct = (v: number): string => `${Math.round(v * 100)}%`;
+
+export const en = {
+  /** The brand: the same in every language. */
+  gameTitle: 'SON NÖBET',
+  tagline: 'Hold out until dawn.',
+  /** A name: the same in every language. */
+  heroName: 'Kerem',
+  story:
+    'The forty-first night of the outbreak. The evacuation convoys left long ago; the only corner of the city with a light still on is where Kerem stands. An old pistol in hand, ten minutes until dawn.',
+  loading: 'Preparing the city…',
+
+  menu: {
+    play: 'PLAY',
+    settings: 'SETTINGS',
+    howTo: 'HOW TO PLAY',
+    resume: 'RESUME',
+    mainMenu: 'MAIN MENU',
+    retry: 'TRY AGAIN',
+    back: 'BACK',
+    paused: 'PAUSED',
+  },
+
+  howTo: {
+    title: 'HOW TO PLAY',
+    desktop: [
+      'Move with WASD or the arrow keys.',
+      'With auto aim the gun fires at the nearest zombie by itself.',
+      'With manual aim, aim with the mouse and hold the left button to fire.',
+      'Collect the green orbs, level up and pick an upgrade.',
+      'Press Esc to pause. At minute 10 the Giant comes: defeat it.',
+    ],
+    touch: [
+      'Touch the screen and drag to move.',
+      'With auto aim the gun fires at the nearest zombie by itself.',
+      'With manual aim the left stick moves and the right stick aims; holding the right side fires.',
+      'Collect the green orbs, level up and pick an upgrade.',
+      'At minute 10 the Giant comes: defeat it.',
+    ],
+  },
+
+  settings: {
+    title: 'SETTINGS',
+    language: 'Language',
+    aimMode: 'Aim',
+    aimAuto: 'Auto',
+    aimManual: 'Manual',
+    aimAutoHint: 'The gun aims and fires at the nearest zombie in its line of sight.',
+    aimManualHintDesktop: 'Aim with the mouse and hold the left button to fire.',
+    aimManualHintTouch: 'Left stick moves, right stick aims. Holding the right side fires.',
+    volume: 'Volume',
+    mute: 'Mute',
+    quality: 'Graphics',
+    qualityAuto: 'Auto',
+    qualityHigh: 'High',
+    qualityLow: 'Low',
+    showFps: 'Show frame rate',
+    on: 'On',
+    off: 'Off',
+  },
+
+  hud: {
+    levelShort: 'LV',
+    pause: 'Pause',
+    kills: 'Kills',
+  },
+
+  levelUp: {
+    title: 'LEVEL UP',
+    subtitle: 'Pick an upgrade',
+    fresh: 'NEW',
+    levelLabel: (from: number, to: number): string => (from === 0 ? 'NEW' : `LV ${from} → ${to}`),
+    keyHint: (n: number): string => `${n}`,
+  },
+
+  upgrades: {
+    pistol: {
+      /** A gun model: the same in every language. */
+      name: 'Glock 17',
+      kind: 'Pistol',
+      desc: (damagePct: number, attackSpeedPct: number): string =>
+        `Damage +${pct(damagePct)}, fire rate +${pct(attackSpeedPct)}.`,
+    },
+    hp: {
+      name: 'Health',
+      kind: 'Passive',
+      desc: (amount: number): string => `Max health +${amount}. Heals by the same amount.`,
+    },
+    move: {
+      name: 'Move Speed',
+      kind: 'Passive',
+      desc: (p: number): string => `Move speed +${pct(p)}.`,
+    },
+    attackSpeed: {
+      name: 'Attack Speed',
+      kind: 'Passive',
+      desc: (p: number): string => `Fire rate +${pct(p)}.`,
+    },
+    damage: {
+      name: 'Damage',
+      kind: 'Passive',
+      desc: (p: number): string => `Base damage +${pct(p)}.`,
+    },
+  } satisfies Record<UpgradeId, { name: string; kind: string; desc: (...a: number[]) => string }>,
+
+  heal: {
+    name: 'First Aid',
+    kind: 'Supply',
+    desc: (fraction: number): string => `Restores ${pct(fraction)} of max health.`,
+  },
+
+  boss: {
+    name: 'GIANT',
+    incoming: 'THE GIANT IS COMING',
+  },
+
+  result: {
+    victory: 'DAWN HAS COME',
+    victorySub: 'The Giant fell. The watch is over; morning is here.',
+    defeat: 'THE WATCH IS OVER',
+    defeatSub: 'Tonight the city took you too.',
+    time: 'Time',
+    kills: 'Kills',
+    level: 'Level',
+  },
+
+  a11y: {
+    gameCanvas: 'Game area',
+  },
+
+  debug: {
+    /** A unit: the same in every language. */
+    fps: 'FPS',
+  },
+};

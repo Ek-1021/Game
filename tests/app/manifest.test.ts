@@ -2,7 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { UI } from '../../src/config/palette';
-import { STR } from '../../src/config/strings.tr';
+import { DEFAULT_LANG, stringsFor } from '../../src/config/strings';
+
+const STR = stringsFor(DEFAULT_LANG);
 
 const root = resolve(import.meta.dirname, '../..');
 const publicDir = resolve(root, 'public');
@@ -45,7 +47,8 @@ describe('web app manifest (home-screen install)', () => {
     const m = readManifest();
     expect(m.name).toBe(STR.gameTitle);
     expect(m.short_name).toBe(STR.gameTitle);
-    expect(m.lang).toBe('tr');
+    // The default language; the title is the same brand in every language.
+    expect(m.lang).toBe('en');
     // Relative to the manifest URL (…/Game/manifest.webmanifest), so this is …/Game/ under any base.
     expect(m.start_url).toBe('./');
     expect(m.scope).toBe('./');
@@ -86,6 +89,11 @@ describe('web app manifest (home-screen install)', () => {
 
 describe('index.html head (home-screen install)', () => {
   const html = readFileSync(resolve(root, 'index.html'), 'utf8');
+
+  it('declares the default language (English) before the game sets the chosen one', () => {
+    expect(html).toMatch(/<html lang="en">/);
+    expect(html.replaceAll(STR.gameTitle, '')).not.toMatch(/[çğıöşüÇĞİÖŞÜ]/);
+  });
 
   it('links the manifest by its public path', () => {
     expect(html).toMatch(/<link rel="manifest" href="\/manifest\.webmanifest" \/>/);

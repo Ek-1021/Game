@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { HEAL_FRACTION, PASSIVES, PISTOL_LEVELS } from '../../src/config/balance';
-import { STR } from '../../src/config/strings.tr';
+import { stringsFor } from '../../src/config/strings';
 import type { UpgradeChoice } from '../../src/sim/upgrades';
 import { cardModel, LevelUpView } from '../../src/ui/levelup';
+
+const STR = stringsFor('en');
 
 const pistol12: UpgradeChoice = { kind: 'upgrade', id: 'pistol', from: 1, to: 2 };
 const hpNew: UpgradeChoice = { kind: 'upgrade', id: 'hp', from: 0, to: 1 };
@@ -129,4 +131,14 @@ describe('LevelUpView', () => {
     expect(v.el.querySelector('button.card svg.icon-pistol')).not.toBeNull();
     expect(document.activeElement).toBe(v.el.querySelector('button.card'));
   });
+
+  it('writes the cards in the language it is given', () => {
+    const TR = stringsFor('tr');
+    const m = cardModel({ kind: 'upgrade', id: 'damage', from: 1, to: 2 }, TR);
+    expect(m.name).toBe(TR.upgrades.damage.name);
+    expect(m.level).toBe(TR.levelUp.levelLabel(1, 2));
+    expect(m.desc).toBe(TR.upgrades.damage.desc(PASSIVES.damagePct));
+    expect(cardModel({ kind: 'heal' }, TR).name).toBe(TR.heal.name);
+  });
 });
+

@@ -5,7 +5,7 @@
  * showing accepts exactly one pick.
  */
 import { HEAL_FRACTION, MAX_UPGRADE_LEVEL, PASSIVES, PISTOL_LEVELS } from '../config/balance';
-import { STR } from '../config/strings.tr';
+import { DEFAULT_LANG, stringsFor, type Strings } from '../config/strings';
 import type { UpgradeChoice } from '../sim/upgrades';
 import { clear, h } from './dom';
 import { icon, type IconName } from './icons';
@@ -21,37 +21,40 @@ export interface CardModel {
   to: number;
 }
 
-export function cardModel(choice: UpgradeChoice): CardModel {
+/** One card's texts in the language `t` (English by default). */
+export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT_LANG)): CardModel {
   if (choice.kind === 'heal') {
-    return { icon: 'heal', name: STR.heal.name, kind: STR.heal.kind, level: '', desc: STR.heal.desc(HEAL_FRACTION), from: 0, to: 0 };
+    return { icon: 'heal', name: t.heal.name, kind: t.heal.kind, level: '', desc: t.heal.desc(HEAL_FRACTION), from: 0, to: 0 };
   }
   const { id, from, to } = choice;
-  const s = STR.upgrades[id];
+  const s = t.upgrades[id];
   let desc: string;
   switch (id) {
     case 'pistol': {
       // PISTOL_LEVELS[0] is the bonus for reaching level 2.
       const lv = PISTOL_LEVELS[to - 2] ?? { damagePct: 0, attackSpeedPct: 0 };
-      desc = STR.upgrades.pistol.desc(lv.damagePct, lv.attackSpeedPct);
+      desc = t.upgrades.pistol.desc(lv.damagePct, lv.attackSpeedPct);
       break;
     }
     case 'hp':
-      desc = STR.upgrades.hp.desc(PASSIVES.hpPerLevel[to - 1] ?? 0);
+      desc = t.upgrades.hp.desc(PASSIVES.hpPerLevel[to - 1] ?? 0);
       break;
     case 'move':
-      desc = STR.upgrades.move.desc(PASSIVES.movePct);
+      desc = t.upgrades.move.desc(PASSIVES.movePct);
       break;
     case 'attackSpeed':
-      desc = STR.upgrades.attackSpeed.desc(PASSIVES.attackSpeedPct);
+      desc = t.upgrades.attackSpeed.desc(PASSIVES.attackSpeedPct);
       break;
     case 'damage':
-      desc = STR.upgrades.damage.desc(PASSIVES.damagePct);
+      desc = t.upgrades.damage.desc(PASSIVES.damagePct);
       break;
   }
-  return { icon: id, name: s.name, kind: s.kind, level: STR.levelUp.levelLabel(from, to), desc, from, to };
+  return { icon: id, name: s.name, kind: s.kind, level: t.levelUp.levelLabel(from, to), desc, from, to };
 }
 
 export interface LevelUpOptions {
+  /** Texts of the language in use (English if omitted). */
+  text?: () => Strings;
   /** Data URL of the gun picture for the pistol card, or null to use the icon. */
   thumbnail?: () => string | null;
   /** Taps and keys this soon after the cards appear are ignored (ms). */
@@ -75,6 +78,9 @@ export class LevelUpView {
   private shownAt = 0;
   private readonly armDelay: number;
   private readonly now: () => number;
+  private readonly title: HTMLElement;
+  private readonly subtitle: HTMLElement;
+  private choices: readonly UpgradeChoice[] = [];
 
   constructor(
     parent: HTMLElement,
@@ -83,15 +89,18 @@ export class LevelUpView {
     this.armDelay = opts.armDelayMs ?? 300;
     this.now = opts.now ?? (() => performance.now());
     this.cards = h('div', { class: 'cards' });
+    this.title = h('h2', { class: 'levelup-title', id: 'levelup-title' });
+    this.subtitle = h('p', { class: 'levelup-sub' });
     this.el = h('section', { class: 'screen levelup', 'data-ui': true, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'levelup-title' }, [
       h('header', { class: 'levelup-head' }, [
-        h('h2', { class: 'levelup-title', id: 'levelup-title' }, STR.levelUp.title),
-        h('p', { class: 'levelup-sub' }, STR.levelUp.subtitle),
+        this.title,
+        this.subtitle,
       ]),
       this.cards,
     ]);
     this.el.hidden = true;
     parent.append(this.el);
+    this.relabel();
     window.addEventListener('keydown', (e) => {
       const i = KEY_INDEX[e.code];
       if (i === undefined || this.el.hidden) return;
@@ -100,13 +109,34 @@ export class LevelUpView {
     });
   }
 
+  private get t(): Strings {
+    return this.opts.text?.() ?? stringsFor(DEFAULT_LANG);
+  }
+
+  /** Rewrites the heading, and the cards if they are showing, in the language in use. */
+  relabel(): void {
+    const t = this.t;
+    this.title.textContent = t.levelUp.title;
+    this.subtitle.textContent = t.levelUp.subtitle;
+    if (!this.el.hidden) {
+      const focused = [...this.cards.children].indexOf(document.activeElement as Element);
+      this.drawCards();
+      if (focused >= 0) (this.cards.children[focused] as HTMLElement | undefined)?.focus({ preventScroll: true });
+    }
+  }
+
   show(choices: readonly UpgradeChoice[], onPick: (i: number) => void): void {
     this.onPick = onPick;
     this.shownAt = this.now();
-    clear(this.cards);
-    choices.forEach((choice, i) => this.cards.append(this.card(choice, i)));
+    this.choices = choices;
+    this.drawCards();
     this.el.hidden = false;
     this.cards.querySelector<HTMLButtonElement>('button.card')?.focus({ preventScroll: true });
+  }
+
+  private drawCards(): void {
+    clear(this.cards);
+    this.choices.forEach((choice, i) => this.cards.append(this.card(choice, i)));
   }
 
   hide(): void {
@@ -123,7 +153,8 @@ export class LevelUpView {
   }
 
   private card(choice: UpgradeChoice, i: number): HTMLElement {
-    const m = cardModel(choice);
+    const t = this.t;
+    const m = cardModel(choice, t);
     const thumb = m.icon === 'pistol' ? (this.opts.thumbnail?.() ?? null) : null;
     const art = thumb ? h('img', { src: thumb, alt: '', draggable: 'false' }) : icon(m.icon);
     const body: (Node | string)[] = [
@@ -140,7 +171,7 @@ export class LevelUpView {
       body.push(h('span', { class: 'ladder', 'aria-hidden': 'true' }, pips));
     }
     const btn = h('button', { class: `card cut card-${m.icon}`, type: 'button', style: `--i: ${i}` }, [
-      h('span', { class: 'card-key', 'aria-hidden': 'true' }, STR.levelUp.keyHint(i + 1)),
+      h('span', { class: 'card-key', 'aria-hidden': 'true' }, t.levelUp.keyHint(i + 1)),
       h('span', { class: 'card-art' }, art),
       h('span', { class: 'card-body' }, body),
     ]);

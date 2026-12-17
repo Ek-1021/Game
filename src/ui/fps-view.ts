@@ -1,4 +1,4 @@
-import { STR } from '../config/strings.tr';
+import { DEFAULT_LANG, stringsFor, type Strings } from '../config/strings';
 import { FpsMeter } from '../render/quality';
 import { h } from './dom';
 
@@ -8,7 +8,10 @@ export class FpsView {
   private readonly meter = new FpsMeter();
   private shown = -1;
 
-  constructor(parent: HTMLElement) {
+  constructor(
+    parent: HTMLElement,
+    private readonly text: () => Strings = () => stringsFor(DEFAULT_LANG),
+  ) {
     this.el = h('div', { class: 'fps', 'aria-hidden': 'true', hidden: true });
     parent.append(this.el);
   }
@@ -21,6 +24,6 @@ export class FpsView {
     const n = Math.round(rate);
     if (n === this.shown) return;
     this.shown = n;
-    this.el.textContent = `${n} ${STR.debug.fps}`;
+    this.el.textContent = `${n} ${this.text().debug.fps}`;
   }
 }

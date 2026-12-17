@@ -2,9 +2,11 @@
  * Full-screen menus over the live city: main menu (with the story), how to
  * play, pause, settings and the result of a run. One screen shows at a time;
  * every button plays the menu sound first. Settings write to the store at
- * once and follow changes made elsewhere while open.
+ * once and follow changes made elsewhere while open. Texts come from the
+ * chosen language; changing it redraws the open screen in place, keeping the
+ * focus on the same control.
  */
-import { formatTime, STR } from '../config/strings.tr';
+import { formatTime, LANG_CODES, LANG_NAMES, LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
 import type { Quality, Settings } from '../settings/settings';
 import type { AimMode } from '../sim/input';
 import { clear, h } from './dom';
@@ -49,6 +51,11 @@ export class Menus {
   private settingsView: SettingsControls | null = null;
   /** Back action of the open sub-screen (settings, how to play), for Escape. */
   private back: (() => void) | null = null;
+  /** Draws the open screen again (after a language change). */
+  private redrawOpen: (() => void) | null = null;
+  /** Control to focus after the next redraw (the language option just picked). */
+  private focusKey: string | null = null;
+  private lang: Lang;
 
   constructor(
     parent: HTMLElement,
@@ -57,59 +64,113 @@ export class Menus {
     this.el = h('div', { class: 'menus', 'data-ui': true });
     this.el.hidden = true;
     parent.append(this.el);
-    deps.settings.subscribe((s) => this.settingsView?.sync(s));
+    this.lang = deps.settings.get().lang;
+    deps.settings.subscribe((s) => {
+      if (s.lang !== this.lang) {
+        this.lang = s.lang;
+        this.redraw();
+      } else {
+        this.settingsView?.sync(s);
+      }
+    });
+  }
+
+  /** The texts of the language in use. */
+  private get t(): Strings {
+    return stringsFor(this.deps.settings.get().lang);
+  }
+
+  private pickLang(lang: Lang, group: string): void {
+    this.deps.actions.sound?.();
+    // A click does not focus a button everywhere (Safari), so name the control to keep.
+    this.focusKey = `${group}:${lang}`;
+    this.deps.settings.update({ lang });
+    this.focusKey = null;
+  }
+
+  /** Redraws the open screen and puts the focus back on the same control. */
+  private redraw(): void {
+    const draw = this.redrawOpen;
+    if (!draw || this.el.hidden) return;
+    const key =
+      this.focusKey ?? (document.activeElement as HTMLElement | null)?.closest?.('[data-key]')?.getAttribute('data-key') ?? null;
+    draw();
+    if (key) this.el.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true });
   }
 
   showMain(): void {
     const a = this.deps.actions;
+    const t = this.t;
+    const langs = radioGroup<Lang>(
+      t.settings.language,
+      LANGS.map((id) => [id, LANG_CODES[id]] as const),
+      (v) => this.pickLang(v, 'lang'),
+      'lang',
+    );
+    langs.el.classList.add('lang-switch');
+    langs.set(this.deps.settings.get().lang);
     this.open('menu-main', [
+      // A compact switch in the corner, so a player who cannot read English finds it at once.
+      langs.el,
       h('div', { class: 'menu-panel' }, [
-        h('h1', { class: 'title' }, STR.gameTitle),
-        h('p', { class: 'tagline' }, STR.tagline),
-        h('p', { class: 'story' }, STR.story),
+        h('h1', { class: 'title' }, t.gameTitle),
+        h('p', { class: 'tagline' }, t.tagline),
+        h('p', { class: 'story' }, t.story),
         h('nav', { class: 'actions' }, [
-          this.button(STR.menu.play, () => a.play(), 'primary'),
-          this.button(STR.menu.howTo, () => this.showHowTo(() => this.showMain())),
-          this.button(STR.menu.settings, () => this.showSettings(() => this.showMain())),
+          this.button(t.menu.play, () => a.play(), 'primary'),
+          this.button(t.menu.howTo, () => this.showHowTo(() => this.showMain())),
+          this.button(t.menu.settings, () => this.showSettings(() => this.showMain())),
         ]),
       ]),
     ]);
+    this.redrawOpen = () => this.showMain();
   }
 
   showHowTo(back: () => void): void {
-    const lines = this.deps.isTouch() ? STR.howTo.touch : STR.howTo.desktop;
+    const t = this.t;
+    const lines = this.deps.isTouch() ? t.howTo.touch : t.howTo.desktop;
     this.open('menu-howto', [
       h('div', { class: 'menu-panel' }, [
-        h('h2', { class: 'heading' }, STR.howTo.title),
-        h('ul', { class: 'howto' }, lines.map((t) => h('li', {}, t))),
-        h('nav', { class: 'actions' }, [this.button(STR.menu.back, back, 'primary')]),
+        h('h2', { class: 'heading' }, t.howTo.title),
+        h('ul', { class: 'howto' }, lines.map((line) => h('li', {}, line))),
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
       ]),
     ]);
     this.back = back;
+    this.redrawOpen = () => this.showHowTo(back);
   }
 
   showPause(): void {
     const a = this.deps.actions;
+    const t = this.t;
     this.open('menu-pause', [
       h('div', { class: 'menu-panel' }, [
-        h('h2', { class: 'heading' }, STR.menu.paused),
+        h('h2', { class: 'heading' }, t.menu.paused),
         h('nav', { class: 'actions' }, [
-          this.button(STR.menu.resume, () => a.resume(), 'primary'),
-          this.button(STR.menu.settings, () => this.showSettings(() => this.showPause())),
-          this.button(STR.menu.mainMenu, () => a.mainMenu()),
+          this.button(t.menu.resume, () => a.resume(), 'primary'),
+          this.button(t.menu.settings, () => this.showSettings(() => this.showPause())),
+          this.button(t.menu.mainMenu, () => a.mainMenu()),
         ]),
       ]),
     ]);
+    this.redrawOpen = () => this.showPause();
   }
 
   showSettings(back: () => void): void {
-    const S = STR.settings;
+    const t = this.t;
+    const S = t.settings;
     const store = this.deps.settings;
     const set = (patch: Partial<Settings>) => {
       this.deps.actions.sound?.();
       store.update(patch);
     };
 
+    const lang = radioGroup<Lang>(
+      S.language,
+      LANGS.map((id) => [id, LANG_NAMES[id]] as const),
+      (v) => this.pickLang(v, 'settings-lang'),
+      'settings-lang',
+    );
     const aim = radioGroup<AimMode>(S.aimMode, [
       ['auto', S.aimAuto],
       ['manual', S.aimManual],
@@ -119,14 +180,14 @@ export class Menus {
     const readout = h('output', { class: 'slider-value', 'aria-hidden': 'true' });
     volume.addEventListener('input', () => store.update({ volume: Number(volume.value) / 100 }));
     volume.addEventListener('change', () => this.deps.actions.sound?.());
-    // Beside the slider a bare "Kapalı" would read as "sound off": this switch names itself.
-    const mute = toggle(S.mute, () => set({ muted: !store.get().muted }), true);
+    // Beside the slider a bare "Off" would read as "sound off": this switch names itself.
+    const mute = toggle(t, S.mute, () => set({ muted: !store.get().muted }), true);
     const quality = radioGroup<Quality>(S.quality, [
       ['auto', S.qualityAuto],
       ['high', S.qualityHigh],
       ['low', S.qualityLow],
     ], (v) => set({ quality: v }));
-    const fps = toggle(S.showFps, () => set({ showFps: !store.get().showFps }));
+    const fps = toggle(t, S.showFps, () => set({ showFps: !store.get().showFps }));
 
     const row = (label: string, ...controls: (Node | string)[]) =>
       h('div', { class: 'row' }, [h('span', { class: 'row-label' }, label), h('div', { class: 'row-controls' }, controls)]);
@@ -135,18 +196,20 @@ export class Menus {
       h('div', { class: 'menu-panel' }, [
         h('h2', { class: 'heading' }, S.title),
         h('div', { class: 'settings' }, [
+          row(S.language, lang.el),
           row(S.aimMode, aim.el),
           hint,
           row(S.volume, volume, readout, mute.el),
           row(S.quality, quality.el),
           row(S.showFps, fps.el),
         ]),
-        h('nav', { class: 'actions' }, [this.button(STR.menu.back, back, 'primary')]),
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
       ]),
     ]);
 
     const view: SettingsControls = {
       sync: (s) => {
+        lang.set(s.lang);
         aim.set(s.aimMode);
         hint.textContent =
           s.aimMode === 'auto' ? S.aimAutoHint : this.deps.isTouch() ? S.aimManualHintTouch : S.aimManualHintDesktop;
@@ -160,13 +223,15 @@ export class Menus {
     };
     this.settingsView = view;
     this.back = back;
+    this.redrawOpen = () => this.showSettings(back);
     view.sync(store.get());
   }
 
   showResult(run: ResultSource): void {
     const won = run.state === 'victory';
     const a = this.deps.actions;
-    const R = STR.result;
+    const t = this.t;
+    const R = t.result;
     this.open(`menu-result ${won ? 'victory' : 'defeat'}`, [
       h('div', { class: 'menu-panel' }, [
         h('h2', { class: 'heading result-title' }, won ? R.victory : R.defeat),
@@ -177,11 +242,12 @@ export class Menus {
           h('div', {}, [h('dt', {}, R.level), h('dd', {}, String(run.player.xp.level))]),
         ]),
         h('nav', { class: 'actions' }, [
-          this.button(STR.menu.retry, () => a.retry(), 'primary'),
-          this.button(STR.menu.mainMenu, () => a.mainMenu()),
+          this.button(t.menu.retry, () => a.retry(), 'primary'),
+          this.button(t.menu.mainMenu, () => a.mainMenu()),
         ]),
       ]),
     ]);
+    this.redrawOpen = () => this.showResult(run);
   }
 
   /** Escape: goes back from a sub-screen and returns true; false elsewhere. */
@@ -197,6 +263,7 @@ export class Menus {
     this.el.hidden = true;
     this.settingsView = null;
     this.back = null;
+    this.redrawOpen = null;
     clear(this.el);
   }
 
@@ -204,10 +271,14 @@ export class Menus {
   private open(kind: string, content: (Node | string)[]): void {
     this.settingsView = null;
     this.back = null;
+    this.redrawOpen = null;
     clear(this.el);
     this.el.append(h('section', { class: `screen ${kind}` }, content));
     this.el.hidden = false;
-    this.el.querySelector<HTMLButtonElement>('nav.actions button, button')?.focus({ preventScroll: true });
+    // The screen's first action (not the language switch above it) takes the focus.
+    (this.el.querySelector<HTMLButtonElement>('nav.actions button') ?? this.el.querySelector<HTMLButtonElement>('button'))?.focus({
+      preventScroll: true,
+    });
   }
 
   private button(label: string, fn: () => void, variant = ''): HTMLButtonElement {
@@ -220,14 +291,20 @@ export class Menus {
   }
 }
 
-/** A row of mutually exclusive buttons (ARIA radio group). */
+/**
+ * A row of mutually exclusive buttons (ARIA radio group). `key` names the
+ * group so a redraw can put the focus back on the same option.
+ */
 function radioGroup<T extends string>(
   label: string,
   options: readonly (readonly [T, string])[],
   onPick: (v: T) => void,
+  key = '',
 ): { el: HTMLElement; set(v: T): void } {
   const buttons = options.map(([value, text]) => {
-    const b = h('button', { type: 'button', role: 'radio', 'aria-checked': 'false', class: 'seg-option' }, text);
+    const attrs: Record<string, string> = { type: 'button', role: 'radio', 'aria-checked': 'false', class: 'seg-option' };
+    if (key) attrs['data-key'] = `${key}:${value}`;
+    const b = h('button', attrs, text);
     b.addEventListener('click', () => onPick(value));
     return [value, b] as const;
   });
@@ -240,8 +317,8 @@ function radioGroup<T extends string>(
   };
 }
 
-/** An on/off switch showing Açık/Kapalı, or its own name when `named`. */
-function toggle(label: string, onFlip: () => void, named = false): { el: HTMLElement; set(on: boolean): void } {
+/** An on/off switch showing On/Off in the language in use, or its own name when `named`. */
+function toggle(t: Strings, label: string, onFlip: () => void, named = false): { el: HTMLElement; set(on: boolean): void } {
   const text = h('span', { class: 'switch-text' }, named ? label : '');
   const el = h('button', { type: 'button', role: 'switch', 'aria-checked': 'false', 'aria-label': label, class: 'switch' }, [
     h('i', { class: 'switch-knob', 'aria-hidden': 'true' }),
@@ -252,7 +329,7 @@ function toggle(label: string, onFlip: () => void, named = false): { el: HTMLEle
     el,
     set(on: boolean) {
       el.setAttribute('aria-checked', String(on));
-      if (!named) text.textContent = on ? STR.settings.on : STR.settings.off;
+      if (!named) text.textContent = on ? t.settings.on : t.settings.off;
     },
   };
 }

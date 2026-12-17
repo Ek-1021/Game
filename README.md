@@ -31,6 +31,8 @@ seçimler tarayıcıda saklanır.
   tuttukça ateş eder.
 - Kartlara dokunarak geliştirme seçilir; sağ üstteki düğme oyunu duraklatır.
 - Sekme değişir ya da ekran kilitlenirse oyun kendiliğinden duraklar.
+- Oyun İngilizce açılır. Ana menünün sağ üst köşesindeki **EN | TR** düğmesiyle ya da
+  **Ayarlar → Dil** satırından Türkçe seçilebilir; seçim saklanır.
 - Ana ekrana eklenebilir: iPhone/iPad'de Safari'de **Paylaş → Ana Ekrana Ekle**; Android'de
   Chrome'un ⋮ menüsündeki ana ekrana ekleme / uygulamayı yükleme seçeneği. Simgeden açılınca
   adres çubuğu olmadan açılır; Android'de tam ekran, iOS'ta durum çubuğu görünür kalır.
@@ -96,7 +98,9 @@ Diğer adres parametreleri:
 - `src/render/`, `src/fx/`, `src/audio/`, `src/ui/`, `src/input/`: çizim, efekt, ses,
   arayüz, girdi.
 - `src/config/`: renkler yalnızca `palette.ts`'de, denge sayıları yalnızca `balance.ts`'de,
-  oyuncunun gördüğü metinler yalnızca `strings.tr.ts`'de.
+  oyuncunun gördüğü metinler yalnızca `strings/` klasöründe: `en.ts` (varsayılan, biçimi belirler)
+  ve `tr.ts`. Yeni bir metin her dile birlikte eklenir; `tests/config/strings.test.ts` iki dilin
+  aynı anahtarlara sahip olduğunu ve oyun kodunda Türkçe dize kalmadığını denetler.
 - `tests/`: Vitest. `tests/sim/balance.test.ts` bir kaçış botuyla dört tohumu oynatır ve
   ilk 3 dakikada ölmediğini denetler.
 - `e2e/run.mjs`: tarayıcı denemesi.

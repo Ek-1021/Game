@@ -15,7 +15,7 @@ function memory(initial: Record<string, string> = {}): KeyValueStorage & { data:
 describe('SettingsStore', () => {
   it('starts from the defaults on empty storage', () => {
     const s = new SettingsStore(memory());
-    expect(s.get()).toEqual({ aimMode: 'auto', volume: 0.8, muted: false, quality: 'auto', showFps: false });
+    expect(s.get()).toEqual({ aimMode: 'auto', volume: 0.8, muted: false, quality: 'auto', showFps: false, lang: 'en' });
     expect(DEFAULT_SETTINGS.aimMode).toBe('auto');
   });
 
@@ -63,5 +63,19 @@ describe('SettingsStore', () => {
     });
     s.update({ muted: true });
     expect(s.get().muted).toBe(true);
+  });
+
+  it('starts in English and keeps a chosen language', () => {
+    const store = memory();
+    expect(new SettingsStore(store).get().lang).toBe('en');
+    new SettingsStore(store).update({ lang: 'tr' });
+    expect(new SettingsStore(store).get().lang).toBe('tr');
+  });
+
+  it('reads an older save without a language, or with an unknown one, as English', () => {
+    const old = memory({ 'son-nobet.settings.v1': JSON.stringify({ aimMode: 'manual', volume: 0.5, muted: false, quality: 'low', showFps: true }) });
+    expect(new SettingsStore(old).get()).toMatchObject({ aimMode: 'manual', lang: 'en' });
+    const odd = memory({ 'son-nobet.settings.v1': JSON.stringify({ lang: 'de' }) });
+    expect(new SettingsStore(odd).get().lang).toBe('en');
   });
 });

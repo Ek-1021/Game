@@ -8,7 +8,9 @@
 // phone (start by tap, drag the left stick with real touch events through the
 // Chrome DevTools Protocol → the survivor moves), home-screen install (Chrome's
 // manifest parser finds the install fields and the icons load), offline play (visit,
-// network off, reload, start a run from the service worker's cache), and the model lab page.
+// network off, reload, start a run from the service worker's cache), language (English by
+// default, the main-menu switch and the settings change it, the choice survives a reload)
+// and the model lab page.
 // Every page must log zero console errors. Exit code 0 only when all pass.
 //
 // Needs Playwright with its Chromium (preinstalled in the Claude Code cloud
@@ -292,6 +294,32 @@ async function offline(browser) {
   await ctx.close();
 }
 
+async function language(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await page.goto(`${BASE}?debug&seed=3`);
+  await page.waitForSelector('#app[data-ready="1"]', { timeout: 60000 });
+  const primary = () => page.textContent('.menus .btn.primary');
+  const htmlLang = () => page.evaluate(() => document.documentElement.lang);
+  const first = await primary();
+  check('language: opens in English by default', first === 'PLAY' && (await htmlLang()) === 'en', `"${first}"`);
+  await page.click('.lang-switch [data-key="lang:tr"]');
+  const switched = await primary();
+  check('language: the main-menu switch turns the menu Turkish', switched === 'BAŞLA' && (await htmlLang()) === 'tr', `"${switched}"`);
+  await page.reload();
+  await page.waitForSelector('#app[data-ready="1"]', { timeout: 60000 });
+  const kept = await primary();
+  check('language: the choice survives a reload', kept === 'BAŞLA', `"${kept}"`);
+  await page.click('.menus nav.actions button:nth-child(3)');
+  await page.click('[data-key="settings-lang:en"]');
+  const heading = await page.textContent('.menus h2');
+  check('language: the settings switch back to English at once', heading === 'SETTINGS', `"${heading}"`);
+  check('language: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
 async function lab(browser) {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 1 });
@@ -323,6 +351,7 @@ async function main() {
       await phone(browser);
       await install(browser);
       await offline(browser);
+      await language(browser);
       await lab(browser);
     } finally {
       await browser.close();

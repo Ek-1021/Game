@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { STR } from '../../src/config/strings.tr';
+import { stringsFor } from '../../src/config/strings';
 import { xpToNext } from '../../src/sim/leveling';
 import { initialLevels } from '../../src/sim/stats';
 import { Hud, type HudSource } from '../../src/ui/hud';
+
+const STR = stringsFor('en');
 
 function source(over: Partial<HudSource> = {}): HudSource {
   return {
@@ -99,4 +101,25 @@ describe('Hud', () => {
     obs.disconnect();
     expect(changes.length).toBe(0);
   });
+
+  it('relabels its fixed texts when the language changes', () => {
+    document.body.innerHTML = '';
+    parent = document.createElement('div');
+    document.body.append(parent);
+    let t = stringsFor('en');
+    const own = new Hud(parent, { onPause: () => paused++, text: () => t });
+    const levels = { ...initialLevels(), hp: 2 };
+    own.update(source({ player: { ...source().player, levels }, boss: { hp: 5, maxHp: 10, alive: true } }), feet);
+    expect(own.el.querySelector('.hud-level')?.textContent).toBe('LV 4');
+    t = stringsFor('tr');
+    own.relabel();
+    own.update(source({ player: { ...source().player, levels }, boss: { hp: 5, maxHp: 10, alive: true } }), feet);
+    const TR = stringsFor('tr');
+    expect(own.el.querySelector('.hud-level')?.textContent).toBe(`${TR.hud.levelShort} 4`);
+    expect(own.el.querySelector('button.pause-btn')?.getAttribute('aria-label')).toBe(TR.hud.pause);
+    expect(own.el.querySelector('.kills')?.getAttribute('aria-label')).toBe(TR.hud.kills);
+    expect(own.el.querySelector('.boss-name')?.textContent).toBe(TR.boss.name);
+    expect(own.el.querySelector('.slot[data-id="hp"]')?.getAttribute('aria-label')).toBe(`${TR.upgrades.hp.name} ${TR.hud.levelShort} 2`);
+  });
 });
+

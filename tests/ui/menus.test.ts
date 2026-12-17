@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { STR } from '../../src/config/strings.tr';
+import { stringsFor } from '../../src/config/strings';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings/settings';
 import { Menus, type MenuActions } from '../../src/ui/menus';
+
+const STR = stringsFor('en');
 
 function fakeSettings(initial: Partial<Settings> = {}) {
   let value: Settings = { ...DEFAULT_SETTINGS, ...initial };
@@ -57,7 +59,8 @@ describe('Menus', () => {
     expect(menus.el.querySelector('h1')?.textContent).toBe(STR.gameTitle);
     expect(menus.el.textContent).toContain(STR.tagline);
     expect(menus.el.textContent).toContain(STR.story);
-    expect(buttons(menus.el).map((b) => b.textContent)).toEqual([STR.menu.play, STR.menu.howTo, STR.menu.settings]);
+    const actions = [...menus.el.querySelectorAll('nav.actions button')].map((b) => b.textContent);
+    expect(actions).toEqual([STR.menu.play, STR.menu.howTo, STR.menu.settings]);
     byText(menus.el, STR.menu.play).click();
     expect(calls).toEqual(['sound', 'play']);
     expect(document.activeElement).toBe(byText(menus.el, STR.menu.play));
@@ -186,4 +189,52 @@ describe('Menus', () => {
     menus.hide();
     expect(menus.el.hidden).toBe(true);
   });
+
+  describe('language', () => {
+    const TR = stringsFor('tr');
+    const radios = (group: Element | null) => [...(group?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? [])];
+
+    it('offers English and Türkçe in the settings, English chosen by default', () => {
+      menus.showSettings(() => menus.showMain());
+      const group = menus.el.querySelector(`[role="radiogroup"][aria-label="${STR.settings.language}"]`);
+      expect(radios(group).map((b) => b.textContent)).toEqual(['English', 'Türkçe']);
+      expect(radios(group).map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+    });
+
+    it('redraws the open settings in Turkish at once and keeps the focus on the choice', () => {
+      menus.showSettings(() => menus.showMain());
+      byText(menus.el, 'Türkçe').click();
+      expect(settings.get().lang).toBe('tr');
+      expect(menus.el.querySelector('h2')?.textContent).toBe(TR.settings.title);
+      expect(document.activeElement?.textContent).toBe('Türkçe');
+      byText(menus.el, TR.menu.back).click();
+      expect(buttons(menus.el).map((b) => b.textContent)).toContain(TR.menu.play);
+    });
+
+    it('switches language from the main menu without opening the settings', () => {
+      menus.showMain();
+      const sw = menus.el.querySelector(`.lang-switch[role="radiogroup"][aria-label="${STR.settings.language}"]`);
+      expect(radios(sw).map((b) => b.textContent)).toEqual(['EN', 'TR']);
+      radios(sw)[1]!.click();
+      expect(settings.get().lang).toBe('tr');
+      expect(menus.el.querySelector('p.tagline')?.textContent).toBe(TR.tagline);
+      expect(buttons(menus.el).map((b) => b.textContent)).toContain(TR.menu.play);
+      expect(document.activeElement?.textContent).toBe('TR');
+    });
+
+    it('follows a language change made elsewhere while a screen is open', () => {
+      menus.showPause();
+      settings.update({ lang: 'tr' });
+      expect(menus.el.querySelector('h2')?.textContent).toBe(TR.menu.paused);
+      expect(buttons(menus.el).map((b) => b.textContent)).toContain(TR.menu.resume);
+    });
+
+    it('shows the result screen in the chosen language', () => {
+      settings.update({ lang: 'tr' });
+      menus.showResult({ state: 'defeat', time: 61, kills: 3, player: { xp: { level: 2 } } });
+      expect(menus.el.textContent).toContain(TR.result.defeat);
+      expect(menus.el.textContent).toContain(TR.result.kills);
+    });
+  });
 });
+

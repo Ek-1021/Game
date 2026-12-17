@@ -1,3 +1,4 @@
+import { DEFAULT_LANG, isLang, type Lang } from '../config/strings';
 import type { AimMode } from '../sim/input';
 
 export type Quality = 'auto' | 'high' | 'low';
@@ -9,6 +10,8 @@ export interface Settings {
   muted: boolean;
   quality: Quality;
   showFps: boolean;
+  /** Interface language; English unless the player picks another. */
+  lang: Lang;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
@@ -17,6 +20,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   muted: false,
   quality: 'auto',
   showFps: false,
+  lang: DEFAULT_LANG,
 });
 
 /** The subset of Web Storage the store uses (localStorage in the browser). */
@@ -37,6 +41,8 @@ function sanitize(raw: unknown): Settings {
     muted: typeof r.muted === 'boolean' ? r.muted : DEFAULT_SETTINGS.muted,
     quality: r.quality === 'auto' || r.quality === 'high' || r.quality === 'low' ? r.quality : DEFAULT_SETTINGS.quality,
     showFps: typeof r.showFps === 'boolean' ? r.showFps : DEFAULT_SETTINGS.showFps,
+    // A save from before languages existed has no `lang`: it opens in the default (English).
+    lang: isLang(r.lang) ? r.lang : DEFAULT_LANG,
   };
 }
 

@@ -4,9 +4,10 @@
  * on the left, a health bar under the survivor's feet, the boss bar while the
  * boss lives and a short warning banner. It writes to the page only when a
  * shown value changes, so the per-frame `update` costs next to nothing.
+ * `relabel` rewrites its fixed texts after a language change.
  */
 import { UPGRADE_IDS, type UpgradeId } from '../config/balance';
-import { formatTime, STR } from '../config/strings.tr';
+import { DEFAULT_LANG, formatTime, stringsFor, type Strings } from '../config/strings';
 import { xpToNext } from '../sim/leveling';
 import type { UpgradeLevels } from '../sim/stats';
 import { h } from './dom';
@@ -27,6 +28,8 @@ const LOW_HP = 0.3;
 
 export interface HudOptions {
   onPause: () => void;
+  /** Texts of the language in use (English if omitted). */
+  text?: () => Strings;
 }
 
 export class Hud {
@@ -42,6 +45,12 @@ export class Hud {
   private readonly bossBar: HTMLElement;
   private readonly bossFill: HTMLElement;
   private readonly banner: HTMLElement;
+  private readonly bossName: HTMLElement;
+  private readonly pauseBtn: HTMLElement;
+  private readonly killsWrap: HTMLElement;
+  private readonly text: () => Strings;
+  /** What the banner says, read again on a language change. */
+  private warnText: () => string = () => '';
 
   // Last values written, so unchanged ones are skipped.
   private shown = { xp: -1, level: -1, sec: -1, kills: -1, hp: -1, low: false, x: NaN, y: NaN, boss: -1, buildKey: '' };
@@ -49,6 +58,8 @@ export class Hud {
   private lastTime = 0;
 
   constructor(parent: HTMLElement, opts: HudOptions) {
+    const english = stringsFor(DEFAULT_LANG);
+    this.text = opts.text ?? (() => english);
     this.xpFill = h('i', { class: 'xpfill' });
     this.levelEl = h('span', { class: 'hud-level' });
     this.timeEl = h('span', { class: 'time' });
@@ -57,16 +68,19 @@ export class Hud {
     this.hpFill = h('i');
     this.hpBar = h('div', { class: 'hpbar', 'aria-hidden': 'true' }, this.hpFill);
     this.bossFill = h('i', { class: 'bossfill' });
+    this.bossName = h('span', { class: 'boss-name' });
     this.bossBar = h('div', { class: 'bossbar' }, [
-      h('span', { class: 'boss-name' }, STR.boss.name),
+      this.bossName,
       h('div', { class: 'bar' }, this.bossFill),
     ]);
     this.bossBar.hidden = true;
     this.banner = h('div', { class: 'banner', role: 'status' });
     this.banner.hidden = true;
 
-    const pause = h('button', { class: 'pause-btn cut', type: 'button', 'aria-label': STR.hud.pause, title: STR.hud.pause }, icon('pause'));
+    const pause = h('button', { class: 'pause-btn cut', type: 'button' }, icon('pause'));
     pause.addEventListener('click', () => opts.onPause());
+    this.pauseBtn = pause;
+    this.killsWrap = h('span', { class: 'kills' }, [icon('kills'), this.killsEl]);
 
     this.el = h('div', { class: 'hud' }, [
       h('div', { class: 'xpbar', 'aria-hidden': 'true' }, this.xpFill),
@@ -74,7 +88,7 @@ export class Hud {
         this.build,
         h('div', { class: 'clock' }, [this.levelEl, this.timeEl]),
         h('div', { class: 'hud-right' }, [
-          h('span', { class: 'kills', title: STR.hud.kills, 'aria-label': STR.hud.kills }, [icon('kills'), this.killsEl]),
+          this.killsWrap,
           pause,
         ]),
       ]),
@@ -83,11 +97,30 @@ export class Hud {
       this.hpBar,
     ]);
     parent.append(this.el);
+    this.relabel();
   }
 
-  /** Shows `text` in the banner until `WARNING_SEC` of play after `time`. */
-  warn(text: string, time: number): void {
-    this.banner.textContent = text;
+  /** Rewrites every fixed text in the language in use. */
+  relabel(): void {
+    const t = this.text();
+    this.bossName.textContent = t.boss.name;
+    this.pauseBtn.setAttribute('aria-label', t.hud.pause);
+    this.pauseBtn.setAttribute('title', t.hud.pause);
+    this.killsWrap.setAttribute('aria-label', t.hud.kills);
+    this.killsWrap.setAttribute('title', t.hud.kills);
+    if (!this.banner.hidden) this.banner.textContent = this.warnText();
+    // Force the level and the build slots to be written again.
+    this.shown.level = -1;
+    this.shown.buildKey = '';
+  }
+
+  /**
+   * Shows a warning in the banner until `WARNING_SEC` of play after `time`.
+   * Pass a function to have the text follow a language change.
+   */
+  warn(text: string | (() => string), time: number): void {
+    this.warnText = typeof text === 'function' ? text : () => text;
+    this.banner.textContent = this.warnText();
     this.banner.hidden = false;
     this.warnUntil = time + WARNING_SEC;
   }
@@ -105,7 +138,7 @@ export class Hud {
     }
     if (p.xp.level !== s.level) {
       s.level = p.xp.level;
-      this.levelEl.textContent = `${STR.hud.levelShort} ${p.xp.level}`;
+      this.levelEl.textContent = `${this.text().hud.levelShort} ${p.xp.level}`;
     }
     const sec = Math.floor(run.time);
     if (sec !== s.sec) {
@@ -171,7 +204,8 @@ export class Hud {
       }
       slot.el.hidden = false;
       slot.num.textContent = String(lv);
-      slot.el.setAttribute('aria-label', `${STR.upgrades[id].name} ${STR.hud.levelShort} ${lv}`);
+      const t = this.text();
+      slot.el.setAttribute('aria-label', `${t.upgrades[id].name} ${t.hud.levelShort} ${lv}`);
     }
   }
 }

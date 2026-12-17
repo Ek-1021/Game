@@ -18,7 +18,7 @@
    Aynı geçmişi sürdürürsün. `main`'e push yok, PR yok (Eren istemedikçe).
 2. **Kurulum ve doğrulama.** Hepsi temiz olmalı:
    - `npm ci`
-   - `npm test`: **378 test geçmeli** (denge testi ~30 sn sürer)
+   - `npm test`: **400 test geçmeli** (denge testi ~30 sn sürer)
    - `npx tsc --noEmit`
    - `npx vite build`
 3. **Kayıt defterini geri koy.** `.superpowers/` git dışıdır; kopyası depoda:
@@ -110,7 +110,7 @@
 - Dokunmatik birinci sınıf: çoklu dokunuş, sayfa kayma ve yakınlaşma engeli.
 
 **Metin ve ses**
-- Arayüz Türkçe. Metinler yalnızca `src/config/strings.tr.ts` içinde.
+- Arayüz İngilizce (varsayılan) ve Türkçe (2026-12-17'den beri; ilk sürüm yalnızca Türkçeydi). Metinler yalnızca `src/config/strings/` içinde (`en.ts` biçimi belirler, `tr.ts` `satisfies Strings`).
 - Ad ve hikâye Claude'a bırakıldı. "SON NÖBET", "Kerem" ve "Dev" geçici adlar.
 - Ses: kodla sentezlenen efektler, ses düzeyi ayarı ve sessize alma. Müzik yok.
 
@@ -151,7 +151,7 @@
 | T16 | d5260f5 | Arayüz: `ui/ui-system.ts` (UiSystem, AppSystem: ekran → görünüm, Esc, ayak izdüşümü), `ui/hud.ts` (XP çubuğu, seviye, saat, öldürülen, geliştirme yuvaları, duraklat, boss çubuğu, uyarı bandı, ayak altı can çubuğu), `ui/levelup.ts` (kartlar, 1/2/3, 10 basamaklı seviye merdiveni), `ui/menus.ts` (ana, nasıl oynanır, duraklat, ayarlar, sonuç), `ui/joystick-view.ts`, `ui/icons.ts` (8 SVG), `ui/dom.ts` (applyTheme: palet → CSS değişkeni), `ui/fonts.ts`, `ui/styles.css`, `render/thumbnail.ts` (kart için tabanca resmi) |
 | T17 | 760caf1 | `app/debug.ts` (`?debug` tuşları G/B/T/K/I, yalnız oyun ekranında), `ui/fps-view.ts` (kare hızı; ayarla ya da `?debug` ile), `FrameContext.frameSec`, `render/quality.ts` `FpsMeter` + `QualityGovernor` (otomatik kalite), `e2e/run.mjs` (Playwright, 17 denetim), `tests/sim/kiting-bot.ts` + `tests/sim/balance.test.ts` (denge testi), `README.md` |
 
-Task 17 sonunda 353 test geçiyordu (Task 16: 341); yayın sonrası düzeltme ve ana ekran bilgileriyle 365, çevrimdışı oynamayla 378; `npm run e2e` 27/27 geçiyor; tip denetimi ve derleme temiz (worker paketi `dist/assets/city-worker-*.js`, Barlow woff2 dosyaları `dist/assets/`).
+Task 17 sonunda 353 test geçiyordu (Task 16: 341); yayın sonrası düzeltme ve ana ekran bilgileriyle 365, çevrimdışı oynamayla 378, dil desteğiyle 400; `npm run e2e` 32/32 geçiyor; tip denetimi ve derleme temiz (worker paketi `dist/assets/city-worker-*.js`, Barlow woff2 dosyaları `dist/assets/`).
 Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey ve yatay, iPad Pro 11 (güvenli alanlar CSS değişkeniyle taklit edildi).
 300 zombi (yüksek kalite, gölge geçişi dahil): 76 çizim çağrısı; düşük kalitede 39 (şehir öncesi ölçüm). Şehir 3×3 parça × 4 ağ = 36 çizim çağrısı ekler.
 
@@ -183,7 +183,7 @@ src/config/
   balance.ts                  TÜM denge sayıları
                               (PLAYER, PISTOL, WALKER, SPITTER, BOSS, SPAWN, SIM, CAMERA, …)
   palette.ts                  TÜM renkler (PAL)
-  strings.tr.ts               TÜM metinler
+  strings/                    TÜM metinler: en.ts (varsayılan, biçim), tr.ts, types.ts (Strings), index.ts (Lang, LANGS, stringsFor, formatTime)
 src/core/
   rng.ts                      tohumlu RNG
   vec2.ts
@@ -264,7 +264,7 @@ src/ui/
   fps-view.ts                 kare hızı göstergesi (sol alt; showFps ya da ?debug)
 src/render/thumbnail.ts       renderModelThumbnail(geometry, size): kısa ömürlü WebGL ile data URL
 src/lab/lab.ts                lab.html denetimleri
-tests/                        sim/, render/, audio/, ui/ (happy-dom), input/, app/, settings/, core/, build/ (378 test)
+tests/                        sim/, render/, audio/, ui/ (happy-dom), input/, app/, settings/, core/, build/, config/ (400 test)
   sim/kiting-bot.ts           yalnız test: kaçıp ateş eden bot (playWithBot)
   sim/balance.test.ts         [yavaş] 4 tohum × 10 dk; 3:00'ten önce ölüm yok
 e2e/run.mjs                   tarayıcı denemesi (npm run e2e)
@@ -312,7 +312,7 @@ http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|gl
 
 **Hata ayıklama tuşları** (`?debug`, yalnız oyun ekranında): G sonraki seviye, B Dev (süre 10:00), T +60 sn, K hepsini öldür, I ölümsüz. Konsoldan `window.__app`, `window.__audio`.
 
-**Uçtan uca deneme:** `npm run e2e` (derler; `--no-build` ile mevcut `dist/`). `vite preview`'u 4317 portunda açar, başsız Chromium'da masaüstü akışı, telefonda CDP dokunuşuyla joystick, ana ekran bilgilerini (Chrome'un ayrıştırdığı manifest, simgelerin PNG olarak yüklenmesi, iOS simgesi), internetsiz açılışı (ilk ziyarette önbellek, ağ kapalıyken yeniden yükleme, oyun başlıyor, şehir worker'ı açılıyor) ve lab sayfasını dener; her sayfada konsol hatası 0 olmalı. 27/27 geçince çıkış kodu 0. Bu kapsayıcıda Playwright hazır; yerelde `npm i -D playwright && npx playwright install chromium` gerekir. CI'da çalışmaz (bilinçli).
+**Uçtan uca deneme:** `npm run e2e` (derler; `--no-build` ile mevcut `dist/`). `vite preview`'u 4317 portunda açar, başsız Chromium'da masaüstü akışı, telefonda CDP dokunuşuyla joystick, ana ekran bilgilerini (Chrome'un ayrıştırdığı manifest, simgelerin PNG olarak yüklenmesi, iOS simgesi), internetsiz açılışı (ilk ziyarette önbellek, ağ kapalıyken yeniden yükleme, oyun başlıyor, şehir worker'ı açılıyor), dili (İngilizce açılış, EN | TR anahtarı, yenilemeden sonra kalıcılık, ayarlardan geri dönüş) ve lab sayfasını dener; her sayfada konsol hatası 0 olmalı. 32/32 geçince çıkış kodu 0. Bu kapsayıcıda Playwright hazır; yerelde `npm i -D playwright && npx playwright install chromium` gerekir. CI'da çalışmaz (bilinçli).
 
 **Ekran görüntüsü araçları** (`docs/handover/tools/`):
 - Kapsayıcıda Playwright ve Chromium kurulu. `playwright install` çalıştırma.
@@ -345,6 +345,13 @@ http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|gl
 - Ana ekran bilgileri (2026-12-17, Eren'in isteğiyle): `public/manifest.webmanifest` + `public/icons/` + `index.html`'de manifest, favicon ve `apple-touch-icon` bağlantıları. `display: fullscreen` (Android'de tam ekran; belirtime göre desteklemeyen tarayıcı `standalone`'a düşer, iOS durum çubuğunu gösterir). Service worker yükleme için gerekmiyor (Chrome 108'den, Android); çevrimdışı oynama için ayrıca eklendi (aşağıda).
   - Karar: manifest JSON olduğu için `UI.bg` ve `STR.gameTitle` dosyada tekrar yazılı; `tests/app/manifest.test.ts` ikisinin paletle ve metin dosyasıyla aynı kaldığını denetliyor (index.html'deki `theme-color` dahil). Yanlışsa: palet değişince test kırmızı olur ve JSON elle güncellenir.
   - Bulgu: bu ortamdaki başsız Chromium 158'de `Page.getInstallabilityErrors`, manifesti hiç olmayan sayfa için de `[]` döndürüyor; kanıt değil. e2e bu yüzden Chrome'un ölçütlerini alan alan denetliyor (manifest okunuyor, tam ekran + `/Game/`, ad, 192/512 PNG simgeler 200 + image/png). Olumsuz deneme yapıldı: manifest ya da 512 simge silinince ilgili kontroller kırmızı.
+- Dil desteği (T5, 2026-12-17, Eren'in isteğiyle): İngilizce varsayılan, Türkçe ek dil. Ayrıntı `docs/handover/tasks-2026-12-17.md` T5.
+  - Karar: oyunun adı "SON NÖBET" ve kahramanın adı "Kerem" iki dilde aynı (marka ve isim); manifest `lang: "en"`, adı yine "SON NÖBET". Yanlışsa: İngilizce ad (örn. "LAST WATCH") `en.ts`'de `gameTitle` ve manifestte tek satırla değişir; manifest testi ikisini birlikte denetler.
+  - Karar: eski kaydı olan oyuncu (kayıtta `lang` yok) İngilizce görür; Eren'in "varsayılan İngilizce" isteği. Yanlışsa: o oyuncu bir kez EN | TR'ye dokunur.
+  - Karar: dil iki yerden değişir — ana menünün sağ üst köşesinde küçük **EN | TR** anahtarı ve Ayarlar'ın ilk satırı **English | Türkçe**. Dil adları her dilde kendi adıyla yazılır (`LANG_NAMES`, `strings/index.ts`).
+  - Karar: yüzde biçimi dile göre: İngilizce `50%`, Türkçe `%50`. Bu biçimlendirici her dil dosyasının içinde.
+  - Karar: dil değişince açık ekran yerinde yeniden çizilir, odak seçilen dil düğmesinde kalır. Bir tık her tarayıcıda düğmeye odak vermediği için (Safari) seçilen düğme adıyla (`data-key`) hatırlanır.
+  - Test: `tests/config/strings.test.ts`. İki dilin anahtar ağacı ve satır sayıları aynı; boş metin yok; İngilizce'de Türkçe harf yok (ad hariç); adlar dışında aynı kalan metin yok; oyun kodunda (lab hariç) Türkçe harfli dize sabiti yok. e2e: dil akışı (5 kontrol).
 - Çevrimdışı oynama (2026-12-17, Eren'in isteğiyle): `build/offline.ts` + `build/sw.js` + `src/app/offline.ts`.
   - Karar: elle yazılmış service worker ve küçük bir Vite eklentisi; yeni bağımlılık yok. Yanlışsa: bir PWA eklentisine geçmek dosya listesini ve sürümlemeyi hazır verir.
   - Karar: `skipWaiting` yok. Yeni sürüm, oyunun bütün sekmeleri kapanınca gelir; gece ortasında oyun değişmez. Yanlışsa: güncelleme bir açılış gecikir.
@@ -427,7 +434,7 @@ T17 kararları:
 **Son inceleme (öz inceleme).** Geçişler: genel kısıtlar (grep), Review Focus'un 5 maddesi (her birinin testi var), App/UiSystem ekran ve Esc akışı, Chromium'da art arda 12 tur (geometri 53–62, doku 6–8, sızıntı yok, konsol hatası 0), spec §4 sayıları, daldaki CI koşuları (yeşil) ve yayın iş akışındaki eylem sürümleri (resmî sürüm sayfalarında var). Critical: yok. Important: yok.
 
 **Ertelenen küçükler**
-- `render/renderer.ts` tuvalin `aria-label`'ını ('Oyun alanı') strings.tr.ts yerine satır içinde veriyor (yalnız ekran okuyucu).
+- ~~`render/renderer.ts` tuvalin `aria-label`'ını satır içinde veriyor~~ — 2026-12-17'de düzeldi: etiket dil dosyasında (`a11y.gameCanvas`), `UiSystem` dile göre yazıyor.
 - `e2e/run.mjs` npm/npx'i kabuksuz başlatıyor ve önizlemeyi POSIX süreç grubu sinyaliyle kapatıyor: Windows'ta `npm run e2e` başlamaz.
 - Grafik ayarı açık bir seçimden (Yüksek/Düşük) yeniden Otomatik'e alınınca cihaza göre başlangıç düzeyi yeniden hesaplanmıyor; mevcut düzey kalıyor (sayfa yenilenince hesaplanır).
 - Bu belge Tükürgen'i yer yer "Tükürükçü" diye anıyor; spec ve lab "Tükürgen" diyor (oyuncu metninde geçmiyor).

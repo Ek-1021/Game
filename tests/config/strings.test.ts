@@ -1,0 +1,119 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANG, isLang, LANG_NAMES, LANGS, stringsFor, type Lang } from '../../src/config/strings';
+
+/** Letters only Turkish uses; English text must not contain them. */
+const TURKISH = /[çğıöşüÇĞİÖŞÜ]/;
+
+/** Walks two string tables side by side and lists every key path whose shape differs. */
+function shapeDiff(a: unknown, b: unknown, path = ''): string[] {
+  const kind = (v: unknown) => (Array.isArray(v) ? 'array' : typeof v);
+  if (kind(a) !== kind(b)) return [`${path || '(root)'}: ${kind(a)} vs ${kind(b)}`];
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length ? [] : [`${path}: ${a.length} lines vs ${b.length}`];
+  }
+  if (a && typeof a === 'object' && b && typeof b === 'object') {
+    const ka = Object.keys(a).sort();
+    const kb = Object.keys(b).sort();
+    const out: string[] = [];
+    for (const k of new Set([...ka, ...kb])) {
+      if (!(k in a)) out.push(`${path}.${k}: missing in the first`);
+      else if (!(k in b)) out.push(`${path}.${k}: missing in the second`);
+      else out.push(...shapeDiff((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${path}.${k}`));
+    }
+    return out;
+  }
+  return [];
+}
+
+/** Every text in a table, calling functions with sample numbers. */
+function texts(v: unknown, path = ''): { path: string; text: string }[] {
+  if (typeof v === 'string') return [{ path, text: v }];
+  if (typeof v === 'function') {
+    const args = Array.from({ length: v.length }, (_, i) => [0.5, 20, 3][i] ?? 1);
+    const out = (v as (...a: number[]) => unknown)(...args);
+    return typeof out === 'string' ? [{ path, text: out }] : [{ path, text: '' }];
+  }
+  if (Array.isArray(v)) return v.flatMap((x, i) => texts(x, `${path}[${i}]`));
+  if (v && typeof v === 'object') return Object.entries(v).flatMap(([k, x]) => texts(x, `${path}.${k}`));
+  return [];
+}
+
+describe('string tables', () => {
+  it('offers English and Turkish, English first and by default', () => {
+    expect(LANGS).toEqual(['en', 'tr']);
+    expect(DEFAULT_LANG).toBe('en');
+    expect(LANG_NAMES).toEqual({ en: 'English', tr: 'Türkçe' });
+  });
+
+  it('recognises only the offered languages', () => {
+    expect(isLang('en')).toBe(true);
+    expect(isLang('tr')).toBe(true);
+    expect(isLang('de')).toBe(false);
+    expect(isLang(undefined)).toBe(false);
+  });
+
+  it('gives both languages the same keys, line counts and kinds of entry', () => {
+    expect(shapeDiff(stringsFor('en'), stringsFor('tr'))).toEqual([]);
+  });
+
+  it.each(LANGS)('has no empty text in %s (functions included)', (lang: Lang) => {
+    const empty = texts(stringsFor(lang)).filter((t) => t.text.trim() === '');
+    expect(empty.map((t) => t.path)).toEqual([]);
+  });
+
+  it('writes English without Turkish letters, except the names kept in both languages', () => {
+    const en = stringsFor('en');
+    const kept = new Set([en.gameTitle, en.heroName]);
+    const bad = texts(en).filter((t) => TURKISH.test(t.text) && !kept.has(t.text));
+    expect(bad).toEqual([]);
+  });
+
+  it('keeps the game title and the hero name the same in both languages', () => {
+    expect(stringsFor('tr').gameTitle).toBe(stringsFor('en').gameTitle);
+    expect(stringsFor('tr').heroName).toBe(stringsFor('en').heroName);
+  });
+
+  it('actually translates: no player text is identical in both languages except names and units', () => {
+    const en = texts(stringsFor('en'));
+    const tr = new Map(texts(stringsFor('tr')).map((t) => [t.path, t.text]));
+    const same = en.filter((t) => tr.get(t.path) === t.text).map((t) => t.path);
+    // Brand, hero, gun model, the frame-rate unit and key numbers read the same in both.
+    expect(same.sort()).toEqual(['.debug.fps', '.gameTitle', '.heroName', '.levelUp.keyHint', '.upgrades.pistol.name']);
+  });
+
+  it('writes percentages the way each language does', () => {
+    expect(stringsFor('en').upgrades.damage.desc(0.5)).toContain('50%');
+    expect(stringsFor('tr').upgrades.damage.desc(0.5)).toContain('%50');
+  });
+});
+
+/** Source files that may hold player-facing words. */
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    return statSync(p).isDirectory() ? sourceFiles(p) : p.endsWith('.ts') ? [p] : [];
+  });
+}
+
+describe('player-facing text lives only in the string tables', () => {
+  it('has no Turkish string literal in the game code', () => {
+    const root = join(import.meta.dirname, '../../src');
+    // Lab pages and their model notes are a developer tool, not part of the game.
+    const skip = (rel: string) => rel.startsWith('config/strings/') || rel.startsWith('lab/') || rel === 'render/art/catalog.ts';
+    const hits: string[] = [];
+    for (const file of sourceFiles(root)) {
+      const rel = relative(root, file).split('\\').join('/');
+      if (skip(rel)) continue;
+      const code = readFileSync(file, 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/(^|[^:])\/\/.*$/gm, '$1');
+      for (const m of code.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g)) {
+        const s = m[1] ?? m[2] ?? m[3] ?? '';
+        if (TURKISH.test(s)) hits.push(`${rel}: ${s.slice(0, 60)}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+});

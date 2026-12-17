@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { FrameContext, Screen } from '../../src/app/app';
-import { STR } from '../../src/config/strings.tr';
+import { stringsFor } from '../../src/config/strings';
 import { StickTracker } from '../../src/input/stick-tracker';
 import { CameraRig } from '../../src/render/camera-rig';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings/settings';
 import type { UpgradeChoice } from '../../src/sim/upgrades';
 import { initialLevels } from '../../src/sim/stats';
 import { UiSystem, type UiHost, type UiRun } from '../../src/ui/ui-system';
+
+const STR = stringsFor('en');
 
 function fakeRun(): UiRun {
   return {
@@ -207,4 +209,34 @@ describe('UiSystem', () => {
     ui.frame(ctx('menu'));
     expect(visible('.loading')).toBe(false);
   });
+
+  it('puts the page in the chosen language and relabels the interface when it changes', () => {
+    const canvas = document.createElement('canvas');
+    root.prepend(canvas);
+    document.body.innerHTML = '';
+    root = document.createElement('div');
+    document.body.append(root);
+    root.append(canvas);
+    host = fakeHost();
+    ui = new UiSystem(root, host, { canvas });
+    host.ui = ui;
+    expect(document.documentElement.lang).toBe('en');
+    expect(canvas.getAttribute('aria-label')).toBe(STR.a11y.gameCanvas);
+
+    const TR = stringsFor('tr');
+    host.settings.update({ lang: 'tr' });
+    expect(document.documentElement.lang).toBe('tr');
+    expect(canvas.getAttribute('aria-label')).toBe(TR.a11y.gameCanvas);
+    expect([...root.querySelectorAll('.menus button')].map((b) => b.textContent)).toContain(TR.menu.play);
+    expect(root.querySelector('.loading')?.textContent).toContain(TR.loading);
+    expect(root.querySelector('.hud .pause-btn')?.getAttribute('aria-label')).toBe(TR.hud.pause);
+  });
+
+  it('warns about the boss in the language in use', () => {
+    host.settings.update({ lang: 'tr' });
+    host.go('playing');
+    ui.onEvents([{ type: 'bossSpawned', id: 1, x: 0, z: 0 }], ctx('playing'));
+    expect(root.querySelector('.banner')?.textContent).toBe(stringsFor('tr').boss.incoming);
+  });
 });
+

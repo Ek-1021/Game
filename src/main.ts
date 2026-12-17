@@ -48,6 +48,7 @@ app.addSystem(
     },
     loading: () => cityView.loading,
     debug,
+    canvas: app.renderer.renderer.domElement,
   }),
 );
 app.start();
