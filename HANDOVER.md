@@ -144,38 +144,34 @@
 | T13 | b07cb4e | Şehir: `art/props/*` (kategori modülleri, şablon başına bir kez AO), `art/buildings.ts`, `art/ground.ts` (2 m karo tonları, aşınma, enkaz kabartısı), `city-chunk.ts`, `city-builders.ts` + `city-worker.ts` (Web Worker, eşzamanlı yedek), `city-view.ts` (3×3 akış), `occlusion.ts` (zemin-disk kesimi + yakın kat kesimi + taralı kesit kapağı), lab galerileri (`art/city-catalog.ts`), `?debug&at=x,z` |
 | T14 | 5525806 | Efektler: `render/fx-view.ts` (FxView, AppSystem: olay → efekt, sim saatinde), `fx/particles.ts` (halka tamponlu InstancedMesh parçacık), `fx/tracers.ts`, `fx/muzzle.ts` (+nokta ışık), `fx/orbs.ts` (XP kristali + zemin parıltısı), `fx/spit.ts` (ark, iz, gölge), `fx/decals.ts` (örnek başına solan leke), `fx/streetlights.ts` (sabit ışık havuzu + zemin havuzları), `fx/damage.ts` + `ui/damage-overlay.ts` (kırmızı kenar), `fx/fx-config.ts` (FX), `fx/shared.ts` |
 | T15 | 0c2df5e | Ses: `audio/sfx.ts` (17 sentez tarifi, MIX, MAX_VOICES, gürültü bankası), `audio/audio-engine.ts` (dokunuşla açılan AudioContext, ana ses + sessiz, ses başına ve toplam ses sınırı, kompresör, `setSample` ile gerçek kayıt kancası), `audio/sound-director.ts` (SoundDirector: olay → ses, yön/uzaklık, inleme bekleme süresi, yükselen XP perdesi, kare sınırı; SoundSystem: çevredeki kalabalığın ara sıra inlemesi), `audio/connect.ts` (dokunuş, ayarlar, sekme gizlenince durdurma) |
+| T16 | d5260f5 | Arayüz: `ui/ui-system.ts` (UiSystem, AppSystem: ekran → görünüm, Esc, ayak izdüşümü), `ui/hud.ts` (XP çubuğu, seviye, saat, öldürülen, geliştirme yuvaları, duraklat, boss çubuğu, uyarı bandı, ayak altı can çubuğu), `ui/levelup.ts` (kartlar, 1/2/3, 10 basamaklı seviye merdiveni), `ui/menus.ts` (ana, nasıl oynanır, duraklat, ayarlar, sonuç), `ui/joystick-view.ts`, `ui/icons.ts` (8 SVG), `ui/dom.ts` (applyTheme: palet → CSS değişkeni), `ui/fonts.ts`, `ui/styles.css`, `render/thumbnail.ts` (kart için tabanca resmi) |
 
-Task 15 sonunda 294 test geçiyor (Task 14: 275); tip denetimi ve derleme temiz (worker paketi `dist/assets/city-worker-*.js`).
+Task 16 sonunda 341 test geçiyor (Task 15: 294); tip denetimi ve derleme temiz (worker paketi `dist/assets/city-worker-*.js`, Barlow woff2 dosyaları `dist/assets/`).
+Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey ve yatay, iPad Pro 11 (güvenli alanlar CSS değişkeniyle taklit edildi).
 300 zombi (yüksek kalite, gölge geçişi dahil): 76 çizim çağrısı; düşük kalitede 39 (şehir öncesi ölçüm). Şehir 3×3 parça × 4 ağ = 36 çizim çağrısı ekler.
 
-Henüz oyunda görünmeyen: arayüz (T16; şimdilik yalnız hasar vinyeti var).
-Şu an `npm run dev` + `?autostart` Kerem'i, zombileri, yıkık şehri ve efektleri gösterir; ilk tıklama/dokunuştan sonra ses gelir. İlk parçalar worker'da ~2–3 sn'de gelir.
+Şu an `npm run dev` ana menüyle açılır (canlı şehir arkada); BAŞLA ile oyun, seviye atlayınca kartlar, Esc ile duraklatma, ayarlar ve sonuç ekranı çalışır. `?autostart` menüyü atlar. İlk tıklama/dokunuştan sonra ses gelir. İlk parçalar worker'da ~2–3 sn'de gelir (bu sırada alt ortada yükleme işareti).
+Henüz yok: FPS göstergesi (ayar anahtarı var, çizimi Task 17), otomatik kalite düşürme, e2e, README.
 
-## 4. Şu anki iş: Task 16 — Arayüz
+## 4. Şu anki iş: Task 17 — Hata ayıklama, kalite, e2e, denge, README
 
-- **BASE commit** (task-done için): `0c2df5e` (Task 15'in commit'i; defterde `Task 15: complete`).
-- Brief: `.superpowers/sdd/2026-12-16-son-nobet-v1/task-16-brief.md` (`task-start PLAN 16` yeniden üretir).
-- Henüz kod yazılmadı. Plan maddeleri §5'te; arayüz tarifi spec §6'da.
-- Task 15'ten kalan notlar:
-  - Kart seçimi ve menü sesleri arayüzden çağrılacak: `audio.play('cardPick')`, `audio.play('menu')` (`AudioEngine` main.ts'te `audio`; `?debug` ile `window.__audio`).
-  - Ses ayarı (0..1) ve sessiz anahtarı `app.settings.update({ volume, muted })` ile; `connectAudio` motoru kendiliğinden günceller.
-  - Sentez sesleri kulakla dinlenmedi (bu ortamda ses çıkışı yok); ölçümle denetlendi. Önizleme WAV'ı Eren'e gönderildi; yeniden üretmek için §7'deki ses önizleme notu.
+- **BASE commit** (task-done için): `d5260f5` (Task 16'nın commit'i; defterde `Task 16: complete`).
+- Brief: `.superpowers/sdd/2026-12-16-son-nobet-v1/task-17-brief.md` (`task-start PLAN 17` yeniden üretir).
+- Henüz kod yazılmadı. Maddeler §5'te.
+- Task 16'dan kalan notlar:
+  - FPS ayarı (`settings.showFps`) arayüzde var ama göstergesi yok; Task 17 çizecek (`ui/` altında, metinler strings.tr'de).
+  - `src/app/debug.ts` zaten var (T12: `?debug&crowd=N`, `?debug&at=x,z`); Task 17 tuşları buraya eklenir.
+  - Arayüz ekran görüntüsü betiği scratchpad'deydi; yeniden yazmak gerekirse akış: `?debug&autostart&seed=7&crowd=24`, `__app.run.debugGrantXp(n)`, `__app.run.debugSpawnBoss()`, `.ui` üzerinde `--safe-*` değişkenleri.
 
 ## 5. Sıradaki adımlar (sırayla)
 
-1. **Task 16 — Arayüz:**
-   - `ui/styles.css`, `dom.ts`, `icons.ts`, `hud.ts`, `levelup.ts` (1/2/3 tuşları), `menus.ts`, `joystick-view.ts`, `render/thumbnail.ts`;
-   - güvenli alan boşlukları, dikey ve yatay yerleşim;
-   - şehir parçaları worker'dan gelirken yükleme durumu (`CityView.loading`);
-   - kart seçimi ve menü sesleri (`cardPick`, `menu`); ses ve sessiz ayarları;
-   - ekran görüntüleri: masaüstü 1440×900, Pixel 7 (dikey ve yatay), iPad Pro 11.
-2. **Task 17:**
+1. **Task 17:**
    - `?debug` tuşları: G +XP, B boss, T +60 sn, K hepsini öldür, I ölümsüz; FPS göstergesi;
    - otomatik kalite: 3 sn boyunca < 50 FPS ise piksel oranı düşer;
    - `e2e/run.mjs`: vite preview, masaüstü akışı, `visibilitychange` ile duraklatma, CDP ile dokunmatik joystick, konsol hatası 0;
    - `tests/sim/balance.test.ts`: kaçıp ateş eden bot 3 dakikadan önce ölmemeli;
    - README. Commit + push.
-3. **Bitiş:**
+2. **Bitiş:**
    - son inceleme: alt ajan yoksa öz inceleme; deftere `Final review: self-review (no subagent tool)`;
    - Critical ve Important bulgular TDD ile düzeltilir; küçükler ertelenir;
    - `superpowers:finishing-a-development-branch`, push.
@@ -260,8 +256,18 @@ src/audio/
   audio-engine.ts             AudioEngine: unlock (dokunuşta), setVolume/setMuted, play, setSample, suspend/resume
   sound-director.ts           SOUND sabitleri; SoundDirector (olay → ses); SoundSystem (AppSystem, çevre inlemesi)
   connect.ts                  connectAudio(engine, settings, window, document)
+src/ui/
+  ui-system.ts                UiSystem (AppSystem): ekran → HUD/kart/menü; Esc; can çubuğu için ayak izdüşümü; data-screen
+  hud.ts                      Hud.update(run, project): yalnız değişeni yazar; warn(text, time) 3 sn oyun zamanı
+  levelup.ts                  LevelUpView.show(choices, onPick): 300 ms bekleme, gösterim başına tek seçim, 1/2/3
+  menus.ts                    Menus: showMain/showHowTo/showPause/showSettings/showResult, escape()
+  joystick-view.ts            iki dokunmatik çubuğun görünümü
+  icons.ts, dom.ts, fonts.ts  SVG ikonlar; h(), applyTheme() (UI paleti → --c-*); Barlow içe aktarımı
+  styles.css                  tüm arayüz stili (renk sabiti yok; pah köşeler, dikey/yatay/kısa yatay kuralları)
+  damage-overlay.ts           hasar vinyeti (T14)
+src/render/thumbnail.ts       renderModelThumbnail(geometry, size): kısa ömürlü WebGL ile data URL
 src/lab/lab.ts                lab.html denetimleri
-tests/                        sim/, render/, audio/, input/, app/, settings/, core/ (294 test)
+tests/                        sim/, render/, audio/, ui/ (happy-dom), input/, app/, settings/, core/ (341 test)
 docs/superpowers/             specs/ (tasarım), plans/ (uygulama planı)
 docs/handover/
   progress.md                 kayıt defteri kopyası
@@ -280,7 +286,7 @@ Uzay kuralları:
 ```bash
 npm ci
 npm run dev        # http://localhost:5173/Game/   (?autostart&seed=1 ile doğrudan oyuna girer)
-npm test           # vitest, node ortamı, tests/**/*.test.ts
+npm test           # vitest, node ortamı, tests/**/*.test.ts (tests/ui: dosya başında `// @vitest-environment happy-dom`)
 npx tsc --noEmit
 npx vite build
 ```
@@ -321,7 +327,7 @@ http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|gl
 **Bilinen sorunlar**
 - Gece okunurluğu: oyun kamerasında (viewRadius 10) Kerem 720p'de ~45 px.
   Oyuncu ışığı (T12), lamba ve ateş ışık havuzları (T14) var.
-- Şehir ilk açılışta ~2–3 sn boş görünür (worker AO pişiriyor). Yükleme durumu T16'da.
+- Şehir ilk açılışta ~2–3 sn boş görünür (worker AO pişiriyor); bu sırada alt ortada yükleme işareti görünür.
 - Denge: başsız (headless) kaçan-ateş eden bot 1,4–3,5 dakikada ölüyor; ölümsüz koşular ~11,5 dakikada kazanıyor.
   Denge turu Task 17'de.
 - GitHub Pages yayını yalnızca `main`'e push'ta çalışır. `main`'e birleştirme Eren'in kararı; o zamana kadar canlı link yok.
@@ -375,11 +381,22 @@ T15 kararları:
 - Stereo yön kamera kuzeye baktığı için dünya x'iyle hesaplanır; kamera dönerse değişmeli.
 - Sentez kalitesi kulakla değil ölçümle denetlendi (AudioWorklet tepe ölçer + spektrogram); kulak kararı Eren'de.
 
+T16 kararları:
+- Tek biçim motifi pah kırılmış köşe (clip-path); kesim boyu önem sırasına göre (yuva 4–5 px, düğme 10 px, kart 16 px).
+- Tek sıcak vurgu sodyum turuncusu (`UI.warm`): ana eylem, odak, yeni seviye. Yeşil, kırmızı ve turkuaz yalnız anlamıyla.
+- Kartlar açıldıktan sonra 300 ms seçim almaz, her gösterimde tek seçim; ateş ederken kazara kart seçilmesin.
+- Tabanca kartındaki resim ilk seviye atlamada kendi kısa ömürlü WebGL bağlamıyla bir kez çizilir (~200–300 ms), sonra önbellekte; WebGL yoksa ikon.
+- Boss uyarısı oyun zamanıyla 3 sn; duraklatma uyarıyı yemez.
+- Sessiz anahtarı "Açık/Kapalı" değil kendi adını ("Sessiz") gösterir; ses düzeyi sayıyla yazılır.
+- Kısa yatay telefonda kart başlığı saatin yerine düştüğü için kartlar açıkken üst HUD gizlenir.
+- Yazı tipleri yalnız latin + latin-ext alt kümeleri (Türkçe için yeterli).
+
 **Eren'e açık sorular.** Oyun oynanabilir hale gelince sorulacak; şimdilik varsayılanlar geçerli.
 - Kamera uzaklığı ve karakter boyutu telefonda yeterli mi?
 - "SON NÖBET", "Kerem" ve "Dev" adları kalsın mı?
 - İlk dakikaların zorluğu nasıl?
 - Sentez sesler (önizleme WAV'ı) yeterli mi, yoksa gerçek kayıtlar mı eklensin? (`setSample` hazır.)
+- Arayüz görünümü (pah köşeler, turuncu vurgu, Barlow) beğenildi mi?
 
 ## 9. Kayıt defteri biçimi (betik yoksa elle)
 
