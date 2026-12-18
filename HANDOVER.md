@@ -2,23 +2,24 @@
 
 > Sohbet geçmişi olmayan yeni bir Claude Code oturumu bu belgeyle işi kaldığı yerden
 > sürdürebilsin diye yazıldı. Her kilometre taşında güncellenir.
-> Son güncelleme: 2026-12-17 — Task 1–17 ve son inceleme bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
+> Son güncelleme: 2026-12-18 — U1–U8 ve V1–V3 bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
 
 ---
 
 ## 0. İlk 10 dakika: başlangıç kontrol listesi (sırayla yap)
 
-1. **Dalı al.** Güncel iş `claude/bold-goldberg-222li8` dalında (Task 1–11 `claude/determined-maxwell-3chxag` dalında yapıldı, bu dal onun devamı; `main` yalnızca ilk boş commit).
+1. **Dalı al.** Güncel iş `main`'de (V1–V3 `claude/project-thread-hlx19q` dalında yapılıp main'e alındı; ondan önce
+   U1–U8 `claude/bold-goldberg-222li8`, Task 1–11 `claude/determined-maxwell-3chxag` dalındaydı).
    ```bash
-   git fetch origin claude/bold-goldberg-222li8
-   git checkout -B claude/bold-goldberg-222li8 FETCH_HEAD
+   git fetch origin main
+   git checkout -B <sana-verilen-dal> FETCH_HEAD
    ```
    Oturumun sistem talimatı sana **başka bir geliştirme dalı** verdiyse o dala push edeceksin.
    O dalı bu commit'ten oluştur: `git checkout -B <sana-verilen-dal> FETCH_HEAD`.
    Aynı geçmişi sürdürürsün. `main`'e push yok, PR yok (Eren istemedikçe).
 2. **Kurulum ve doğrulama.** Hepsi temiz olmalı:
    - `npm ci`
-   - `npm test`: **400 test geçmeli** (denge testi ~30 sn sürer)
+   - `npm test`: **810 test geçmeli** (denge testi ~30 sn sürer)
    - `npx tsc --noEmit`
    - `npx vite build`
 3. **Kayıt defterini geri koy.** `.superpowers/` git dışıdır; kopyası depoda:
@@ -158,7 +159,21 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 Şu an `npm run dev` ana menüyle açılır (canlı şehir arkada); BAŞLA ile oyun, seviye atlayınca kartlar, Esc ile duraklatma, ayarlar ve sonuç ekranı çalışır. `?autostart` menüyü atlar. İlk tıklama/dokunuştan sonra ses gelir. İlk parçalar worker'da ~2–3 sn'de gelir (bu sırada alt ortada yükleme işareti).
 `?debug` ile sol altta kare hızı ve G/B/T/K/I/C/P tuşları açılır (C: çarpışma şekillerini çizer, P: yakına ikmal sandığı düşürür). Grafik ayarı Otomatik iken kare hızı 3 sn 50'nin altında kalırsa çözünürlük, sonra kalite düşer. Planın 17 görevi bitti.
 
-## 4. Şu anki iş: Eren'in 2026-12-18 istekleri (U1–U8)
+## 4. Şu anki iş
+
+### V1–V3 (2026-12-18 akşamı): `docs/handover/tasks-2026-12-18b.md`
+
+- V1: bütün menüler her cihazda okunur ve kaydırılır (dikey telefonda ayarların dil satırı ekranın üstünde kalıyordu: panel
+  `align-items: flex-end` ile hizalıydı, taşma yukarı gidiyordu; artık yalnızca otomatik kenar boşluklarıyla yerleşir).
+  Tabletin dik tutuşunda üç kart artık sığıyor. · V2: istatistiklerde yalnızca alınmış geliştirmeler (seviye 0 satırı yok).
+  · V3: Ayarlar'ın son satırı Hileler: Evet/Hayır; Evet'te duraklatmada HİLELER paneli (seviye ±, hasar/atış/hareket ±,
+  maksimum can ±, canı doldur, ölümsüzlük, sınırsız mermi, M4A1). Kararlar V3-1…V3-5 görev dosyasında.
+- **Tarayıcı yok:** bu kapsayıcıda Playwright tarayıcıları kurulu değil ve indirme bilerek kapalı. e2e GitHub Actions'ta
+  `E2E` işiyle (`.github/workflows/e2e.yml`, `claude/**` dalları) Chromium + WebKit ile çalışır; günlüğü
+  `gh api repos/ek-1021/game/actions/jobs/<id>/logs` ile okunur. Eser (ekran görüntüleri) bu kapsayıcıdan indirilemiyor
+  (blob sunucusu ağ ayarlarında kapalı); görüntüler GitHub'da eser olarak duruyor.
+
+### U1–U8 (2026-12-18): `docs/handover/tasks-2026-12-18.md`
 
 - **Görev listesinin tamamı:** `docs/handover/tasks-2026-12-18.md`.
   Her görevin durumu, Eren'in sözleri, tasarım, kabul ölçütleri, test planı ve kararlar orada. **İşe oradan devam et.**
@@ -207,6 +222,8 @@ src/sim/                      saf TS, three yok, 60 Hz
                               bossStep, xpCollected, levelUp, surge, victory, defeat
   player-sim.ts, weapon-sim.ts, enemy-sim.ts, pickup-sim.ts (küreler: sekme, kayma, akış alanıyla dolaşma), spawner.ts, targeting.ts
   stats.ts, upgrades.ts, leveling.ts
+  cheats.ts                   V3 hileleri: CheatState, stepCheat (adım, sınır), cheatBonus (computeStats'a), cheatLimit; Run.cheat*
+                              yöntemleri uygular (cheatStep, cheatLevel, setGodMode, setInfiniteAmmo, cheatRifle, cheatHeal, resetCheats)
   stat-breakdown.ts           statBreakdown(levels): değer başına temel, kaynak başına artış, toplam, şu an (computeStats'tan);
                               upgradeSummary(levels): geliştirme başına seviye ve katkı — istatistik ekranı bunları çizer
   city-layout.ts, world-map.ts, flowfield.ts, spatial-hash.ts, input.ts
@@ -221,6 +238,7 @@ src/app/
                               FrameContext {run, alpha, dt, frameSec, time, screen, camera, setup, renderer, quality};
                               otomatik kalitede QualityGovernor'u her karede besler
   debug.ts                    ?debug: crowd, at, debugKey/bindDebugKeys (G/B/T/K/I/C/P), placeDebugCrate
+  cheat-gate.ts               gateCheats: Hileler ayarı kapanınca koşudaki hileleri sıfırlar
   loop.ts                     sabit adım; sekme dönüşünde dt sınırı
 src/render/
   renderer.ts, scene-setup.ts (scene, hemi, moon, fog, baseGround), camera-rig.ts, camera-math.ts
@@ -272,7 +290,7 @@ src/ui/
   damage-numbers.ts           DamageNumbers: vuruş üstünde yükselip sönen hasar sayısı; 40'lık DOM havuzu; koşu zamanıyla
   hud.ts                      Hud.update(run, project): yalnız değişeni yazar; can çubuğunda 80/100; showHealth(on); warn(text, time) 3 sn oyun zamanı
   levelup.ts                  LevelUpView.show(choices, onPick): 300 ms bekleme, gösterim başına tek seçim, 1/2/3
-  menus.ts                    Menus: showMain/showHowTo/showPause(run)/showStats(run, back)/showSettings/showResult(run), escape()
+  menus.ts                    Menus: showMain/showHowTo/showPause(run)/showStats(run, back)/showSettings/showCheats(run, back)/showResult(run), escape()
   joystick-view.ts            iki dokunmatik çubuğun görünümü
   icons.ts, dom.ts, fonts.ts  SVG ikonlar; h(), applyTheme() (UI paleti → --c-*); Barlow içe aktarımı
   styles.css                  tüm arayüz stili (renk sabiti yok; pah köşeler, dikey/yatay/kısa yatay kuralları)
@@ -280,10 +298,10 @@ src/ui/
   fps-view.ts                 kare hızı göstergesi (sol alt; showFps ya da ?debug)
 src/render/thumbnail.ts       renderModelThumbnail(geometry, size): kısa ömürlü WebGL ile data URL
 src/lab/lab.ts                lab.html denetimleri
-tests/                        sim/, render/, audio/, ui/ (happy-dom), input/, app/, settings/, core/, build/, config/ (400 test)
+tests/                        sim/, render/, audio/, ui/ (happy-dom), input/, app/, settings/, core/, build/, config/ (810 test)
   sim/kiting-bot.ts           yalnız test: kaçıp ateş eden bot (playWithBot)
   sim/balance.test.ts         [yavaş] 4 tohum × 10 dk; 3:00'ten önce ölüm yok
-e2e/run.mjs                   tarayıcı denemesi (npm run e2e)
+e2e/run.mjs                   tarayıcı denemesi (npm run e2e; --webkit, --shots <klasör>)
 public/manifest.webmanifest   ana ekran bilgileri (ad, tam ekran, başlangıç ./, renkler, simgeler); Vite /Game/ altına kopyalar
 public/icons/                 192/512 any, 512 maskable, 180 apple-touch (npm run icons ile üretilir)
 scripts/make-icons.mjs        simgeleri paletten çizer (Playwright Chromium; Node TS içe aktarımı)
@@ -298,6 +316,7 @@ docs/handover/
 .github/workflows/
   ci.yml                      main dışındaki dallar
   deploy.yml                  main → GitHub Pages
+  e2e.yml                     claude/** dalları: Chromium + WebKit e2e, ekran görüntüleri eser olarak (main'de çalışmaz)
 ```
 
 Uzay kuralları:
