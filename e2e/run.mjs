@@ -254,6 +254,60 @@ async function desktop(browser) {
     `counter "${rifle.counter}", weapon "${rifleStats.weapon}", ${rifleStats.upgrades} upgrades (${rifleStats.stowed} put away, pistol "${rifleStats.pistolSlot}")`,
   );
 
+  // Weapon switching (U8): both guns owned, so the corner buttons show. Q puts the rifle away with 15 rounds
+  // left and brings the pistol back with the rounds it kept; clicking the rifle button brings it back at 15.
+  // A reload cut short by a switch starts over in full when the gun comes back. K (debug) clears the
+  // zombies first so auto fire spends no rounds while the counters are read.
+  await page.keyboard.press('KeyK');
+  await page.evaluate(() => {
+    window.__app.run.invulnerable = true;
+    window.__app.run.player.ammo = 15;
+  });
+  await page.waitForTimeout(150);
+  const kept = await page.evaluate(() => window.__app.run.player.rounds.pistol);
+  const buttons = await page.evaluate(() => ({
+    shown: !document.querySelector('.weapons')?.hidden,
+    count: document.querySelectorAll('.weapons .weapon-btn').length,
+    held: document.querySelector('.weapon-btn[aria-pressed="true"]')?.dataset.weapon,
+  }));
+  await page.keyboard.press('KeyQ');
+  await page.waitForTimeout(250);
+  const onPistol = await page.evaluate(() => ({
+    weapon: window.__app.run.player.weapon,
+    mag: window.__app.run.player.stats.magazine,
+    counter: document.querySelector('.ammo .ammo-num')?.textContent,
+    rifleBtn: document.querySelector('.weapon-btn[data-weapon="rifle"] .weapon-rounds')?.textContent,
+  }));
+  await page.click('.weapon-btn[data-weapon="rifle"]');
+  await page.waitForTimeout(250);
+  const back = await page.evaluate(() => ({
+    weapon: window.__app.run.player.weapon,
+    counter: document.querySelector('.ammo .ammo-num')?.textContent,
+  }));
+  await page.evaluate(() => {
+    const p = window.__app.run.player;
+    p.ammo = 0;
+    p.reloadLeft = p.stats.reloadSec * 0.2;
+  });
+  await page.keyboard.press('Digit1');
+  await page.waitForTimeout(150);
+  await page.keyboard.press('Digit2');
+  await page.waitForTimeout(100);
+  const restart = await page.evaluate(() => {
+    const p = window.__app.run.player;
+    return { weapon: p.weapon, left: p.reloadLeft, full: p.stats.reloadSec };
+  });
+  check(
+    'desktop: Q and the corner buttons switch guns, each keeps its rounds, a cut-short reload starts over',
+    buttons.shown && buttons.count === 2 && buttons.held === 'rifle' &&
+      onPistol.weapon === 'pistol' && onPistol.counter === `${kept}/${onPistol.mag}` && onPistol.rifleBtn === '15' &&
+      back.weapon === 'rifle' && back.counter === '15/30' &&
+      restart.weapon === 'rifle' && restart.left > restart.full * 0.8,
+    `buttons ${buttons.shown ? buttons.count : 'hidden'} (${buttons.held}), Q → ${onPistol.weapon} "${onPistol.counter}" ` +
+      `(rifle button "${onPistol.rifleBtn}"), click → ${back.weapon} "${back.counter}", ` +
+      `reload ${restart.left.toFixed(2)} of ${restart.full.toFixed(2)} s`,
+  );
+
   // A supply crate (debug key P, a few metres away): the banner and the marker show, auto aim breaks it,
   // and walking over the loot applies it (health, a level, or a timed boost chip).
   await page.evaluate(() => {

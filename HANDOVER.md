@@ -165,9 +165,10 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 - İstekler: U1 istatistik ekranı kaydırılamıyor (hata) · U5 şarjör ve otomatik değiştirme · U3 M4A1 Carbine tüfeği ve silah değiştirme ·
   U2 askerî ikmal sandıkları ve yön/mesafe göstergesi · U7 kart nadirlikleri (sıradan … efsanevi) · U6 tüfek kartında
   Abdullah açıklaması · U8 silah envanteri (tabanca belde, tüfek sırtta, köşede geçiş düğmeleri, silah başına şarjör).
-- Sıra: U1 → U5 → U3 → U2 → U7 → U6 → U8. **Durum:** U1, U5, U3 (U4 dahil), U2, U7, U6 bitti ve dalda; U8 (silah envanteri)
-  sürüyor: U8a (simülasyon), U8b (Q/1/2 tuşları, sağ altta silah düğmeleri), U8c (bacak kılıfında tabanca, sırtta tüfek)
-  bitti; sırada U8d (e2e adımı, denge ölçümü, belgeler), sonra Bitiş (e2e, ekran görüntüleri, main'e push, canlı denetim).
+- Sıra: U1 → U5 → U3 → U2 → U7 → U6 → U8. **Durum:** hepsi bitti ve dalda. U8: tüfek alınınca tabanca bacak kılıfına,
+  tabanca eldeyken tüfek sırta geçer; sağ alttaki iki düğme ya da Q/1/2 tuşları silah değiştirir; her silah kendi mermisini
+  saklar, yarıda kalan şarjör değiştirme baştan başlar; kartlarda yalnızca eldeki silahın geliştirmesi çıkar (U8-1).
+  Sırada Bitiş: e2e, ekran görüntüleri, main'e push, canlı denetim.
 - Önceki iş (T0–T7, `docs/handover/tasks-2026-12-17.md`): hepsi bitti ve yayında (2026-12-18, main `f730051`; canlı sitede e2e 34/34).
 - Oyun yayında: https://ek-1021.github.io/Game/ · main'e her push siteyi yeniden yayınlar; main'e push en sonda (onay istemi çıkar).
 

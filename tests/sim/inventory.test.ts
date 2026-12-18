@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { PISTOL, RIFLE, RUN } from '../../src/config/balance';
 import { Rng } from '../../src/core/rng';
 import type { InputState } from '../../src/sim/input';
+import { xpToNext } from '../../src/sim/leveling';
 import { Run } from '../../src/sim/run';
 import { computeStats, initialLevels, NO_SUPPLY, type UpgradeLevels } from '../../src/sim/stats';
 import { rollChoices } from '../../src/sim/upgrades';
@@ -136,16 +137,31 @@ describe('carrying two guns', () => {
 });
 
 describe('upgrade cards with two guns (ruling U8-1)', () => {
-  it('deal both guns\' upgrades once the rifle is taken, and no new weapon card', () => {
-    const levels: UpgradeLevels = { ...initialLevels(), pistol: 3, rifle: 3 };
+  const both: UpgradeLevels = { ...initialLevels(), pistol: 3, rifle: 3 };
+  function gunsDealt(held: 'pistol' | 'rifle'): Set<string> {
     const seen = new Set<string>();
     for (let seed = 0; seed < 400; seed++) {
-      for (const c of rollChoices(levels, new Rng(seed), { playerLevel: 9 })) {
+      for (const c of rollChoices(both, new Rng(seed), { playerLevel: 9, held })) {
         expect(c.kind).not.toBe('weapon');
-        if (c.kind === 'upgrade') seen.add(c.id);
+        if (c.kind === 'upgrade' && (c.id === 'pistol' || c.id === 'rifle')) seen.add(c.id);
       }
     }
-    expect(seen.has('pistol')).toBe(true);
-    expect(seen.has('rifle')).toBe(true);
+    return seen;
+  }
+
+  it('deal only the upgrade of the gun in the hands', () => {
+    expect([...gunsDealt('rifle')]).toEqual(['rifle']);
+    expect([...gunsDealt('pistol')]).toEqual(['pistol']);
+  });
+
+  it('follow the gun in the hands at a real level-up', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const run = armedRun();
+      (run as unknown as { cardRng: Rng }).cardRng = new Rng(seed);
+      run.switchWeapon('pistol');
+      run.debugGrantXp(xpToNext(run.player.xp.level));
+      expect(run.state).toBe('levelup');
+      expect(run.choices.some((c) => c.kind === 'upgrade' && c.id === 'rifle')).toBe(false);
+    }
   });
 });

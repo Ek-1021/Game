@@ -444,7 +444,7 @@ export class Run {
   }
 
   private rollCards(): UpgradeChoice[] {
-    return rollChoices(this.player.levels, this.cardRng, { playerLevel: this.player.xp.level });
+    return rollChoices(this.player.levels, this.cardRng, { playerLevel: this.player.xp.level, held: this.player.weapon });
   }
 
   /** Victory beats defeat, defeat beats a level-up, all in the same step. */
