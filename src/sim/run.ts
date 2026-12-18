@@ -180,7 +180,7 @@ export class Run {
     this.applyUpgrade(choice);
     this.pendingLevels = Math.max(0, this.pendingLevels - 1);
     if (this.pendingLevels > 0) {
-      this.choices = rollChoices(this.player.levels, this.cardRng);
+      this.choices = this.rollCards();
     } else {
       this.choices = [];
       this.state = 'playing';
@@ -200,6 +200,12 @@ export class Run {
     const gained = hpBonus(p.levels.hp) - before;
     p.maxHp = p.stats.maxHp;
     if (gained > 0) p.hp = Math.min(p.maxHp, p.hp + gained);
+    if (choice.kind === 'weapon') {
+      // The new gun comes loaded; a reload of the old one is dropped.
+      p.ammo = p.stats.magazine;
+      p.reloadLeft = 0;
+      this.emit({ type: 'weaponChange', weapon: p.stats.weapon });
+    }
   }
 
   setAimMode(mode: AimMode): void {
@@ -365,7 +371,11 @@ export class Run {
   private openLevelUp(): void {
     if (this.pendingLevels <= 0) return;
     this.state = 'levelup';
-    this.choices = rollChoices(this.player.levels, this.cardRng);
+    this.choices = this.rollCards();
+  }
+
+  private rollCards(): UpgradeChoice[] {
+    return rollChoices(this.player.levels, this.cardRng, { playerLevel: this.player.xp.level });
   }
 
   /** Victory beats defeat, defeat beats a level-up, all in the same step. */

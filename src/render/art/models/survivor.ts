@@ -8,6 +8,8 @@
 import type { BufferGeometry } from 'three';
 import { PAL } from '../../../config/palette';
 import { Rng } from '../../../core/rng';
+import type { WeaponId } from '../../../config/balance';
+import { GUN_IN_HAND, inGunHand, RIFLE_SUPPORT_GRIP } from '../../rig/gun-hold';
 import { type RigDef } from '../../rig/rig';
 import { mirror, SURVIVOR_JOINTS as J } from '../../rig/skeletons';
 import {
@@ -23,7 +25,8 @@ import {
   type Vec3,
 } from '../geo';
 import { at, bakeRig, part } from './common';
-import { buildGlock } from './glock';
+import { buildGlock, GLOCK_MUZZLE } from './glock';
+import { buildM4A1, M4A1_BUTT, M4A1_GRAB, M4A1_MUZZLE } from './m4a1';
 
 function add(a: Vec3, b: Vec3): Vec3 {
   return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -145,10 +148,11 @@ function forearm(): BufferGeometry[] {
 }
 
 /** Gun hand in the firing grip, fist forward from the wrist. */
-function gunHand(): BufferGeometry[] {
+function gunHand(weapon: WeaponId): BufferGeometry[] {
   const w = J.wristR;
   const o = (d: Vec3): Vec3 => add(w, d);
-  const gun = place(buildGlock('game'), { pos: o([0, 0.012, 0.055]) });
+  const model = weapon === 'rifle' ? buildM4A1('game') : buildGlock('game');
+  const gun = place(model, { pos: o(GUN_IN_HAND) });
   return [
     at(chamferBox(0.054, 0.05, 0.06, 0.014, PAL.glove), ...o([0, -0.008, 0.026])), // heel of the hand
     at(chamferBox(0.06, 0.072, 0.088, 0.016, PAL.glove), ...o([0, -0.03, 0.08])), // fist round the grip
@@ -159,10 +163,21 @@ function gunHand(): BufferGeometry[] {
   ];
 }
 
-/** Support hand cupping the gun hand from the left. */
-function supportHand(): BufferGeometry[] {
+/** Support hand: under the rifle's handguard, or cupping the gun hand from the left. */
+function supportHand(weapon: WeaponId): BufferGeometry[] {
   const w = mirror(J.wristR);
   const o = (d: Vec3): Vec3 => add(w, d);
+  if (weapon === 'rifle') {
+    const [gx, gy, gz] = RIFLE_SUPPORT_GRIP;
+    return [
+      at(chamferBox(0.052, 0.05, 0.06, 0.014, PAL.glove), ...o([0, -0.012, 0.026])), // heel of the hand
+      at(chamferBox(0.058, 0.03, 0.085, 0.01, PAL.glove), ...o([gx, gy - 0.039, gz])), // palm under the handguard
+      at(chamferBox(0.018, 0.046, 0.074, 0.006, PAL.skin), ...o([gx - 0.031, gy - 0.004, gz])), // fingers up the far side
+      // Thumb along the near side of the handguard, rising from a gloved base on the palm.
+      at(chamferBox(0.02, 0.03, 0.042, 0.006, PAL.glove), ...o([gx + 0.026, gy - 0.026, gz - 0.012])),
+      limb(o([gx + 0.032, gy - 0.012, gz - 0.02]), o([gx + 0.031, gy - 0.002, gz + 0.03]), 0.011, 0.009, 5, PAL.skin),
+    ];
+  }
   return [
     at(chamferBox(0.052, 0.05, 0.06, 0.014, PAL.glove), ...o([0, -0.012, 0.026])),
     at(chamferBox(0.058, 0.07, 0.08, 0.016, PAL.glove), ...o([-0.004, -0.03, 0.074])),
@@ -236,7 +251,25 @@ function pelvis(): BufferGeometry[] {
   ];
 }
 
-export function buildSurvivorRig(): RigDef {
+/**
+ * Gun points on the survivor, each relative to its hand's wrist pivot: the
+ * muzzle, and for the rifle the butt, the handguard grab point (right hand)
+ * and the left hand's grip on it.
+ */
+export function survivorGunPoints(weapon: WeaponId): {
+  muzzle: Vec3;
+  butt: Vec3 | null;
+  grab: Vec3 | null;
+  supportGrip: Vec3 | null;
+} {
+  if (weapon === 'rifle') {
+    return { muzzle: inGunHand(M4A1_MUZZLE), butt: inGunHand(M4A1_BUTT), grab: inGunHand(M4A1_GRAB), supportGrip: RIFLE_SUPPORT_GRIP };
+  }
+  return { muzzle: inGunHand(GLOCK_MUZZLE), butt: null, grab: null, supportGrip: null };
+}
+
+/** The survivor holding `weapon` (the hands differ; every pivot is the same). */
+export function buildSurvivorRig(weapon: WeaponId = 'pistol'): RigDef {
   const rng = new Rng(1717);
   const mirrorAll = (gs: BufferGeometry[]): BufferGeometry[] => gs.map((g) => mirrorX(g));
   const arms = ['upperArmR', 'forearmR', 'handR', 'upperArmL', 'forearmL', 'handL'];
@@ -249,10 +282,10 @@ export function buildSurvivorRig(): RigDef {
       part('head', 'torso', J.neck, head(rng)),
       part('upperArmR', 'torso', J.shoulderR, upperArm()),
       part('forearmR', 'upperArmR', J.elbowR, forearm()),
-      part('handR', 'forearmR', J.wristR, gunHand()),
+      part('handR', 'forearmR', J.wristR, gunHand(weapon)),
       part('upperArmL', 'torso', mirror(J.shoulderR), mirrorAll(upperArm())),
       part('forearmL', 'upperArmL', mirror(J.elbowR), mirrorAll(forearm())),
-      part('handL', 'forearmL', mirror(J.wristR), supportHand()),
+      part('handL', 'forearmL', mirror(J.wristR), supportHand(weapon)),
       part('thighR', 'pelvis', J.hipR, thigh('R')),
       part('shinR', 'thighR', J.kneeR, shin()),
       part('thighL', 'pelvis', mirror(J.hipR), mirrorAll(thigh('L'))),

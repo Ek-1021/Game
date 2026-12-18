@@ -1,10 +1,13 @@
+import type { BufferGeometry } from 'three';
 import { App } from './app/app';
 import { bindDebugKeys, parseAt, spawnDebugCrowd, teleportDebug } from './app/debug';
 import { registerOffline } from './app/offline';
 import { AudioEngine } from './audio/audio-engine';
 import { connectAudio } from './audio/connect';
 import { SoundSystem } from './audio/sound-director';
+import type { WeaponId } from './config/balance';
 import { buildGlock } from './render/art/models/glock';
+import { buildM4A1 } from './render/art/models/m4a1';
 import { WorkerChunkBuilder } from './render/city-builders';
 import { CityView } from './render/city-view';
 import { ColliderOverlay } from './render/debug-colliders';
@@ -38,14 +41,18 @@ const audio = new AudioEngine(() => {
 });
 connectAudio(audio, app.settings, window, document);
 app.addSystem(new SoundSystem(audio));
-// The gun picture for the pistol card is drawn once, the first time it is needed.
-let gunPicture: string | null | undefined;
+// Each gun's card picture is drawn once, the first time it is needed.
+const gunPictures = new Map<WeaponId, string | null>();
+const GUN_MODELS: Record<WeaponId, () => BufferGeometry> = {
+  pistol: () => buildGlock('hero'),
+  rifle: () => buildM4A1('hero'),
+};
 app.addSystem(
   new UiSystem(root, app, {
     sfx: audio,
-    thumbnail: () => {
-      if (gunPicture === undefined) gunPicture = renderModelThumbnail(buildGlock('hero'), 256) || null;
-      return gunPicture;
+    thumbnail: (gun) => {
+      if (!gunPictures.has(gun)) gunPictures.set(gun, renderModelThumbnail(GUN_MODELS[gun](), 256) || null);
+      return gunPictures.get(gun) ?? null;
     },
     loading: () => cityView.loading,
     debug,

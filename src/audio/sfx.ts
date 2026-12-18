@@ -10,6 +10,8 @@
 
 export const SFX_NAMES = [
   'pistol',
+  'rifle',
+  'equip',
   'reloadOut',
   'reloadIn',
   'moan',
@@ -44,6 +46,8 @@ export interface PlayOptions {
 /** Mix level of each sound before the player's volume. */
 export const MIX: Readonly<Record<SfxName, number>> = {
   pistol: 0.5,
+  rifle: 0.52,
+  equip: 0.42,
   reloadOut: 0.34,
   reloadIn: 0.4,
   moan: 0.32,
@@ -67,6 +71,8 @@ export const MIX: Readonly<Record<SfxName, number>> = {
 /** Copies of one sound that may ring at once; extra requests are dropped. */
 export const MAX_VOICES: Readonly<Record<SfxName, number>> = {
   pistol: 5,
+  rifle: 6,
+  equip: 1,
   reloadOut: 1,
   reloadIn: 1,
   moan: 3,
@@ -238,6 +244,36 @@ const pistol: Recipe = (v) => {
   // Short street echo.
   burst(v, 'brown', 'lowpass', 900 * r, 0.5, t + 0.02, 0.01, 0.3, 0.35);
   return 0.45;
+};
+
+/**
+ * Carbine shot: a sharper, brighter crack than the pistol's, a deeper thump,
+ * the short metallic ring of the buffer spring, and a longer street echo.
+ */
+const rifle: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const crack = burst(v, 'white', 'bandpass', 3200 * r, 0.8, t, 0.0008, 1, 0.075);
+  crack.frequency.exponentialRampToValueAtTime(1100 * r, t + 0.075);
+  const body = tone(v, 'sine', 140 * r, t, 0.002, 1, 0.14);
+  body.frequency.exponentialRampToValueAtTime(42 * r, t + 0.12);
+  // Bolt carrier and buffer spring: a quick ring a moment after the crack.
+  tone(v, 'triangle', 2650 * r, t + 0.012, 0.001, 0.07, 0.06);
+  tone(v, 'square', 3600 * r, t + 0.006, 0.001, 0.06, 0.015);
+  burst(v, 'brown', 'lowpass', 800 * r, 0.5, t + 0.025, 0.012, 0.36, 0.5);
+  return 0.6;
+};
+
+/** Charging handle: pulled back with a scrape, released with the bolt slamming home. */
+const equip: Recipe = (v) => {
+  const { t, rate: r } = v;
+  burst(v, 'white', 'bandpass', 3800 * r, 6, t, 0.001, 0.5, 0.015);
+  const pull = burst(v, 'white', 'bandpass', 1900 * r, 2.2, t + 0.01, 0.02, 0.34, 0.11);
+  pull.frequency.exponentialRampToValueAtTime(1200 * r, t + 0.13);
+  // Release: the bolt drives forward and locks.
+  const slam = tone(v, 'sine', 240 * r, t + 0.2, 0.001, 0.7, 0.06);
+  slam.frequency.exponentialRampToValueAtTime(120 * r, t + 0.26);
+  burst(v, 'white', 'bandpass', 4600 * r, 6, t + 0.2, 0.001, 0.95, 0.03);
+  return 0.34;
 };
 
 /** Magazine release: a dry latch click, then the empty magazine sliding out. */
@@ -482,6 +518,8 @@ const defeat: Recipe = (v) => {
 
 export const RECIPES: Readonly<Record<SfxName, Recipe>> = {
   pistol,
+  rifle,
+  equip,
   reloadOut,
   reloadIn,
   moan,

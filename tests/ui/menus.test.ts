@@ -10,7 +10,7 @@ const STR = stringsFor('en');
 const RUN: StatsSource = {
   time: 192,
   kills: 54,
-  player: { levels: { pistol: 4, damage: 2, attackSpeed: 1, hp: 3, move: 0 }, xp: { level: 9 } },
+  player: { levels: { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0 }, xp: { level: 9 } },
   tally: { damageDealt: 1234.4, damageTaken: 60, xpCollected: 130, shotsFired: 300, hits: 210 },
 };
 
@@ -319,8 +319,52 @@ describe('Menus', () => {
       expect(pistol.classList.contains('not-taken')).toBe(false);
     });
 
+    it('names the gun in the hands at the top of the run', () => {
+      menus.showStats(RUN, () => {});
+      expect(menus.el.querySelector('[data-tally="weapon"] dt')?.textContent).toBe(S.weapon);
+      expect(menus.el.querySelector('[data-tally="weapon"] dd')?.textContent).toBe('Glock 17');
+    });
+
+    describe('with the M4A1 Carbine in the hands', () => {
+      const RIFLE_RUN: StatsSource = { ...RUN, player: { ...RUN.player, levels: { ...RUN.player.levels, rifle: 4 } } };
+
+      it('names the rifle as the weapon', () => {
+        menus.showStats(RIFLE_RUN, () => {});
+        expect(menus.el.querySelector('[data-tally="weapon"] dd')?.textContent).toBe('M4A1 Carbine');
+      });
+
+      it('starts damage from the rifle base and credits the rifle level', () => {
+        menus.showStats(RIFLE_RUN, () => {});
+        // 14 damage, +75% from rifle level 4 (22.5 + 22.5 + 30), +20% from two damage picks.
+        expect(statRows(menus.el, 'damage')).toEqual([
+          ['base', 'Base', '14'],
+          ['source', 'M4A1 Carbine LV 4', '+75%'],
+          ['source', 'Damage LV 2', '+20%'],
+          ['total', 'Total boost', '+95%'],
+          ['current', 'Current', '27.3'],
+        ]);
+        expect(statRows(menus.el, 'range')[0]).toEqual(['base', 'Base', '12 m']);
+        expect(statRows(menus.el, 'magazine')[0]).toEqual(['base', 'Base', '30 rounds']);
+        expect(statRows(menus.el, 'reloadTime')[0]).toEqual(['base', 'Base', '1.6 s']);
+      });
+
+      it('lists the rifle after the replaced pistol', () => {
+        menus.showStats(RIFLE_RUN, () => {});
+        const items = [...menus.el.querySelectorAll<HTMLElement>('.upgrade')];
+        expect(items.map((li) => li.dataset.upgrade)).toEqual(['pistol', 'rifle', 'damage', 'attackSpeed', 'hp', 'move']);
+        const pistol = items[0]!;
+        expect(pistol.classList.contains('replaced')).toBe(true);
+        expect(pistol.querySelector('.upgrade-level')?.textContent).toBe('LV 4/10');
+        expect(pistol.querySelector('.upgrade-effect')?.textContent).toBe(S.replaced);
+        const rifle = items[1]!;
+        expect(rifle.querySelector('.upgrade-name')?.textContent).toBe('M4A1 Carbine');
+        expect(rifle.querySelector('.upgrade-kind')?.textContent).toBe('Rifle');
+        expect(rifle.querySelector('.upgrade-effect')?.textContent).toBe('Damage +75%, Fire rate +39%');
+      });
+    });
+
     it('notes that the starting Glock has added nothing yet', () => {
-      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, damage: 0, attackSpeed: 0, hp: 0, move: 0 } } }, () => {});
+      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0 } } }, () => {});
       const pistol = menus.el.querySelector('[data-upgrade="pistol"]')!;
       expect(pistol.classList.contains('not-taken')).toBe(false);
       expect(pistol.querySelector('.upgrade-effect')?.textContent).toBe(S.noBoostYet);
@@ -335,6 +379,7 @@ describe('Menus', () => {
         ]),
       );
       expect(tally).toEqual({
+        weapon: [S.weapon, 'Glock 17'],
         time: [S.time, '03:12'],
         kills: [S.kills, '54'],
         level: [S.level, '9'],

@@ -11,7 +11,7 @@ import type { Quality, Settings } from '../settings/settings';
 import type { AimMode } from '../sim/input';
 import type { RunTally } from '../sim/run';
 import { STAT_KEYS, statBreakdown, upgradeSummary, type BoostKind } from '../sim/stat-breakdown';
-import type { UpgradeLevels } from '../sim/stats';
+import { activeWeapon, type UpgradeLevels } from '../sim/stats';
 import { clear, h } from './dom';
 
 export interface MenuActions {
@@ -178,6 +178,7 @@ export class Menus {
 
     const { tally } = run;
     const totals: (readonly [string, string, string])[] = [
+      ['weapon', S.weapon, t.upgrades[activeWeapon(run.player.levels)].name],
       ['time', S.time, formatTime(run.time)],
       ['kills', S.kills, count(run.kills)],
       ['level', S.level, count(run.player.xp.level)],
@@ -214,11 +215,13 @@ export class Menus {
       const taken = u.level > 0;
       const effect = !taken
         ? S.notTaken
-        : u.effects.length === 0
+        : u.replaced
+          ? S.replaced
+          : u.effects.length === 0
           ? S.noBoostYet
           : u.effects.map((e) => `${S.names[e.stat]} ${boost(e.kind, e.amount)}`).join(', ');
       const pips = Array.from({ length: u.max }, (_, i) => h('i', { class: i < u.level ? 'pip on' : 'pip' }));
-      return h('li', { class: `upgrade${taken ? '' : ' not-taken'}`, 'data-upgrade': u.id }, [
+      return h('li', { class: `upgrade${taken ? '' : ' not-taken'}${u.replaced ? ' replaced' : ''}`, 'data-upgrade': u.id }, [
         h('span', { class: 'upgrade-name' }, U.name),
         h('span', { class: 'upgrade-kind' }, U.kind),
         h('span', { class: 'upgrade-level' }, S.levelOf(u.level, u.max)),

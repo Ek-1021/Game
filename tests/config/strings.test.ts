@@ -80,7 +80,35 @@ describe('string tables', () => {
     const tr = new Map(texts(stringsFor('tr')).map((t) => [t.path, t.text]));
     const same = en.filter((t) => tr.get(t.path) === t.text).map((t) => t.path);
     // Brand, hero, gun model, the frame-rate unit and key numbers read the same in both.
-    expect(same.sort()).toEqual(['.debug.fps', '.gameTitle', '.heroName', '.levelUp.keyHint', '.upgrades.pistol.name']);
+    expect(same.sort()).toEqual([
+      '.debug.fps',
+      '.gameTitle',
+      '.heroName',
+      '.levelUp.keyHint',
+      '.upgrades.pistol.name',
+      '.upgrades.rifle.name',
+    ]);
+  });
+
+  it('names the rifle by its model in both languages and explains the swap in each', () => {
+    const en = stringsFor('en');
+    const tr = stringsFor('tr');
+    expect(en.upgrades.rifle.name).toBe('M4A1 Carbine');
+    expect(tr.upgrades.rifle.name).toBe('M4A1 Carbine');
+    expect(en.upgrades.rifle.kind).toBe('Rifle');
+    expect(tr.upgrades.rifle.kind).toBe('Tüfek');
+    expect(en.levelUp.newWeapon).toBe('New weapon');
+    expect(tr.levelUp.newWeapon).toBe('Yeni silah');
+    expect(en.levelUp.weaponLevel(4)).toBe('LV 4');
+    expect(tr.levelUp.weaponLevel(4)).toBe('SV 4');
+    expect(en.levelUp.replaces('Glock 17', 30)).toContain('Glock 17');
+    expect(en.levelUp.replaces('Glock 17', 30)).toContain('30');
+    expect(tr.levelUp.replaces('Glock 17', 30)).toContain('Glock 17');
+    expect(tr.levelUp.replaces('Glock 17', 30)).toContain('30');
+    expect(en.stats.replaced).toBe('Replaced');
+    expect(tr.stats.replaced).toBe('Değiştirildi');
+    expect(en.stats.weapon).toBe('Weapon');
+    expect(tr.stats.weapon).toBe('Silah');
   });
 
   it('writes percentages the way each language does', () => {

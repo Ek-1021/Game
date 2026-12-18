@@ -6,7 +6,8 @@
 // Flows: desktop (menu → start → move → level-up card by key → pick → play on,
 // tab hidden → paused, Escape → resume, extra info off → no health bar,
 // stats screen from the pause (sections, value blocks, shot count, wheel scroll, Escape back),
-// round counter (reload shown, then a full magazine),
+// round counter (reload shown, then a full magazine), the M4A1 swap (30-round counter, weapon row,
+// six upgrades),
 // slow frames → lower resolution),
 // phone (start by tap, drag the left stick with real touch events through the
 // Chrome DevTools Protocol → the survivor moves; swipe the stats screen down to its end), home-screen install (Chrome's
@@ -216,6 +217,38 @@ async function desktop(browser) {
     'desktop: the round counter shows the reload, then a full magazine',
     reloading === 'RELOADING' && refilled.shown === `${refilled.ammo}/${refilled.mag}` && refilled.ammo >= refilled.mag - 2,
     `reloading "${reloading}", then "${refilled.shown}"`,
+  );
+
+  // The M4A1 Carbine taken (as its level-up card does): a full 30-round magazine on the counter,
+  // the rifle in the survivor's hands, and the stats screen naming it with six upgrades listed.
+  await page.evaluate(() => window.__app.run.applyUpgrade({ kind: 'weapon', id: 'rifle', level: 1 }));
+  await page.waitForTimeout(300);
+  const rifle = await page.evaluate(() => ({
+    counter: document.querySelector('.ammo .ammo-num')?.textContent,
+    weapon: window.__app.run.player.stats.weapon,
+  }));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  await page.click('.menus button:has-text("STATS")');
+  await page.waitForTimeout(200);
+  const rifleStats = await page.evaluate(() => ({
+    weapon: document.querySelector('[data-tally="weapon"] dd')?.textContent,
+    upgrades: document.querySelectorAll('.upgrade').length,
+    replaced: document.querySelectorAll('.upgrade.replaced').length,
+  }));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  check(
+    'desktop: the M4A1 Carbine fills a 30-round magazine and shows on the stats screen',
+    rifle.weapon === 'rifle' &&
+      rifle.counter === '30/30' &&
+      rifleStats.weapon === 'M4A1 Carbine' &&
+      rifleStats.upgrades === 6 &&
+      rifleStats.replaced === 1 &&
+      (await screen(page)) === 'playing',
+    `counter "${rifle.counter}", weapon "${rifleStats.weapon}", ${rifleStats.upgrades} upgrades (${rifleStats.replaced} replaced)`,
   );
 
   // Slow frames (busy main thread) lower the render resolution under 'auto' quality.

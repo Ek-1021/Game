@@ -76,6 +76,10 @@ export const en = {
     totalBoost: 'Total boost',
     current: 'Current',
     notTaken: 'Not taken',
+    /** A gun another gun took the place of. */
+    replaced: 'Replaced',
+    /** The gun in the hands. */
+    weapon: 'Weapon',
     noBoostYet: 'No boost yet',
     levelOf: (level: number, max: number): string => `LV ${level}/${max}`,
     pctBoost: (v: number): string => `+${pct(v)}`,
@@ -141,6 +145,12 @@ export const en = {
     fresh: 'NEW',
     levelLabel: (from: number, to: number): string => (from === 0 ? 'NEW' : `LV ${from} → ${to}`),
     keyHint: (n: number): string => `${n}`,
+    /** The tag of a card that brings a new gun. */
+    newWeapon: 'New weapon',
+    /** The level a new gun starts at. */
+    weaponLevel: (level: number): string => `LV ${level}`,
+    replaces: (gun: string, magazine: number): string =>
+      `Replaces the ${gun} and keeps its level. More damage, faster fire, longer range, ${magazine}-round magazine.`,
   },
 
   upgrades: {
@@ -148,6 +158,13 @@ export const en = {
       /** A gun model: the same in every language. */
       name: 'Glock 17',
       kind: 'Pistol',
+      desc: (damagePct: number, attackSpeedPct: number): string =>
+        `Damage +${pct(damagePct)}, fire rate +${pct(attackSpeedPct)}.`,
+    },
+    rifle: {
+      /** A gun model: the same in every language. */
+      name: 'M4A1 Carbine',
+      kind: 'Rifle',
       desc: (damagePct: number, attackSpeedPct: number): string =>
         `Damage +${pct(damagePct)}, fire rate +${pct(attackSpeedPct)}.`,
     },

@@ -3,7 +3,7 @@
  * return a fresh Object3D standing on y = 0, facing +Z.
  */
 import { Mesh, type Object3D } from 'three';
-import { BOSS, PISTOL, PLAYER, SIM, SPITTER, WALKER } from '../../config/balance';
+import { BOSS, PLAYER, SIM, SPITTER, WALKER, WEAPONS, type WeaponId } from '../../config/balance';
 import { PAL } from '../../config/palette';
 import { Rng } from '../../core/rng';
 import { poseSpitter, poseSurvivor, poseWalker } from '../rig/poses';
@@ -14,6 +14,7 @@ import { buildingGallery, chunkGallery, PROP_CATEGORIES, propGallery } from './c
 import { chamferBox, extrudeProfile, glow, hull, jitter, lathe, merge, place, prism, taperBox } from './geo';
 import { createFlatMaterial } from './material';
 import { buildGlock, type GunDetail } from './models/glock';
+import { buildM4A1 } from './models/m4a1';
 import { buildSpitterRig } from './models/spitter';
 import { buildSurvivorRig } from './models/survivor';
 import { buildWalkerRig } from './models/walker';
@@ -70,6 +71,14 @@ function gun(detail: GunDetail): () => CatalogModel {
   };
 }
 
+function rifle(detail: GunDetail): () => CatalogModel {
+  return () => {
+    const mesh = new Mesh(place(buildM4A1(detail), { pos: [0, 0.16, 0] }), createFlatMaterial({ roughness: 0.6 }));
+    mesh.castShadow = true;
+    return still(mesh);
+  };
+}
+
 // ── survivor ──────────────────────────────────────────────────────────────
 interface SurvivorAnim {
   speed: number;
@@ -87,12 +96,12 @@ const SURVIVOR_ANIMS: Record<string, SurvivorAnim> = {
   back: { speed: PLAYER.moveSpeed, move: Math.PI, aim: 1, fire: true },
 };
 
-function survivor(anim: string): CatalogModel {
+const survivor = (weapon: WeaponId) => (anim: string): CatalogModel => {
   const a = SURVIVOR_ANIMS[anim] ?? SURVIVOR_ANIMS.idle!;
-  const rig = buildSurvivorRig();
+  const rig = buildSurvivorRig(weapon);
   const view = new RigView(rig, createFlatMaterial());
   const pose = createPose(rig);
-  const shotEvery = 1 / PISTOL.fireRate;
+  const shotEvery = 1 / WEAPONS[weapon].fireRate;
   const update = (t: number): void => {
     const sinceShot = t % shotEvery;
     poseSurvivor(pose, t, {
@@ -102,12 +111,13 @@ function survivor(anim: string): CatalogModel {
       aimAngleRel: 0,
       aim: a.aim,
       recoil: a.fire ? Math.exp(-14 * sinceShot) : 0,
+      weapon,
     });
     view.apply(pose);
   };
   update(0);
   return { object: view, update };
-}
+};
 
 // ── zombies ───────────────────────────────────────────────────────────────
 /** Lab-only timing for the looping demo animations (the game uses sim state). */
@@ -166,7 +176,12 @@ function spitter(anim: string): CatalogModel {
 }
 
 export const CATALOG: Record<string, CatalogEntry> = {
-  survivor: { build: survivor, note: 'Hayatta kalan — oyuncu karakteri', anims: Object.keys(SURVIVOR_ANIMS) },
+  survivor: { build: survivor('pistol'), note: 'Hayatta kalan — oyuncu karakteri', anims: Object.keys(SURVIVOR_ANIMS) },
+  'survivor-rifle': {
+    build: survivor('rifle'),
+    note: 'Hayatta kalan — M4A1 omuzda',
+    anims: Object.keys(SURVIVOR_ANIMS),
+  },
   walker: {
     build: walker(1, WALKER.speed, SIM.walkerStride),
     note: 'Yürüyen — sıradan zombi',
@@ -180,6 +195,8 @@ export const CATALOG: Record<string, CatalogEntry> = {
   },
   glock: { build: gun('hero'), note: 'GLOCK 17 Gen5 — kart / yakın çekim detayı' },
   'glock-game': { build: gun('game'), note: 'GLOCK 17 Gen5 — oyun içi detay' },
+  m4a1: { build: rifle('hero'), note: 'M4A1 Carbine — kart / yakın çekim detayı' },
+  'm4a1-game': { build: rifle('game'), note: 'M4A1 Carbine — oyun içi detay' },
   toolkit: {
     build: () => still(toolkitSample()),
     note: 'Araç seti örneği: pahlı kutu, incelen kutu, torna, prizma, profil, kaya',

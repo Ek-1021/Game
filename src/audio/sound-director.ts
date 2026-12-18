@@ -87,7 +87,10 @@ export class SoundDirector {
   private event(ev: RunEvent, now: number): void {
     switch (ev.type) {
       case 'shot':
-        this.emit('pistol', { pitch: this.vary(0.04) });
+        this.emit(ev.weapon === 'rifle' ? 'rifle' : 'pistol', { pitch: this.vary(0.04) });
+        break;
+      case 'weaponChange':
+        this.emit('equip', { pitch: this.vary(0.03) });
         break;
       case 'reloadStart':
         this.emit('reloadOut', { pitch: this.vary(0.03) });

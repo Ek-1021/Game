@@ -35,13 +35,13 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
   let wantsFire = false;
 
   if (run.aimMode === 'auto') {
-    const t = findTarget(p.x, p.z, PISTOL.range, run.enemies, run.hash, run.map);
+    const t = findTarget(p.x, p.z, p.stats.range, run.enemies, run.hash, run.map);
     run.target = t;
     if (t) {
       // Lead the target by its current velocity over the bullet's flight time.
       const dx = t.x - p.x;
       const dz = t.z - p.z;
-      const flight = Math.hypot(dx, dz) / PISTOL.bulletSpeed;
+      const flight = Math.hypot(dx, dz) / p.stats.bulletSpeed;
       const vx = (t.x - t.prevX) / dt;
       const vz = (t.z - t.prevZ) / dt;
       const ax = dx + vx * flight;
@@ -82,15 +82,21 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
   if (p.fireCooldown < 0) p.fireCooldown = 0;
 
   run.tally.shotsFired++;
+  // The survivor's right, aiming along (dirX, dirZ): a shouldered rifle fires
+  // from the right of the centre line. The round starts inside the player's
+  // own collision circle, so never inside a wall.
+  const sideX = -dirZ * p.stats.muzzleSide;
+  const sideZ = dirX * p.stats.muzzleSide;
   run.emit({
     type: 'shot',
-    x: p.x + dirX * PISTOL.muzzleForward,
-    z: p.z + dirZ * PISTOL.muzzleForward,
+    x: p.x + dirX * p.stats.muzzleForward + sideX,
+    z: p.z + dirZ * p.stats.muzzleForward + sideZ,
     dirX,
     dirZ,
+    weapon: p.stats.weapon,
   });
-  const bx = p.x + dirX * BULLET_START;
-  const bz = p.z + dirZ * BULLET_START;
+  const bx = p.x + dirX * BULLET_START + sideX;
+  const bz = p.z + dirZ * BULLET_START + sideZ;
   run.bullets.push({
     x: bx,
     z: bz,
@@ -100,6 +106,8 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
     dirZ,
     traveled: 0,
     damage: p.stats.damage,
+    speed: p.stats.bulletSpeed,
+    range: p.stats.range,
     alive: true,
   });
   p.ammo--;
@@ -118,8 +126,8 @@ export function updateBullets(run: Run, dt: number): void {
     if (!b.alive) continue;
     b.prevX = b.x;
     b.prevZ = b.z;
-    let len = PISTOL.bulletSpeed * dt;
-    if (b.traveled + len > PISTOL.range) len = PISTOL.range - b.traveled;
+    let len = b.speed * dt;
+    if (b.traveled + len > b.range) len = b.range - b.traveled;
     if (len <= 0) {
       expire(run, b);
       continue;
@@ -168,7 +176,7 @@ export function updateBullets(run: Run, dt: number): void {
     b.x = ex;
     b.z = ez;
     b.traveled += len;
-    if (b.traveled >= PISTOL.range - 1e-9) expire(run, b);
+    if (b.traveled >= b.range - 1e-9) expire(run, b);
   }
   compact(run.bullets);
 }

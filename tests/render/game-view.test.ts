@@ -50,12 +50,31 @@ describe('GameView', () => {
   it('kicks the survivor recoil on a shot and casts crowd shadows only on high quality', () => {
     const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
     view.onRunStart(run);
-    view.onEvents([{ type: 'shot', x: 0, z: 0, dirX: 0, dirZ: 1 }]);
+    view.onEvents([{ type: 'shot', x: 0, z: 0, dirX: 0, dirZ: 1, weapon: 'pistol' }]);
     expect(view.recoil).toBe(1);
     view.onQuality(QUALITY.medium);
     expect(view.walkers.meshes.every((m) => !m.castShadow)).toBe(true);
     view.onQuality(QUALITY.high);
     expect(view.walkers.meshes.every((m) => m.castShadow)).toBe(true);
+  });
+
+  it('puts the M4A1 in the survivor\'s hands once the rifle is taken, and the pistol back for a new run', () => {
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    view.onRunStart(run);
+    view.frame(ctx(run));
+    const hand = () => view.survivor.meshes.find((m) => m.name === 'handR')!.geometry;
+    const pistolHand = hand();
+    const torsoVerts = view.survivor.meshes.find((m) => m.name === 'torso')!.geometry.getAttribute('position').count;
+    run.applyUpgrade({ kind: 'weapon', id: 'rifle', level: 1 });
+    view.frame(ctx(run));
+    expect(hand()).not.toBe(pistolHand);
+    expect(hand().getAttribute('position').count).toBeGreaterThan(pistolHand.getAttribute('position').count);
+    // The body stays the same shape.
+    expect(view.survivor.meshes.find((m) => m.name === 'torso')!.geometry.getAttribute('position').count).toBe(torsoVerts);
+    const fresh = new Run({ seed: 2, aimMode: 'auto', spawning: false });
+    view.onRunStart(fresh);
+    view.frame(ctx(fresh));
+    expect(hand()).toBe(pistolHand);
   });
 
   it('stands characters and their contact shadows on the raised sidewalk, not inside it', () => {

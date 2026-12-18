@@ -4,7 +4,7 @@
  * line-icon look. Every shape is filled with `currentColor`; CSS colours it.
  */
 
-export const ICON_NAMES = ['pistol', 'damage', 'attackSpeed', 'hp', 'move', 'heal', 'pause', 'kills', 'ammo'] as const;
+export const ICON_NAMES = ['pistol', 'rifle', 'damage', 'attackSpeed', 'hp', 'move', 'heal', 'pause', 'kills', 'ammo'] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -43,6 +43,19 @@ const PATHS: Readonly<Record<IconName, string>> = {
     'M4.3 11 H21 V12.4 H13.9 L13.2 15.4 H9.1 L7.9 20.2 H3.7 L3 19.2 L3.9 13.3 Z ' +
     'M9.8 12.9 H13 L12.6 14.6 H10 Z ' +
     'M11.2 12.9 H11.8 L11.4 14.2 H11 Z',
+  // M4A1 silhouette, muzzle right: angled stock, receiver under the carry
+  // handle, handguard with the A-frame front sight, barrel and flash hider,
+  // raked grip, trigger guard and the curved 30-round magazine.
+  rifle:
+    'M1 10.4 L5.2 9.6 V13 L1.7 15.2 L1 14.5 Z ' +
+    'M5.2 9.4 H13.8 V12.8 H5.2 Z ' +
+    'M6.6 7.1 H12.4 V8.1 H6.6 Z M6.8 8.1 H7.7 V9.4 H6.8 Z M11.3 8.1 H12.2 V9.4 H11.3 Z ' +
+    'M13.8 9.8 H19.2 V12.4 H13.8 Z ' +
+    'M17.6 9.8 V7.4 H18.5 V9.8 Z ' +
+    'M19.2 10.6 H22.1 V11.6 H19.2 Z M22.1 10.2 H23.2 V12 H22.1 Z ' +
+    'M6.4 12.8 H8.7 L7.5 17 H5.3 Z ' +
+    'M8.19 14.6 H10.4 L10.63 15.4 H7.96 Z ' +
+    'M9.9 12.8 H12.7 L14.2 17.6 L11.5 18.5 Z',
   // Faceted burst: a hit landing.
   damage: `${star(12, 12, 8, 10, 4.4, Math.PI / 8)} ${star(12, 12, 4, 2.6, 1.2)}`,
   // Three cartridges climbing: faster fire.

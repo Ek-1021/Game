@@ -92,6 +92,10 @@ export interface Bullet {
   dirZ: number;
   traveled: number;
   damage: number;
+  /** Metres per second: each gun fires its rounds at its own speed. */
+  speed: number;
+  /** Metres the round flies before it fades out. */
+  range: number;
   alive: boolean;
 }
 

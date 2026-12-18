@@ -27,14 +27,31 @@ function setup() {
 describe('FxView', () => {
   it('flashes the muzzle on a shot and draws a tracer per bullet in flight', () => {
     const { view, run, ctx, step } = setup();
-    view.onEvents([{ type: 'shot', x: 0.75, z: 0, dirX: 1, dirZ: 0 }], ctx());
-    run.bullets.push({ x: 3, z: 0, prevX: 2.4, prevZ: 0, dirX: 1, dirZ: 0, traveled: 3, damage: 10, alive: true });
+    view.onEvents([{ type: 'shot', x: 0.75, z: 0, dirX: 1, dirZ: 0, weapon: 'pistol' }], ctx());
+    run.bullets.push({ x: 3, z: 0, prevX: 2.4, prevZ: 0, dirX: 1, dirZ: 0, traveled: 3, damage: 10, speed: 34, range: 9, alive: true });
     step(0);
     expect(view.muzzle.flash.visible).toBe(true);
     expect(view.muzzle.light.intensity).toBeGreaterThan(0);
     expect(view.tracers.mesh.count).toBe(1);
     step(FX.muzzle.life * 2);
     expect(view.muzzle.flash.visible).toBe(false);
+  });
+
+  it('flashes the rifle muzzle bigger than the pistol\'s', () => {
+    const sizes = (weapon: 'pistol' | 'rifle') => {
+      const { view, ctx, step } = setup();
+      const out: number[] = [];
+      for (let i = 0; i < 20; i++) {
+        view.onEvents([{ type: 'shot', x: 0.75, z: 0, dirX: 1, dirZ: 0, weapon }], ctx());
+        step(0);
+        out.push(view.muzzle.size);
+      }
+      return out;
+    };
+    const pistol = sizes('pistol');
+    const rifle = sizes('rifle');
+    expect(FX.muzzle.rifleScale).toBeGreaterThan(1);
+    expect(rifle.reduce((a, b) => a + b) / rifle.length).toBeCloseTo((pistol.reduce((a, b) => a + b) / pistol.length) * FX.muzzle.rifleScale, 1);
   });
 
   it('fades a round out where it ran out of range', () => {

@@ -27,7 +27,7 @@ const CLEAR_ENOUGH = 3;
 /** Spit passing closer than this to a spot counts as a hit (m). */
 const SPIT_MARGIN = 1.3;
 const ORB_RADIUS = 7;
-const UPGRADE_ORDER: readonly UpgradeId[] = ['pistol', 'damage', 'attackSpeed', 'move', 'hp'];
+const UPGRADE_ORDER: readonly UpgradeId[] = ['rifle', 'pistol', 'damage', 'attackSpeed', 'move', 'hp'];
 
 export class KitingBot {
   private lastX = 0;
@@ -122,11 +122,13 @@ export class KitingBot {
     return input;
   }
 
-  /** Card choice: heal when hurt, otherwise the first available upgrade in a fixed order. */
+  /** Card choice: heal when hurt, then the rifle, otherwise the first available upgrade in a fixed order. */
   choose(run: Run): number {
     const p = run.player;
     const heal = run.choices.findIndex((c) => c.kind === 'heal');
     if (heal >= 0 && p.hp < p.maxHp * 0.5) return heal;
+    const weapon = run.choices.findIndex((c) => c.kind === 'weapon');
+    if (weapon >= 0) return weapon;
     for (const id of UPGRADE_ORDER) {
       const i = run.choices.findIndex((c) => c.kind === 'upgrade' && c.id === id);
       if (i >= 0) return i;

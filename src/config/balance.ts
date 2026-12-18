@@ -3,10 +3,12 @@
  * shape stable so the simulation and tests read the same values.
  */
 
-export type UpgradeId = 'pistol' | 'hp' | 'move' | 'attackSpeed' | 'damage';
+export type WeaponId = 'pistol' | 'rifle';
+export type UpgradeId = WeaponId | 'hp' | 'move' | 'attackSpeed' | 'damage';
 export type EnemyKind = 'walker' | 'spitter' | 'boss';
 
-export const UPGRADE_IDS: readonly UpgradeId[] = ['pistol', 'damage', 'attackSpeed', 'hp', 'move'];
+/** Card order. The rifle is offered only once it has replaced the pistol (see RIFLE_UNLOCK). */
+export const UPGRADE_IDS: readonly UpgradeId[] = ['pistol', 'rifle', 'damage', 'attackSpeed', 'hp', 'move'];
 
 export const RUN = {
   /** Seconds until the boss appears. */
@@ -26,6 +28,30 @@ export const PLAYER = {
   /** Invulnerability after taking damage. */
   iframesSec: 0.4,
 } as const;
+
+/** What sets one gun apart from another. */
+export interface WeaponDef {
+  damage: number;
+  /** Shots per second at level 1 with no bonuses. */
+  fireRate: number;
+  bulletSpeed: number;
+  /** Metres a round flies before it fades out. */
+  range: number;
+  /** Rounds in a magazine. */
+  magazine: number;
+  /** Seconds an automatic reload takes (no upgrade changes it). */
+  reloadSec: number;
+  /** Muzzle position relative to the player, along the aim direction. */
+  muzzleForward: number;
+  /** Muzzle position relative to the player, to the right of the aim direction. */
+  muzzleSide: number;
+}
+
+/** Bonuses one weapon level grants. */
+export interface WeaponLevel {
+  damagePct: number;
+  attackSpeedPct: number;
+}
 
 export const PISTOL = {
   damage: 10,
@@ -53,6 +79,8 @@ export const PISTOL = {
   knockback: 0.25,
   /** Muzzle position relative to the player, along the aim direction. */
   muzzleForward: 0.75,
+  /** Held in both hands in front of the chest: the muzzle is on the centre line. */
+  muzzleSide: 0,
   /**
    * Height bullets fly at (m above the ground): the muzzle on the survivor
    * rig's aim pose. Props lower than this are shot over.
@@ -61,7 +89,7 @@ export const PISTOL = {
 } as const;
 
 /** Bonuses gained when reaching levels 2..10 (index 0 = level 2). */
-export const PISTOL_LEVELS: readonly { damagePct: number; attackSpeedPct: number }[] = [
+export const PISTOL_LEVELS: readonly WeaponLevel[] = [
   { damagePct: 0.15, attackSpeedPct: 0.08 },
   { damagePct: 0.15, attackSpeedPct: 0.08 },
   { damagePct: 0.2, attackSpeedPct: 0.1 },
@@ -72,6 +100,59 @@ export const PISTOL_LEVELS: readonly { damagePct: number; attackSpeedPct: number
   { damagePct: 0.3, attackSpeedPct: 0.14 },
   { damagePct: 0.4, attackSpeedPct: 0.16 },
 ];
+
+/**
+ * The M4A1 Carbine (U3), Eren's second weapon. Golden rule: better than the
+ * pistol in every way at every level (tests/sim/weapons.test.ts), only its
+ * reload is a little slower. The standard M4A1 magazine holds 30 rounds
+ * (Colt, FN America, TM 9-1005-319-10). Bullet height, radius and knockback
+ * are the pistol's (PISTOL.shotHeight etc.): the rifle is held at the same
+ * height on the survivor rig.
+ */
+export const RIFLE = {
+  damage: 14,
+  fireRate: 2.6,
+  bulletSpeed: 44,
+  /**
+   * Past the edge of the screen on its narrow side (CAMERA.viewRadius is
+   * 10 m): the rifle can hit zombies just before they come into view.
+   */
+  range: 12,
+  magazine: 30,
+  reloadSec: 1.6,
+  /**
+   * The muzzle of the shouldered rifle on the survivor rig (measured by
+   * tests/render/rifle.test.ts): farther forward than the pistol's and to
+   * the right of the centre line, as the butt sits in the right shoulder.
+   */
+  muzzleForward: 0.8,
+  muzzleSide: 0.14,
+} as const;
+
+/** 1.5 times the pistol's percentage at each level (Eren: "%10 ise tüfekte %15"). */
+export const RIFLE_LEVELS: readonly WeaponLevel[] = [
+  { damagePct: 0.225, attackSpeedPct: 0.12 },
+  { damagePct: 0.225, attackSpeedPct: 0.12 },
+  { damagePct: 0.3, attackSpeedPct: 0.15 },
+  { damagePct: 0.3, attackSpeedPct: 0.15 },
+  { damagePct: 0.375, attackSpeedPct: 0.18 },
+  { damagePct: 0.375, attackSpeedPct: 0.18 },
+  { damagePct: 0.45, attackSpeedPct: 0.21 },
+  { damagePct: 0.45, attackSpeedPct: 0.21 },
+  { damagePct: 0.6, attackSpeedPct: 0.24 },
+];
+
+export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = { pistol: PISTOL, rifle: RIFLE };
+export const WEAPON_LEVELS: Readonly<Record<WeaponId, readonly WeaponLevel[]>> = {
+  pistol: PISTOL_LEVELS,
+  rifle: RIFLE_LEVELS,
+};
+
+/**
+ * The "new weapon" card joins the level-up draw from this player level on,
+ * while the pistol is still in the hands, with this draw weight.
+ */
+export const RIFLE_UNLOCK = { minPlayerLevel: 5, weight: 30 } as const;
 
 export const PASSIVES = {
   /** Flat max-HP gained at each level 1..10 (index 0 = level 1). */
@@ -86,6 +167,7 @@ export const MAX_UPGRADE_LEVEL = 10;
 /** Relative chance of a card appearing in a level-up draw. */
 export const UPGRADE_WEIGHTS: Readonly<Record<UpgradeId, number>> = {
   pistol: 30,
+  rifle: 30,
   damage: 22,
   attackSpeed: 18,
   hp: 16,

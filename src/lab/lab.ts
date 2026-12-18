@@ -6,6 +6,7 @@
  *                       angle + distance, to judge how a model reads in play
  *   angle=<deg>         model yaw; still = no turntable (for screenshots)
  *   zoom=<k>            close-up zoom factor
+ *   focus=<x>,<y>,<z>   close-up looks at this point (m) instead of the model's centre
  *   anim=<name>         animation of a rigged model (links in the overlay)
  *   time=<sec>          freeze the animation at this time (for screenshots)
  *   radius=<m>          game camera view radius override (framing experiments)
@@ -66,6 +67,8 @@ setup.fog.near = 200;
 setup.fog.far = 400;
 setup.follow(0, 0);
 const focus = sphere.center.clone();
+const focusAt = (params.get('focus') ?? '').split(',').map(Number);
+if (focusAt.length === 3 && focusAt.every(Number.isFinite)) focus.set(focusAt[0]!, focusAt[1]!, focusAt[2]!);
 
 function placeCamera(): void {
   const aspect = view.width / Math.max(1, view.height);

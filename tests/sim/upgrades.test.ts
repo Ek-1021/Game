@@ -33,14 +33,14 @@ describe('rollChoices', () => {
   });
 
   it('fills missing slots with a single first-aid card', () => {
-    const levels = { pistol: 10, damage: 10, attackSpeed: 10, hp: 3, move: 2 };
+    const levels = { pistol: 10, rifle: 0, damage: 10, attackSpeed: 10, hp: 3, move: 2 };
     const c = rollChoices(levels, new Rng(9));
     expect(c).toHaveLength(3);
     expect(c.filter((x) => x.kind === 'heal')).toHaveLength(1);
   });
 
   it('offers only first aid when everything is maxed', () => {
-    const levels = { pistol: 10, damage: 10, attackSpeed: 10, hp: 10, move: 10 };
+    const levels = { pistol: 10, rifle: 0, damage: 10, attackSpeed: 10, hp: 10, move: 10 };
     expect(availableUpgrades(levels)).toEqual([]);
     expect(rollChoices(levels, new Rng(2))).toEqual([{ kind: 'heal' }]);
   });

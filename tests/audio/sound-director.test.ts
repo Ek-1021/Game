@@ -41,7 +41,7 @@ describe('SoundDirector', () => {
     const r = recorder();
     const d = new SoundDirector(r);
     const events: RunEvent[] = [
-      { type: 'shot', x: 0, z: 0, dirX: 1, dirZ: 0 },
+      { type: 'shot', x: 0, z: 0, dirX: 1, dirZ: 0, weapon: 'pistol' },
       { type: 'spitCharge', id: 1 },
       { type: 'spitFired', id: 1, x: 3, z: 0 },
       { type: 'spitLanded', x: 1, z: 0, hitPlayer: false },
@@ -53,6 +53,14 @@ describe('SoundDirector', () => {
     ];
     d.handle(events, 0);
     expect(r.calls.map((c) => c.name)).toEqual(['pistol', 'spitCharge', 'spitFire', 'acidSizzle', 'hurt', 'death', 'levelUp', 'bossRoar', 'victory']);
+  });
+
+  it('fires the rifle with its own sound and racks the charging handle when it is taken', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    d.handle([{ type: 'weaponChange', weapon: 'rifle' }], 0);
+    d.handle([{ type: 'shot', x: 0, z: 0, dirX: 1, dirZ: 0, weapon: 'rifle' }], 0.1);
+    expect(r.calls.map((c) => c.name)).toEqual(['equip', 'rifle']);
   });
 
   it('clicks the magazine out when a reload starts and in when it ends', () => {

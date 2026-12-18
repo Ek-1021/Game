@@ -14,6 +14,7 @@ import type { StickTracker } from '../input/stick-tracker';
 import type { RunEvent } from '../sim/events';
 import type { UpgradeChoice } from '../sim/upgrades';
 import type { SfxPlayer } from '../audio/sound-director';
+import type { WeaponId } from '../config/balance';
 import { DamageNumbers } from './damage-numbers';
 import { applyTheme, h } from './dom';
 import { FpsView } from './fps-view';
@@ -50,8 +51,8 @@ export interface UiHost {
 
 export interface UiDeps {
   sfx?: SfxPlayer;
-  /** Picture of the gun for the pistol card (data URL), or null. */
-  thumbnail?: () => string | null;
+  /** Picture of a gun for its card (data URL), or null. */
+  thumbnail?: (gun: WeaponId) => string | null;
   /** True while the city around the survivor is still being built. */
   loading?: () => boolean;
   /** ?debug: the frame rate readout is always on. */

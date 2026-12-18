@@ -4,7 +4,7 @@ import { FX } from '../../../src/render/fx/fx-config';
 import { Tracers } from '../../../src/render/fx/tracers';
 import type { Bullet } from '../../../src/sim/entities';
 
-const bullet = (o: Partial<Bullet>): Bullet => ({ x: 5, z: 0, prevX: 4, prevZ: 0, dirX: 1, dirZ: 0, traveled: 5, damage: 10, alive: true, ...o });
+const bullet = (o: Partial<Bullet>): Bullet => ({ x: 5, z: 0, prevX: 4, prevZ: 0, dirX: 1, dirZ: 0, traveled: 5, damage: 10, speed: 34, range: 9, alive: true, ...o });
 
 describe('Tracers', () => {
   it('draws one streak per live bullet, ending at its interpolated head at gun height', () => {

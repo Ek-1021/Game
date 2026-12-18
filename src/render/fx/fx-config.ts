@@ -13,6 +13,8 @@ export const FX = {
   muzzle: {
     life: 0.06,
     size: 0.42,
+    /** The rifle's flash is this much bigger: a longer barrel, a heavier round. */
+    rifleScale: 1.3,
     light: { intensity: 16, distance: 9, decay: 1.6 },
   },
   /** Sparks where a bullet hits a wall, car or the ground. */

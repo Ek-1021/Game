@@ -68,6 +68,8 @@ export const tr = {
     totalBoost: 'Toplam artış',
     current: 'Şu an',
     notTaken: 'Alınmadı',
+    replaced: 'Değiştirildi',
+    weapon: 'Silah',
     noBoostYet: 'Henüz artış yok',
     levelOf: (level: number, max: number): string => `SV ${level}/${max}`,
     pctBoost: (v: number): string => `+${pct(v)}`,
@@ -131,12 +133,22 @@ export const tr = {
     fresh: 'YENİ',
     levelLabel: (from: number, to: number): string => (from === 0 ? 'YENİ' : `SV ${from} → ${to}`),
     keyHint: (n: number): string => `${n}`,
+    newWeapon: 'Yeni silah',
+    weaponLevel: (level: number): string => `SV ${level}`,
+    replaces: (gun: string, magazine: number): string =>
+      `${gun} yerine geçer, seviyesini korur. Daha çok hasar, daha hızlı atış, daha uzun menzil, ${magazine} mermilik şarjör.`,
   },
 
   upgrades: {
     pistol: {
       name: 'Glock 17',
       kind: 'Tabanca',
+      desc: (damagePct: number, attackSpeedPct: number): string =>
+        `Hasar +${pct(damagePct)}, atış hızı +${pct(attackSpeedPct)}.`,
+    },
+    rifle: {
+      name: 'M4A1 Carbine',
+      kind: 'Tüfek',
       desc: (damagePct: number, attackSpeedPct: number): string =>
         `Hasar +${pct(damagePct)}, atış hızı +${pct(attackSpeedPct)}.`,
     },

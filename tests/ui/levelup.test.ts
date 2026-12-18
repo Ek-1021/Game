@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { HEAL_FRACTION, PASSIVES, PISTOL_LEVELS } from '../../src/config/balance';
+import { HEAL_FRACTION, PASSIVES, PISTOL_LEVELS, RIFLE, RIFLE_LEVELS } from '../../src/config/balance';
 import { stringsFor } from '../../src/config/strings';
 import type { UpgradeChoice } from '../../src/sim/upgrades';
 import { cardModel, LevelUpView } from '../../src/ui/levelup';
@@ -11,6 +11,8 @@ const pistol12: UpgradeChoice = { kind: 'upgrade', id: 'pistol', from: 1, to: 2 
 const hpNew: UpgradeChoice = { kind: 'upgrade', id: 'hp', from: 0, to: 1 };
 const move34: UpgradeChoice = { kind: 'upgrade', id: 'move', from: 3, to: 4 };
 const heal: UpgradeChoice = { kind: 'heal' };
+const newRifle: UpgradeChoice = { kind: 'weapon', id: 'rifle', level: 4 };
+const rifle45: UpgradeChoice = { kind: 'upgrade', id: 'rifle', from: 4, to: 5 };
 
 describe('cardModel', () => {
   it('describes a weapon level with the bonuses of the level it reaches', () => {
@@ -29,6 +31,33 @@ describe('cardModel', () => {
     expect(m.desc).toBe(STR.upgrades.hp.desc(PASSIVES.hpPerLevel[0]!));
   });
 
+  it('presents the rifle as a new weapon that replaces the pistol at its level', () => {
+    const m = cardModel(newRifle);
+    expect(m.icon).toBe('rifle');
+    expect(m.name).toBe('M4A1 Carbine');
+    expect(m.kind).toBe(STR.levelUp.newWeapon);
+    expect(m.level).toBe(STR.levelUp.weaponLevel(4));
+    expect(m.desc).toBe(STR.levelUp.replaces(STR.upgrades.pistol.name, RIFLE.magazine));
+    expect([m.from, m.to]).toEqual([4, 4]);
+  });
+
+  it('describes a rifle level with the rifle bonuses of the level it reaches', () => {
+    const m = cardModel(rifle45);
+    const lv = RIFLE_LEVELS[3]!;
+    expect(m.icon).toBe('rifle');
+    expect(m.kind).toBe(STR.upgrades.rifle.kind);
+    expect(m.level).toBe(STR.levelUp.levelLabel(4, 5));
+    expect(m.desc).toBe(STR.upgrades.rifle.desc(lv.damagePct, lv.attackSpeedPct));
+  });
+
+  it('writes the new weapon card in Turkish too', () => {
+    const tr = stringsFor('tr');
+    const m = cardModel(newRifle, tr);
+    expect(m.kind).toBe('Yeni silah');
+    expect(m.level).toBe('SV 4');
+    expect(m.desc).toBe(tr.levelUp.replaces('Glock 17', RIFLE.magazine));
+  });
+
   it('describes first aid with its heal share and no level', () => {
     const m = cardModel(heal);
     expect(m.name).toBe(STR.heal.name);
@@ -41,7 +70,7 @@ describe('cardModel', () => {
 describe('LevelUpView', () => {
   let parent: HTMLElement;
   let clock: number;
-  const make = (thumbnail?: () => string | null) =>
+  const make = (thumbnail?: (gun: 'pistol' | 'rifle') => string | null) =>
     new LevelUpView(parent, { now: () => clock, armDelayMs: 300, ...(thumbnail ? { thumbnail } : {}) });
 
   beforeEach(() => {
@@ -122,6 +151,21 @@ describe('LevelUpView', () => {
     const img = v.el.querySelector('button.card img');
     expect(img?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
     expect(v.el.querySelectorAll('button.card svg.icon').length).toBe(2);
+  });
+
+  it('shows the rifle picture on the new weapon card and marks the card as a weapon', () => {
+    const asked: string[] = [];
+    const v = make((gun) => {
+      asked.push(gun);
+      return `data:image/png;base64,${gun}`;
+    });
+    v.show([newRifle, hpNew, move34], () => undefined);
+    const card = v.el.querySelector('button.card');
+    expect(card?.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,rifle');
+    expect(card?.classList.contains('card-weapon')).toBe(true);
+    expect(card?.querySelectorAll('.pip.on').length).toBe(4);
+    expect(card?.querySelectorAll('.pip.next').length).toBe(0);
+    expect(asked).toEqual(['rifle']);
   });
 
   it('falls back to the pistol icon without a picture, and focuses the first card', () => {

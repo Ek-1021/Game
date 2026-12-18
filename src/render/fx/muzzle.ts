@@ -52,7 +52,8 @@ export class MuzzleFlash {
   private age = Infinity;
   /** Spawned since the last update: the next frame shows the flash at full strength. */
   private fresh = false;
-  private size = 1;
+  /** Current flash size (m), before it shrinks with age. */
+  size = 1;
   private readonly rng: Rng;
 
   constructor(rng: Rng = new Rng(0x6d7a)) {
@@ -77,11 +78,11 @@ export class MuzzleFlash {
     this.light.name = 'muzzleLight';
   }
 
-  /** A shot left the muzzle at (x, z) heading (dirX, dirZ), on ground of height `groundY`. */
-  spawn(x: number, z: number, dirX: number, dirZ: number, groundY = 0): void {
+  /** A shot left the muzzle at (x, z) heading (dirX, dirZ), on ground of height `groundY`; `scale` sizes the flash. */
+  spawn(x: number, z: number, dirX: number, dirZ: number, groundY = 0, scale = 1): void {
     this.age = 0;
     this.fresh = true;
-    this.size = FX.muzzle.size * this.rng.range(0.8, 1.15);
+    this.size = FX.muzzle.size * scale * this.rng.range(0.8, 1.15);
     const y = groundY + FX.gunHeight;
     this.flash.position.set(x, y, z);
     this.flash.rotation.set(0, Math.atan2(dirX, dirZ), this.rng.next() * Math.PI * 2);

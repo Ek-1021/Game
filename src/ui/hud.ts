@@ -10,7 +10,7 @@
 import { UPGRADE_IDS, type UpgradeId } from '../config/balance';
 import { DEFAULT_LANG, formatTime, stringsFor, type Strings } from '../config/strings';
 import { xpToNext } from '../sim/leveling';
-import type { UpgradeLevels } from '../sim/stats';
+import { activeWeapon, type UpgradeLevels } from '../sim/stats';
 import { h } from './dom';
 import { icon } from './icons';
 
@@ -282,8 +282,10 @@ export class Hud {
     const key = UPGRADE_IDS.map((id) => levels[id]).join(',');
     if (key === this.shown.buildKey) return;
     this.shown.buildKey = key;
+    const gun = activeWeapon(levels);
     for (const id of UPGRADE_IDS) {
-      const lv = levels[id];
+      // A gun the other one replaced is not in the hands any more.
+      const lv = (id === 'pistol' || id === 'rifle') && id !== gun ? 0 : levels[id];
       let slot = this.slots.get(id);
       if (lv <= 0) {
         if (slot) slot.el.hidden = true;

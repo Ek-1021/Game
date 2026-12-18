@@ -11,13 +11,15 @@ const IDENTITY = new Matrix4();
 export class RigView extends Group {
   readonly meshes: Mesh[];
   private readonly mats: Matrix4[];
+  private current: RigDef;
 
   constructor(
-    readonly rig: RigDef,
+    rig: RigDef,
     material: Material,
     castShadow = true,
   ) {
     super();
+    this.current = rig;
     this.mats = rig.parts.map(() => new Matrix4());
     this.meshes = rig.parts.map((p) => {
       const m = new Mesh(p.geometry, material);
@@ -29,9 +31,27 @@ export class RigView extends Group {
     });
   }
 
+  get rig(): RigDef {
+    return this.current;
+  }
+
+  /**
+   * Draw another build of the same skeleton (same parts and pivots), such as
+   * the survivor holding the rifle instead of the pistol. The geometries are
+   * shared with `rig`, not copied.
+   */
+  useRig(rig: RigDef): void {
+    if (rig === this.current) return;
+    if (rig.parts.length !== this.meshes.length) throw new Error('RigView.useRig: a different skeleton');
+    this.current = rig;
+    rig.parts.forEach((p, i) => {
+      this.meshes[i]!.geometry = p.geometry;
+    });
+  }
+
   /** Place every part for `pose` (relative to this group). */
   apply(pose: Pose): void {
-    composeRig(this.rig, IDENTITY, pose, this.mats);
+    composeRig(this.current, IDENTITY, pose, this.mats);
     for (let i = 0; i < this.meshes.length; i++) {
       const m = this.meshes[i]!;
       m.matrix.copy(this.mats[i]!);

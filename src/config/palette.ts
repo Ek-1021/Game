@@ -139,6 +139,13 @@ export const PAL = {
   gunSlideEdge: 0x5a5e64,
   gunSight: 0xd8d2c4,
 
+  // ── rifle (M4A1 Carbine) ────────────────────────────────
+  // Black receiver, barrel and handguard; flat dark earth (sand-brown)
+  // stock, grip and magazine, as in Eren's reference photo.
+  rifleBlack: 0x232427,
+  rifleFde: 0x8c7654,
+  rifleFdeDark: 0x6c5b41,
+
   // ── gameplay accents ────────────────────────────────────
   xp: 0xa6f05a,
   xpCore: 0xeaffcf,

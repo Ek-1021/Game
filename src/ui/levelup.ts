@@ -4,7 +4,7 @@
  * after the cards appear swallows a tap meant for the play field, and each
  * showing accepts exactly one pick.
  */
-import { HEAL_FRACTION, MAX_UPGRADE_LEVEL, PASSIVES, PISTOL_LEVELS } from '../config/balance';
+import { HEAL_FRACTION, MAX_UPGRADE_LEVEL, PASSIVES, RIFLE, WEAPON_LEVELS, type WeaponId } from '../config/balance';
 import { DEFAULT_LANG, stringsFor, type Strings } from '../config/strings';
 import type { UpgradeChoice } from '../sim/upgrades';
 import { clear, h } from './dom';
@@ -19,21 +19,37 @@ export interface CardModel {
   desc: string;
   from: number;
   to: number;
+  /** A card that brings a new gun (it replaces the one in the hands). */
+  weapon: boolean;
 }
 
 /** One card's texts in the language `t` (English by default). */
 export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT_LANG)): CardModel {
   if (choice.kind === 'heal') {
-    return { icon: 'heal', name: t.heal.name, kind: t.heal.kind, level: '', desc: t.heal.desc(HEAL_FRACTION), from: 0, to: 0 };
+    return { icon: 'heal', name: t.heal.name, kind: t.heal.kind, level: '', desc: t.heal.desc(HEAL_FRACTION), from: 0, to: 0, weapon: false };
+  }
+  if (choice.kind === 'weapon') {
+    const lv = choice.level;
+    return {
+      icon: choice.id,
+      name: t.upgrades[choice.id].name,
+      kind: t.levelUp.newWeapon,
+      level: t.levelUp.weaponLevel(lv),
+      desc: t.levelUp.replaces(t.upgrades.pistol.name, RIFLE.magazine),
+      from: lv,
+      to: lv,
+      weapon: true,
+    };
   }
   const { id, from, to } = choice;
   const s = t.upgrades[id];
   let desc: string;
   switch (id) {
-    case 'pistol': {
-      // PISTOL_LEVELS[0] is the bonus for reaching level 2.
-      const lv = PISTOL_LEVELS[to - 2] ?? { damagePct: 0, attackSpeedPct: 0 };
-      desc = t.upgrades.pistol.desc(lv.damagePct, lv.attackSpeedPct);
+    case 'pistol':
+    case 'rifle': {
+      // The level table's row 0 is the bonus for reaching level 2.
+      const lv = WEAPON_LEVELS[id][to - 2] ?? { damagePct: 0, attackSpeedPct: 0 };
+      desc = t.upgrades[id].desc(lv.damagePct, lv.attackSpeedPct);
       break;
     }
     case 'hp':
@@ -49,14 +65,14 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       desc = t.upgrades.damage.desc(PASSIVES.damagePct);
       break;
   }
-  return { icon: id, name: s.name, kind: s.kind, level: t.levelUp.levelLabel(from, to), desc, from, to };
+  return { icon: id, name: s.name, kind: s.kind, level: t.levelUp.levelLabel(from, to), desc, from, to, weapon: false };
 }
 
 export interface LevelUpOptions {
   /** Texts of the language in use (English if omitted). */
   text?: () => Strings;
-  /** Data URL of the gun picture for the pistol card, or null to use the icon. */
-  thumbnail?: () => string | null;
+  /** Data URL of a gun's picture for its cards, or null to use the icon. */
+  thumbnail?: (gun: WeaponId) => string | null;
   /** Taps and keys this soon after the cards appear are ignored (ms). */
   armDelayMs?: number;
   now?: () => number;
@@ -155,13 +171,13 @@ export class LevelUpView {
   private card(choice: UpgradeChoice, i: number): HTMLElement {
     const t = this.t;
     const m = cardModel(choice, t);
-    const thumb = m.icon === 'pistol' ? (this.opts.thumbnail?.() ?? null) : null;
+    const thumb = m.icon === 'pistol' || m.icon === 'rifle' ? (this.opts.thumbnail?.(m.icon) ?? null) : null;
     const art = thumb ? h('img', { src: thumb, alt: '', draggable: 'false' }) : icon(m.icon);
     const body: (Node | string)[] = [
       h('span', { class: 'card-kind' }, m.kind),
       h('span', { class: 'card-name' }, m.name),
     ];
-    if (m.level) body.push(h('span', { class: 'card-level' + (m.from === 0 ? ' fresh' : '') }, m.level));
+    if (m.level) body.push(h('span', { class: 'card-level' + (m.from === 0 || m.weapon ? ' fresh' : '') }, m.level));
     body.push(h('span', { class: 'card-desc' }, m.desc));
     if (m.to > 0) {
       const pips: HTMLElement[] = [];
@@ -170,7 +186,7 @@ export class LevelUpView {
       }
       body.push(h('span', { class: 'ladder', 'aria-hidden': 'true' }, pips));
     }
-    const btn = h('button', { class: `card cut card-${m.icon}`, type: 'button', style: `--i: ${i}` }, [
+    const btn = h('button', { class: `card cut card-${m.icon}${m.weapon ? ' card-weapon' : ''}`, type: 'button', style: `--i: ${i}` }, [
       h('span', { class: 'card-key', 'aria-hidden': 'true' }, t.levelUp.keyHint(i + 1)),
       h('span', { class: 'card-art' }, art),
       h('span', { class: 'card-body' }, body),

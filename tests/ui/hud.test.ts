@@ -152,6 +152,17 @@ describe('Hud', () => {
     expect(slots[1]!.getAttribute('aria-label')).toBe(`${STR.upgrades.hp.name} ${STR.hud.levelShort} 2`);
   });
 
+  it('shows only the gun in the hands: the rifle slot replaces the pistol one', () => {
+    const before = { ...initialLevels(), pistol: 4, hp: 2 };
+    hud.update(source({ player: { ...source().player, levels: before } }), feet);
+    const after = { ...before, rifle: 4 };
+    hud.update(source({ player: { ...source().player, levels: after } }), feet);
+    const shown = [...hud.el.querySelectorAll<HTMLElement>('.build .slot')].filter((s) => !s.hidden);
+    expect(shown.map((s) => s.getAttribute('data-id'))).toEqual(['rifle', 'hp']);
+    expect(shown[0]!.querySelector('b')?.textContent).toBe('4');
+    expect(shown[0]!.getAttribute('aria-label')).toBe(`M4A1 Carbine ${STR.hud.levelShort} 4`);
+  });
+
   it('shows the boss bar only while the boss lives', () => {
     hud.update(source(), feet);
     const bar = hud.el.querySelector<HTMLElement>('.bossbar')!;

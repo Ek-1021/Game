@@ -164,7 +164,7 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
   Her görevin durumu, Eren'in sözleri, tasarım, kabul ölçütleri, test planı ve kararlar orada. **İşe oradan devam et.**
 - İstekler: U1 istatistik ekranı kaydırılamıyor (hata) · U5 şarjör ve otomatik değiştirme · U3 M4A1 Carbine tüfeği ve silah değiştirme ·
   U2 askerî ikmal sandıkları ve yön/mesafe göstergesi.
-- Sıra: U1 → U5 → U3 → U2.
+- Sıra: U1 → U5 → U3 → U2. **Durum:** U1, U5, U3 (U4 dahil) bitti ve dalda; sırada U2 (ikmal sandıkları).
 - Önceki iş (T0–T7, `docs/handover/tasks-2026-12-17.md`): hepsi bitti ve yayında (2026-12-18, main `f730051`; canlı sitede e2e 34/34).
 - Oyun yayında: https://ek-1021.github.io/Game/ · main'e her push siteyi yeniden yayınlar; main'e push en sonda (onay istemi çıkar).
 

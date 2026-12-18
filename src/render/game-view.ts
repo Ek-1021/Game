@@ -9,7 +9,7 @@
  */
 import { Color, Matrix4, PointLight, type Scene, Vector3 } from 'three';
 import type { AppSystem, FrameContext } from '../app/app';
-import { RUN } from '../config/balance';
+import { RUN, type WeaponId } from '../config/balance';
 import { PAL } from '../config/palette';
 import { headingOf } from '../core/vec2';
 import type { Enemy } from '../sim/entities';
@@ -25,7 +25,7 @@ import { approachAngle, attackStage, enemyDying, enemyRootY } from './enemy-anim
 import { BlobShadows } from './fx/blob-shadows';
 import type { QualityProfile } from './quality';
 import { poseSpitter, poseSurvivor, poseWalker, type SpitterPoseInput, type WalkerPoseInput } from './rig/poses';
-import { createPose, type Pose } from './rig/rig';
+import { createPose, type Pose, type RigDef } from './rig/rig';
 import { RigView } from './rig/rig-view';
 
 /** Look of the character layer; tuned from screenshots. */
@@ -87,6 +87,7 @@ export class GameView implements AppSystem {
   private playerFacing = 0;
   private aim = 0;
   private readonly survivorPose: Pose;
+  private readonly survivorRigs: Record<WeaponId, RigDef>;
   private readonly walkerPose: Pose;
   private readonly spitterPose: Pose;
 
@@ -101,7 +102,9 @@ export class GameView implements AppSystem {
     this.walkerPose = createPose(walkerRig);
     this.spitterPose = createPose(spitterRig);
 
-    const survivorRig = buildSurvivorRig();
+    const survivorRig = buildSurvivorRig('pistol');
+    // Both builds up front: swapping guns at a level-up must not stall a frame.
+    this.survivorRigs = { pistol: survivorRig, rifle: buildSurvivorRig('rifle') };
     this.survivor = new RigView(survivorRig, createFlatMaterial(), quality.shadows);
     this.survivor.name = 'survivor';
     this.survivorPose = createPose(survivorRig);
@@ -182,6 +185,8 @@ export class GameView implements AppSystem {
     const speed = Math.hypot(p.vx, p.vz);
     const moveRel = speed > 0.05 ? wrap(headingOf(p.vx, p.vz) - this.playerFacing) : 0;
     const aimRel = p.aiming ? clamp(wrap(headingOf(p.aimX, p.aimZ) - this.playerFacing), -V.maxAimTwist, V.maxAimTwist) : 0;
+    const weapon = p.stats.weapon;
+    this.survivor.useRig(this.survivorRigs[weapon]);
     poseSurvivor(this.survivorPose, t, {
       phase: p.animPhase,
       moveSpeed: speed,
@@ -189,6 +194,7 @@ export class GameView implements AppSystem {
       aimAngleRel: aimRel,
       aim: this.aim,
       recoil: this.recoil,
+      weapon,
     });
     const gy = groundHeightAt(x, z);
     this.survivor.position.set(x, gy, z);

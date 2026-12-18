@@ -1,17 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_UPGRADE_LEVEL, PASSIVES, PISTOL, PLAYER, UPGRADE_IDS } from '../../src/config/balance';
+import { MAX_UPGRADE_LEVEL, PASSIVES, PISTOL, PLAYER, RIFLE, UPGRADE_IDS } from '../../src/config/balance';
 import { STAT_KEYS, statBreakdown, upgradeSummary } from '../../src/sim/stat-breakdown';
-import { computeStats, hpBonus, initialLevels, pistolBonus, type UpgradeLevels } from '../../src/sim/stats';
+import { computeStats, hpBonus, initialLevels, pistolBonus, weaponBonus, type UpgradeLevels } from '../../src/sim/stats';
 
 /** A run four picks in: Glock 4, two damage passives, one of each other. */
-const SAMPLE: UpgradeLevels = { pistol: 4, damage: 2, attackSpeed: 1, hp: 3, move: 2 };
+const SAMPLE: UpgradeLevels = { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 2 };
 
 const SHAPES: UpgradeLevels[] = [
   initialLevels(),
   SAMPLE,
-  { pistol: 10, damage: 10, attackSpeed: 10, hp: 10, move: 10 },
-  { pistol: 1, damage: 0, attackSpeed: 5, hp: 0, move: 7 },
+  { pistol: 10, rifle: 0, damage: 10, attackSpeed: 10, hp: 10, move: 10 },
+  { pistol: 1, rifle: 0, damage: 0, attackSpeed: 5, hp: 0, move: 7 },
+  { pistol: 4, rifle: 6, damage: 2, attackSpeed: 1, hp: 3, move: 2 },
 ];
+
+/** The same run after taking the M4A1 Carbine at Glock level 4. */
+const RIFLED: UpgradeLevels = { ...SAMPLE, rifle: 4 };
+/** Upgrades the screen lists while the pistol is in the hands (the rifle shows once taken). */
+const PISTOL_ROWS = UPGRADE_IDS.filter((id) => id !== 'rifle');
 
 describe('statBreakdown', () => {
   it('lists every value the stats screen shows, in its order', () => {
@@ -38,7 +44,7 @@ describe('statBreakdown', () => {
     expect(b.fireRate.value).toBe(s.fireRate);
     expect(b.moveSpeed.value).toBe(s.moveSpeed);
     expect(b.maxHp.value).toBe(s.maxHp);
-    expect(b.range.value).toBe(PISTOL.range);
+    expect(b.range.value).toBe(s.range);
     expect(b.magazine.value).toBe(s.magazine);
     expect(b.reloadTime.value).toBe(s.reloadSec);
     expect(b.pickupRadius.value).toBe(PLAYER.pickupRadius);
@@ -94,7 +100,7 @@ describe('statBreakdown', () => {
 
 describe('upgradeSummary', () => {
   it('lists every upgrade once, in the order of the cards', () => {
-    expect(upgradeSummary(SAMPLE).map((u) => u.id)).toEqual(UPGRADE_IDS);
+    expect(upgradeSummary(SAMPLE).map((u) => u.id)).toEqual(PISTOL_ROWS);
     for (const u of upgradeSummary(SAMPLE)) expect(u.max).toBe(MAX_UPGRADE_LEVEL);
   });
 
@@ -104,6 +110,7 @@ describe('upgradeSummary', () => {
       id: 'pistol',
       level: 4,
       max: MAX_UPGRADE_LEVEL,
+      replaced: false,
       effects: [
         { stat: 'damage', kind: 'pct', amount: pistolBonus(4).damagePct },
         { stat: 'fireRate', kind: 'pct', amount: pistolBonus(4).attackSpeedPct },
@@ -117,5 +124,48 @@ describe('upgradeSummary', () => {
     const byId = Object.fromEntries(upgradeSummary(initialLevels()).map((u) => [u.id, u]));
     expect(byId.pistol).toMatchObject({ level: 1, effects: [] });
     expect(byId.damage).toMatchObject({ level: 0, effects: [] });
+  });
+});
+
+describe('with the M4A1 Carbine in the hands', () => {
+  it('starts the gun values from the rifle base', () => {
+    const b = statBreakdown(RIFLED);
+    expect(b.damage.base).toBe(RIFLE.damage);
+    expect(b.fireRate.base).toBe(RIFLE.fireRate);
+    expect(b.range.base).toBe(RIFLE.range);
+    expect(b.range.value).toBe(RIFLE.range);
+    expect(b.magazine).toMatchObject({ base: RIFLE.magazine, value: RIFLE.magazine });
+    expect(b.reloadTime).toMatchObject({ base: RIFLE.reloadSec, value: RIFLE.reloadSec });
+  });
+
+  it('credits the gun boosts to the rifle, not the pistol', () => {
+    const b = statBreakdown(RIFLED);
+    expect(b.damage.sources).toEqual([
+      { id: 'rifle', level: 4, amount: weaponBonus('rifle', 4).damagePct },
+      { id: 'damage', level: 2, amount: PASSIVES.damagePct * 2 },
+    ]);
+    expect(b.fireRate.sources[0]).toEqual({ id: 'rifle', level: 4, amount: weaponBonus('rifle', 4).attackSpeedPct });
+    expect(b.damage.value).toBeCloseTo(computeStats(RIFLED).damage, 10);
+  });
+
+  it('lists the rifle after the pistol, and marks the pistol replaced with nothing added', () => {
+    const rows = upgradeSummary(RIFLED);
+    expect(rows.map((u) => u.id)).toEqual(UPGRADE_IDS);
+    const byId = Object.fromEntries(rows.map((u) => [u.id, u]));
+    expect(byId.pistol).toEqual({ id: 'pistol', level: 4, max: MAX_UPGRADE_LEVEL, replaced: true, effects: [] });
+    expect(byId.rifle).toEqual({
+      id: 'rifle',
+      level: 4,
+      max: MAX_UPGRADE_LEVEL,
+      replaced: false,
+      effects: [
+        { stat: 'damage', kind: 'pct', amount: weaponBonus('rifle', 4).damagePct },
+        { stat: 'fireRate', kind: 'pct', amount: weaponBonus('rifle', 4).attackSpeedPct },
+      ],
+    });
+  });
+
+  it('does not list the rifle before it is taken', () => {
+    expect(upgradeSummary(initialLevels()).some((u) => u.id === 'rifle')).toBe(false);
   });
 });

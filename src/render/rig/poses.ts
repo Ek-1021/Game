@@ -9,6 +9,8 @@
  * (the character's left). One phase unit = one full gait cycle (two steps).
  */
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { M4A1_BUTT } from '../art/models/m4a1';
+import { inGunHand, RIFLE_SUPPORT_OFFSET } from './gun-hold';
 import { type Pose, resetPose, setPart, setRootOffset } from './rig';
 import {
   SP,
@@ -117,6 +119,8 @@ export interface SurvivorPoseInput {
   aim: number;
   /** 1 right after a shot, decaying to 0. */
   recoil: number;
+  /** The gun in the hands (pistol if omitted). */
+  weapon?: 'pistol' | 'rifle';
 }
 
 const SV_COUNT = SURVIVOR_PARTS.length;
@@ -145,17 +149,48 @@ function armIK(
   shoulder: Vector3,
   wrist: Vector3,
   pole: Vector3,
-  handPitch: number,
+  hand: Quaternion,
 ): void {
   _t.copy(wrist).sub(shoulder);
   solveTwoBone(_t, SURVIVOR_UPPER_ARM, SURVIVOR_FOREARM, pole, _qu, _ql);
   setPartQuat(pose, upperIdx, _qu);
   setPartQuat(pose, lowerIdx, _ql);
   // hand keeps a torso-space orientation (gun level, or pitched down)
-  _qd.setFromAxisAngle(_x.set(1, 0, 0), handPitch);
-  _qh.copy(_qu).multiply(_ql).invert().multiply(_qd);
+  _qh.copy(_qu).multiply(_ql).invert().multiply(hand);
   setPartQuat(pose, handIdx, _qh);
 }
+
+/** Hand orientation in torso space: yawed by `yaw`, then pitched down by `pitch`. */
+function handTurn(out: Quaternion, yaw: number, pitch: number): Quaternion {
+  _qd.setFromAxisAngle(_x.set(0, 1, 0), yaw);
+  return out.setFromAxisAngle(_x.set(1, 0, 0), pitch).premultiply(_qd);
+}
+
+// ── rifle stance ────────────────────────────────────────────────────────────
+// The torso turns right (blade) so the left shoulder leads and the left hand
+// reaches the handguard; the rifle stays on the aim line because the hands
+// turn back by the same angle. The butt sits in the right shoulder pocket.
+
+const RIFLE_BLADE = 0.52;
+const RIFLE_LOW_PITCH = 0.6;
+/**
+ * Right shoulder pocket (torso space, on the jacket front) aimed and at the
+ * low ready: the butt stays in the shoulder and the muzzle dips, so the left
+ * arm (0.54 m) still reaches the handguard. Searched numerically for the
+ * deepest dip that keeps both hands on the gun at every aim in between.
+ */
+const POCKET_AIM = new Vector3(-0.1, 0.315, 0.11);
+const POCKET_LOW = new Vector3(-0.1, 0.345, 0.11);
+const BUTT_IN_HAND = new Vector3(...inGunHand(M4A1_BUTT));
+const SUPPORT_OFFSET = new Vector3(...RIFLE_SUPPORT_OFFSET);
+const POLE_L_RIFLE = new Vector3(0.6, -0.9, -0.1);
+
+function wristForPocket(pocket: Vector3, pitch: number): Vector3 {
+  const q = handTurn(new Quaternion(), RIFLE_BLADE, pitch);
+  return pocket.clone().sub(BUTT_IN_HAND.clone().applyQuaternion(q));
+}
+const RIFLE_GUN_AIM = wristForPocket(POCKET_AIM, 0);
+const RIFLE_GUN_LOW = wristForPocket(POCKET_LOW, RIFLE_LOW_PITCH);
 
 export function poseSurvivor(out: Pose, t: number, input: SurvivorPoseInput): void {
   resetPose(out, SV_COUNT);
@@ -184,19 +219,33 @@ export function poseSurvivor(out: Pose, t: number, input: SurvivorPoseInput): vo
   setPart(out, SV.shinR, k * (0.15 + 1.2 * pos2(c)) + 0.05 * aim, 0, 0);
   setPart(out, SV.shinL, k * (0.15 + 1.2 * pos2(-c)) + 0.05 * aim, 0, 0);
 
-  // upper body faces the aim; counter the hip turn
+  // upper body faces the aim; counter the hip turn. A rifle blades it right.
+  const rifle = input.weapon === 'rifle';
+  const blade = rifle ? RIFLE_BLADE : 0;
   setPart(
     out,
     SV.torso,
     0.1 * k + 0.02 * breath - 0.03 * input.recoil,
-    -hipYaw + input.aimAngleRel + 0.06 * k * s * calm,
+    -hipYaw + input.aimAngleRel - blade + 0.06 * k * s * calm,
     -0.03 * k * s * calm,
   );
-  setPart(out, SV.head, -0.1 * k - 0.04 * aim + 0.015 * breath, 0.05 * Math.sin(t * 0.4) * (1 - aim), 0);
+  setPart(out, SV.head, -0.1 * k - 0.04 * aim + 0.015 * breath, 0.05 * Math.sin(t * 0.4) * (1 - aim) + 0.85 * blade, 0);
 
   // arms: both hands on the gun, aimed or low ready
   const bob = 0.012 * k * Math.sin(2 * phi) * calm;
   const r = input.recoil;
+  if (rifle) {
+    // Right hand on the grip; the left hand follows the handguard wherever it points.
+    const gun = _gun.lerpVectors(RIFLE_GUN_LOW, RIFLE_GUN_AIM, aim);
+    gun.y += bob + 0.012 * r;
+    gun.z -= 0.03 * r;
+    const pitch = lerp(RIFLE_LOW_PITCH, 0, aim) - 0.12 * r;
+    handTurn(_hand, blade, pitch);
+    const sup = _sup.copy(SUPPORT_OFFSET).applyQuaternion(_hand).add(gun);
+    armIK(out, SV.upperArmR, SV.forearmR, SV.handR, SHOULDER_R, gun, POLE_R, _hand);
+    armIK(out, SV.upperArmL, SV.forearmL, SV.handL, SHOULDER_L, sup, POLE_L_RIFLE, _hand);
+    return;
+  }
   const gun = _gun.lerpVectors(GUN_LOW, GUN_AIM, aim);
   gun.y += bob + 0.022 * r;
   gun.z -= 0.045 * r;
@@ -204,11 +253,13 @@ export function poseSurvivor(out: Pose, t: number, input: SurvivorPoseInput): vo
   sup.y += bob + 0.018 * r;
   sup.z -= 0.04 * r;
   const pitch = lerp(0.6, 0, aim) - 0.45 * r;
-  armIK(out, SV.upperArmR, SV.forearmR, SV.handR, SHOULDER_R, gun, POLE_R, pitch);
-  armIK(out, SV.upperArmL, SV.forearmL, SV.handL, SHOULDER_L, sup, POLE_L, pitch);
+  handTurn(_hand, 0, pitch);
+  armIK(out, SV.upperArmR, SV.forearmR, SV.handR, SHOULDER_R, gun, POLE_R, _hand);
+  armIK(out, SV.upperArmL, SV.forearmL, SV.handL, SHOULDER_L, sup, POLE_L, _hand);
 }
 const _gun = new Vector3();
 const _sup = new Vector3();
+const _hand = new Quaternion();
 
 // ── walker (also the boss) ──────────────────────────────────────────────────
 

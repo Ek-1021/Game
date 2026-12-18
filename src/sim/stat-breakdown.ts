@@ -5,8 +5,8 @@
  * The values match computeStats exactly (they are read from it), so the
  * screen can never disagree with the game.
  */
-import { MAX_UPGRADE_LEVEL, PASSIVES, PISTOL, PLAYER, UPGRADE_IDS, type UpgradeId } from '../config/balance';
-import { clampLevel, computeStats, hpBonus, pistolBonus, type UpgradeLevels } from './stats';
+import { MAX_UPGRADE_LEVEL, PASSIVES, PLAYER, UPGRADE_IDS, WEAPONS, type UpgradeId } from '../config/balance';
+import { activeWeapon, clampLevel, computeStats, hpBonus, weaponBonus, type UpgradeLevels } from './stats';
 
 export type StatKey = 'damage' | 'fireRate' | 'moveSpeed' | 'maxHp' | 'range' | 'magazine' | 'reloadTime' | 'pickupRadius';
 
@@ -57,15 +57,18 @@ function line(kind: BoostKind, base: number, value: number, sources: StatSource[
 
 export function statBreakdown(levels: UpgradeLevels): StatBreakdown {
   const stats = computeStats(levels);
-  const weapon = pistolBonus(levels.pistol);
+  // Only the gun in the hands counts: its base values and its level bonuses.
+  const gun = activeWeapon(levels);
+  const def = WEAPONS[gun];
+  const weapon = weaponBonus(gun, levels[gun]);
   const lv = (id: UpgradeId) => clampLevel(levels[id]);
   return {
-    damage: line('pct', PISTOL.damage, stats.damage, [
-      { id: 'pistol', level: lv('pistol'), amount: weapon.damagePct },
+    damage: line('pct', def.damage, stats.damage, [
+      { id: gun, level: lv(gun), amount: weapon.damagePct },
       { id: 'damage', level: lv('damage'), amount: PASSIVES.damagePct * lv('damage') },
     ]),
-    fireRate: line('pct', PISTOL.fireRate, stats.fireRate, [
-      { id: 'pistol', level: lv('pistol'), amount: weapon.attackSpeedPct },
+    fireRate: line('pct', def.fireRate, stats.fireRate, [
+      { id: gun, level: lv(gun), amount: weapon.attackSpeedPct },
       { id: 'attackSpeed', level: lv('attackSpeed'), amount: PASSIVES.attackSpeedPct * lv('attackSpeed') },
     ]),
     moveSpeed: line('pct', PLAYER.moveSpeed, stats.moveSpeed, [
@@ -73,9 +76,9 @@ export function statBreakdown(levels: UpgradeLevels): StatBreakdown {
     ]),
     maxHp: line('flat', PLAYER.maxHp, stats.maxHp, [{ id: 'hp', level: lv('hp'), amount: hpBonus(lv('hp')) }]),
     // No upgrade changes these yet; they are listed so the player sees them.
-    range: line('pct', PISTOL.range, PISTOL.range, []),
-    magazine: line('flat', PISTOL.magazine, stats.magazine, []),
-    reloadTime: line('flat', PISTOL.reloadSec, stats.reloadSec, []),
+    range: line('pct', def.range, stats.range, []),
+    magazine: line('flat', def.magazine, stats.magazine, []),
+    reloadTime: line('flat', def.reloadSec, stats.reloadSec, []),
     pickupRadius: line('pct', PLAYER.pickupRadius, PLAYER.pickupRadius, []),
   };
 }
@@ -90,19 +93,27 @@ export interface UpgradeSummary {
   id: UpgradeId;
   level: number;
   max: number;
+  /** A gun another gun has replaced: its level is kept on record, it adds nothing. */
+  replaced: boolean;
   /** Everything this upgrade has added so far (empty when not taken). */
   effects: UpgradeEffect[];
 }
 
-/** Each upgrade with its level and what it adds, in card order. */
+/**
+ * Each upgrade with its level and what it adds, in card order. The rifle is
+ * listed once it is taken (ruling U3-4); the pistol it replaced stays listed.
+ */
 export function upgradeSummary(levels: UpgradeLevels): UpgradeSummary[] {
   const b = statBreakdown(levels);
-  return UPGRADE_IDS.map((id) => {
+  const gun = activeWeapon(levels);
+  const ids = UPGRADE_IDS.filter((id) => id !== 'rifle' || gun === 'rifle');
+  return ids.map((id) => {
     const effects: UpgradeEffect[] = [];
     for (const stat of STAT_KEYS) {
       const src = b[stat].sources.find((s) => s.id === id);
       if (src) effects.push({ stat, kind: b[stat].kind, amount: src.amount });
     }
-    return { id, level: clampLevel(levels[id]), max: MAX_UPGRADE_LEVEL, effects };
+    const replaced = id === 'pistol' && gun !== 'pistol';
+    return { id, level: clampLevel(levels[id]), max: MAX_UPGRADE_LEVEL, replaced, effects };
   });
 }
