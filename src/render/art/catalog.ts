@@ -97,9 +97,9 @@ const SURVIVOR_ANIMS: Record<string, SurvivorAnim> = {
   back: { speed: PLAYER.moveSpeed, move: Math.PI, aim: 1, fire: true },
 };
 
-const survivor = (weapon: WeaponId) => (anim: string): CatalogModel => {
+const survivor = (weapon: WeaponId, stowed: WeaponId | null = null) => (anim: string): CatalogModel => {
   const a = SURVIVOR_ANIMS[anim] ?? SURVIVOR_ANIMS.idle!;
-  const rig = buildSurvivorRig(weapon);
+  const rig = buildSurvivorRig(weapon, stowed);
   const view = new RigView(rig, createFlatMaterial());
   const pose = createPose(rig);
   const shotEvery = 1 / WEAPONS[weapon].fireRate;
@@ -179,8 +179,13 @@ function spitter(anim: string): CatalogModel {
 export const CATALOG: Record<string, CatalogEntry> = {
   survivor: { build: survivor('pistol'), note: 'Hayatta kalan — oyuncu karakteri', anims: Object.keys(SURVIVOR_ANIMS) },
   'survivor-rifle': {
-    build: survivor('rifle'),
-    note: 'Hayatta kalan — M4A1 omuzda',
+    build: survivor('rifle', 'pistol'),
+    note: 'Hayatta kalan — M4A1 omuzda, Glock bacaktaki kılıfta (U8)',
+    anims: Object.keys(SURVIVOR_ANIMS),
+  },
+  'survivor-pistol-rifle-back': {
+    build: survivor('pistol', 'rifle'),
+    note: 'Hayatta kalan — Glock elde, M4A1 sırtta (U8)',
     anims: Object.keys(SURVIVOR_ANIMS),
   },
   walker: {

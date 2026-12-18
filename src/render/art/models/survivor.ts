@@ -1,11 +1,13 @@
 /**
  * The survivor: a bearded man in a rolled-sleeve olive field jacket over a
  * grey tee, dark cargo trousers, fingerless gloves, brown boots, a pack
- * with a bedroll and an (empty) thigh holster — the gun is in his hand.
- * Built from the toolkit on the SURVIVOR skeleton; hands are authored in
- * the aiming grip (fist forward), which is the only way they are shown.
+ * with a bedroll and a thigh holster. The gun in the hands is in the
+ * aiming grip (fist forward), the only way hands are shown; once he owns
+ * both guns the other one is put away (U8): the Glock in the holster, the
+ * M4A1 slung across the back over the pack.
+ * Built from the toolkit on the SURVIVOR skeleton.
  */
-import type { BufferGeometry } from 'three';
+import { Matrix4, Vector3, type BufferGeometry } from 'three';
 import { PAL } from '../../../config/palette';
 import { Rng } from '../../../core/rng';
 import type { WeaponId } from '../../../config/balance';
@@ -22,6 +24,7 @@ import {
   mirrorX,
   place,
   taperBox,
+  transform,
   type Vec3,
 } from '../geo';
 import { at, bakeRig, part } from './common';
@@ -94,6 +97,51 @@ function boot(x: number): BufferGeometry {
   ]);
 }
 
+/** The drop-leg holster on the outside of the right thigh, in model space (m, rad). */
+export const HOLSTER = {
+  centre: [-0.197, 0.74, 0.004] as Vec3,
+  size: [0.046, 0.17, 0.076] as Vec3,
+  /** Lean of its top away from the leg. */
+  tilt: 0.07,
+};
+
+/**
+ * The Glock in the holster (U8): muzzle down, the slide inside, the grip
+ * standing out of the mouth and raked back, leaning with the holster.
+ */
+export function holsteredPistol(): BufferGeometry {
+  const [x, y, z] = HOLSTER.centre;
+  const top = y + HOLSTER.size[1] / 2;
+  // Gun +Z (barrel) turns to −Y, gun +Y (top of the slide) to +Z; then the holster's lean about +Z.
+  return place(buildGlock('game'), { pos: [x, top + 0.05, z - 0.014], rot: [Math.PI / 2, HOLSTER.tilt, 0] });
+}
+
+/** Lean of the slung rifle from upright, muzzle toward the left shoulder (rad). */
+const SLING_ANGLE = 0.6;
+/** Middle of the slung rifle, behind the pack (model space, m). */
+const SLING_CENTRE = new Vector3(0, 1.2, -0.352);
+
+/**
+ * Gun space to model space for the M4A1 slung across the back (U8): barrel
+ * up toward the left shoulder, butt down at the right hip, the gun's width
+ * across the back so it lies flat on the pack.
+ */
+export const SLUNG_RIFLE: Matrix4 = (() => {
+  const s = Math.sin(SLING_ANGLE);
+  const c = Math.cos(SLING_ANGLE);
+  const barrel = new Vector3(s, c, 0);
+  const up = new Vector3(-c, s, 0);
+  const across = new Vector3().crossVectors(up, barrel); // (0, 0, −1): right-handed
+  const mid = (M4A1_MUZZLE[2] + M4A1_BUTT[2]) / 2;
+  const origin = SLING_CENTRE.clone().addScaledVector(barrel, -mid).addScaledVector(up, -M4A1_MUZZLE[1] / 2);
+  return new Matrix4().makeBasis(across, up, barrel).setPosition(origin);
+})();
+
+/** The M4A1 slung across the back, in model space. */
+export function slungRifle(): BufferGeometry {
+  return transform(buildM4A1('game'), SLUNG_RIFLE);
+}
+
 function thigh(side: 'R' | 'L'): BufferGeometry[] {
   const hip = J.hipR;
   const knee = J.kneeR;
@@ -104,10 +152,12 @@ function thigh(side: 'R' | 'L'): BufferGeometry[] {
     at(chamferBox(0.036, 0.026, 0.106, 0.006, PAL.pants), -0.174, 0.765, 0.0, [0, 0, 0.08]),
   ];
   if (side === 'R') {
-    // drop-leg holster, strapped twice round the thigh (the gun is out)
+    // drop-leg holster, strapped twice round the thigh
+    const [hx, hy, hz] = HOLSTER.centre;
+    const [hw, hh, hd] = HOLSTER.size;
     pieces.push(
-      at(chamferBox(0.046, 0.17, 0.076, 0.012, PAL.holster), -0.197, 0.74, 0.004, [0, 0, 0.07]),
-      at(chamferBox(0.05, 0.05, 0.08, 0.01, PAL.strap), -0.192, 0.84, 0.004, [0, 0, 0.07]),
+      at(chamferBox(hw, hh, hd, 0.012, PAL.holster), hx, hy, hz, [0, 0, HOLSTER.tilt]),
+      at(chamferBox(0.05, 0.05, 0.08, 0.01, PAL.strap), -0.192, 0.84, 0.004, [0, 0, HOLSTER.tilt]),
       limb([-0.098, 0.805, 0.002], [-0.098, 0.787, 0.002], 0.085, 0.084, 7, PAL.strap),
       limb([-0.099, 0.67, 0.004], [-0.099, 0.652, 0.004], 0.078, 0.077, 7, PAL.strap),
     );
@@ -268,8 +318,49 @@ export function survivorGunPoints(weapon: WeaponId): {
   return { muzzle: inGunHand(GLOCK_MUZZLE), butt: null, grab: null, supportGrip: null };
 }
 
-/** The survivor holding `weapon` (the hands differ; every pivot is the same). */
-export function buildSurvivorRig(weapon: WeaponId = 'pistol'): RigDef {
+/** A part's pivot in model space (its own pivot is relative to its parent's). */
+function modelPivot(rig: RigDef, i: number): Vec3 {
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  for (let k = i; k >= 0; k = rig.parts[k]!.parent) {
+    const p = rig.parts[k]!.pivot;
+    x += p[0];
+    y += p[1];
+    z += p[2];
+  }
+  return [x, y, z];
+}
+
+/**
+ * `rig` (the survivor holding `weapon`) with `stowed` put away (U8): the
+ * pistol in the thigh holster, the rifle on the back. The gun keeps its own
+ * shading and is merged into that one part, so nothing is baked again and
+ * every other part is shared with `rig`. The gun in the hands is never put
+ * away; with nothing to put away `rig` itself comes back.
+ */
+export function stowGun(rig: RigDef, weapon: WeaponId, stowed: WeaponId | null): RigDef {
+  if (stowed === null || stowed === weapon) return rig;
+  const name = stowed === 'pistol' ? 'thighR' : 'torso';
+  const i = rig.parts.findIndex((p) => p.name === name);
+  const [px, py, pz] = modelPivot(rig, i);
+  const gun = (stowed === 'pistol' ? holsteredPistol() : slungRifle()).translate(-px, -py, -pz);
+  const parts = rig.parts.map((p, k) => (k === i ? { ...p, geometry: merge([p.geometry, gun]) } : p));
+  return { parts };
+}
+
+/**
+ * The survivor holding `weapon`, with `stowed` put away if he owns it too
+ * (U8, see `stowGun`). Every pivot is the same; only the hands, and with a
+ * gun put away the right thigh or the torso, differ.
+ */
+export function buildSurvivorRig(weapon: WeaponId = 'pistol', stowed: WeaponId | null = null): RigDef {
+  return stowGun(bakeSurvivor(weapon), weapon, stowed);
+}
+
+function bakeSurvivor(weapon: WeaponId): RigDef {
+  const rightThigh = thigh('R');
+  const body = torso();
   const rng = new Rng(1717);
   const mirrorAll = (gs: BufferGeometry[]): BufferGeometry[] => gs.map((g) => mirrorX(g));
   const arms = ['upperArmR', 'forearmR', 'handR', 'upperArmL', 'forearmL', 'handL'];
@@ -278,7 +369,7 @@ export function buildSurvivorRig(weapon: WeaponId = 'pistol'): RigDef {
   return bakeRig(
     [
       part('pelvis', null, J.pelvis, pelvis()),
-      part('torso', 'pelvis', J.torso, torso()),
+      part('torso', 'pelvis', J.torso, body),
       part('head', 'torso', J.neck, head(rng)),
       part('upperArmR', 'torso', J.shoulderR, upperArm()),
       part('forearmR', 'upperArmR', J.elbowR, forearm()),
@@ -286,7 +377,7 @@ export function buildSurvivorRig(weapon: WeaponId = 'pistol'): RigDef {
       part('upperArmL', 'torso', mirror(J.shoulderR), mirrorAll(upperArm())),
       part('forearmL', 'upperArmL', mirror(J.elbowR), mirrorAll(forearm())),
       part('handL', 'forearmL', mirror(J.wristR), supportHand(weapon)),
-      part('thighR', 'pelvis', J.hipR, thigh('R')),
+      part('thighR', 'pelvis', J.hipR, rightThigh),
       part('shinR', 'thighR', J.kneeR, shin()),
       part('thighL', 'pelvis', mirror(J.hipR), mirrorAll(thigh('L'))),
       part('shinL', 'thighL', mirror(J.kneeR), mirrorAll(shin())),

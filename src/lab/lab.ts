@@ -7,6 +7,7 @@
  *   angle=<deg>         model yaw; still = no turntable (for screenshots)
  *   zoom=<k>            close-up zoom factor
  *   focus=<x>,<y>,<z>   close-up looks at this point (m) instead of the model's centre
+ *   pitch=<deg>         close-up camera pitch (the game camera looks down at 58°)
  *   anim=<name>         animation of a rigged model (links in the overlay)
  *   time=<sec>          freeze the animation at this time (for screenshots)
  *   radius=<m>          game camera view radius override (framing experiments)
@@ -32,6 +33,7 @@ const camMode = params.get('cam') === 'game' ? 'game' : 'close';
 const still = params.has('still');
 let yaw = Number(params.get('angle') ?? 35) * DEG;
 let zoom = Number(params.get('zoom') ?? 1) || 1;
+const pitchParam = Number(params.get('pitch'));
 const entry = CATALOG[name]!;
 const anims = entry.anims ?? [];
 const anim = params.get('anim') && anims.includes(params.get('anim')!) ? params.get('anim')! : (anims[0] ?? '');
@@ -80,7 +82,7 @@ function placeCamera(): void {
     distance = cameraDistanceForRadius(viewRadius, CAMERA.fovDeg, aspect, CAMERA.pitchDeg);
     focus.set(0, CAMERA.lookHeight, 0);
   } else {
-    pitch = (entry.pitchDeg ?? 18) * DEG;
+    pitch = (Number.isFinite(pitchParam) && params.has('pitch') ? pitchParam : (entry.pitchDeg ?? 18)) * DEG;
     const fit = sphere.radius / Math.sin((camera.fov * DEG) / 2) / Math.min(1, aspect);
     distance = (fit * 1.08) / zoom;
   }

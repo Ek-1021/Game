@@ -7,8 +7,16 @@ import { Box3, Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PISTOL, RIFLE } from '../../src/config/balance';
 import { triCount } from '../../src/render/art/geo';
-import { buildM4A1, M4A1_LENGTH, M4A1_MUZZLE } from '../../src/render/art/models/m4a1';
-import { buildSurvivorRig, survivorGunPoints } from '../../src/render/art/models/survivor';
+import { buildM4A1, M4A1_BUTT, M4A1_LENGTH, M4A1_MUZZLE } from '../../src/render/art/models/m4a1';
+import {
+  buildSurvivorRig,
+  HOLSTER,
+  holsteredPistol,
+  SLUNG_RIFLE,
+  slungRifle,
+  stowGun,
+  survivorGunPoints,
+} from '../../src/render/art/models/survivor';
 import { composeRig, createPose, type RigDef } from '../../src/render/rig/rig';
 import { poseSurvivor, type SurvivorPoseInput } from '../../src/render/rig/poses';
 import { SURVIVOR_PARTS } from '../../src/render/rig/skeletons';
@@ -121,5 +129,76 @@ describe('the survivor rig with each gun', () => {
       expect(b.z, `aim ${aim}: on the jacket, not through it`).toBeGreaterThan(0.1);
       expect(b.z, `aim ${aim}: touching it`).toBeLessThan(0.16);
     }
+  });
+});
+
+/** World corners of a geometry's bounding box. */
+function bounds(g: import('three').BufferGeometry): Box3 {
+  g.computeBoundingBox();
+  return g.boundingBox!.clone();
+}
+
+describe('the gun that is put away (U8)', () => {
+  it('holsters the pistol in the drop-leg holster: muzzle down in it, grip out of the top', () => {
+    const b = bounds(holsteredPistol());
+    const top = HOLSTER.centre[1] + HOLSTER.size[1] / 2;
+    const bottom = HOLSTER.centre[1] - HOLSTER.size[1] / 2;
+    // No deeper than the holster, and the grip stands above its mouth.
+    expect(b.min.y).toBeGreaterThanOrEqual(bottom - 0.01);
+    expect(b.max.y).toBeGreaterThan(top + 0.03);
+    // Flat against the outside of the right thigh, as thin as the holster.
+    expect(b.min.x).toBeGreaterThan(HOLSTER.centre[0] - HOLSTER.size[0]);
+    expect(b.max.x).toBeLessThan(HOLSTER.centre[0] + HOLSTER.size[0]);
+  });
+
+  it('slings the rifle across the back: muzzle over the left shoulder, butt at the right hip, clear of the pack', () => {
+    const g = slungRifle();
+    const b = bounds(g);
+    // Behind the pack's front pocket (its back face is at z = -0.31), never inside it.
+    expect(b.max.z).toBeLessThan(-0.305);
+    expect(b.min.z).toBeGreaterThan(-0.42);
+    const muzzle = new Vector3(...M4A1_MUZZLE).applyMatrix4(SLUNG_RIFLE);
+    const butt = new Vector3(...M4A1_BUTT).applyMatrix4(SLUNG_RIFLE);
+    // The survivor's left is +X.
+    expect(muzzle.x).toBeGreaterThan(0.12);
+    expect(muzzle.y).toBeGreaterThan(1.45);
+    expect(butt.x).toBeLessThan(-0.12);
+    expect(butt.y).toBeLessThan(1.0);
+  });
+
+  it('adds the holstered pistol to the right thigh only, and the slung rifle to the torso only', () => {
+    const plainRifle = buildSurvivorRig('rifle');
+    const rifleAndPistol = buildSurvivorRig('rifle', 'pistol');
+    const plainPistol = buildSurvivorRig('pistol');
+    const pistolAndRifle = buildSurvivorRig('pistol', 'rifle');
+    const tris = (rig: RigDef, name: string) => triCount(rig.parts.find((p) => p.name === name)!.geometry);
+    for (const p of plainRifle.parts) {
+      const grows = p.name === 'thighR';
+      expect(tris(rifleAndPistol, p.name) > tris(plainRifle, p.name), p.name).toBe(grows);
+      expect(rifleAndPistol.parts.find((q) => q.name === p.name)!.pivot).toEqual(p.pivot);
+    }
+    for (const p of plainPistol.parts) {
+      const grows = p.name === 'torso';
+      expect(tris(pistolAndRifle, p.name) > tris(plainPistol, p.name), p.name).toBe(grows);
+    }
+    expect(totalTris(rifleAndPistol)).toBeLessThan(4600);
+    expect(totalTris(pistolAndRifle)).toBeLessThan(4600);
+  });
+
+  it('puts a gun away on a built rig without baking it again: every other part is shared', () => {
+    const base = buildSurvivorRig('rifle');
+    const stowed = stowGun(base, 'rifle', 'pistol');
+    stowed.parts.forEach((p, i) => {
+      if (p.name === 'thighR') expect(p.geometry).not.toBe(base.parts[i]!.geometry);
+      else expect(p.geometry).toBe(base.parts[i]!.geometry);
+    });
+    expect(triCount(stowed.parts.find((p) => p.name === 'thighR')!.geometry)).toBe(
+      triCount(buildSurvivorRig('rifle', 'pistol').parts.find((p) => p.name === 'thighR')!.geometry),
+    );
+    expect(stowGun(base, 'rifle', null)).toBe(base);
+  });
+
+  it('never puts away the gun in the hands', () => {
+    expect(totalTris(buildSurvivorRig('pistol', 'pistol'))).toBe(totalTris(buildSurvivorRig('pistol')));
   });
 });

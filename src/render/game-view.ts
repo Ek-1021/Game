@@ -9,7 +9,7 @@
  */
 import { Color, Matrix4, PointLight, type Scene, Vector3 } from 'three';
 import type { AppSystem, FrameContext } from '../app/app';
-import { RUN, type WeaponId } from '../config/balance';
+import { RUN } from '../config/balance';
 import { PAL } from '../config/palette';
 import { headingOf } from '../core/vec2';
 import type { Enemy } from '../sim/entities';
@@ -18,7 +18,7 @@ import type { Run } from '../sim/run';
 import { groundHeightAt } from './art/ground';
 import { createFlatMaterial, flashPatch } from './art/material';
 import { buildSpitterRig } from './art/models/spitter';
-import { buildSurvivorRig } from './art/models/survivor';
+import { buildSurvivorRig, stowGun } from './art/models/survivor';
 import { buildWalkerRig } from './art/models/walker';
 import { CrowdRenderer } from './crowd';
 import { approachAngle, attackStage, enemyDying, enemyRootY } from './enemy-anim';
@@ -87,7 +87,8 @@ export class GameView implements AppSystem {
   private playerFacing = 0;
   private aim = 0;
   private readonly survivorPose: Pose;
-  private readonly survivorRigs: Record<WeaponId, RigDef>;
+  /** The pistol alone; the pistol with the rifle on the back; the rifle with the pistol holstered (U8). */
+  private readonly survivorRigs: Record<'pistol' | 'pistolRifleOnBack' | 'rifle', RigDef>;
   private readonly walkerPose: Pose;
   private readonly spitterPose: Pose;
 
@@ -103,8 +104,14 @@ export class GameView implements AppSystem {
     this.spitterPose = createPose(spitterRig);
 
     const survivorRig = buildSurvivorRig('pistol');
-    // Both builds up front: swapping guns at a level-up must not stall a frame.
-    this.survivorRigs = { pistol: survivorRig, rifle: buildSurvivorRig('rifle') };
+    const rifleRig = buildSurvivorRig('rifle');
+    // Every build up front: swapping guns at a level-up or mid-fight must not
+    // stall a frame. Putting a gun away bakes nothing again (stowGun).
+    this.survivorRigs = {
+      pistol: survivorRig,
+      pistolRifleOnBack: stowGun(survivorRig, 'pistol', 'rifle'),
+      rifle: stowGun(rifleRig, 'rifle', 'pistol'),
+    };
     this.survivor = new RigView(survivorRig, createFlatMaterial(), quality.shadows);
     this.survivor.name = 'survivor';
     this.survivorPose = createPose(survivorRig);
@@ -186,7 +193,9 @@ export class GameView implements AppSystem {
     const moveRel = speed > 0.05 ? wrap(headingOf(p.vx, p.vz) - this.playerFacing) : 0;
     const aimRel = p.aiming ? clamp(wrap(headingOf(p.aimX, p.aimZ) - this.playerFacing), -V.maxAimTwist, V.maxAimTwist) : 0;
     const weapon = p.stats.weapon;
-    this.survivor.useRig(this.survivorRigs[weapon]);
+    this.survivor.useRig(
+      this.survivorRigs[weapon === 'rifle' ? 'rifle' : p.levels.rifle > 0 ? 'pistolRifleOnBack' : 'pistol'],
+    );
     poseSurvivor(this.survivorPose, t, {
       phase: p.animPhase,
       moveSpeed: speed,

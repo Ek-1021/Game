@@ -77,6 +77,27 @@ describe('GameView', () => {
     expect(hand()).toBe(pistolHand);
   });
 
+  it('puts the other gun away: the pistol in the holster under the rifle, the rifle on the back under the pistol (U8)', () => {
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    view.onRunStart(run);
+    view.frame(ctx(run));
+    const verts = (name: string) => view.survivor.meshes.find((m) => m.name === name)!.geometry.getAttribute('position').count;
+    const plain = { hand: verts('handR'), thigh: verts('thighR'), torso: verts('torso') };
+    run.applyUpgrade({ kind: 'weapon', id: 'rifle', level: 1 });
+    view.frame(ctx(run));
+    expect(verts('thighR')).toBeGreaterThan(plain.thigh);
+    expect(verts('torso')).toBe(plain.torso);
+    expect(run.switchWeapon('pistol')).toBe(true);
+    view.frame(ctx(run));
+    expect(verts('handR')).toBe(plain.hand);
+    expect(verts('thighR')).toBe(plain.thigh);
+    expect(verts('torso')).toBeGreaterThan(plain.torso);
+    expect(run.switchWeapon('rifle')).toBe(true);
+    view.frame(ctx(run));
+    expect(verts('thighR')).toBeGreaterThan(plain.thigh);
+    expect(verts('torso')).toBe(plain.torso);
+  });
+
   it('stands characters and their contact shadows on the raised sidewalk, not inside it', () => {
     const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
     view.onRunStart(run);
