@@ -158,16 +158,15 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 Şu an `npm run dev` ana menüyle açılır (canlı şehir arkada); BAŞLA ile oyun, seviye atlayınca kartlar, Esc ile duraklatma, ayarlar ve sonuç ekranı çalışır. `?autostart` menüyü atlar. İlk tıklama/dokunuştan sonra ses gelir. İlk parçalar worker'da ~2–3 sn'de gelir (bu sırada alt ortada yükleme işareti).
 `?debug` ile sol altta kare hızı ve G/B/T/K/I/C tuşları açılır (C: çarpışma şekillerini çizer). Grafik ayarı Otomatik iken kare hızı 3 sn 50'nin altında kalırsa çözünürlük, sonra kalite düşer. Planın 17 görevi bitti.
 
-## 4. Şu anki iş: Eren'in 2026-12-17 istekleri (T0–T7)
+## 4. Şu anki iş: Eren'in 2026-12-18 istekleri (U1–U5)
 
-- **Görev listesinin tamamı:** `docs/handover/tasks-2026-12-17.md`.
-  Her görevin durumu, gerekçesi, kabul ölçütleri ve test planı orada. **İşe oradan devam et.**
-- Sıra: T0 çevrimdışı (yarıda) → T5 dil → T1 çarpışma → T3 XP sekmesi → T4 menzil → T6 can sayısı → T7 ekstra bilgiler → T2 istatistik.
-- Durum: T0–T7'nin hepsi bitti ve yayında (2026-12-18, main `f730051`; canlı sitede e2e 34/34). Sıradaki iş Eren'in denemesinden gelecek geri bildirim.
-- Önceki durum:
-  - plan ve son inceleme bitti;
-  - oyun yayında: https://ek-1021.github.io/Game/
-  - `main` `f730051`'de; dal ondan sonra yalnızca belge commit'leri taşır. main'e her push siteyi yeniden yayınlar.
+- **Görev listesinin tamamı:** `docs/handover/tasks-2026-12-18.md`.
+  Her görevin durumu, Eren'in sözleri, tasarım, kabul ölçütleri, test planı ve kararlar orada. **İşe oradan devam et.**
+- İstekler: U1 istatistik ekranı kaydırılamıyor (hata) · U5 şarjör ve otomatik değiştirme · U3 M4A1 Carbine tüfeği ve silah değiştirme ·
+  U2 askerî ikmal sandıkları ve yön/mesafe göstergesi.
+- Sıra: U1 → U5 → U3 → U2.
+- Önceki iş (T0–T7, `docs/handover/tasks-2026-12-17.md`): hepsi bitti ve yayında (2026-12-18, main `f730051`; canlı sitede e2e 34/34).
+- Oyun yayında: https://ek-1021.github.io/Game/ · main'e her push siteyi yeniden yayınlar; main'e push en sonda (onay istemi çıkar).
 
 ## 5. Sıradaki adımlar
 
