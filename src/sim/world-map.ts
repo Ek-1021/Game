@@ -1,5 +1,6 @@
 import { AT_GROUND, blockAlong, distanceTo, level, pushOut, type Collider, type Flight } from './colliders';
 import { CHUNK_SIZE, Cell, generateChunk, localIndex, type ChunkLayout } from './city-layout';
+import { chunkInWorld, sealChunk } from './world-bounds';
 
 export type ChunkGenerator = (cx: number, cz: number, seed: number) => ChunkLayout;
 
@@ -8,8 +9,9 @@ export interface Walkability {
 }
 
 /**
- * Infinite collision map over lazily generated chunks. Chunks are pure
- * functions of (cx, cz, seed), so pruned chunks regenerate identically.
+ * Collision map over lazily generated chunks. Chunks are pure functions of
+ * (cx, cz, seed), so pruned chunks regenerate identically. Chunks beyond the
+ * playable square are sealed (world-bounds.ts): the invisible walls.
  */
 export class WorldMap implements Walkability {
   private readonly chunks = new Map<number, ChunkLayout>();
@@ -32,6 +34,8 @@ export class WorldMap implements Walkability {
     let c = this.chunks.get(k);
     if (!c) {
       c = this.generate(cx, cz, this.seed);
+      // Beyond the invisible walls the city is solid (W3).
+      if (!chunkInWorld(cx, cz)) c = sealChunk(c);
       this.chunks.set(k, c);
     }
     return c;

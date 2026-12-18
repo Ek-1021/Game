@@ -481,6 +481,15 @@ export const CHEATS = {
   minMaxHp: 1,
 } as const;
 
+/**
+ * The playable city (W3): a square of chunks around the start plaza, held by
+ * invisible walls. The city goes on beyond them to look at, but nothing walks
+ * or appears there. Radius 4 gives 9 × 9 chunks of 40 m, 360 m a side (about
+ * 70 s straight across at the survivor's speed): room for streets, parks,
+ * parking lots, plazas with fountains and ruins, each kind many times over.
+ */
+export const MAP = { chunkRadius: 4 } as const;
+
 /** Timings and steering constants for the simulation (not spec values). */
 export const SIM = {
   /** How long a dead zombie stays for its fall animation. */
