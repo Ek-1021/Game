@@ -1635,6 +1635,10 @@
 
 .levelup .cards {
   margin-bottom: auto;
+  /* Never wider than the screen: a row's own size counts each card's full
+     15.5rem, so without this cap three cards would hold the row 5 px past the
+     edge of a tablet held upright (V1) instead of giving way. */
+  max-width: 100%;
 }
 
 .levelup-title {
