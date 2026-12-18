@@ -1,7 +1,8 @@
 /**
  * In-play overlay: a thin XP bar across the top with the level, the time
  * under it, kills and the pause button on the right, the weapon and passives
- * on the left, a health bar under the survivor's feet, the boss bar while the
+ * on the left, a health bar with its number (80/100) under the survivor's
+ * feet, the boss bar while the
  * boss lives and a short warning banner. It writes to the page only when a
  * shown value changes, so the per-frame `update` costs next to nothing.
  * `relabel` rewrites its fixed texts after a language change.
@@ -42,6 +43,8 @@ export class Hud {
   private readonly slots = new Map<UpgradeId, { el: HTMLElement; num: HTMLElement }>();
   private readonly hpBar: HTMLElement;
   private readonly hpFill: HTMLElement;
+  /** The "80/100" inside the health bar; its text node is rewritten in place. */
+  private readonly hpNum = document.createTextNode('');
   private readonly bossBar: HTMLElement;
   private readonly bossFill: HTMLElement;
   private readonly banner: HTMLElement;
@@ -53,7 +56,7 @@ export class Hud {
   private warnText: () => string = () => '';
 
   // Last values written, so unchanged ones are skipped.
-  private shown = { xp: -1, level: -1, sec: -1, kills: -1, hp: -1, low: false, x: NaN, y: NaN, boss: -1, buildKey: '' };
+  private shown = { xp: -1, level: -1, sec: -1, kills: -1, hp: -1, hpText: '', low: false, x: NaN, y: NaN, boss: -1, buildKey: '' };
   private warnUntil = -Infinity;
   private lastTime = 0;
 
@@ -66,7 +69,10 @@ export class Hud {
     this.killsEl = h('b');
     this.build = h('ul', { class: 'build' });
     this.hpFill = h('i');
-    this.hpBar = h('div', { class: 'hpbar', 'aria-hidden': 'true' }, this.hpFill);
+    this.hpBar = h('div', { class: 'hpbar', role: 'meter', 'aria-valuemin': '0' }, [
+      this.hpFill,
+      h('span', { class: 'hpnum' }, this.hpNum),
+    ]);
     this.bossFill = h('i', { class: 'bossfill' });
     this.bossName = h('span', { class: 'boss-name' });
     this.bossBar = h('div', { class: 'bossbar' }, [
@@ -108,6 +114,7 @@ export class Hud {
     this.pauseBtn.setAttribute('title', t.hud.pause);
     this.killsWrap.setAttribute('aria-label', t.hud.kills);
     this.killsWrap.setAttribute('title', t.hud.kills);
+    this.hpBar.setAttribute('aria-label', t.hud.health);
     if (!this.banner.hidden) this.banner.textContent = this.warnText();
     // Force the level and the build slots to be written again.
     this.shown.level = -1;
@@ -155,6 +162,16 @@ export class Hud {
     if (hp !== s.hp) {
       s.hp = hp;
       this.hpFill.style.transform = `scaleX(${hp.toFixed(4)})`;
+    }
+    // A sliver of a point left is still alive: round up (the epsilon absorbs float dust).
+    const now = Math.max(0, Math.ceil(p.hp - 1e-6));
+    const max = Math.round(p.maxHp);
+    const hpText = `${now}/${max}`;
+    if (hpText !== s.hpText) {
+      s.hpText = hpText;
+      this.hpNum.data = hpText;
+      this.hpBar.setAttribute('aria-valuenow', String(now));
+      this.hpBar.setAttribute('aria-valuemax', String(max));
     }
     const low = hp < LOW_HP;
     if (low !== s.low) {

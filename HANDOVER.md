@@ -163,7 +163,7 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 - **Görev listesinin tamamı:** `docs/handover/tasks-2026-12-17.md`.
   Her görevin durumu, gerekçesi, kabul ölçütleri ve test planı orada. **İşe oradan devam et.**
 - Sıra: T0 çevrimdışı (yarıda) → T5 dil → T1 çarpışma → T3 XP sekmesi → T4 menzil → T6 can sayısı → T7 ekstra bilgiler → T2 istatistik.
-- Durum: T0 kodu bitti (main'e yayın bekliyor), T5 bitti, T1 bitti, T3 bitti, T4 bitti; **sıradaki T6**.
+- Durum: T0 kodu bitti (main'e yayın bekliyor), T5 bitti, T1 bitti, T3 bitti, T4 bitti, T6 bitti; **sıradaki T7**.
 - Önceki durum:
   - plan ve son inceleme bitti;
   - oyun yayında: https://ek-1021.github.io/Game/

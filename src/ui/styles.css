@@ -302,12 +302,12 @@
 }
 
 .hpbar {
-  --cut: 2px;
+  --cut: 3px;
   position: absolute;
-  left: -28px;
+  left: -32px;
   top: 12px;
-  width: 56px;
-  height: 6px;
+  width: 64px;
+  height: 14px;
   background: var(--c-hp-dim);
   clip-path: var(--chamfer);
   will-change: transform;
@@ -318,6 +318,25 @@
   height: 100%;
   background: var(--c-hp);
   transform-origin: 0 50%;
+}
+
+/* Current over max health, centred on the bar and readable over the red and the dark. */
+.hpnum {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--c-text);
+  text-shadow:
+    0 1px 0 var(--c-shadow),
+    0 0 3px var(--c-shadow);
 }
 
 .hpbar.low i {

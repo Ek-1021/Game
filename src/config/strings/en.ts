@@ -72,6 +72,7 @@ export const en = {
   hud: {
     levelShort: 'LV',
     pause: 'Pause',
+    health: 'Health',
     kills: 'Kills',
   },
 

@@ -52,6 +52,45 @@ describe('Hud', () => {
     expect(bar.classList.contains('low')).toBe(true);
   });
 
+  it('writes the health as a number inside the bar, current over max', () => {
+    const num = () => hud.el.querySelector('.hpbar .hpnum')?.textContent;
+    const at = (hp: number, maxHp = 100) => hud.update(source({ player: { hp, maxHp, levels: initialLevels(), xp: { level: 4, xp: 3 } } }), feet);
+    at(80);
+    expect(num()).toBe('80/100');
+    // Part of a point left is still alive: round up, never show 0 while living.
+    at(79.4);
+    expect(num()).toBe('80/100');
+    at(0.4);
+    expect(num()).toBe('1/100');
+    at(0);
+    expect(num()).toBe('0/100');
+    // The Health passive raises the maximum.
+    at(120, 140);
+    expect(num()).toBe('120/140');
+  });
+
+  it('exposes the health bar as a meter with a label in the language in use', () => {
+    hud.update(source(), feet);
+    const bar = hud.el.querySelector<HTMLElement>('.hpbar')!;
+    expect(bar.getAttribute('role')).toBe('meter');
+    expect(bar.getAttribute('aria-hidden')).toBeNull();
+    expect(bar.getAttribute('aria-label')).toBe(STR.hud.health);
+    expect(bar.getAttribute('aria-valuemin')).toBe('0');
+    expect(bar.getAttribute('aria-valuemax')).toBe('100');
+    expect(bar.getAttribute('aria-valuenow')).toBe('80');
+    const tr = stringsFor('tr');
+    const parent2 = document.createElement('div');
+    const hudTr = new Hud(parent2, { onPause: () => {}, text: () => tr });
+    expect(hudTr.el.querySelector('.hpbar')?.getAttribute('aria-label')).toBe(tr.hud.health);
+  });
+
+  it('does not rewrite the health number while it stays the same', () => {
+    hud.update(source(), feet);
+    const node = hud.el.querySelector('.hpbar .hpnum')!.firstChild;
+    hud.update(source({ player: { hp: 79.7, maxHp: 100, levels: initialLevels(), xp: { level: 4, xp: 3 } } }), feet);
+    expect(hud.el.querySelector('.hpbar .hpnum')!.firstChild).toBe(node);
+  });
+
   it('lists the weapon and every passive taken, with their levels', () => {
     const levels = { ...initialLevels(), pistol: 3, hp: 2 };
     hud.update(source({ player: { hp: 80, maxHp: 140, levels, xp: { level: 4, xp: 0 } } }), feet);

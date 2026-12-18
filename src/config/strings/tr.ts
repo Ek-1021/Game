@@ -66,6 +66,7 @@ export const tr = {
   hud: {
     levelShort: 'SV',
     pause: 'Duraklat',
+    health: 'Can',
     kills: 'Öldürülen',
   },
 
