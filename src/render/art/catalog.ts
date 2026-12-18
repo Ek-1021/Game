@@ -3,7 +3,7 @@
  * return a fresh Object3D standing on y = 0, facing +Z.
  */
 import { Mesh, type Object3D } from 'three';
-import { BOSS, PLAYER, SIM, SPITTER, WALKER, WEAPONS, type WeaponId } from '../../config/balance';
+import { BOSS, LOOT_KINDS, type LootKind, PLAYER, SIM, SPITTER, WALKER, WEAPONS, type WeaponId } from '../../config/balance';
 import { PAL } from '../../config/palette';
 import { Rng } from '../../core/rng';
 import { poseSpitter, poseSurvivor, poseWalker } from '../rig/poses';
@@ -13,6 +13,7 @@ import { bakeAO } from './ao';
 import { buildingGallery, chunkGallery, PROP_CATEGORIES, propGallery } from './city-catalog';
 import { chamferBox, extrudeProfile, glow, hull, jitter, lathe, merge, place, prism, taperBox } from './geo';
 import { createFlatMaterial } from './material';
+import { buildCrate, buildLoot } from './models/crate';
 import { buildGlock, type GunDetail } from './models/glock';
 import { buildM4A1 } from './models/m4a1';
 import { buildSpitterRig } from './models/spitter';
@@ -197,6 +198,12 @@ export const CATALOG: Record<string, CatalogEntry> = {
   'glock-game': { build: gun('game'), note: 'GLOCK 17 Gen5 — oyun içi detay' },
   m4a1: { build: rifle('hero'), note: 'M4A1 Carbine — kart / yakın çekim detayı' },
   'm4a1-game': { build: rifle('game'), note: 'M4A1 Carbine — oyun içi detay' },
+  crate: { build: () => still(new Mesh(buildCrate(), createFlatMaterial())), note: 'İkmal sandığı — zeytin yeşili askerî sandık, sarı yıldız' },
+  loot: {
+    build: (anim) => still(new Mesh(buildLoot((LOOT_KINDS as readonly string[]).includes(anim) ? (anim as LootKind) : 'heal'), createFlatMaterial())),
+    note: 'Sandık ganimeti — sağlık çantası, XP, cephane kutusu, bantlı şarjörler',
+    anims: LOOT_KINDS,
+  },
   toolkit: {
     build: () => still(toolkitSample()),
     note: 'Araç seti örneği: pahlı kutu, incelen kutu, torna, prizma, profil, kaya',

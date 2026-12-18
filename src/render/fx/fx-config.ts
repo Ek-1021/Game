@@ -35,6 +35,30 @@ export const FX = {
   orb: { height: 0.5, bob: 0.08, bobRate: 3.4, spin: 2.2, size: 0.17, maxGrow: 1.8, glowRadius: 0.42, glowStrength: 0.42 },
   /** Light-green glints when XP is picked up. */
   pickup: { count: 6, speed: [1, 2.4], life: [0.25, 0.45], size: [0.04, 0.07] },
+  /**
+   * Supply crate: drops in from `dropHeight` over `dropSec` (falling, then a
+   * small settle), blinks `flash` bright when hit and leans away from the
+   * round; a soft yellow pool under it keeps it findable at night.
+   */
+  crate: {
+    dropSec: 0.55,
+    dropHeight: 7,
+    settleSec: 0.18,
+    settleDip: 0.06,
+    flash: 0.55,
+    hitLean: 0.07,
+    glowRadius: 1.15,
+    glowStrength: 0.14,
+    glowPulse: 0.25,
+    chips: { count: 7, speed: [1.5, 4], life: [0.35, 0.7], size: [0.03, 0.06] },
+    planks: { count: 26, speed: [2, 6], life: [0.7, 1.3], size: [0.06, 0.14] },
+    dust: { count: 14, speed: [0.8, 2.2], life: [0.5, 1], size: [0.08, 0.16] },
+  },
+  /**
+   * Loot: hovers, spins and bobs over a glow pool in its kind's colour, drawn
+   * `scale` × its real size so the kind reads from the game camera.
+   */
+  loot: { scale: 1.7, height: 0.4, bob: 0.07, bobRate: 2.6, spin: 1.6, pop: 0.3, glowRadius: 0.75, glowStrength: 0.4, burst: 16 },
   spit: {
     /** Height the spit leaves the spitter's mouth (shared with the simulation). */
     mouthHeight: SPITTER.mouthHeight,

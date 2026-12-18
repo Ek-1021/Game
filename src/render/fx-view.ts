@@ -7,7 +7,7 @@
  */
 import type { Scene } from 'three';
 import type { App, AppSystem, FrameContext } from '../app/app';
-import { ENEMIES, ORBS } from '../config/balance';
+import { ENEMIES, type LootKind, ORBS } from '../config/balance';
 import { PAL } from '../config/palette';
 import { Rng } from '../core/rng';
 import { CHUNK_SIZE, type ChunkLayout } from '../sim/city-layout';
@@ -16,6 +16,8 @@ import type { Run } from '../sim/run';
 import { groundHeightAt } from './art/ground';
 import { LAMP_HEADS } from './art/props';
 import { PROP_AO } from './city-chunk';
+import { LOOT_SIGNATURE } from './art/models/crate';
+import { CrateView } from './fx/crates';
 import { DamageVignette } from './fx/damage';
 import { Decals } from './fx/decals';
 import { FX } from './fx/fx-config';
@@ -80,6 +82,7 @@ export class FxView implements AppSystem {
   readonly acid: Decals;
   readonly lights: StreetLights;
   readonly vignette = new DamageVignette();
+  readonly crates = new CrateView();
 
   private run: Run | null = null;
   private lastSimTime = 0;
@@ -113,6 +116,7 @@ export class FxView implements AppSystem {
       this.glow.mesh,
       this.muzzle.flash,
       this.muzzle.light,
+      this.crates.group,
     );
     this.onQuality(quality);
   }
@@ -126,6 +130,7 @@ export class FxView implements AppSystem {
     this.acid.clear();
     this.vignette.reset();
     this.muzzle.reset();
+    this.crates.reset();
   }
 
   onQuality(profile: QualityProfile): void {
@@ -155,6 +160,8 @@ export class FxView implements AppSystem {
     this.tracers.sync(run.bullets, a);
     this.muzzle.update(dt);
     this.orbs.sync(run.orbs, a, run.time);
+    const landed = this.crates.sync(run.crate, run.loot, run.time);
+    if (landed) this.crateDust(landed.x, landed.z);
     this.spit.sync(run.spits, a, run.time);
     this.glow.update(dt);
     this.solid.update(dt);
@@ -207,6 +214,15 @@ export class FxView implements AppSystem {
         else this.bloodSpray(ev.x, y, ev.z, ev.dirX, ev.dirZ);
         break;
       }
+      case 'crateHit':
+        this.crateChips(ev.x, ev.z, ev.dirX, ev.dirZ);
+        break;
+      case 'crateBroken':
+        this.crateBurst(ev.x, ev.z, ev.kind);
+        break;
+      case 'lootCollected':
+        this.lootSparkle(ev.x, ev.z, ev.kind);
+        break;
       case 'bulletExpired':
         this.tracers.fade(ev.x, ev.z, ev.dirX, ev.dirZ);
         break;
@@ -283,6 +299,91 @@ export class FxView implements AppSystem {
       default:
         break;
     }
+  }
+
+  /** Wood chips thrown back toward the shooter where a round strikes the crate. */
+  private crateChips(x: number, z: number, dirX: number, dirZ: number): void {
+    const C = FX.crate.chips;
+    const gy = groundHeightAt(x, z);
+    this.solid.emit({
+      x,
+      y: gy + FX.gunHeight,
+      z,
+      count: C.count,
+      dir: [-dirX, 0.6, -dirZ],
+      spread: 0.9,
+      speed: C.speed,
+      life: C.life,
+      size: C.size,
+      gravity: 9,
+      floor: gy + 0.02,
+      color: PAL.crateOlive,
+      colorEnd: PAL.crateOliveDark,
+    });
+  }
+
+  /** The crate bursts into planks and dust, and a flash in the loot's colour shows what it held. */
+  private crateBurst(x: number, z: number, kind: LootKind): void {
+    const C = FX.crate;
+    const gy = groundHeightAt(x, z);
+    this.solid.emit({
+      x,
+      y: gy + 0.4,
+      z,
+      count: C.planks.count,
+      dir: [0, 1, 0],
+      spread: 1.3,
+      speed: C.planks.speed,
+      life: C.planks.life,
+      size: C.planks.size,
+      gravity: 11,
+      floor: gy + 0.03,
+      color: PAL.crateOlive,
+      colorEnd: PAL.crateOliveDark,
+    });
+    this.crateDust(x, z);
+    this.lootSparkle(x, z, kind);
+  }
+
+  private crateDust(x: number, z: number): void {
+    const D = FX.crate.dust;
+    const gy = groundHeightAt(x, z);
+    this.solid.emit({
+      x,
+      y: gy + 0.08,
+      z,
+      count: D.count,
+      dir: [0, 0.5, 0],
+      spread: 1.5,
+      speed: D.speed,
+      life: D.life,
+      size: D.size,
+      gravity: 1.5,
+      drag: 2.5,
+      floor: gy + 0.03,
+      color: PAL.dust,
+      colorEnd: PAL.dust,
+    });
+  }
+
+  private lootSparkle(x: number, z: number, kind: LootKind): void {
+    const P = FX.pickup;
+    this.glow.emit({
+      x,
+      y: groundHeightAt(x, z) + FX.loot.height,
+      z,
+      count: FX.loot.burst,
+      dir: [0, 1, 0],
+      spread: 1,
+      speed: P.speed,
+      life: P.life,
+      size: P.size,
+      stretch: 0.03,
+      color: LOOT_SIGNATURE[kind],
+      colorEnd: LOOT_SIGNATURE[kind],
+      gravity: -1.5,
+      drag: 3,
+    });
   }
 
   private sparks(x: number, y: number, z: number, nx: number, nz: number): void {

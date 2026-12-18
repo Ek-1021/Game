@@ -59,8 +59,8 @@ const LOW_HP = 0.3;
 const LOW_AMMO = 0.25;
 /** Seconds of play the note of what loot gave stays up. */
 export const TOAST_SEC = 1.6;
-/** The crate's marker floats this high over the crate (m). */
-export const MARKER_LIFT = CRATE.height + 0.75;
+/** The crate's marker floats this high over the crate (m): clear of it from the game camera. */
+export const MARKER_LIFT = CRATE.height + 1.6;
 /** How far inside the safe area an edge marker stays (px): clear of the top bar and the page edge. */
 export const MARKER_INSET: Inset = { top: 84, right: 34, bottom: 44, left: 34 };
 /** The note of what loot gave floats this high over the survivor's feet (m). */

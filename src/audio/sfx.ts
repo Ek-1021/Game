@@ -30,6 +30,10 @@ export const SFX_NAMES = [
   'bossStep',
   'victory',
   'defeat',
+  'radio',
+  'woodHit',
+  'woodBreak',
+  'loot',
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -66,6 +70,10 @@ export const MIX: Readonly<Record<SfxName, number>> = {
   bossStep: 0.6,
   victory: 0.5,
   defeat: 0.5,
+  radio: 0.3,
+  woodHit: 0.34,
+  woodBreak: 0.5,
+  loot: 0.38,
 };
 
 /** Copies of one sound that may ring at once; extra requests are dropped. */
@@ -91,6 +99,10 @@ export const MAX_VOICES: Readonly<Record<SfxName, number>> = {
   bossStep: 3,
   victory: 1,
   defeat: 1,
+  radio: 1,
+  woodHit: 3,
+  woodBreak: 1,
+  loot: 2,
 };
 
 /** Shared noise for one AudioContext. */
@@ -516,6 +528,54 @@ const defeat: Recipe = (v) => {
   return 2.65;
 };
 
+/** Supply drop: a burst of radio static and two beeps, as through a handset. */
+const radio: Recipe = (v) => {
+  const { t, rate: r } = v;
+  burst(v, 'white', 'bandpass', 2600 * r, 1.2, t, 0.01, 0.35, 0.12);
+  for (const [i, f] of [1400, 1870].entries()) {
+    const start = t + 0.12 + i * 0.16;
+    const o = osc(v, 'square', f * r, start, 0.13);
+    const band = filter(v, 'bandpass', 1800 * r, 1.4);
+    const g = gainNode(v, 0);
+    envelope(g, start, 0.004, 0.32, 0.11);
+    chain(o, band, g, v.out);
+  }
+  burst(v, 'white', 'bandpass', 3000 * r, 1.5, t + 0.44, 0.005, 0.2, 0.08);
+  return 0.6;
+};
+
+/** A round into the crate: a dry knock on wood. */
+const woodHit: Recipe = (v) => {
+  const { t, rate: r } = v;
+  burst(v, 'white', 'bandpass', 950 * r, 2.4, t, 0.001, 0.9, 0.06);
+  const knock = tone(v, 'triangle', 420 * r, t, 0.001, 0.55, 0.07);
+  knock.frequency.exponentialRampToValueAtTime(300 * r, t + 0.07);
+  tone(v, 'sine', 190 * r, t, 0.002, 0.5, 0.09);
+  return 0.14;
+};
+
+/** The crate breaks: a splintering crack, planks clattering down and a low thud. */
+const woodBreak: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const crack = burst(v, 'white', 'bandpass', 1800 * r, 1.1, t, 0.002, 1, 0.3);
+  crack.frequency.exponentialRampToValueAtTime(600 * r, t + 0.3);
+  const thud = tone(v, 'sine', 120 * r, t, 0.003, 0.8, 0.22);
+  thud.frequency.exponentialRampToValueAtTime(70 * r, t + 0.22);
+  for (const [i, d] of [0.09, 0.16, 0.24, 0.31].entries()) {
+    burst(v, 'white', 'bandpass', (1100 - i * 120) * r * (0.9 + v.rnd() * 0.2), 2.6, t + d, 0.001, 0.5 - i * 0.08, 0.05);
+  }
+  return 0.5;
+};
+
+/** Loot taken: a bright rising two-note chime (lower and rounder than the XP tick). */
+const loot: Recipe = (v) => {
+  const { t, rate: r } = v;
+  tone(v, 'triangle', 659.25 * r, t, 0.004, 0.6, 0.18);
+  tone(v, 'triangle', 987.77 * r, t + 0.08, 0.004, 0.6, 0.3);
+  tone(v, 'sine', 1975.5 * r, t + 0.08, 0.004, 0.12, 0.22);
+  return 0.45;
+};
+
 export const RECIPES: Readonly<Record<SfxName, Recipe>> = {
   pistol,
   rifle,
@@ -538,4 +598,8 @@ export const RECIPES: Readonly<Record<SfxName, Recipe>> = {
   bossStep,
   victory,
   defeat,
+  radio,
+  woodHit,
+  woodBreak,
+  loot,
 };

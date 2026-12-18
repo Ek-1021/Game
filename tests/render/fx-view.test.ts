@@ -106,6 +106,61 @@ describe('FxView', () => {
     expect(view.orbs.gems.count).toBe(1);
   });
 
+  it('draws the supply crate where it stands, dropping in from above, and hides it once broken', () => {
+    const { view, run, step } = setup();
+    step();
+    expect(view.crates.crate.visible).toBe(false);
+    const crate = run.placeCrate(run.player.x + 6, run.player.z, 0.3);
+    step(0);
+    expect(view.crates.crate.visible).toBe(true);
+    const high = view.crates.crate.position.y;
+    crate.age = FX.crate.dropSec + 0.5;
+    step(0);
+    expect(view.crates.crate.position.y).toBeLessThan(high);
+    expect(view.crates.crate.position.x).toBeCloseTo(crate.x, 5);
+    expect(view.crates.crate.position.z).toBeCloseTo(crate.z, 5);
+    expect(view.crates.crate.rotation.y).toBeCloseTo(crate.rot, 5);
+    run.crate = null;
+    step(0);
+    expect(view.crates.crate.visible).toBe(false);
+  });
+
+  it('raises dust where the crate lands', () => {
+    const { view, run, step } = setup();
+    const crate = run.placeCrate(run.player.x + 6, run.player.z);
+    step(0);
+    expect(view.solid.alive).toBe(0);
+    crate.age = FX.crate.dropSec + 0.01;
+    step(0);
+    expect(view.solid.alive).toBeGreaterThan(0);
+  });
+
+  it('chips wood off a hit crate and bursts it into planks when it breaks', () => {
+    const { view, ctx, step } = setup();
+    view.onEvents([{ type: 'crateHit', x: 4, z: 0, dirX: 1, dirZ: 0, damage: 10, broken: false }], ctx());
+    step(0);
+    const chips = view.solid.alive;
+    expect(chips).toBeGreaterThan(0);
+    view.onEvents([{ type: 'crateBroken', x: 4, z: 0, kind: 'xp' }], ctx());
+    step(0);
+    expect(view.solid.alive - chips).toBeGreaterThan(chips);
+    expect(view.glow.alive).toBeGreaterThan(0);
+  });
+
+  it('draws loot by kind, bobbing over the street, and sparkles when it is taken', () => {
+    const { view, run, ctx, step } = setup();
+    run.dropLoot('damage', run.player.x + 3, run.player.z);
+    run.dropLoot('heal', run.player.x - 3, run.player.z);
+    step();
+    expect(view.crates.lootShown()).toEqual(['damage', 'heal']);
+    run.loot.length = 0;
+    step();
+    expect(view.crates.lootShown()).toEqual([]);
+    view.onEvents([{ type: 'lootCollected', kind: 'heal', amount: 40, x: 1, z: 1 }], ctx());
+    step(0);
+    expect(view.glow.alive).toBeGreaterThan(0);
+  });
+
   it('freezes particles while the run is paused', () => {
     const { view, ctx, step } = setup();
     view.onEvents([{ type: 'bulletHit', x: 4, z: 0, dirX: 1, dirZ: 0, enemyId: null, killed: false, damage: 10 }], ctx());

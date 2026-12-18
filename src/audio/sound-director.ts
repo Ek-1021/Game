@@ -142,6 +142,18 @@ export class SoundDirector {
       case 'surge':
         this.moan(now, this.lx, this.lz);
         break;
+      case 'crateDropped':
+        this.emit('radio', {});
+        break;
+      case 'crateHit':
+        this.emit('woodHit', this.at(ev.x, ev.z, this.vary(0.1)));
+        break;
+      case 'crateBroken':
+        this.emit('woodBreak', this.at(ev.x, ev.z, this.vary(0.05)));
+        break;
+      case 'lootCollected':
+        this.emit('loot', { pitch: this.vary(0.02) });
+        break;
       case 'victory':
         this.emit('victory', {});
         break;

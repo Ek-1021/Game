@@ -146,6 +146,21 @@ export const PAL = {
   rifleFde: 0x8c7654,
   rifleFdeDark: 0x6c5b41,
 
+  // ── supply crate and loot (U2) ──────────────────────────
+  // Olive-drab wood with darker frame boards and a stencil-yellow star, as in
+  // Eren's reference photo; loot colours tell the kinds apart at a glance.
+  crateOlive: 0x4b5632,
+  crateOliveDark: 0x394226,
+  crateStar: 0xd9b23a,
+  /** Medkit: a white cross on green (not the red cross emblem). */
+  lootMedkit: 0x3f7d4a,
+  lootCross: 0xe9e6dc,
+  /** Ammo can (damage boost): olive can with a red band. */
+  lootAmmoCan: 0x55603a,
+  lootRed: 0xb83a2e,
+  /** Taped magazines (fire rate boost): yellow tape. */
+  lootTape: 0xe8c23a,
+
   // ── gameplay accents ────────────────────────────────────
   xp: 0xa6f05a,
   xpCore: 0xeaffcf,

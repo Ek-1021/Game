@@ -63,6 +63,20 @@ describe('SoundDirector', () => {
     expect(r.calls.map((c) => c.name)).toEqual(['equip', 'rifle']);
   });
 
+  it('beeps the radio when a crate drops, knocks wood on a hit, cracks it open and chimes for the loot', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    d.handle([{ type: 'crateDropped', x: 10, z: 0 }], 0);
+    d.handle([{ type: 'crateHit', x: 10, z: 0, dirX: 1, dirZ: 0, damage: 10, broken: false }], 1);
+    d.handle([{ type: 'crateBroken', x: 10, z: 0, kind: 'xp' }], 2);
+    d.handle([{ type: 'lootCollected', kind: 'xp', amount: 30, x: 10, z: 0 }], 3);
+    expect(r.calls.map((c) => c.name)).toEqual(['radio', 'woodHit', 'woodBreak', 'loot']);
+    // The radio is the survivor's own: not faded by the crate's distance.
+    expect(r.calls[0]?.opts.volume ?? 1).toBe(1);
+    // The hit comes from the crate's side.
+    expect(r.calls[1]?.opts.pan).toBeGreaterThan(0);
+  });
+
   it('clicks the magazine out when a reload starts and in when it ends', () => {
     const r = recorder();
     const d = new SoundDirector(r);
