@@ -134,7 +134,7 @@ describe('numeric cheats on the player', () => {
   it('survives a gun switch and a card: the values are always computed with the cheats', () => {
     const run = openRun();
     run.cheatStep('damage', 1);
-    run.cheatRifle(true);
+    run.cheatGun('rifle');
     expect(run.player.weapon).toBe('rifle');
     expect(run.player.stats.damage).toBeCloseTo(RIFLE.damage * (1 + CHEATS.damageStepPct), 9);
     run.switchWeapon('pistol');
@@ -202,7 +202,7 @@ describe('the endless magazine', () => {
 
   it('a gun taken out is loaded too', () => {
     const run = openRun();
-    run.cheatRifle(true);
+    run.cheatGun('rifle');
     run.player.rounds.pistol = 2;
     run.setInfiniteAmmo(true);
     run.switchWeapon('pistol');
@@ -302,28 +302,35 @@ describe('the level cheat', () => {
   });
 });
 
-describe('the rifle cheat', () => {
-  it('gives the M4A1 into the hands, loaded, at level 1 on its own progression (W1)', () => {
+describe('the Guns cheat (W2)', () => {
+  it('gives the M4A1 into the hands, loaded, at level 1 on its own progression', () => {
     const run = openRun();
     run.player.levels = { ...run.player.levels, pistol: 3 };
-    expect(run.cheatRifle(true)).toBe(true);
+    expect(run.cheatGun('rifle')).toBe(true);
     expect(run.player.weapon).toBe('rifle');
     expect(run.player.levels.rifle).toBe(1);
     expect(run.player.levels.pistol).toBe(3);
     expect(run.player.ammo).toBe(RIFLE.magazine);
     expect(run.drainEvents()).toContainEqual({ type: 'weaponChange', weapon: 'rifle' });
-    expect(run.cheatRifle(true)).toBe(false);
   });
 
-  it('taken away, the pistol comes back with the rounds it had', () => {
+  it('does nothing for a gun already owned: the pistol from the start, the rifle once got', () => {
+    const run = openRun();
+    expect(run.cheatGun('pistol')).toBe(false);
+    run.cheatGun('rifle');
+    run.player.levels = { ...run.player.levels, rifle: 4 };
+    expect(run.cheatGun('rifle')).toBe(false);
+    expect(run.player.levels.rifle).toBe(4);
+  });
+
+  it('a gun got this way is a gun like any other: switching works and it keeps its own rounds', () => {
     const run = openRun();
     run.player.ammo = 5;
-    run.cheatRifle(true);
-    expect(run.cheatRifle(false)).toBe(true);
-    expect(run.player.levels.rifle).toBe(0);
-    expect(run.player.weapon).toBe('pistol');
+    run.cheatGun('rifle');
+    expect(run.switchWeapon('pistol')).toBe(true);
     expect(run.player.ammo).toBe(5);
-    expect(run.cheatRifle(false)).toBe(false);
+    expect(run.switchWeapon('rifle')).toBe(true);
+    expect(run.player.ammo).toBe(RIFLE.magazine);
   });
 });
 
@@ -335,7 +342,7 @@ describe('turning the Cheats setting off', () => {
     run.cheatHeal();
     run.setGodMode(true);
     run.setInfiniteAmmo(true);
-    run.cheatRifle(true);
+    run.cheatGun('rifle');
     run.resetCheats();
     expect(run.cheats).toEqual(noCheats());
     expect(run.invulnerable).toBe(false);

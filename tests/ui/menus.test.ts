@@ -33,7 +33,7 @@ const RUN: CheatSource = {
   cheatLevel: () => false,
   setGodMode: () => {},
   setInfiniteAmmo: () => {},
-  cheatRifle: () => false,
+  cheatGun: () => false,
   cheatHeal: () => {},
 };
 
@@ -603,7 +603,10 @@ describe('Menus', () => {
       settings.update({ cheats: true });
       menus.showCheats(openRun(), () => {});
       const keys = [...menus.el.querySelectorAll<HTMLElement>('[data-cheat]')].map((r) => r.dataset.cheat);
-      expect(keys).toEqual(['level', 'damage', 'fireRate', 'moveSpeed', 'maxHp', 'godMode', 'heal', 'infiniteAmmo', 'rifle']);
+      expect(keys).toEqual(['level', 'damage', 'fireRate', 'moveSpeed', 'maxHp', 'godMode', 'heal', 'infiniteAmmo', 'guns']);
+      // No switch for any one gun (W2): one Guns row with a button.
+      expect(cheatRow('guns').querySelector('[role="switch"]')).toBeNull();
+      expect(cheatRow('guns').querySelector('button')?.textContent).toBe(STR.cheats.gunsOpen);
     });
 
     it('damage: + adds 50% to the run and − takes it back, then below zero', () => {
@@ -654,7 +657,7 @@ describe('Menus', () => {
       expect(cheatRow('level').querySelector('.cheat-pending')?.textContent).toBe(STR.cheats.pending(1));
     });
 
-    it('god mode, the endless magazine and the rifle are switches on the run', () => {
+    it('god mode and the endless magazine are switches on the run', () => {
       settings.update({ cheats: true });
       const run = openRun();
       menus.showCheats(run, () => {});
@@ -662,14 +665,86 @@ describe('Menus', () => {
       expect(run.invulnerable).toBe(true);
       flip('infiniteAmmo');
       expect(run.cheats.infiniteAmmo).toBe(true);
-      flip('rifle');
-      expect(run.player.weapon).toBe('rifle');
-      expect(run.player.ammo).toBe(RIFLE.magazine);
-      expect(cheatRow('rifle').querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true');
-      flip('rifle');
       flip('godMode');
-      expect(run.player.levels.rifle).toBe(0);
       expect(run.invulnerable).toBe(false);
+    });
+
+    describe('the Guns list (W2)', () => {
+      const tile = (id: string) => menus.el.querySelector<HTMLButtonElement>(`[data-gun="${id}"]`)!;
+      const openGuns = (run: Run) => {
+        settings.update({ cheats: true });
+        menus.showCheats(run, () => calls.push('back-to-pause'));
+        cheatRow('guns').querySelector<HTMLButtonElement>('button')!.click();
+      };
+
+      it('opens from the Guns row with a tile for every gun in the game: picture, name, state', () => {
+        openGuns(openRun());
+        expect(menus.el.querySelector('h2')?.textContent).toBe(STR.cheats.gunsTitle);
+        expect([...menus.el.querySelectorAll<HTMLElement>('.gun-tile')].map((e) => e.dataset.gun)).toEqual(['pistol', 'rifle']);
+        expect(tile('rifle').querySelector('.gun-tile-name')?.textContent).toBe('M4A1 Carbine');
+        expect(tile('rifle').querySelector('.gun-tile-art svg, .gun-tile-art img')).not.toBeNull();
+        expect(tile('rifle').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.get);
+      });
+
+      it('shows a gun owned faded, marked Owned, and it cannot be picked', () => {
+        const run = openRun();
+        openGuns(run);
+        const pistol = tile('pistol');
+        expect(pistol.disabled).toBe(true);
+        expect(pistol.classList.contains('owned')).toBe(true);
+        expect(pistol.querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.owned);
+        expect(pistol.getAttribute('aria-label')).toBe(STR.cheats.gunOwned('Glock 17'));
+        const before = { ...run.player.levels };
+        pistol.click();
+        expect(run.player.levels).toEqual(before);
+      });
+
+      it('a tap gives the gun at level 1 into the hands, and its tile turns to Owned', () => {
+        const run = openRun();
+        run.player.levels = { ...run.player.levels, pistol: 5 };
+        openGuns(run);
+        tile('rifle').click();
+        expect(run.player.levels.rifle).toBe(1);
+        expect(run.player.weapon).toBe('rifle');
+        expect(run.player.ammo).toBe(RIFLE.magazine);
+        expect(tile('rifle').disabled).toBe(true);
+        expect(tile('rifle').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.owned);
+        expect(calls).toContain('sound');
+      });
+
+      it('Back and Escape go back to the cheat panel', () => {
+        openGuns(openRun());
+        expect(menus.escape()).toBe(true);
+        expect(menus.el.querySelector('h2')?.textContent).toBe(STR.cheats.title);
+      });
+
+      it('uses the gun picture when one is given', () => {
+        document.body.innerHTML = '';
+        const host = document.createElement('div');
+        document.body.append(host);
+        const withPictures = new Menus(host, {
+          actions: { play() {}, resume() {}, retry() {}, mainMenu() {} },
+          settings,
+          isTouch: () => false,
+          thumbnail: (gun) => `data:image/png;base64,${gun}`,
+        });
+        settings.update({ cheats: true });
+        withPictures.showCheatGuns(openRun(), () => {});
+        expect(withPictures.el.querySelector('[data-gun="rifle"] img')?.getAttribute('src')).toBe('data:image/png;base64,rifle');
+      });
+
+      it('does not open while the Cheats setting is off', () => {
+        menus.showCheatGuns(openRun(), () => {});
+        expect(menus.el.querySelector('.menu-cheat-guns')).toBeNull();
+      });
+
+      it('speaks Turkish too', () => {
+        settings.update({ lang: 'tr' });
+        const TR = stringsFor('tr');
+        openGuns(openRun());
+        expect(menus.el.querySelector('h2')?.textContent).toBe(TR.cheats.gunsTitle);
+        expect(tile('pistol').querySelector('.gun-tile-state')?.textContent).toBe('Sahipsin');
+      });
     });
 
     it('the stats screen lists a cheat as its own source, with its sign', () => {

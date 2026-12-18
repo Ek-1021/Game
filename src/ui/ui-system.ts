@@ -127,6 +127,7 @@ export class UiSystem implements AppSystem {
       },
       settings: host.settings,
       isTouch: () => this.el.getAttribute('data-device') === 'touch',
+      ...(deps.thumbnail ? { thumbnail: deps.thumbnail } : {}),
     });
     this.loadingText = h('span', {});
     this.loadingEl = h('div', { class: 'loading', role: 'status' }, [

@@ -30,7 +30,7 @@ function fakeRun(): UiRun {
     cheatLevel: () => false,
     setGodMode: () => {},
     setInfiniteAmmo: () => {},
-    cheatRifle: () => false,
+    cheatGun: () => false,
     cheatHeal: () => {},
     choices: [
       { kind: 'upgrade', id: 'damage', from: 0, to: 1 },

@@ -16,6 +16,7 @@ import { cheatAmount, cheatBonus, cheatLimit, isPctCheat, CHEAT_STATS, type Chea
 import { STAT_KEYS, statBreakdown, upgradeSummary, type BoostKind, type StatKey } from '../sim/stat-breakdown';
 import { supplyBonus, type UpgradeLevels } from '../sim/stats';
 import { clear, h } from './dom';
+import { icon } from './icons';
 
 export interface MenuActions {
   play(): void;
@@ -58,7 +59,7 @@ export interface CheatSource extends StatsSource {
   cheatLevel(dir: 1 | -1): boolean;
   setGodMode(on: boolean): void;
   setInfiniteAmmo(on: boolean): void;
-  cheatRifle(give: boolean): boolean;
+  cheatGun(id: WeaponId): boolean;
   cheatHeal(): void;
 }
 
@@ -72,6 +73,8 @@ export interface MenusDeps {
   settings: MenuSettings;
   /** True when the player is on a touch screen (controls help, aim hint). */
   isTouch: () => boolean;
+  /** Picture of a gun (data URL) for the Guns cheat's tiles, or null for its icon. */
+  thumbnail?: (gun: WeaponId) => string | null;
 }
 
 /** Live controls of the open settings screen. */
@@ -431,7 +434,9 @@ export class Menus {
     heal.classList.add('cheat-heal');
     const god = toggle(t, C.godMode, click(() => run.setGodMode(!run.invulnerable)));
     const ammo = toggle(t, C.infiniteAmmo, click(() => run.setInfiniteAmmo(!run.cheats.infiniteAmmo)));
-    const rifle = toggle(t, t.upgrades.rifle.name, click(() => run.cheatRifle(run.player.levels.rifle <= 0)));
+    // One row for every gun (W2): it opens the list of guns to get.
+    const guns = this.button(C.gunsOpen, () => this.showCheatGuns(run, () => this.showCheats(run, back)));
+    guns.classList.add('cheat-guns-open');
 
     const row = (label: string, key: string, ...controls: (Node | string)[]) =>
       h('div', { class: 'row', 'data-cheat': key }, [h('span', { class: 'row-label' }, label), h('div', { class: 'row-controls' }, controls)]);
@@ -447,7 +452,7 @@ export class Menus {
           row(C.godMode, 'godMode', god.el),
           h('div', { class: 'row cheat-health-row', 'data-cheat': 'heal' }, [health, h('div', { class: 'row-controls' }, [heal])]),
           row(C.infiniteAmmo, 'infiniteAmmo', ammo.el),
-          row(t.upgrades.rifle.name, 'rifle', rifle.el),
+          row(C.guns, 'guns', guns),
         ]),
         h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
       ]),
@@ -468,11 +473,59 @@ export class Menus {
       heal.disabled = run.player.hp >= run.player.maxHp;
       god.set(run.invulnerable);
       ammo.set(run.cheats.infiniteAmmo);
-      rifle.set(run.player.levels.rifle > 0);
     };
     sync();
     this.back = back;
     this.redrawOpen = () => this.showCheats(run, back);
+  }
+
+  /**
+   * The Guns cheat's list (W2): every gun in the game, each a tile with its
+   * picture and name. A tap gives the gun at level 1, into the hands. A gun
+   * already owned is faded and cannot be picked; its tile says so.
+   */
+  showCheatGuns(run: CheatSource, back: () => void): void {
+    if (!this.deps.settings.get().cheats) return;
+    const t = this.t;
+    const C = t.cheats;
+    const tiles = WEAPON_IDS.map((id) => {
+      const owned = run.player.levels[id] > 0;
+      const picture = this.deps.thumbnail?.(id) ?? null;
+      const art = picture ? h('img', { src: picture, alt: '', draggable: 'false' }) : icon(id);
+      const tile = h(
+        'button',
+        {
+          type: 'button',
+          class: `gun-tile cut${owned ? ' owned' : ''}`,
+          'data-gun': id,
+          'data-key': `cheat-gun:${id}`,
+          'aria-label': owned ? C.gunOwned(t.upgrades[id].name) : C.gunGet(t.upgrades[id].name),
+        },
+        [
+          h('span', { class: 'gun-tile-art' }, art),
+          h('span', { class: 'gun-tile-name' }, t.upgrades[id].name),
+          h('span', { class: 'gun-tile-state' }, owned ? C.owned : C.get),
+        ],
+      );
+      tile.disabled = owned;
+      tile.addEventListener('click', () => {
+        if (!run.cheatGun(id)) return;
+        this.deps.actions.sound?.();
+        this.showCheatGuns(run, back);
+        this.el.querySelector<HTMLElement>(`[data-key="cheat-gun:${id}"]`)?.focus({ preventScroll: true });
+      });
+      return tile;
+    });
+    this.open('menu-cheat-guns', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, C.gunsTitle),
+        h('p', { class: 'hint' }, C.gunsHint),
+        h('div', { class: 'gun-tiles' }, tiles),
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
+      ]),
+    ]);
+    this.back = back;
+    this.redrawOpen = () => this.showCheatGuns(run, back);
   }
 
   showResult(run: ResultSource): void {

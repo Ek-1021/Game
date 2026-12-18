@@ -703,7 +703,7 @@ const endReport = (page, sel) =>
     const sc = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0 && !e.closest('[hidden]'));
     const sr = sc.getBoundingClientRect();
     const sticky = [...sc.querySelectorAll('nav.actions')].find((n) => getComputedStyle(n).position === 'sticky');
-    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .howto li, .stats > div, .card')].filter(
+    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .howto li, .stats > div, .card, .gun-tile')].filter(
       (e) => e.getClientRects().length > 0 && !(sticky && sticky.contains(e)),
     );
     const last = content.at(-1);
@@ -834,6 +834,9 @@ async function layouts(browser, engine) {
       await press('BACK');
       await press('CHEATS');
       await examine('cheats');
+      await press('+ GET');
+      await examine('cheat-guns');
+      await press('BACK');
       await press('BACK');
       await page.evaluate(() => {
         window.__app.run.cheatLevel(1);
@@ -854,7 +857,7 @@ async function layouts(browser, engine) {
     }
     check(
       `layout (${engine}, ${label}): every screen starts in reach, fits, takes taps and scrolls to its end`,
-      problems.length === 0 && seen.length === 9,
+      problems.length === 0 && seen.length === 10,
       problems.length ? problems.slice(0, 4).join(' | ') : `${seen.length} screens`,
     );
     check(`layout (${engine}, ${label}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
@@ -915,7 +918,29 @@ async function cheats(browser) {
     `+2: ${up.pct} ("${upText}"), damage ${base} → ${up.dmg}; −3: ${down} ("${downText}")`,
   );
 
-  await page.click('[data-cheat="rifle"] [role="switch"]');
+  // The Guns row opens the list of guns (W2): the pistol is owned and faded, the M4A1 is got at level 1.
+  await page.click('[data-cheat="guns"] button');
+  const tiles = await page.$$eval('.gun-tile', (els) =>
+    els.map((e) => ({ gun: e.dataset.gun, disabled: e.disabled, state: e.querySelector('.gun-tile-state')?.textContent })),
+  );
+  await page.click('.gun-tile[data-gun="rifle"]');
+  const got = await run(() => ({ level: window.__app.run.player.levels.rifle, weapon: window.__app.run.player.weapon }));
+  const rifleTile = await page.$eval('.gun-tile[data-gun="rifle"]', (e) => ({ disabled: e.disabled, state: e.querySelector('.gun-tile-state')?.textContent }));
+  check(
+    'cheats: the Guns list gets the M4A1 at level 1; an owned gun is faded, marked Owned and takes no tap',
+    JSON.stringify(tiles) ===
+      JSON.stringify([
+        { gun: 'pistol', disabled: true, state: 'Owned' },
+        { gun: 'rifle', disabled: false, state: 'Get' },
+      ]) &&
+      got.level === 1 &&
+      got.weapon === 'rifle' &&
+      rifleTile.disabled &&
+      rifleTile.state === 'Owned',
+    `${JSON.stringify(tiles)} → rifle level ${got.level}, in hands ${got.weapon}, tile ${JSON.stringify(rifleTile)}`,
+  );
+  await page.click('.menus button:has-text("BACK")');
+  await page.waitForTimeout(150);
   await page.click('[data-cheat="godMode"] [role="switch"]');
   await page.click('[data-cheat="infiniteAmmo"] [role="switch"]');
   await page.keyboard.press('Escape');

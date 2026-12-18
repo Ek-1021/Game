@@ -154,6 +154,15 @@ export const en = {
     health: (hp: number, max: number): string => `Health ${num(Math.ceil(hp), 0)}/${num(Math.round(max), 0)}`,
     heal: 'FILL HEALTH',
     godMode: 'God mode',
+    /** The Guns cheat (W2): one row, a button to the list of every gun. */
+    guns: 'Guns',
+    gunsOpen: '+ GET',
+    gunsTitle: 'GUNS',
+    gunsHint: 'Tap a gun to get it at level 1, straight into your hands.',
+    get: 'Get',
+    owned: 'Owned',
+    gunGet: (name: string): string => `Get the ${name}`,
+    gunOwned: (name: string): string => `${name}, owned`,
     infiniteAmmo: 'Endless magazine',
     /** Spoken names of the step buttons. */
     raise: (name: string): string => `${name}: one step up`,

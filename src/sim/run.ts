@@ -485,19 +485,14 @@ export class Run {
   }
 
   /**
-   * Gives (true) or takes away (false) the rifle. Given, it comes into the
-   * hands as its card does; taken, the pistol comes back. Returns false when
-   * nothing changed.
+   * The Guns cheat (W2): gives a gun the survivor does not own, at level 1
+   * (NEW_GUN_LEVEL), into the hands as its card does. False, and nothing
+   * changes, for a gun already owned (the pistol always is).
    */
-  cheatRifle(give: boolean): boolean {
+  cheatGun(id: WeaponId): boolean {
     const p = this.player;
-    if (give) {
-      if (p.levels.rifle > 0) return false;
-      this.applyUpgrade({ kind: 'weapon', id: 'rifle', level: NEW_GUN_LEVEL });
-      return true;
-    }
-    if (p.levels.rifle <= 0) return false;
-    this.setLevels({ ...p.levels, rifle: 0 });
+    if (id === 'pistol' || p.levels[id] > 0) return false;
+    this.applyUpgrade({ kind: 'weapon', id, level: NEW_GUN_LEVEL });
     return true;
   }
 
