@@ -4,7 +4,22 @@
  * line-icon look. Every shape is filled with `currentColor`; CSS colours it.
  */
 
-export const ICON_NAMES = ['pistol', 'rifle', 'damage', 'attackSpeed', 'hp', 'move', 'heal', 'pause', 'kills', 'ammo', 'crate'] as const;
+export const ICON_NAMES = [
+  'pistol',
+  'rifle',
+  'damage',
+  'attackSpeed',
+  'hp',
+  'move',
+  'piercing',
+  'dualPistols',
+  'reroll',
+  'heal',
+  'pause',
+  'kills',
+  'ammo',
+  'crate',
+] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -33,16 +48,70 @@ function cartridge(x: number, bottom: number): string {
   );
 }
 
+/**
+ * A thick arc with an arrowhead at its end, as one closed path: angles are
+ * clockwise from straight up (radians), `w` is the band's width, and the
+ * arc is cut into `steps` straight facets like the rest of the set.
+ */
+function arcArrow(cx: number, cy: number, r: number, w: number, from: number, to: number, steps: number): string {
+  const p = (a: number, rr: number) => `${(cx + Math.sin(a) * rr).toFixed(2)} ${(cy - Math.cos(a) * rr).toFixed(2)}`;
+  const outer: string[] = [];
+  const inner: string[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const a = from + ((to - from) * i) / steps;
+    outer.push(p(a, r + w / 2));
+    inner.unshift(p(a, r - w / 2));
+  }
+  const wing = w * 0.85;
+  const head = [p(to, r + w / 2 + wing), p(to + 0.52, r), p(to, r - w / 2 - wing)];
+  return `M${[...outer, ...head, ...inner].join(' L')} Z`;
+}
+
+/**
+ * Moves and scales path data written with M, L, H, V and Z only (absolute
+ * coordinates, like this set's paths): x → x·sx + tx, y → y·sy + ty. A
+ * negative sx mirrors the shape.
+ */
+function transformPath(d: string, sx: number, sy: number, tx: number, ty: number): string {
+  const tokens = d.match(/[MLHVZ]|-?\d*\.?\d+/g) ?? [];
+  const out: string[] = [];
+  let cmd = '';
+  let pair: number[] = [];
+  const fx = (x: number) => (x * sx + tx).toFixed(2);
+  const fy = (y: number) => (y * sy + ty).toFixed(2);
+  for (const tok of tokens) {
+    if (/^[MLHVZ]$/.test(tok)) {
+      cmd = tok;
+      out.push(tok);
+      pair = [];
+      continue;
+    }
+    const v = Number(tok);
+    if (cmd === 'H') out.push(fx(v));
+    else if (cmd === 'V') out.push(fy(v));
+    else {
+      pair.push(v);
+      if (pair.length === 2) {
+        out.push(`${fx(pair[0] as number)} ${fy(pair[1] as number)}`);
+        pair = [];
+      }
+    }
+  }
+  return out.join(' ');
+}
+
+const PISTOL_PATH =
+  'M2 6.2 H21.2 L22 7 V10.4 H2 Z ' +
+  'M3.2 6.9 H3.8 V9.7 H3.2 Z M4.5 6.9 H5.1 V9.7 H4.5 Z M5.8 6.9 H6.4 V9.7 H5.8 Z ' +
+  'M4.3 11 H21 V12.4 H13.9 L13.2 15.4 H9.1 L7.9 20.2 H3.7 L3 19.2 L3.9 13.3 Z ' +
+  'M9.8 12.9 H13 L12.6 14.6 H10 Z ' +
+  'M11.2 12.9 H11.8 L11.4 14.2 H11 Z';
+
 /** Path data per icon; `evenodd` cuts the inner subpaths out. */
 const PATHS: Readonly<Record<IconName, string>> = {
   // Glock silhouette, muzzle right: slide with rear serrations, dust cover,
   // trigger guard with the trigger inside, raked grip.
-  pistol:
-    'M2 6.2 H21.2 L22 7 V10.4 H2 Z ' +
-    'M3.2 6.9 H3.8 V9.7 H3.2 Z M4.5 6.9 H5.1 V9.7 H4.5 Z M5.8 6.9 H6.4 V9.7 H5.8 Z ' +
-    'M4.3 11 H21 V12.4 H13.9 L13.2 15.4 H9.1 L7.9 20.2 H3.7 L3 19.2 L3.9 13.3 Z ' +
-    'M9.8 12.9 H13 L12.6 14.6 H10 Z ' +
-    'M11.2 12.9 H11.8 L11.4 14.2 H11 Z',
+  pistol: PISTOL_PATH,
   // M4A1 silhouette, muzzle right: angled stock, receiver under the carry
   // handle, handguard with the A-frame front sight, barrel and flash hider,
   // raked grip, trigger guard and the curved 30-round magazine.
@@ -56,6 +125,14 @@ const PATHS: Readonly<Record<IconName, string>> = {
     'M6.4 12.8 H8.7 L7.5 17 H5.3 Z ' +
     'M8.19 14.6 H10.4 L10.63 15.4 H7.96 Z ' +
     'M9.9 12.8 H12.7 L14.2 17.6 L11.5 18.5 Z',
+  // A round passing through two plates, the plates broken where it went (X3).
+  piercing:
+    'M7 3.5 H9.6 V10.2 H7 Z M7 13.8 H9.6 V20.5 H7 Z M13.4 3.5 H16 V10.2 H13.4 Z M13.4 13.8 H16 V20.5 H13.4 Z ' +
+    'M1.5 11 H18.4 V8.6 L22.8 12 L18.4 15.4 V13 H1.5 Z',
+  // Two Glocks, one in each hand: the left one mirrored and lower (X7).
+  dualPistols: `${transformPath(PISTOL_PATH, 0.6, 0.6, 0.2, 1.2)} ${transformPath(PISTOL_PATH, -0.6, 0.6, 23.8, 9.6)}`,
+  // Two arrows chasing each other round: deal the cards again (X2).
+  reroll: `${arcArrow(12, 12, 7.4, 2.6, 0.35, 2.45, 6)} ${arcArrow(12, 12, 7.4, 2.6, 3.49, 5.59, 6)}`,
   // Faceted burst: a hit landing.
   damage: `${star(12, 12, 8, 10, 4.4, Math.PI / 8)} ${star(12, 12, 4, 2.6, 1.2)}`,
   // Three cartridges climbing: faster fire.

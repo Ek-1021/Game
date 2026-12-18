@@ -25,6 +25,7 @@ export const SFX_NAMES = [
   'xp',
   'levelUp',
   'cardPick',
+  'reroll',
   'menu',
   'bossRoar',
   'bossStep',
@@ -65,6 +66,7 @@ export const MIX: Readonly<Record<SfxName, number>> = {
   xp: 0.24,
   levelUp: 0.42,
   cardPick: 0.38,
+  reroll: 0.36,
   menu: 0.22,
   bossRoar: 0.7,
   bossStep: 0.6,
@@ -94,6 +96,7 @@ export const MAX_VOICES: Readonly<Record<SfxName, number>> = {
   xp: 5,
   levelUp: 1,
   cardPick: 2,
+  reroll: 1,
   menu: 3,
   bossRoar: 2,
   bossStep: 3,
@@ -457,6 +460,17 @@ const cardPick: Recipe = (v) => {
   return 0.35;
 };
 
+/** The cards dealt again (X2): a quick riffle of card edges, then a bright rising pair. */
+const reroll: Recipe = (v) => {
+  const { t, rate: r } = v;
+  for (let i = 0; i < 7; i++) {
+    burst(v, 'white', 'bandpass', (2600 + i * 180) * r, 3, t + i * 0.028, 0.001, 0.45, 0.025);
+  }
+  tone(v, 'triangle', 659.25 * r, t + 0.2, 0.003, 0.4, 0.12);
+  tone(v, 'triangle', 987.77 * r, t + 0.26, 0.003, 0.45, 0.18);
+  return 0.45;
+};
+
 const menu: Recipe = (v) => {
   const { t, rate: r } = v;
   tone(v, 'sine', 660 * r, t, 0.002, 0.5, 0.06);
@@ -593,6 +607,7 @@ export const RECIPES: Readonly<Record<SfxName, Recipe>> = {
   xp,
   levelUp,
   cardPick,
+  reroll,
   menu,
   bossRoar,
   bossStep,

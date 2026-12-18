@@ -16,6 +16,7 @@ import type { RunEvent } from '../sim/events';
 import type { UpgradeChoice } from '../sim/upgrades';
 import type { SfxPlayer } from '../audio/sound-director';
 import type { WeaponId } from '../config/balance';
+import { GAME_VERSION } from '../config/version';
 import { DamageNumbers } from './damage-numbers';
 import { applyTheme, h } from './dom';
 import { FpsView } from './fps-view';
@@ -32,6 +33,8 @@ export interface UiRun extends HudSource, ResultSource, CheatSource {
   boosts: ResultSource['boosts'];
   crate: HudSource['crate'];
   choices: readonly UpgradeChoice[];
+  /** Rerolls of the cards left this run (X2). */
+  rerollsLeft: number;
   player: HudSource['player'] & ResultSource['player'] & { x: number; z: number; prevX: number; prevZ: number };
 }
 
@@ -50,6 +53,8 @@ export interface UiHost {
   resume(): void;
   toMenu(): void;
   chooseCard(i: number): void;
+  /** Deals the level-up cards again (X2); false when nothing changed. */
+  rerollCards(): boolean;
   /** Takes out another gun in play (U8); false when nothing changed. */
   switchWeapon(id: WeaponId): boolean;
 }
@@ -139,6 +144,8 @@ export class UiSystem implements AppSystem {
     this.loadingEl.hidden = true;
     this.el.append(this.loadingEl);
     this.fps = new FpsView(this.el, text);
+    // The version, small in the corner of every screen (X1); it takes no taps.
+    this.el.append(h('div', { class: 'version' }, GAME_VERSION));
     this.applyLang();
     host.settings.subscribe((st) => {
       if (st.lang === this.lang) return;
@@ -187,15 +194,32 @@ export class UiSystem implements AppSystem {
         break;
       case 'levelup':
         this.menus.hide();
-        this.levelUp.show(run.choices, (i) => {
-          this.deps.sfx?.play('cardPick');
-          this.host.chooseCard(i);
-        });
+        this.showCards();
         break;
       case 'result':
         this.menus.showResult(run);
         break;
     }
+  }
+
+  /** The run's cards, with the reroll under them (X2). A reroll that changed nothing shows them again. */
+  private showCards(): void {
+    const run = this.host.run;
+    this.levelUp.show(
+      run.choices,
+      (i) => {
+        this.deps.sfx?.play('cardPick');
+        this.host.chooseCard(i);
+      },
+      {
+        left: run.rerollsLeft,
+        onReroll: () => {
+          // The host redraws the cards through onScreen when the deal changed.
+          if (this.host.rerollCards()) this.deps.sfx?.play('reroll');
+          else this.showCards();
+        },
+      },
+    );
   }
 
   onEvents(events: readonly RunEvent[], ctx: FrameContext): void {

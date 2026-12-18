@@ -186,6 +186,14 @@ export class App {
     return this.run.switchWeapon(id);
   }
 
+  /** Deals the level-up cards again (X2); listeners rebuild the cards. False when nothing changed. */
+  rerollCards(): boolean {
+    if (this.screen !== 'levelup' || !this.run.reroll()) return false;
+    for (const fn of this.screenListeners) fn(this.screen);
+    for (const s of this.systems) s.onScreen?.(this.screen, this);
+    return true;
+  }
+
   /** Picks a level-up card; returns to play when no rounds are left. */
   chooseCard(i: number): void {
     if (this.screen !== 'levelup') return;

@@ -170,6 +170,10 @@ export const tr = {
     keyHint: (n: number): string => `${n}`,
     newWeapon: 'Yeni silah',
     weaponLevel: (level: number): string => `SV ${level}`,
+    reroll: 'Yenile',
+    rerollKey: 'R',
+    rerollLabel: (left: number): string =>
+      left > 0 ? `Üç yeni kart çek, ${num(left, 0)} yenileme hakkı kaldı` : 'Yenileme hakkı kalmadı',
   },
 
   /** Kart nadirlikleri (U7), en sık görülenden başlayarak. */

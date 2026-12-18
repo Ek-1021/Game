@@ -871,11 +871,28 @@
   opacity: 0.85;
 }
 
-/* frame rate readout: small, out of the way, above the menus */
+/* The game's version (X1): tiny and faint in the bottom-left corner of every screen; taps go through it. */
+.version {
+  position: absolute;
+  left: calc(var(--safe-l) + 6px);
+  bottom: calc(var(--safe-b) + 3px);
+  z-index: 20;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 10px;
+  line-height: 12px;
+  letter-spacing: 0.06em;
+  color: var(--c-text-faint);
+  text-shadow: 0 1px 0 var(--c-shadow);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* frame rate readout: small, out of the way, above the menus (and above the version) */
 .fps {
   position: absolute;
   left: calc(var(--safe-l) + var(--edge-x));
-  bottom: calc(var(--safe-b) + var(--edge-y));
+  bottom: calc(var(--safe-b) + var(--edge-y) + 10px);
   z-index: 20;
   font-family: var(--font-display);
   font-weight: 600;
@@ -1777,11 +1794,88 @@
 }
 
 .levelup .cards {
-  margin-bottom: auto;
   /* Never wider than the screen: a row's own size counts each card's full
      15.5rem, so without this cap three cards would hold the row 5 px past the
      edge of a tablet held upright (V1) instead of giving way. */
   max-width: 100%;
+}
+
+/* The reroll sits a little under the cards, in the middle (X2); its bottom margin
+   balances the title's top one, as the cards' did before. */
+.levelup-foot {
+  margin-bottom: auto;
+  display: flex;
+  justify-content: center;
+}
+
+.reroll {
+  --cut: 8px;
+  --edge: var(--c-brass);
+  --fill: var(--c-panel-solid);
+  min-height: 44px;
+  padding: 6px 12px 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-text);
+  animation: deal 0.32s var(--ease-out) both;
+  animation-delay: 210ms;
+}
+
+.reroll .icon {
+  width: 24px;
+  height: 24px;
+  color: var(--c-brass);
+  transition: transform 0.3s var(--ease-out);
+}
+
+.reroll:hover:not(:disabled),
+.reroll:focus-visible {
+  --edge: var(--c-warm);
+}
+
+.reroll:hover:not(:disabled) .icon,
+.reroll:focus-visible .icon {
+  transform: rotate(180deg);
+}
+
+/* What is left this run, on a brass tag. */
+.reroll-count {
+  --cut: 4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--c-ink);
+  background: var(--c-brass);
+  clip-path: var(--chamfer);
+}
+
+.reroll-key {
+  min-width: 18px;
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text-dim);
+  border: 1px solid var(--c-line-strong);
+}
+
+.ui[data-device='touch'] .reroll-key {
+  display: none;
+}
+
+/* None left: faded, and it takes no press. */
+.reroll:disabled {
+  opacity: 0.42;
+  cursor: default;
 }
 
 .levelup-title {
@@ -2139,8 +2233,8 @@
     gap: 10px;
   }
 
-  /* cards low, by the thumbs */
-  .levelup .cards {
+  /* cards low, by the thumbs, the reroll under them */
+  .levelup-foot {
     margin-bottom: 0;
   }
 

@@ -32,6 +32,8 @@ export type RunEvent =
   | { type: 'bossStep'; x: number; z: number }
   | { type: 'xpCollected'; value: number; x: number; z: number }
   | { type: 'levelUp'; level: number }
+  /** The level-up cards were dealt again (X2); `left` rerolls remain this run. */
+  | { type: 'reroll'; left: number }
   | { type: 'surge'; count: number }
   /** A supply crate dropped here. */
   | { type: 'crateDropped'; x: number; z: number }

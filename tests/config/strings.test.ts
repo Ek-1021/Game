@@ -85,6 +85,7 @@ describe('string tables', () => {
       '.gameTitle',
       '.heroName',
       '.levelUp.keyHint',
+      '.levelUp.rerollKey',
       '.supply.distance',
       '.supply.got.xp',
       '.upgrades.pistol.name',

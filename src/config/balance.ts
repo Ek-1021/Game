@@ -204,6 +204,9 @@ export const CARD_RARITY: Readonly<Record<UpgradeId, Rarity>> = {
 /** The rarity of the card that brings a new gun the first time (ruling U7-1). */
 export const NEW_WEAPON_RARITY: Readonly<Record<'rifle', Rarity>> = { rifle: 'legendary' };
 
+/** Rerolls of the level-up cards a run starts with (X2): each deals three new cards. */
+export const REROLL = { perRun: 3 } as const;
+
 /** The first-aid card restores this fraction of max HP. */
 export const HEAL_FRACTION = 0.3;
 

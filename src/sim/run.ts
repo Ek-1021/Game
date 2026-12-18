@@ -3,6 +3,7 @@ import {
   HEAL_FRACTION,
   NEW_GUN_LEVEL,
   PISTOL,
+  REROLL,
   RUN,
   SIM,
   SPAWN,
@@ -112,6 +113,8 @@ export class Run {
   endTime = 0;
   /** Level-ups earned but not yet chosen. */
   pendingLevels = 0;
+  /** Rerolls of the level-up cards left this run (X2). */
+  rerollsLeft: number = REROLL.perRun;
   nextEnemyId = 1;
   nextOrbId = 1;
 
@@ -220,6 +223,19 @@ export class Run {
       this.choices = [];
       this.state = 'playing';
     }
+  }
+
+  /**
+   * Deals the level-up cards again (X2), by the same rules as the first deal
+   * (the same card may come back), and spends one reroll. False, and nothing
+   * changes, outside the cards or with no rerolls left.
+   */
+  reroll(): boolean {
+    if (this.state !== 'levelup' || this.rerollsLeft <= 0) return false;
+    this.rerollsLeft--;
+    this.choices = this.rollCards();
+    this.emit({ type: 'reroll', left: this.rerollsLeft });
+    return true;
   }
 
   /** Applies a card's effect to the player (also used by tests and debug). */

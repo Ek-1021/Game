@@ -138,9 +138,20 @@ const KEY_INDEX: Readonly<Record<string, number>> = {
   Numpad3: 2,
 };
 
+/** The reroll under the cards (X2): how many are left and what a press does. */
+export interface RerollOffer {
+  left: number;
+  onReroll: () => void;
+}
+
 export class LevelUpView {
   readonly el: HTMLElement;
   private readonly cards: HTMLElement;
+  private readonly rerollBtn: HTMLButtonElement;
+  private readonly rerollLabel: HTMLElement;
+  private readonly rerollCount: HTMLElement;
+  private readonly rerollKey: HTMLElement;
+  private reroll: RerollOffer | null = null;
   private onPick: ((i: number) => void) | null = null;
   private shownAt = 0;
   private readonly armDelay: number;
@@ -158,19 +169,37 @@ export class LevelUpView {
     this.cards = h('div', { class: 'cards' });
     this.title = h('h2', { class: 'levelup-title', id: 'levelup-title' });
     this.subtitle = h('p', { class: 'levelup-sub' });
+    // Under the cards, centred: the classic circling-arrows button (X2).
+    this.rerollLabel = h('span', { class: 'reroll-label' });
+    this.rerollCount = h('span', { class: 'reroll-count' });
+    this.rerollKey = h('span', { class: 'reroll-key', 'aria-hidden': 'true' });
+    this.rerollBtn = h('button', { class: 'reroll cut', type: 'button' }, [
+      this.rerollKey,
+      icon('reroll'),
+      this.rerollLabel,
+      this.rerollCount,
+    ]) as HTMLButtonElement;
+    this.rerollBtn.addEventListener('click', () => this.doReroll());
     this.el = h('section', { class: 'screen levelup', 'data-ui': true, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'levelup-title' }, [
       h('header', { class: 'levelup-head' }, [
         this.title,
         this.subtitle,
       ]),
       this.cards,
+      h('div', { class: 'levelup-foot' }, [this.rerollBtn]),
     ]);
     this.el.hidden = true;
     parent.append(this.el);
     this.relabel();
     window.addEventListener('keydown', (e) => {
+      if (this.el.hidden || e.repeat) return;
+      if (e.code === 'KeyR') {
+        e.preventDefault();
+        this.doReroll();
+        return;
+      }
       const i = KEY_INDEX[e.code];
-      if (i === undefined || this.el.hidden) return;
+      if (i === undefined) return;
       e.preventDefault();
       this.pick(i);
     });
@@ -185,6 +214,7 @@ export class LevelUpView {
     const t = this.t;
     this.title.textContent = t.levelUp.title;
     this.subtitle.textContent = t.levelUp.subtitle;
+    this.drawReroll();
     if (!this.el.hidden) {
       const focused = [...this.cards.children].indexOf(document.activeElement as Element);
       this.drawCards();
@@ -192,11 +222,17 @@ export class LevelUpView {
     }
   }
 
-  show(choices: readonly UpgradeChoice[], onPick: (i: number) => void): void {
+  /**
+   * Shows the cards. `reroll` offers the button under them (X2); without it
+   * the button is hidden. A press, like a pick, waits out the arming delay.
+   */
+  show(choices: readonly UpgradeChoice[], onPick: (i: number) => void, reroll: RerollOffer | null = null): void {
     this.onPick = onPick;
+    this.reroll = reroll;
     this.shownAt = this.now();
     this.choices = choices;
     this.drawCards();
+    this.drawReroll();
     this.el.hidden = false;
     this.cards.querySelector<HTMLButtonElement>('button.card')?.focus({ preventScroll: true });
   }
@@ -209,6 +245,28 @@ export class LevelUpView {
   hide(): void {
     this.el.hidden = true;
     this.onPick = null;
+    this.reroll = null;
+  }
+
+  private drawReroll(): void {
+    const t = this.t;
+    const r = this.reroll;
+    this.rerollBtn.hidden = r === null;
+    const left = r?.left ?? 0;
+    this.rerollLabel.textContent = t.levelUp.reroll;
+    this.rerollCount.textContent = String(left);
+    this.rerollKey.textContent = t.levelUp.rerollKey;
+    this.rerollBtn.disabled = left <= 0;
+    this.rerollBtn.setAttribute('aria-label', t.levelUp.rerollLabel(left));
+  }
+
+  private doReroll(): void {
+    const r = this.reroll;
+    if (!r || r.left <= 0 || !this.onPick || this.now() - this.shownAt < this.armDelay) return;
+    // One action per showing: the cards come back redrawn with a fresh offer.
+    this.onPick = null;
+    this.reroll = null;
+    r.onReroll();
   }
 
   private pick(i: number): void {

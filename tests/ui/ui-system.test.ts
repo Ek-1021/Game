@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { FrameContext, Screen } from '../../src/app/app';
 import { stringsFor } from '../../src/config/strings';
+import { GAME_VERSION } from '../../src/config/version';
 import { StickTracker } from '../../src/input/stick-tracker';
 import { CameraRig } from '../../src/render/camera-rig';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings/settings';
@@ -26,6 +27,7 @@ function fakeRun(): UiRun {
     cheats: noCheats(),
     invulnerable: false,
     pendingLevels: 0,
+    rerollsLeft: 3,
     cheatStep: () => 0,
     cheatLevel: () => false,
     setGodMode: () => {},
@@ -75,6 +77,14 @@ function fakeHost() {
     },
     toMenu: () => calls.push('toMenu'),
     chooseCard: (i: number) => calls.push(`choose${i}`),
+    rerollCards: () => {
+      calls.push('reroll');
+      if (host.run.rerollsLeft <= 0) return false;
+      host.run.rerollsLeft--;
+      host.run.choices = [{ kind: 'upgrade', id: 'hp', from: 0, to: 1 }, ...host.run.choices.slice(1)];
+      host.go('levelup');
+      return true;
+    },
     switchWeapon: (id: WeaponId) => {
       calls.push(`switch:${id}`);
       host.run.player.weapon = id;
@@ -120,6 +130,16 @@ describe('UiSystem', () => {
     [...root.querySelectorAll<HTMLButtonElement>('.menus button')].find((b) => b.textContent === STR.menu.play)!.click();
     expect(host.calls).toEqual(['newRun']);
     expect(sounds).toEqual(['menu']);
+  });
+
+  it('shows the game version in the corner on every screen (X1)', () => {
+    for (const screen of ['menu', 'playing', 'paused', 'levelup', 'result'] as const) {
+      ui.onScreen(screen);
+      const v = root.querySelector<HTMLElement>('.version');
+      expect(v?.textContent).toBe(GAME_VERSION);
+      expect(v?.hidden).toBe(false);
+    }
+    expect(GAME_VERSION).toBe('0.8v');
   });
 
   it('shows the HUD in play and keeps it current every frame', () => {
@@ -172,6 +192,45 @@ describe('UiSystem', () => {
     expect(sounds).toEqual(['cardPick']);
     host.go('playing');
     expect(visible('.levelup')).toBe(false);
+  });
+
+  it('offers a reroll under the cards: a press deals new ones, with its sound, and counts down (X2)', () => {
+    host.go('levelup');
+    const btn = () => root.querySelector<HTMLButtonElement>('.levelup button.reroll')!;
+    expect(btn().hidden).toBe(false);
+    expect(btn().querySelector('.reroll-count')?.textContent).toBe('3');
+    expect(btn().getAttribute('aria-label')).toBe(STR.levelUp.rerollLabel(3));
+    expect(btn().querySelector('svg.icon-reroll')).not.toBeNull();
+    // Too soon after the cards appear: nothing (the arming delay).
+    btn().click();
+    expect(host.calls).toEqual([]);
+    const t = performance.now;
+    performance.now = () => t.call(performance) + 1000;
+    btn().click();
+    performance.now = t;
+    expect(host.calls).toEqual(['reroll']);
+    expect(sounds).toEqual(['reroll']);
+    expect(root.querySelector('.levelup button.card')!.textContent).toContain(STR.upgrades.hp.name);
+    expect(btn().querySelector('.reroll-count')?.textContent).toBe('2');
+    // Leave the cards: their key listener stays on the window for the rest of the file.
+    host.go('playing');
+  });
+
+  it('turns the reroll off once none are left, and R presses it on a keyboard (X2)', () => {
+    host.run.rerollsLeft = 1;
+    host.go('levelup');
+    const t = performance.now;
+    performance.now = () => t.call(performance) + 1000;
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', key: 'r' }));
+    expect(host.calls).toEqual(['reroll']);
+    const btn = root.querySelector<HTMLButtonElement>('.levelup button.reroll')!;
+    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute('aria-label')).toBe(STR.levelUp.rerollLabel(0));
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', key: 'r' }));
+    btn.click();
+    performance.now = t;
+    expect(host.calls).toEqual(['reroll']);
+    host.go('playing');
   });
 
   it('backs out of the stats with Escape, on the pause and on the result screen', () => {

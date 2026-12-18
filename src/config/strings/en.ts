@@ -194,6 +194,13 @@ export const en = {
     newWeapon: 'New weapon',
     /** The level a new gun starts at. */
     weaponLevel: (level: number): string => `LV ${level}`,
+    /** The button under the cards that deals three new ones (X2). */
+    reroll: 'Reroll',
+    /** Its key on a keyboard. */
+    rerollKey: 'R',
+    /** What a screen reader says for it. */
+    rerollLabel: (left: number): string =>
+      left > 0 ? `Deal three new cards, ${num(left, 0)} ${left === 1 ? 'reroll' : 'rerolls'} left` : 'No rerolls left',
   },
 
   /** Card rarities (U7), most common first. */
