@@ -481,6 +481,147 @@
 }
 
 /*
+ * The two guns (U8), bottom right where the right thumb rests: the one in the
+ * hands has the warm edge, the other waits dimmed with the rounds it kept.
+ * The bar along the bottom of the gun in the hands fills while it reloads.
+ */
+.weapons {
+  position: absolute;
+  right: calc(var(--safe-r) + var(--edge-x));
+  bottom: calc(var(--safe-b) + var(--edge-y) + 6px);
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.weapon-btn {
+  --cut: 8px;
+  --fill: var(--c-panel-solid);
+  --edge: var(--c-line-strong);
+  width: 84px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  text-shadow: none;
+  color: var(--c-brass);
+}
+
+.weapon-btn.held {
+  --edge: var(--c-warm);
+  --fill: var(--c-panel-raised);
+}
+
+.weapon-btn:hover,
+.weapon-btn:focus-visible {
+  --edge: var(--c-text-dim);
+}
+
+.weapon-btn.held:hover,
+.weapon-btn.held:focus-visible {
+  --edge: var(--c-warm);
+}
+
+.weapon-art {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 4px 8px 12px;
+  /* A pool of lamp light behind the gun: its black polymer reads at this size. */
+  background: radial-gradient(
+    ellipse 58% 52% at 50% 46%,
+    color-mix(in srgb, var(--c-text) 20%, transparent),
+    transparent
+  );
+  transition: opacity 120ms linear;
+}
+
+.weapon-btn:not(.held) .weapon-art {
+  opacity: 0.55;
+}
+
+.weapon-btn:not(.held):hover .weapon-art,
+.weapon-btn:not(.held):focus-visible .weapon-art {
+  opacity: 0.85;
+}
+
+.weapon-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.weapon-art .icon {
+  width: 30px;
+  height: 30px;
+}
+
+.weapon-rounds {
+  position: absolute;
+  right: 8px;
+  bottom: 5px;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--c-text);
+  text-shadow: 0 1px 0 var(--c-shadow);
+}
+
+.weapon-btn:not(.held) .weapon-rounds {
+  color: var(--c-text-dim);
+}
+
+.weapon-key {
+  position: absolute;
+  left: 9px;
+  top: 5px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--c-text-faint);
+}
+
+.ui[data-device='touch'] .weapon-key {
+  display: none;
+}
+
+.weapon-fill {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 1px;
+  height: 3px;
+  background: var(--c-brass);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  visibility: hidden;
+}
+
+.weapon-btn.reloading .weapon-fill {
+  visibility: visible;
+}
+
+.weapon-btn.reloading .weapon-rounds {
+  color: var(--c-brass);
+}
+
+/* A thumb is wider than a pointer. */
+.ui[data-device='touch'] .weapon-btn {
+  width: 92px;
+  height: 64px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weapon-art {
+    transition: none;
+  }
+}
+
+/*
  * The supply crate's marker, placed by script (translate3d) over the crate,
  * or on the page edge toward it with the arrow pointing out at it.
  */

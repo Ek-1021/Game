@@ -126,6 +126,8 @@ export const tr = {
     kills: 'Öldürülen',
     ammo: 'Mermi',
     reloading: 'ŞARJÖR DEĞİŞİYOR',
+    weapons: 'Silahlar',
+    weaponButton: (gun: string, key: number): string => `${gun}, tuş ${key}`,
   },
 
   levelUp: {

@@ -31,6 +31,8 @@ export interface HudSource {
     levels: UpgradeLevels;
     /** The gun in the hands (U8). */
     weapon: WeaponId;
+    /** Rounds kept in each gun while it is put away (the one in the hands counts in `ammo`). */
+    rounds: Readonly<Record<WeaponId, number>>;
     xp: { level: number; xp: number };
     ammo: number;
     reloadLeft: number;
@@ -72,6 +74,10 @@ const DIRECTION_STEP = 1;
 
 export interface HudOptions {
   onPause: () => void;
+  /** A weapon button was pressed (U8). */
+  onSwitchWeapon?: (id: WeaponId) => void;
+  /** Picture of a gun (data URL) for its button, or null to use the icon. */
+  thumbnail?: (gun: WeaponId) => string | null;
   /** Texts of the language in use (English if omitted). */
   text?: () => Strings;
   /** The page size and safe area (measured from the page if omitted). */
@@ -108,6 +114,13 @@ export class Hud {
   private readonly markerDist = document.createTextNode('');
   private readonly boostEls = new Map<SupplyBoost, { el: HTMLElement; name: HTMLElement; sec: Text; bar: HTMLElement }>();
   private readonly toastEl: HTMLElement;
+  /** The two weapon buttons (U8), shown once both guns are owned. */
+  private readonly weapons: HTMLElement;
+  private readonly weaponBtns = new Map<
+    WeaponId,
+    { el: HTMLButtonElement; rounds: Text; fill: HTMLElement; art: HTMLElement; pictured: boolean }
+  >();
+  private readonly thumbnail: ((gun: WeaponId) => string | null) | undefined;
   private readonly safeProbe: HTMLElement;
   private readonly viewport: () => Viewport;
   private readonly text: () => Strings;
@@ -146,6 +159,8 @@ export class Hud {
     boostBars: '',
     toastX: NaN,
     toastY: NaN,
+    weaponsKey: '',
+    weaponFill: -1,
   };
   private warnUntil = -Infinity;
   private lastTime = 0;
@@ -199,6 +214,24 @@ export class Hud {
       boostList.append(el);
     }
 
+    this.thumbnail = opts.thumbnail;
+    this.weapons = h('div', { class: 'weapons', role: 'group', 'data-ui': true });
+    this.weapons.hidden = true;
+    for (const [i, id] of (['pistol', 'rifle'] as const).entries()) {
+      const rounds = document.createTextNode('');
+      const fill = h('i', { class: 'weapon-fill', 'aria-hidden': 'true' });
+      const art = h('span', { class: 'weapon-art', 'aria-hidden': 'true' }, icon(id));
+      const el = h('button', { class: 'weapon-btn cut', type: 'button', 'data-weapon': id, 'aria-pressed': 'false' }, [
+        art,
+        h('b', { class: 'weapon-rounds', 'aria-hidden': 'true' }, rounds),
+        h('span', { class: 'weapon-key', 'aria-hidden': 'true' }, String(i + 1)),
+        fill,
+      ]) as HTMLButtonElement;
+      el.addEventListener('click', () => opts.onSwitchWeapon?.(id));
+      this.weaponBtns.set(id, { el, rounds, fill, art, pictured: false });
+      this.weapons.append(el);
+    }
+
     const pause = h('button', { class: 'pause-btn cut', type: 'button' }, icon('pause'));
     pause.addEventListener('click', () => opts.onPause());
     this.pauseBtn = pause;
@@ -221,6 +254,7 @@ export class Hud {
       this.ammo,
       this.toastEl,
       this.marker,
+      this.weapons,
     ]);
     parent.append(this.el);
     this.viewport = opts.viewport ?? (() => this.measure(parent));
@@ -248,6 +282,13 @@ export class Hud {
     this.killsWrap.setAttribute('aria-label', t.hud.kills);
     this.killsWrap.setAttribute('title', t.hud.kills);
     this.hpBar.setAttribute('aria-label', t.hud.health);
+    this.weapons.setAttribute('aria-label', t.hud.weapons);
+    for (const [i, id] of (['pistol', 'rifle'] as const).entries()) {
+      const label = t.hud.weaponButton(t.upgrades[id].name, i + 1);
+      const btn = this.weaponBtns.get(id)!.el;
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+    }
     if (!this.banner.hidden) this.banner.textContent = this.warnText();
     if (!this.toastEl.hidden) this.toastEl.textContent = this.toastText();
     // Force the level, the build slots, the round count, the marker and the boosts to be written again.
@@ -318,6 +359,7 @@ export class Hud {
       this.killsEl.textContent = String(run.kills);
     }
     this.updateBuild(p.levels, p.weapon);
+    this.updateWeapons(p);
 
     const hp = p.maxHp > 0 ? Math.max(0, Math.min(1, p.hp / p.maxHp)) : 0;
     if (hp !== s.hp) {
@@ -501,6 +543,46 @@ export class Hud {
       s.ammoLow = low;
       this.ammo.classList.toggle('low', low);
     }
+  }
+
+  /** The weapon buttons: shown with both guns owned, the one in the hands pressed, its fill while reloading. */
+  private updateWeapons(p: HudSource['player']): void {
+    const s = this.shown;
+    const both = p.levels.pistol > 0 && p.levels.rifle > 0;
+    const reloading = both && p.reloadLeft > 0;
+    const left = (id: WeaponId) => Math.max(0, Math.round(id === p.weapon ? p.ammo : p.rounds[id]));
+    const key = both ? `${p.weapon}:${left('pistol')}:${left('rifle')}:${reloading}` : 'none';
+    if (key !== s.weaponsKey) {
+      s.weaponsKey = key;
+      this.weapons.hidden = !both;
+      if (both) {
+        for (const [id, b] of this.weaponBtns) {
+          const held = id === p.weapon;
+          b.el.setAttribute('aria-pressed', String(held));
+          b.el.classList.toggle('held', held);
+          b.el.classList.toggle('reloading', held && reloading);
+          b.rounds.data = String(left(id));
+          if (!b.pictured) this.picture(id, b);
+        }
+        s.weaponFill = -1;
+      }
+    }
+    if (reloading) {
+      const total = p.stats.reloadSec;
+      const fill = total > 0 ? Math.max(0, Math.min(1, 1 - p.reloadLeft / total)) : 1;
+      if (fill !== s.weaponFill) {
+        s.weaponFill = fill;
+        this.weaponBtns.get(p.weapon)!.fill.style.transform = `scaleX(${fill.toFixed(4)})`;
+      }
+    }
+  }
+
+  /** Puts the gun's picture on its button the first time the buttons show (the icon stays without one). */
+  private picture(id: WeaponId, b: { art: HTMLElement; pictured: boolean }): void {
+    b.pictured = true;
+    const src = this.thumbnail?.(id) ?? null;
+    if (!src) return;
+    b.art.replaceChildren(h('img', { src, alt: '', draggable: 'false' }));
   }
 
   private updateBuild(levels: UpgradeLevels, gun: WeaponId): void {

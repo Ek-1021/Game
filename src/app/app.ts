@@ -1,4 +1,4 @@
-import { RUN } from '../config/balance';
+import { RUN, type WeaponId } from '../config/balance';
 import { InputManager } from '../input/input-manager';
 import { CameraRig } from '../render/camera-rig';
 import {
@@ -175,6 +175,12 @@ export class App {
   toMenu(): void {
     this.input.reset();
     this.setScreen('menu');
+  }
+
+  /** Takes out another gun in play (U8); false when nothing changed. */
+  switchWeapon(id: WeaponId): boolean {
+    if (this.screen !== 'playing') return false;
+    return this.run.switchWeapon(id);
   }
 
   /** Picks a level-up card; returns to play when no rounds are left. */

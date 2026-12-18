@@ -50,6 +50,8 @@ export interface UiHost {
   resume(): void;
   toMenu(): void;
   chooseCard(i: number): void;
+  /** Takes out another gun in play (U8); false when nothing changed. */
+  switchWeapon(id: WeaponId): boolean;
 }
 
 export interface UiDeps {
@@ -62,6 +64,19 @@ export interface UiDeps {
   debug?: boolean;
   /** The game canvas, labelled for screen readers in the chosen language. */
   canvas?: HTMLElement;
+}
+
+/** Keys that take out one gun (U8-2); Q swaps. */
+const WEAPON_KEYS: Readonly<Record<string, WeaponId>> = {
+  Digit1: 'pistol',
+  Numpad1: 'pistol',
+  Digit2: 'rifle',
+  Numpad2: 'rifle',
+};
+
+function isTyping(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName ?? ''));
 }
 
 export class UiSystem implements AppSystem {
@@ -94,7 +109,12 @@ export class UiSystem implements AppSystem {
     this.sticks = new JoystickView(this.el, host.input.touch);
     // Under the HUD: numbers never cover the clock or the pause button.
     this.damage = new DamageNumbers(this.el);
-    this.hud = new Hud(this.el, { onPause: () => host.pause(), text });
+    this.hud = new Hud(this.el, {
+      onPause: () => host.pause(),
+      onSwitchWeapon: (id) => void host.switchWeapon(id),
+      text,
+      ...(deps.thumbnail ? { thumbnail: deps.thumbnail } : {}),
+    });
     this.hud.el.hidden = true;
     this.levelUp = new LevelUpView(this.el, deps.thumbnail ? { thumbnail: deps.thumbnail, text } : { text });
     this.menus = new Menus(this.el, {
@@ -131,6 +151,7 @@ export class UiSystem implements AppSystem {
       if (e.code !== 'Escape' || e.repeat) return;
       this.escape();
     });
+    window.addEventListener('keydown', (e) => this.weaponKey(e));
     // The app starts on its first screen without announcing it.
     this.onScreen(host.screen);
   }
@@ -209,6 +230,21 @@ export class UiSystem implements AppSystem {
       this.loadingShown = loading;
       this.loadingEl.hidden = !loading;
     }
+  }
+
+  /**
+   * Q takes out the other gun, 1 the pistol and 2 the rifle (ruling U8-2), in
+   * play only. A key the level-up cards already took (a 1 that picked a card)
+   * is left alone, and so are held-down keys, shortcuts and typing.
+   */
+  private weaponKey(e: KeyboardEvent): void {
+    if (e.defaultPrevented || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (this.host.screen !== 'playing' || isTyping(e.target)) return;
+    const p = this.host.run.player;
+    const id = WEAPON_KEYS[e.code] ?? (e.code === 'KeyQ' ? (p.weapon === 'pistol' ? 'rifle' : 'pistol') : null);
+    if (!id || p.levels[id] <= 0 || id === p.weapon) return;
+    e.preventDefault();
+    this.host.switchWeapon(id);
   }
 
   private escape(): void {

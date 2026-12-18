@@ -7,6 +7,7 @@ import { CameraRig } from '../../src/render/camera-rig';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings/settings';
 import type { UpgradeChoice } from '../../src/sim/upgrades';
 import { initialLevels } from '../../src/sim/stats';
+import type { WeaponId } from '../../src/config/balance';
 import { UiSystem, type UiHost, type UiRun } from '../../src/ui/ui-system';
 
 const STR = stringsFor('en');
@@ -16,7 +17,7 @@ function fakeRun(): UiRun {
     state: 'playing',
     time: 125,
     kills: 9,
-    player: { x: 0, z: 0, prevX: 0, prevZ: 0, hp: 90, maxHp: 100, levels: initialLevels(), weapon: 'pistol', xp: { level: 2, xp: 1 }, ammo: 17, reloadLeft: 0, stats: { magazine: 17, reloadSec: 1.4 } },
+    player: { x: 0, z: 0, prevX: 0, prevZ: 0, hp: 90, maxHp: 100, levels: initialLevels(), weapon: 'pistol', rounds: { pistol: 17, rifle: 30 }, xp: { level: 2, xp: 1 }, ammo: 17, reloadLeft: 0, stats: { magazine: 17, reloadSec: 1.4 } },
     tally: { damageDealt: 0, damageTaken: 10, xpCollected: 5, shotsFired: 20, hits: 12, cratesOpened: 0 },
     boosts: { damage: 0, attackSpeed: 0 },
     crate: null,
@@ -64,6 +65,11 @@ function fakeHost() {
     },
     toMenu: () => calls.push('toMenu'),
     chooseCard: (i: number) => calls.push(`choose${i}`),
+    switchWeapon: (id: WeaponId) => {
+      calls.push(`switch:${id}`);
+      host.run.player.weapon = id;
+      return true;
+    },
     go(s: Screen) {
       host.screen = s;
       host.ui?.onScreen(s);
@@ -336,5 +342,67 @@ describe('UiSystem', () => {
     ui.onEvents([{ type: 'bossSpawned', id: 1, x: 0, z: 0 }], ctx('playing'));
     expect(root.querySelector('.banner')?.textContent).toBe(stringsFor('tr').boss.incoming);
   });
-});
 
+  describe('weapon keys (U8-2)', () => {
+    const key = (code: string, init: KeyboardEventInit = {}, target: EventTarget = window) =>
+      target.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true, ...init }));
+    const armRifle = (held: WeaponId) => {
+      host.run.player.levels = { ...initialLevels(), rifle: 3 };
+      host.run.player.weapon = held;
+    };
+
+    it('Q takes out the other gun; 1 the pistol, 2 the rifle', () => {
+      armRifle('rifle');
+      host.go('playing');
+      key('KeyQ');
+      key('KeyQ');
+      key('Digit1');
+      key('Digit2');
+      key('Digit2');
+      key('Numpad1');
+      key('Numpad2');
+      // The second 2 finds the rifle already in the hands.
+      expect(host.calls).toEqual(['switch:pistol', 'switch:rifle', 'switch:pistol', 'switch:rifle', 'switch:pistol', 'switch:rifle']);
+    });
+
+    it('does nothing with one gun, outside play, held down, with a modifier or in a text field', () => {
+      host.go('playing');
+      key('KeyQ');
+      armRifle('rifle');
+      key('KeyQ', { repeat: true });
+      key('Digit1', { ctrlKey: true });
+      key('Digit1', { altKey: true });
+      key('Digit1', { metaKey: true });
+      const field = document.createElement('input');
+      document.body.append(field);
+      key('Digit1', {}, field);
+      host.go('paused');
+      host.calls.length = 0;
+      key('KeyQ');
+      host.go('menu');
+      key('Digit1');
+      expect(host.calls).toEqual([]);
+    });
+
+    it('a 1 that picks a level-up card does not also take out the pistol', async () => {
+      armRifle('rifle');
+      host.chooseCard = (i: number) => {
+        host.calls.push(`choose${i}`);
+        host.go('playing');
+      };
+      host.go('levelup');
+      // The cards ignore keys for a moment after they appear.
+      await new Promise((r) => setTimeout(r, 350));
+      key('Digit1');
+      expect(host.calls).toEqual(['choose0']);
+    });
+
+    it('a weapon button in the HUD takes out its gun', () => {
+      armRifle('rifle');
+      host.go('playing');
+      ui.frame(ctx('playing'));
+      root.querySelector<HTMLButtonElement>('.weapon-btn[data-weapon="pistol"]')!.click();
+      expect(host.calls).toEqual(['switch:pistol']);
+    });
+  });
+});

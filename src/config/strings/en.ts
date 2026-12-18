@@ -138,6 +138,10 @@ export const en = {
     ammo: 'Ammo',
     /** Shown in place of the count while the magazine is changed. */
     reloading: 'RELOADING',
+    /** Spoken name of the weapon buttons (U8). */
+    weapons: 'Weapons',
+    /** Spoken name of one weapon button: the gun and its key. */
+    weaponButton: (gun: string, key: number): string => `${gun}, key ${key}`,
   },
 
   levelUp: {

@@ -152,6 +152,10 @@ describe('string tables', () => {
     expect(tr.levelUp.joins('Glock 17', 30)).toBe(
       'Glock 17 seviyesiyle gelir, tabanca beline geçer. Daha çok hasar, daha hızlı atış, daha uzun menzil, 30 mermilik şarjör.',
     );
+    expect(en.hud.weapons).toBe('Weapons');
+    expect(tr.hud.weapons).toBe('Silahlar');
+    expect(en.hud.weaponButton('M4A1 Carbine', 2)).toBe('M4A1 Carbine, key 2');
+    expect(tr.hud.weaponButton('M4A1 Carbine', 2)).toBe('M4A1 Carbine, tuş 2');
     expect(en.stats.slot).toEqual({ hands: 'In the hands', belt: 'On the belt', back: 'On the back' });
     expect(tr.stats.slot).toEqual({ hands: 'Elde', belt: 'Belde', back: 'Sırtta' });
     expect(en.stats.weapon).toBe('Weapon');

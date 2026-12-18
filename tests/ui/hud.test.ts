@@ -16,6 +16,7 @@ function source(over: Partial<HudSource> = {}): HudSource {
       maxHp: 100,
       levels: initialLevels(),
       weapon: 'pistol',
+      rounds: { pistol: 17, rifle: 30 },
       xp: { level: 4, xp: 3 },
       ammo: 17,
       reloadLeft: 0,
@@ -173,6 +174,93 @@ describe('Hud', () => {
     expect(shown[0]!.querySelector('b')?.textContent).toBe('3');
   });
 
+  describe('weapon buttons (U8)', () => {
+    const armed = (over: Partial<HudSource['player']> = {}) =>
+      source({
+        player: {
+          ...source().player,
+          levels: { ...initialLevels(), pistol: 3, rifle: 3 },
+          weapon: 'rifle',
+          ammo: 15,
+          rounds: { pistol: 9, rifle: 30 },
+          stats: { magazine: 30, reloadSec: 2 },
+          ...over,
+        },
+      });
+    const buttons = () => [...hud.el.querySelectorAll<HTMLButtonElement>('.weapons .weapon-btn')];
+
+    it('are hidden while only the pistol is owned', () => {
+      hud.update(source(), feet);
+      expect(hud.el.querySelector<HTMLElement>('.weapons')!.hidden).toBe(true);
+    });
+
+    it('show one button per gun once the rifle is owned, the gun in the hands pressed', () => {
+      hud.update(armed(), feet);
+      const group = hud.el.querySelector<HTMLElement>('.weapons')!;
+      expect(group.hidden).toBe(false);
+      expect(group.getAttribute('role')).toBe('group');
+      expect(group.getAttribute('aria-label')).toBe('Weapons');
+      expect(buttons().map((b) => b.dataset.weapon)).toEqual(['pistol', 'rifle']);
+      expect(buttons().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+      expect(buttons()[0]!.getAttribute('aria-label')).toBe('Glock 17, key 1');
+      expect(buttons()[1]!.getAttribute('aria-label')).toBe('M4A1 Carbine, key 2');
+    });
+
+    it('show the rounds in each gun: the magazine in the hands and the rounds kept in the other', () => {
+      hud.update(armed(), feet);
+      expect(buttons().map((b) => b.querySelector('.weapon-rounds')?.textContent)).toEqual(['9', '15']);
+      hud.update(armed({ weapon: 'pistol', ammo: 4, rounds: { pistol: 9, rifle: 15 } }), feet);
+      expect(buttons().map((b) => b.querySelector('.weapon-rounds')?.textContent)).toEqual(['4', '15']);
+      expect(buttons().map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    });
+
+    it('fill the button of the gun in the hands while its magazine is changed', () => {
+      hud.update(armed({ ammo: 0, reloadLeft: 0.5 }), feet);
+      const rifle = buttons()[1]!;
+      expect(rifle.classList.contains('reloading')).toBe(true);
+      expect(scaleX(rifle.querySelector('.weapon-fill'))).toBeCloseTo(0.75, 3);
+      expect(buttons()[0]!.classList.contains('reloading')).toBe(false);
+      hud.update(armed(), feet);
+      expect(rifle.classList.contains('reloading')).toBe(false);
+    });
+
+    it('ask to switch when a button is pressed', () => {
+      const asked: string[] = [];
+      document.body.innerHTML = '';
+      const host = document.createElement('div');
+      document.body.append(host);
+      const h2 = new Hud(host, { onPause: () => {}, onSwitchWeapon: (id) => void asked.push(id) });
+      h2.update(armed(), feet);
+      host.querySelector<HTMLButtonElement>('.weapon-btn[data-weapon="pistol"]')!.click();
+      expect(asked).toEqual(['pistol']);
+    });
+
+    it('show the gun picture when there is one', () => {
+      document.body.innerHTML = '';
+      const host = document.createElement('div');
+      document.body.append(host);
+      const h2 = new Hud(host, { onPause: () => {}, thumbnail: (gun) => `data:image/png;base64,${gun}` });
+      h2.update(armed(), feet);
+      const img = host.querySelector<HTMLImageElement>('.weapon-btn[data-weapon="rifle"] img');
+      expect(img?.getAttribute('src')).toBe('data:image/png;base64,rifle');
+      expect(img?.getAttribute('alt')).toBe('');
+    });
+
+    it('are named in Turkish after a language change', () => {
+      let lang: 'en' | 'tr' = 'en';
+      document.body.innerHTML = '';
+      const host = document.createElement('div');
+      document.body.append(host);
+      const h2 = new Hud(host, { onPause: () => {}, text: () => stringsFor(lang) });
+      h2.update(armed(), feet);
+      lang = 'tr';
+      h2.relabel();
+      h2.update(armed(), feet);
+      expect(host.querySelector('.weapons')?.getAttribute('aria-label')).toBe('Silahlar');
+      expect(host.querySelector('.weapon-btn[data-weapon="pistol"]')?.getAttribute('aria-label')).toBe('Glock 17, tuş 1');
+    });
+  });
+
   it('shows the boss bar only while the boss lives', () => {
     hud.update(source(), feet);
     const bar = hud.el.querySelector<HTMLElement>('.bossbar')!;
@@ -255,6 +343,7 @@ describe('Hud: supply crates', () => {
         maxHp: 100,
         levels: initialLevels(),
         weapon: 'pistol',
+        rounds: { pistol: 17, rifle: 30 },
         xp: { level: 2, xp: 1 },
         ammo: 17,
         reloadLeft: 0,
