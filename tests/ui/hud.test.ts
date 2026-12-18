@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { stringsFor } from '../../src/config/strings';
 import { xpToNext } from '../../src/sim/leveling';
 import { initialLevels } from '../../src/sim/stats';
-import { Hud, type HudSource } from '../../src/ui/hud';
+import { Hud, MARKER_INSET, MARKER_LIFT, TOAST_SEC, type HudSource } from '../../src/ui/hud';
 
 const STR = stringsFor('en');
 
@@ -226,3 +226,131 @@ describe('Hud', () => {
   });
 });
 
+
+describe('Hud: supply crates', () => {
+  const VIEW = { w: 800, h: 600, safe: { top: 0, right: 0, bottom: 0, left: 0 } };
+  /** A plain top-down view, 20 px a metre, the survivor (20, 20) in the middle; height lifts a point up the page. */
+  const world = (x: number, y: number, z: number) => ({ x: 400 + (x - 20) * 20, y: 300 + (z - 20) * 20 - y * 20 });
+  const feet = () => world(20, 0, 20);
+  let hud: Hud;
+
+  function crateSource(over: Partial<HudSource> = {}): HudSource {
+    return {
+      time: 100,
+      kills: 3,
+      player: {
+        x: 20,
+        z: 20,
+        hp: 80,
+        maxHp: 100,
+        levels: initialLevels(),
+        xp: { level: 2, xp: 1 },
+        ammo: 17,
+        reloadLeft: 0,
+        stats: { magazine: 17, reloadSec: 1.4 },
+      },
+      boss: null,
+      crate: null,
+      boosts: { damage: 0, attackSpeed: 0 },
+      ...over,
+    };
+  }
+  const marker = () => hud.el.querySelector<HTMLElement>('.crate-marker')!;
+  const at = (el: HTMLElement) => /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(el.style.transform)?.slice(1).map(Number);
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    const parent = document.createElement('div');
+    document.body.append(parent);
+    hud = new Hud(parent, { onPause: () => {}, viewport: () => VIEW });
+  });
+
+  it('shows no marker while no crate stands', () => {
+    hud.update(crateSource(), feet, world);
+    expect(marker().hidden).toBe(true);
+  });
+
+  it('puts the marker over a crate in view, with its distance in metres', () => {
+    hud.update(crateSource({ crate: { x: 25, z: 20, alive: true } }), feet, world);
+    const m = marker();
+    expect(m.hidden).toBe(false);
+    expect(m.classList.contains('offscreen')).toBe(false);
+    const over = world(25, MARKER_LIFT, 20);
+    expect(at(m)).toEqual([over.x, over.y]);
+    expect(m.querySelector('.crate-dist')?.textContent).toBe('5 m');
+    expect(m.getAttribute('aria-label')).toBe(STR.supply.indicator(5));
+  });
+
+  it('moves the marker to the page edge toward a crate out of view, its arrow pointing at it', () => {
+    hud.update(crateSource({ crate: { x: 60, z: 20, alive: true } }), feet, world);
+    const m = marker();
+    expect(m.classList.contains('offscreen')).toBe(true);
+    expect(at(m)).toEqual([VIEW.w - MARKER_INSET.right, 300]);
+    expect(m.querySelector<HTMLElement>('.crate-arrow')?.style.transform).toBe('rotate(0rad)');
+    expect(m.querySelector('.crate-dist')?.textContent).toBe('40 m');
+  });
+
+  it('keeps the marker inside the safe area of a notched screen', () => {
+    document.body.innerHTML = '';
+    const parent = document.createElement('div');
+    document.body.append(parent);
+    const notched = { ...VIEW, safe: { top: 0, right: 44, bottom: 0, left: 44 } };
+    hud = new Hud(parent, { onPause: () => {}, viewport: () => notched });
+    hud.update(crateSource({ crate: { x: 60, z: 20, alive: true } }), feet, world);
+    expect(at(marker())?.[0]).toBe(VIEW.w - 44 - MARKER_INSET.right);
+  });
+
+  it('hides the marker once the crate has broken', () => {
+    hud.update(crateSource({ crate: { x: 25, z: 20, alive: true } }), feet, world);
+    hud.update(crateSource({ crate: null }), feet, world);
+    expect(marker().hidden).toBe(true);
+  });
+
+  it('lists each boost in force with the whole seconds left and a draining bar', () => {
+    hud.update(crateSource({ boosts: { damage: 7.5, attackSpeed: 0 } }), feet, world);
+    const chips = [...hud.el.querySelectorAll<HTMLElement>('.boost')].filter((c) => !c.hidden);
+    expect(chips.map((c) => c.dataset.boost)).toEqual(['damage']);
+    expect(chips[0]?.querySelector('.boost-name')?.textContent).toBe(STR.supply.got.damage(0.5));
+    expect(chips[0]?.querySelector('.boost-sec')?.textContent).toBe('8 s');
+    expect(scaleX(chips[0]?.querySelector('.boost-time') ?? null)).toBeCloseTo(7.5 / 15, 3);
+    hud.update(crateSource({ boosts: { damage: 0, attackSpeed: 14 } }), feet, world);
+    const now = [...hud.el.querySelectorAll<HTMLElement>('.boost')].filter((c) => !c.hidden);
+    expect(now.map((c) => c.dataset.boost)).toEqual(['attackSpeed']);
+  });
+
+  it('shows what the loot gave for a moment over the survivor', () => {
+    hud.update(crateSource(), feet, world);
+    hud.toast(() => STR.supply.got.heal(40), 100);
+    const toast = hud.el.querySelector<HTMLElement>('.loot-toast')!;
+    expect(toast.hidden).toBe(false);
+    expect(toast.textContent).toBe('+40 health');
+    hud.update(crateSource({ time: 100 + TOAST_SEC + 0.1 }), feet, world);
+    expect(toast.hidden).toBe(true);
+  });
+
+  it('gives the supply banner its own tone', () => {
+    hud.update(crateSource(), feet, world);
+    hud.warn(STR.supply.dropped, 100, 'supply');
+    const banner = hud.el.querySelector<HTMLElement>('.banner')!;
+    expect(banner.dataset.tone).toBe('supply');
+    hud.warn(STR.boss.incoming, 101);
+    expect(banner.dataset.tone).toBe('danger');
+  });
+
+  it('relabels the marker and the boosts in Turkish', () => {
+    document.body.innerHTML = '';
+    const parent = document.createElement('div');
+    document.body.append(parent);
+    let t = stringsFor('en');
+    hud = new Hud(parent, { onPause: () => {}, viewport: () => VIEW, text: () => t });
+    const src = crateSource({ crate: { x: 25, z: 20, alive: true }, boosts: { damage: 5, attackSpeed: 0 } });
+    hud.update(src, feet, world);
+    t = stringsFor('tr');
+    hud.relabel();
+    hud.update(src, feet, world);
+    const TR = stringsFor('tr');
+    expect(marker().getAttribute('aria-label')).toBe(TR.supply.indicator(5));
+    expect(hud.el.querySelector('.boost .boost-name')?.textContent).toBe(TR.supply.got.damage(0.5));
+    expect(hud.el.querySelector('.boost .boost-sec')?.textContent).toBe('5 sn');
+  });
+});

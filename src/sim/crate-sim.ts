@@ -135,6 +135,8 @@ function collectLoot(run: Run, dt: number): void {
     if (!l.alive) continue;
     l.age += dt;
     if ((l.x - p.x) ** 2 + (l.z - p.z) ** 2 > r2) continue;
+    // A medkit is left on the ground while health is full, for when it is needed.
+    if (l.kind === 'heal' && p.hp >= p.maxHp) continue;
     l.alive = false;
     run.emit({ type: 'lootCollected', kind: l.kind, amount: applyLoot(run, l.kind), x: l.x, z: l.z });
   }

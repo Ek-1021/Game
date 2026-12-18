@@ -186,7 +186,7 @@ describe('taking the loot', () => {
 
   it('the survivor takes loot by walking over it, and only then', () => {
     const run = openRun();
-    const loot = run.dropLoot('heal', run.player.x + CRATE.pickupRadius + 1, run.player.z);
+    const loot = run.dropLoot('damage', run.player.x + CRATE.pickupRadius + 1, run.player.z);
     play(run, 0.5);
     expect(loot.alive).toBe(true);
     const events = play(run, 0.6, { move: { x: 1, z: 0 }, aim: null, fire: false });
@@ -206,6 +206,20 @@ describe('taking the loot', () => {
     const capped = take(run, 'heal');
     expect(p.hp).toBe(p.maxHp);
     expect(of(capped, 'lootCollected')[0]?.amount).toBeCloseTo(5, 6);
+  });
+
+  it('a medkit stays on the ground while health is full, and is taken once hurt', () => {
+    const run = openRun();
+    const p = run.player;
+    p.hp = p.maxHp;
+    const kit = run.dropLoot('heal', p.x + 0.3, p.z);
+    const idle = play(run, 0.5);
+    expect(kit.alive).toBe(true);
+    expect(of(idle, 'lootCollected')).toHaveLength(0);
+    p.hp = p.maxHp - 10;
+    const hurt = play(run, DT);
+    expect(kit.alive).toBe(false);
+    expect(of(hurt, 'lootCollected')[0]?.amount).toBeCloseTo(10, 6);
   });
 
   it('XP gives exactly one level worth, and the level-up cards follow', () => {

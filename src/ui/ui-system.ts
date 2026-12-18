@@ -2,8 +2,9 @@
  * The interface as an app system: shows the right screen for the app state
  * (menu, play, pause, level-up, result), keeps the HUD and the joysticks
  * current each frame, maps Escape to pause/back, warns when the boss comes
- * and plays the menu and card sounds. Pops damage numbers over hit zombies
- * and, with the extra info setting off, hides them and the health bar. Keeps the page, the canvas label and
+ * and when a supply crate drops, says what loot gave, marks the crate and
+ * plays the menu and card sounds. Pops damage numbers over hit zombies and
+ * the hit crate and, with the extra info setting off, hides them and the health bar. Keeps the page, the canvas label and
  * every view in the chosen language.
  */
 import { Vector3 } from 'three';
@@ -28,6 +29,8 @@ import './fonts';
 /** What the interface reads from a run (a Run satisfies it). */
 export interface UiRun extends HudSource, ResultSource {
   state: string;
+  boosts: ResultSource['boosts'];
+  crate: HudSource['crate'];
   choices: readonly UpgradeChoice[];
   player: HudSource['player'] & ResultSource['player'] & { x: number; z: number; prevX: number; prevZ: number };
 }
@@ -178,6 +181,12 @@ export class UiSystem implements AppSystem {
     for (const ev of events) {
       if (ev.type === 'bossSpawned') this.hud.warn(() => this.t.boss.incoming, ctx.run.time);
       else if (ev.type === 'bulletHit' && ev.enemyId !== null && extra) this.damage.spawn(ev.x, ev.z, ev.damage, ev.killed, ctx.run.time);
+      else if (ev.type === 'crateHit' && extra) this.damage.spawn(ev.x, ev.z, ev.damage, ev.broken, ctx.run.time);
+      else if (ev.type === 'crateDropped') this.hud.warn(() => this.t.supply.dropped, ctx.run.time, 'supply');
+      else if (ev.type === 'lootCollected') {
+        const { kind, amount } = ev;
+        this.hud.toast(() => this.t.supply.got[kind](amount), ctx.run.time);
+      }
     }
   }
 
@@ -186,7 +195,11 @@ export class UiSystem implements AppSystem {
     this.hud.showHealth(extra);
     if (!extra) this.damage.clear();
     if (!this.hud.el.hidden) {
-      this.hud.update(this.host.run, () => this.project(ctx, this.feetX(ctx), 0, this.feetZ(ctx)));
+      this.hud.update(
+        this.host.run,
+        () => this.project(ctx, this.feetX(ctx), 0, this.feetZ(ctx)),
+        (x, y, z) => this.project(ctx, x, y, z),
+      );
       if (extra) this.damage.update(this.host.run.time, (x, y, z) => this.project(ctx, x, y, z));
     }
     this.sticks.update();

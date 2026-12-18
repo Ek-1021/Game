@@ -216,6 +216,9 @@ export const UI = {
   /** Sodium light at low strength: selected-option wash, focus halo. */
   warmDim: 'rgba(255, 178, 94, 0.16)',
   brass: '#c9a66b',
+  /** Supply crates: the stencil-yellow star on the olive lid, and the olive under it. */
+  supply: '#f2c84b',
+  supplyOlive: '#3d4a2c',
   /** Darkening behind menus and cards so text reads over the city. */
   scrim: 'rgba(11, 13, 17, 0.9)',
   scrimSoft: 'rgba(11, 13, 17, 0.62)',

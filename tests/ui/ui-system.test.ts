@@ -19,6 +19,7 @@ function fakeRun(): UiRun {
     player: { x: 0, z: 0, prevX: 0, prevZ: 0, hp: 90, maxHp: 100, levels: initialLevels(), xp: { level: 2, xp: 1 }, ammo: 17, reloadLeft: 0, stats: { magazine: 17, reloadSec: 1.4 } },
     tally: { damageDealt: 0, damageTaken: 10, xpCollected: 5, shotsFired: 20, hits: 12, cratesOpened: 0 },
     boosts: { damage: 0, attackSpeed: 0 },
+    crate: null,
     boss: null,
     choices: [
       { kind: 'upgrade', id: 'damage', from: 0, to: 1 },
@@ -281,6 +282,52 @@ describe('UiSystem', () => {
     expect([...root.querySelectorAll('.menus button')].map((b) => b.textContent)).toContain(TR.menu.play);
     expect(root.querySelector('.loading')?.textContent).toContain(TR.loading);
     expect(root.querySelector('.hud .pause-btn')?.getAttribute('aria-label')).toBe(TR.hud.pause);
+  });
+
+  it('announces a supply drop in the supply tone, in the language in use', () => {
+    host.go('playing');
+    ui.onEvents([{ type: 'crateDropped', x: 10, z: 5 }], ctx('playing'));
+    const banner = root.querySelector<HTMLElement>('.banner')!;
+    expect(banner.textContent).toBe(STR.supply.dropped);
+    expect(banner.dataset.tone).toBe('supply');
+    host.settings.update({ lang: 'tr' });
+    expect(banner.textContent).toBe(stringsFor('tr').supply.dropped);
+    ui.onEvents([{ type: 'bossSpawned', id: 1, x: 0, z: 0 }], ctx('playing'));
+    expect(banner.dataset.tone).toBe('danger');
+  });
+
+  it('pops a damage number where a round hits the crate, only with extra info on', () => {
+    host.go('playing');
+    const c = ctx('playing');
+    const hit = { type: 'crateHit', x: 3, z: 1, dirX: 1, dirZ: 0, damage: 14, broken: false } as const;
+    ui.onEvents([hit], c);
+    ui.frame(c);
+    const shown = () => [...root.querySelectorAll<HTMLElement>('.dmg')].filter((e) => !e.hidden).map((e) => e.textContent);
+    expect(shown()).toEqual(['14']);
+    host.settings.update({ extraInfo: false });
+    ui.onEvents([hit], c);
+    ui.frame(c);
+    expect(shown()).toEqual([]);
+  });
+
+  it('says what the loot gave over the survivor', () => {
+    host.go('playing');
+    const c = ctx('playing');
+    ui.onEvents([{ type: 'lootCollected', kind: 'heal', amount: 38.2, x: 0, z: 0 }], c);
+    ui.frame(c);
+    expect(visible('.loot-toast')).toBe(true);
+    expect(root.querySelector('.loot-toast')?.textContent).toBe(STR.supply.got.heal(38.2));
+  });
+
+  it('marks the supply crate while it stands', () => {
+    host.go('playing');
+    const c = ctx('playing');
+    ui.frame(c);
+    expect(visible('.crate-marker')).toBe(false);
+    host.run.crate = { x: 6, z: 8, alive: true };
+    ui.frame(c);
+    expect(visible('.crate-marker')).toBe(true);
+    expect(root.querySelector('.crate-dist')?.textContent).toBe(STR.supply.distance(10));
   });
 
   it('warns about the boss in the language in use', () => {

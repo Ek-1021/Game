@@ -1,17 +1,21 @@
 /**
  * In-play overlay: a thin XP bar across the top with the level, the time
  * under it, kills and the pause button on the right, the weapon and passives
- * on the left, a health bar with its number (80/100) under the survivor's
- * feet and the rounds left under it (a filling bar while reloading), the boss bar while the
- * boss lives and a short warning banner. It writes to the page only when a
- * shown value changes, so the per-frame `update` costs next to nothing.
- * `relabel` rewrites its fixed texts after a language change.
+ * on the left with the supply boosts in force under them, a health bar with
+ * its number (80/100) under the survivor's feet and the rounds left under it
+ * (a filling bar while reloading), the boss bar while the boss lives, a short
+ * warning banner, the supply crate's marker (over the crate, or on the page
+ * edge toward it, with its distance) and a short note of what loot gave. It
+ * writes to the page only when a shown value changes, so the per-frame
+ * `update` costs next to nothing. `relabel` rewrites its fixed texts after a
+ * language change.
  */
-import { UPGRADE_IDS, type UpgradeId } from '../config/balance';
+import { CRATE, SUPPLY_BOOSTS, UPGRADE_IDS, type SupplyBoost, type UpgradeId } from '../config/balance';
 import { DEFAULT_LANG, formatTime, stringsFor, type Strings } from '../config/strings';
 import { xpToNext } from '../sim/leveling';
 import { activeWeapon, type UpgradeLevels } from '../sim/stats';
 import { h } from './dom';
+import { placeMarker, type Inset } from './edge-marker';
 import { icon } from './icons';
 
 /** What the HUD reads from a run (a Run satisfies it). */
@@ -19,6 +23,9 @@ export interface HudSource {
   time: number;
   kills: number;
   player: {
+    /** Where the survivor stands (for the crate's distance and direction). */
+    x?: number;
+    z?: number;
     hp: number;
     maxHp: number;
     levels: UpgradeLevels;
@@ -28,6 +35,20 @@ export interface HudSource {
     stats: { magazine: number; reloadSec: number };
   };
   boss: { hp: number; maxHp: number; alive: boolean } | null;
+  /** The supply crate standing in the city, if any. */
+  crate?: { x: number; z: number; alive: boolean } | null;
+  /** Seconds left of each supply boost. */
+  boosts?: Readonly<Record<SupplyBoost, number>>;
+}
+
+/** A world point (m) on the page (px). */
+export type WorldToPage = (x: number, y: number, z: number) => { x: number; y: number };
+
+/** The page size and the parts of it a notch or rounded corner covers. */
+export interface Viewport {
+  w: number;
+  h: number;
+  safe: Inset;
 }
 
 /** Seconds of play a warning banner stays up. */
@@ -36,12 +57,26 @@ export const WARNING_SEC = 3;
 const LOW_HP = 0.3;
 /** At or below this share of the magazine the round count is marked low. */
 const LOW_AMMO = 0.25;
+/** Seconds of play the note of what loot gave stays up. */
+export const TOAST_SEC = 1.6;
+/** The crate's marker floats this high over the crate (m). */
+export const MARKER_LIFT = CRATE.height + 0.75;
+/** How far inside the safe area an edge marker stays (px): clear of the top bar and the page edge. */
+export const MARKER_INSET: Inset = { top: 84, right: 34, bottom: 44, left: 34 };
+/** The note of what loot gave floats this high over the survivor's feet (m). */
+const TOAST_LIFT = 2.3;
+/** A point this far from the survivor toward the crate gives the marker's direction (m). */
+const DIRECTION_STEP = 1;
 
 export interface HudOptions {
   onPause: () => void;
   /** Texts of the language in use (English if omitted). */
   text?: () => Strings;
+  /** The page size and safe area (measured from the page if omitted). */
+  viewport?: () => Viewport;
 }
+
+export type BannerTone = 'danger' | 'supply';
 
 export class Hud {
   readonly el: HTMLElement;
@@ -65,9 +100,20 @@ export class Hud {
   private readonly bossName: HTMLElement;
   private readonly pauseBtn: HTMLElement;
   private readonly killsWrap: HTMLElement;
+  private readonly marker: HTMLElement;
+  private readonly markerArrow: HTMLElement;
+  /** The marker's "23 m"; its text node is rewritten in place. */
+  private readonly markerDist = document.createTextNode('');
+  private readonly boostEls = new Map<SupplyBoost, { el: HTMLElement; name: HTMLElement; sec: Text; bar: HTMLElement }>();
+  private readonly toastEl: HTMLElement;
+  private readonly safeProbe: HTMLElement;
+  private readonly viewport: () => Viewport;
   private readonly text: () => Strings;
   /** What the banner says, read again on a language change. */
   private warnText: () => string = () => '';
+  /** What the loot note says, read again on a language change. */
+  private toastText: () => string = () => '';
+  private toastUntil = -Infinity;
 
   // Last values written, so unchanged ones are skipped.
   private shown = {
@@ -87,6 +133,17 @@ export class Hud {
     ammoLow: false,
     reloading: false,
     reloadFill: -1,
+    marker: false,
+    markerX: NaN,
+    markerY: NaN,
+    markerAngle: NaN,
+    markerOff: false,
+    markerMetres: -1,
+    markerLabel: '',
+    boostKey: '',
+    boostBars: '',
+    toastX: NaN,
+    toastY: NaN,
   };
   private warnUntil = -Infinity;
   private lastTime = 0;
@@ -119,6 +176,26 @@ export class Hud {
     this.bossBar.hidden = true;
     this.banner = h('div', { class: 'banner', role: 'status' });
     this.banner.hidden = true;
+    this.markerArrow = h('i', { class: 'crate-arrow', 'aria-hidden': 'true' });
+    this.marker = h('div', { class: 'crate-marker', role: 'img' }, [
+      this.markerArrow,
+      h('span', { class: 'crate-badge cut' }, icon('crate')),
+      h('b', { class: 'crate-dist', 'aria-hidden': 'true' }, this.markerDist),
+    ]);
+    this.marker.hidden = true;
+    this.toastEl = h('div', { class: 'loot-toast', role: 'status' });
+    this.toastEl.hidden = true;
+    this.safeProbe = h('div', { class: 'safe-probe', 'aria-hidden': 'true' });
+    const boostList = h('ul', { class: 'boosts' });
+    for (const k of SUPPLY_BOOSTS) {
+      const name = h('span', { class: 'boost-name' });
+      const sec = document.createTextNode('');
+      const bar = h('i', { class: 'boost-time' });
+      const el = h('li', { class: 'boost cut', 'data-boost': k }, [icon(k), name, h('b', { class: 'boost-sec' }, sec), bar]);
+      el.hidden = true;
+      this.boostEls.set(k, { el, name, sec, bar });
+      boostList.append(el);
+    }
 
     const pause = h('button', { class: 'pause-btn cut', type: 'button' }, icon('pause'));
     pause.addEventListener('click', () => opts.onPause());
@@ -126,9 +203,10 @@ export class Hud {
     this.killsWrap = h('span', { class: 'kills' }, [icon('kills'), this.killsEl]);
 
     this.el = h('div', { class: 'hud' }, [
+      this.safeProbe,
       h('div', { class: 'xpbar', 'aria-hidden': 'true' }, this.xpFill),
       h('div', { class: 'hud-top' }, [
-        this.build,
+        h('div', { class: 'hud-left' }, [this.build, boostList]),
         h('div', { class: 'clock' }, [this.levelEl, this.timeEl]),
         h('div', { class: 'hud-right' }, [
           this.killsWrap,
@@ -139,9 +217,24 @@ export class Hud {
       this.banner,
       this.hpBar,
       this.ammo,
+      this.toastEl,
+      this.marker,
     ]);
     parent.append(this.el);
+    this.viewport = opts.viewport ?? (() => this.measure(parent));
     this.relabel();
+  }
+
+  /** The page size and safe area, read from the page. */
+  private measure(parent: HTMLElement): Viewport {
+    const w = parent.clientWidth;
+    const hgt = parent.clientHeight;
+    const p = this.safeProbe;
+    // The probe spans the safe area; without layout (no size) the whole page counts.
+    if (p.offsetWidth <= 0 || p.offsetHeight <= 0) return { w, h: hgt, safe: { top: 0, right: 0, bottom: 0, left: 0 } };
+    const top = p.offsetTop;
+    const left = p.offsetLeft;
+    return { w, h: hgt, safe: { top, left, right: w - left - p.offsetWidth, bottom: hgt - top - p.offsetHeight } };
   }
 
   /** Rewrites every fixed text in the language in use. */
@@ -154,11 +247,15 @@ export class Hud {
     this.killsWrap.setAttribute('title', t.hud.kills);
     this.hpBar.setAttribute('aria-label', t.hud.health);
     if (!this.banner.hidden) this.banner.textContent = this.warnText();
-    // Force the level, the build slots and the round count to be written again.
+    if (!this.toastEl.hidden) this.toastEl.textContent = this.toastText();
+    // Force the level, the build slots, the round count, the marker and the boosts to be written again.
     this.shown.level = -1;
     this.shown.buildKey = '';
     this.shown.ammoText = '';
     this.shown.ammoLabel = '';
+    this.shown.markerLabel = '';
+    this.shown.markerMetres = -1;
+    this.shown.boostKey = '';
   }
 
   /** Extra info setting: shows or hides the health bar and its number. */
@@ -171,15 +268,31 @@ export class Hud {
    * Shows a warning in the banner until `WARNING_SEC` of play after `time`.
    * Pass a function to have the text follow a language change.
    */
-  warn(text: string | (() => string), time: number): void {
+  warn(text: string | (() => string), time: number, tone: BannerTone = 'danger'): void {
     this.warnText = typeof text === 'function' ? text : () => text;
     this.banner.textContent = this.warnText();
+    this.banner.dataset.tone = tone;
     this.banner.hidden = false;
     this.warnUntil = time + WARNING_SEC;
   }
 
-  /** Call every frame while playing; `projectPlayer` gives the feet in page pixels. */
-  update(run: HudSource, projectPlayer: () => { x: number; y: number }): void {
+  /** Shows what loot gave over the survivor for `TOAST_SEC` of play after `time`. */
+  toast(text: () => string, time: number): void {
+    this.toastText = text;
+    this.toastEl.textContent = text();
+    this.toastEl.hidden = false;
+    // Restart the rise even when one is still showing.
+    this.toastEl.classList.remove('show');
+    void this.toastEl.offsetWidth;
+    this.toastEl.classList.add('show');
+    this.toastUntil = time + TOAST_SEC;
+  }
+
+  /**
+   * Call every frame while playing; `projectPlayer` gives the feet in page
+   * pixels, `world` any world point (needed for the crate marker and the loot note).
+   */
+  update(run: HudSource, projectPlayer: () => { x: number; y: number }, world?: WorldToPage): void {
     const p = run.player;
     const s = this.shown;
     this.lastTime = run.time;
@@ -243,6 +356,116 @@ export class Hud {
     }
 
     if (!this.banner.hidden && this.lastTime >= this.warnUntil) this.banner.hidden = true;
+    this.updateBoosts(run.boosts);
+    this.updateMarker(run, feet, world);
+    this.updateToast(run, feet, world);
+  }
+
+  private updateBoosts(boosts: HudSource['boosts']): void {
+    const s = this.shown;
+    const t = this.text();
+    let key = '';
+    let bars = '';
+    for (const k of SUPPLY_BOOSTS) {
+      const left = boosts ? boosts[k] : 0;
+      key += left > 0 ? `${k}:${t.supply.secondsLeft(left)};` : '';
+      bars += left > 0 ? `${(left / CRATE.boostSec).toFixed(3)};` : '-;';
+    }
+    if (key !== s.boostKey) {
+      s.boostKey = key;
+      for (const k of SUPPLY_BOOSTS) {
+        const b = this.boostEls.get(k);
+        if (!b) continue;
+        const left = boosts ? boosts[k] : 0;
+        b.el.hidden = left <= 0;
+        if (left <= 0) continue;
+        b.name.textContent = t.supply.got[k](CRATE.boostPct);
+        b.sec.data = t.supply.secondsLeft(left);
+      }
+    }
+    if (bars !== s.boostBars) {
+      s.boostBars = bars;
+      for (const k of SUPPLY_BOOSTS) {
+        const left = boosts ? boosts[k] : 0;
+        const b = this.boostEls.get(k);
+        if (b && left > 0) b.bar.style.transform = `scaleX(${Math.min(1, left / CRATE.boostSec).toFixed(3)})`;
+      }
+    }
+  }
+
+  private updateMarker(run: HudSource, feet: { x: number; y: number }, world?: WorldToPage): void {
+    const s = this.shown;
+    const c = run.crate;
+    const p = run.player;
+    const show = !!(c && c.alive && world && p.x !== undefined && p.z !== undefined);
+    if (show !== s.marker) {
+      s.marker = show;
+      this.marker.hidden = !show;
+    }
+    if (!show || !c || !world || p.x === undefined || p.z === undefined) return;
+
+    const dx = c.x - p.x;
+    const dz = c.z - p.z;
+    const dist = Math.hypot(dx, dz);
+    const ux = dist > 1e-6 ? dx / dist : 0;
+    const uz = dist > 1e-6 ? dz / dist : 1;
+    const toward = world(p.x + ux * DIRECTION_STEP, 0, p.z + uz * DIRECTION_STEP);
+    const over = world(c.x, MARKER_LIFT, c.z);
+    const v = this.viewport();
+    const inset: Inset = {
+      top: v.safe.top + MARKER_INSET.top,
+      right: v.safe.right + MARKER_INSET.right,
+      bottom: v.safe.bottom + MARKER_INSET.bottom,
+      left: v.safe.left + MARKER_INSET.left,
+    };
+    const m = placeMarker(feet, toward, Number.isFinite(over.x) && Number.isFinite(over.y) ? over : null, v.w, v.h, inset);
+    const x = Math.round(m.x);
+    const y = Math.round(m.y);
+    if (x !== s.markerX || y !== s.markerY) {
+      s.markerX = x;
+      s.markerY = y;
+      this.marker.style.transform = `translate3d(${x}px, ${y}px, 0px)`;
+    }
+    const off = !m.onScreen;
+    if (off !== s.markerOff) {
+      s.markerOff = off;
+      this.marker.classList.toggle('offscreen', off);
+    }
+    // In view the arrow points down at the crate; at the edge, out toward it.
+    const angle = off ? Math.round(m.angle * 100) / 100 : Math.PI / 2;
+    if (angle !== s.markerAngle) {
+      s.markerAngle = angle;
+      this.markerArrow.style.transform = `rotate(${angle}rad)`;
+    }
+    const metres = Math.round(dist);
+    if (metres !== s.markerMetres) {
+      s.markerMetres = metres;
+      const t = this.text();
+      this.markerDist.data = t.supply.distance(metres);
+      const label = t.supply.indicator(metres);
+      if (label !== s.markerLabel) {
+        s.markerLabel = label;
+        this.marker.setAttribute('aria-label', label);
+      }
+    }
+  }
+
+  private updateToast(run: HudSource, feet: { x: number; y: number }, world?: WorldToPage): void {
+    if (this.toastEl.hidden) return;
+    if (this.lastTime >= this.toastUntil) {
+      this.toastEl.hidden = true;
+      this.toastEl.classList.remove('show');
+      return;
+    }
+    const p = run.player;
+    const at = world && p.x !== undefined && p.z !== undefined ? world(p.x, TOAST_LIFT, p.z) : { x: feet.x, y: feet.y - 90 };
+    const x = Math.round(at.x);
+    const y = Math.round(at.y);
+    if (x !== this.shown.toastX || y !== this.shown.toastY) {
+      this.shown.toastX = x;
+      this.shown.toastY = y;
+      this.toastEl.style.transform = `translate3d(${x}px, ${y}px, 0px)`;
+    }
   }
 
   private updateAmmo(p: HudSource['player']): void {

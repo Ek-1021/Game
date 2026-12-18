@@ -4,7 +4,7 @@
  * line-icon look. Every shape is filled with `currentColor`; CSS colours it.
  */
 
-export const ICON_NAMES = ['pistol', 'rifle', 'damage', 'attackSpeed', 'hp', 'move', 'heal', 'pause', 'kills', 'ammo'] as const;
+export const ICON_NAMES = ['pistol', 'rifle', 'damage', 'attackSpeed', 'hp', 'move', 'heal', 'pause', 'kills', 'ammo', 'crate'] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -74,6 +74,11 @@ const PATHS: Readonly<Record<IconName, string>> = {
   ammo:
     'M8.4 9.2 V6.4 L10.5 3 H13.5 L15.6 6.4 V9.2 Z ' +
     'M8.4 10 H15.6 V18.4 H14.7 V19.5 H15.6 V21 H8.4 V19.5 H9.3 V18.4 H8.4 Z',
+  // A supply crate seen from the front: the frame, the panel cut out, one brace across it.
+  crate:
+    'M3.8 5 H20.2 L21 5.8 V19.2 L20.2 20 H3.8 L3 19.2 V5.8 Z ' +
+    'M5.2 7.2 H18.8 V17.8 H5.2 Z ' +
+    'M5.2 15.8 L16.4 7.2 H18.8 V9.2 L7.6 17.8 H5.2 Z',
   // A watchman's tally: four strokes and the slash across them.
   kills:
     'M4.2 5 H6 V19 H4.2 Z M7.9 5 H9.7 V19 H7.9 Z M11.6 5 H13.4 V19 H11.6 Z M15.3 5 H17.1 V19 H15.3 Z ' +
