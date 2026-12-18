@@ -5,10 +5,10 @@
 //
 // Flows: desktop (menu → start → move → level-up card by key → pick → play on,
 // tab hidden → paused, Escape → resume, extra info off → no health bar,
-// stats screen from the pause (sections, value blocks, shot count, Escape back),
+// stats screen from the pause (sections, value blocks, shot count, wheel scroll, Escape back),
 // slow frames → lower resolution),
 // phone (start by tap, drag the left stick with real touch events through the
-// Chrome DevTools Protocol → the survivor moves), home-screen install (Chrome's
+// Chrome DevTools Protocol → the survivor moves; swipe the stats screen down to its end), home-screen install (Chrome's
 // manifest parser finds the install fields and the icons load), offline play (visit,
 // network off, reload, start a run from the service worker's cache), language (English by
 // default, the main-menu switch and the settings change it, the choice survives a reload)
@@ -56,6 +56,20 @@ function watchErrors(page, into) {
 }
 
 const screen = (page) => page.evaluate(() => window.__app.screen);
+/** Scroll state of the open stats screen: how far it is scrolled, and whether its last upgrade row sits above the Back bar. */
+const statsScroll = (page) =>
+  page.evaluate(() => {
+    const el = document.querySelector('.menu-stats');
+    const last = [...document.querySelectorAll('.menu-stats .upgrade')].pop();
+    const back = document.querySelector('.menu-stats .actions');
+    if (!el || !last || !back) return { top: -1, max: -1, lastVisible: false };
+    const r = last.getBoundingClientRect();
+    return {
+      top: Math.round(el.scrollTop),
+      max: el.scrollHeight - el.clientHeight,
+      lastVisible: r.top >= 0 && r.bottom <= back.getBoundingClientRect().top + 1,
+    };
+  });
 const player = (page) => page.evaluate(() => ({ x: window.__app.run.player.x, z: window.__app.run.player.z }));
 
 async function desktop(browser) {
@@ -155,6 +169,16 @@ async function desktop(browser) {
     shown: Number(document.querySelector('[data-tally="shotsFired"] dd')?.textContent?.replace(/,/g, '')),
     shots: window.__app.run.tally.shotsFired,
   }));
+  // The mouse wheel scrolls the screen down to its last rows.
+  await page.mouse.move(640, 360);
+  await page.mouse.wheel(0, 3000);
+  await page.waitForTimeout(400);
+  const wheel = await statsScroll(page);
+  check(
+    'desktop: the mouse wheel scrolls the stats screen to its end',
+    wheel.top > 0 && wheel.lastVisible,
+    `scrollTop ${wheel.top} of ${wheel.max}; last upgrade ${wheel.lastVisible ? 'in view' : 'hidden'}`,
+  );
   await page.keyboard.press('Escape');
   await page.waitForTimeout(150);
   const backTo = await page.evaluate(() => document.querySelector('.menus h2')?.textContent);
@@ -230,6 +254,29 @@ async function phone(browser) {
   await page.waitForTimeout(500);
   const d = await player(page);
   check('phone: releasing the stick stops the survivor', Math.hypot(d.x - c.x, d.z - c.z) < 0.05);
+
+  // The stats screen is taller than the phone: a thumb swipe must scroll it down to its last rows.
+  await page.tap('.pause-btn');
+  await page.waitForFunction(() => !!document.querySelector('.menus button'));
+  await page.tap('.menus button:has-text("STATS")');
+  await page.waitForSelector('.menu-stats');
+  const sx = Math.round(vp.width * 0.5);
+  for (let swipe = 0; swipe < 8; swipe++) {
+    const top = Math.round(vp.height * 0.75);
+    await touch('touchStart', sx, top);
+    for (let i = 1; i <= 12; i++) {
+      await touch('touchMove', sx, top - i * 30);
+      await page.waitForTimeout(16);
+    }
+    await touch('touchEnd');
+    await page.waitForTimeout(250);
+  }
+  const swiped = await statsScroll(page);
+  check(
+    'phone: swiping scrolls the stats screen to its end',
+    swiped.top > 0 && swiped.lastVisible,
+    `scrollTop ${swiped.top} of ${swiped.max}; last upgrade ${swiped.lastVisible ? 'in view' : 'hidden'}`,
+  );
 
   check('phone: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();

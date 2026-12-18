@@ -36,9 +36,17 @@ export class TouchControls {
     listen(root, 'pointercancel', (e) => this.up(e));
     listen(root, 'lostpointercapture', (e) => this.up(e));
     // No browser gestures on the play field: no menu, no zoom, no scroll.
+    // Menus keep their drag so a screen taller than the phone scrolls.
     listen(root, 'contextmenu', (e) => e.preventDefault());
     listen(root, 'dblclick', (e) => e.preventDefault());
-    listen(root, 'touchmove', (e) => e.preventDefault(), { passive: false });
+    listen(
+      root,
+      'touchmove',
+      (e) => {
+        if (!isUiTarget(e.target)) e.preventDefault();
+      },
+      { passive: false },
+    );
     listen(document, 'gesturestart' as keyof HTMLElementEventMap, (e) => e.preventDefault());
     listen(document, 'gesturechange' as keyof HTMLElementEventMap, (e) => e.preventDefault());
     this.resize();
