@@ -848,6 +848,245 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* stats: the run so far, every value as a sum, every upgrade */
+
+/*
+ * A wider panel, and a scrim that reaches further right under it. The
+ * bottom padding moves into the Back strip, so the strip sits in the same
+ * place stuck mid-scroll and at the end of the list.
+ */
+.menus .menu-stats.screen {
+  padding-bottom: 0;
+  background: linear-gradient(90deg, var(--c-scrim) 0%, var(--c-scrim) 58%, var(--c-scrim-soft) 80%, transparent 100%);
+}
+
+.menu-stats .menu-panel {
+  width: min(100%, 46rem);
+  gap: 22px;
+}
+
+.stats-section {
+  display: grid;
+  gap: 10px;
+}
+
+/* Section title with a rule running out to the panel edge. */
+.stats-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--c-text-dim);
+}
+
+.stats-heading::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--c-line);
+}
+
+.run-tally {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 22px;
+  margin: 0;
+}
+
+.run-tally div {
+  display: flex;
+  flex-direction: column-reverse;
+  min-width: 0;
+}
+
+.run-tally dt {
+  font-size: 13px;
+  color: var(--c-text-faint);
+}
+
+.run-tally dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 30px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  gap: 10px;
+}
+
+/* Each value reads like a sum: base, the boosts, a rule, the total, the result. */
+.stat-block {
+  --cut: 10px;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px 14px 10px;
+  background: var(--c-panel);
+  clip-path: var(--chamfer);
+}
+
+.stat-name {
+  margin: 0 0 2px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.stat-rows {
+  display: grid;
+  margin: 0;
+}
+
+.stat-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+  font-size: 14px;
+}
+
+.stat-row dt {
+  min-width: 0;
+  color: var(--c-text-dim);
+}
+
+.stat-row dd {
+  margin: 0;
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-lv {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+.stat-row.source dd,
+.stat-row.total dd {
+  color: var(--c-brass);
+}
+
+.stat-row.none dd {
+  font-weight: 400;
+  color: var(--c-text-faint);
+}
+
+.stat-row.total {
+  margin-top: 2px;
+  padding-top: 5px;
+  border-top: 1px solid var(--c-line-strong);
+}
+
+.stat-row.current {
+  align-items: last baseline;
+  margin-top: 2px;
+}
+
+.stat-row.current dd {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--c-text);
+}
+
+.upgrade-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.upgrade {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name kind level'
+    'ladder ladder ladder'
+    'effect effect effect';
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 10px 0 11px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.upgrade-name {
+  grid-area: name;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 21px;
+  line-height: 1.1;
+}
+
+.upgrade-kind {
+  grid-area: kind;
+  font-size: 13px;
+  color: var(--c-text-faint);
+}
+
+.upgrade-level {
+  grid-area: level;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-dim);
+}
+
+.upgrade .ladder {
+  grid-area: ladder;
+  width: min(100%, 15rem);
+  margin: 2px 0 2px 3px;
+  padding: 0;
+}
+
+.upgrade .pip {
+  height: 6px;
+}
+
+.upgrade-effect {
+  grid-area: effect;
+  margin: 0;
+  font-size: 14px;
+  color: var(--c-text-dim);
+}
+
+.upgrade.not-taken > * {
+  opacity: 0.45;
+}
+
+/*
+ * Back stays in reach of the thumb however far the list is scrolled. The
+ * strip spans the panel so nothing shows beside the button as it passes.
+ */
+.menu-stats .actions {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  align-items: flex-start;
+  margin-top: 0;
+  padding: 18px 0 calc(var(--safe-b) + 28px);
+  background: linear-gradient(to bottom, transparent 0, var(--c-bg) 18px);
+}
+
+.menu-stats .actions .btn {
+  width: min(100%, 20rem);
+}
+
 /* ── level-up cards ──────────────────────────────────────── */
 
 .levelup.screen {
@@ -1137,6 +1376,40 @@
     font-size: 38px;
   }
 
+  /* Overflow scrolls from the top: an auto top margin keeps the panel low only while it fits. */
+  .menus .menu-stats.screen {
+    background: var(--c-scrim);
+  }
+
+  .menu-stats .menu-panel {
+    margin-top: auto;
+  }
+
+  .menu-stats .actions {
+    padding-bottom: calc(var(--safe-b) + 22px);
+  }
+
+  .menu-stats .actions .btn {
+    width: 100%;
+  }
+
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat-block {
+    padding: 10px 11px 8px;
+  }
+
+  .stat-row {
+    font-size: 13px;
+  }
+
+  .run-tally dd {
+    font-size: 26px;
+  }
+
   .bossbar {
     width: min(520px, 80vw);
   }
@@ -1180,6 +1453,20 @@
   .hint {
     margin: 0 0 2px;
     font-size: 13px;
+  }
+
+  .menu-stats .menu-panel {
+    gap: 14px;
+  }
+
+  .menu-stats .actions {
+    padding-top: 12px;
+    padding-bottom: calc(var(--safe-b) + 14px);
+  }
+
+  /* The wide panel takes most of a phone held sideways: the scrim covers all of it. */
+  .menus .menu-stats.screen {
+    background: linear-gradient(90deg, var(--c-scrim) 0%, var(--c-scrim) 86%, var(--c-scrim-soft) 100%);
   }
 
   /* the card title takes the strip where the clock sits */

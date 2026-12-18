@@ -17,6 +17,7 @@ function fakeRun(): UiRun {
     time: 125,
     kills: 9,
     player: { x: 0, z: 0, prevX: 0, prevZ: 0, hp: 90, maxHp: 100, levels: initialLevels(), xp: { level: 2, xp: 1 } },
+    tally: { damageDealt: 0, damageTaken: 10, xpCollected: 5, shotsFired: 20, hits: 12 },
     boss: null,
     choices: [
       { kind: 'upgrade', id: 'damage', from: 0, to: 1 },
@@ -153,6 +154,27 @@ describe('UiSystem', () => {
     expect(sounds).toEqual(['cardPick']);
     host.go('playing');
     expect(visible('.levelup')).toBe(false);
+  });
+
+  it('backs out of the stats with Escape, on the pause and on the result screen', () => {
+    const esc = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+    host.go('paused');
+    [...root.querySelectorAll<HTMLButtonElement>('.menus button')].find((b) => b.textContent === STR.menu.stats)!.click();
+    expect(root.querySelector('.menus h2')?.textContent).toBe(STR.stats.title);
+    esc();
+    expect(root.querySelector('.menus h2')?.textContent).toBe(STR.menu.paused);
+    expect(host.calls).not.toContain('resume');
+
+    host.run.state = 'defeat';
+    host.go('result');
+    [...root.querySelectorAll<HTMLButtonElement>('.menus button')].find((b) => b.textContent === STR.menu.stats)!.click();
+    expect(root.querySelector('.menus h2')?.textContent).toBe(STR.stats.title);
+    expect(root.querySelector('[data-tally="accuracy"] dd')?.textContent).toBe('60%');
+    esc();
+    expect(root.querySelector('.menus h2')?.textContent).toBe(STR.result.defeat);
+    // Escape on the result screen itself goes nowhere.
+    esc();
+    expect(root.querySelector('.menus h2')?.textContent).toBe(STR.result.defeat);
   });
 
   it('pauses and resumes with Escape, and backs out of the settings first', () => {

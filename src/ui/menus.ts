@@ -1,6 +1,6 @@
 /**
  * Full-screen menus over the live city: main menu (with the story), how to
- * play, pause, settings and the result of a run. One screen shows at a time;
+ * play, pause, stats, settings and the result of a run. One screen shows at a time;
  * every button plays the menu sound first. Settings write to the store at
  * once and follow changes made elsewhere while open. Texts come from the
  * chosen language; changing it redraws the open screen in place, keeping the
@@ -9,6 +9,9 @@
 import { formatTime, LANG_CODES, LANG_NAMES, LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
 import type { Quality, Settings } from '../settings/settings';
 import type { AimMode } from '../sim/input';
+import type { RunTally } from '../sim/run';
+import { STAT_KEYS, statBreakdown, upgradeSummary, type BoostKind } from '../sim/stat-breakdown';
+import type { UpgradeLevels } from '../sim/stats';
 import { clear, h } from './dom';
 
 export interface MenuActions {
@@ -26,12 +29,17 @@ export interface MenuSettings {
   subscribe(fn: (s: Readonly<Settings>) => void): () => void;
 }
 
-/** What the result screen reads from a finished run (a Run satisfies it). */
-export interface ResultSource {
-  state: string;
+/** What the stats screen reads from a run (a Run satisfies it). */
+export interface StatsSource {
   time: number;
   kills: number;
-  player: { xp: { level: number } };
+  player: { levels: UpgradeLevels; xp: { level: number } };
+  tally: Readonly<RunTally>;
+}
+
+/** What the result screen reads from a finished run (a Run satisfies it). */
+export interface ResultSource extends StatsSource {
+  state: string;
 }
 
 export interface MenusDeps {
@@ -140,7 +148,7 @@ export class Menus {
     this.redrawOpen = () => this.showHowTo(back);
   }
 
-  showPause(): void {
+  showPause(run: StatsSource): void {
     const a = this.deps.actions;
     const t = this.t;
     this.open('menu-pause', [
@@ -148,12 +156,96 @@ export class Menus {
         h('h2', { class: 'heading' }, t.menu.paused),
         h('nav', { class: 'actions' }, [
           this.button(t.menu.resume, () => a.resume(), 'primary'),
-          this.button(t.menu.settings, () => this.showSettings(() => this.showPause())),
+          this.button(t.menu.stats, () => this.showStats(run, () => this.showPause(run))),
+          this.button(t.menu.settings, () => this.showSettings(() => this.showPause(run))),
           this.button(t.menu.mainMenu, () => a.mainMenu()),
         ]),
       ]),
     ]);
-    this.redrawOpen = () => this.showPause();
+    this.redrawOpen = () => this.showPause(run);
+  }
+
+  /**
+   * Everything about the run so far: its totals, each player value as base,
+   * boosts by source, total boost and the value in play, and every upgrade
+   * with its level and what it has added.
+   */
+  showStats(run: StatsSource, back: () => void): void {
+    const t = this.t;
+    const S = t.stats;
+    const boost = (kind: BoostKind, amount: number) => (kind === 'pct' ? S.pctBoost(amount) : S.flatBoost(amount));
+    const count = (v: number) => S.num(Math.round(v), 0);
+
+    const { tally } = run;
+    const totals: (readonly [string, string, string])[] = [
+      ['time', S.time, formatTime(run.time)],
+      ['kills', S.kills, count(run.kills)],
+      ['level', S.level, count(run.player.xp.level)],
+      ['xpCollected', S.xpCollected, count(tally.xpCollected)],
+      ['damageDealt', S.damageDealt, count(tally.damageDealt)],
+      ['damageTaken', S.damageTaken, count(tally.damageTaken)],
+      ['shotsFired', S.shotsFired, count(tally.shotsFired)],
+      ['hits', S.hits, count(tally.hits)],
+      ['accuracy', S.accuracy, S.percent(tally.shotsFired > 0 ? tally.hits / tally.shotsFired : 0)],
+    ];
+
+    const row = (kind: string, label: (Node | string)[], value: string) =>
+      h('div', { class: `stat-row ${kind}`, 'data-row': kind }, [h('dt', {}, label), h('dd', {}, value)]);
+    const lv = (level: number) => h('span', { class: 'stat-lv' }, `${t.hud.levelShort} ${level}`);
+    const breakdown = statBreakdown(run.player.levels);
+    const blocks = STAT_KEYS.map((key) => {
+      const line = breakdown[key];
+      const fmt = S.values[key];
+      const rows = [row('base', [S.base], fmt(line.base))];
+      if (line.sources.length === 0) rows.push(row('none', [S.boost], S.none));
+      for (const src of line.sources) {
+        rows.push(row('source', [t.upgrades[src.id].name, ' ', lv(src.level)], boost(line.kind, src.amount)));
+      }
+      if (line.sources.length > 0) rows.push(row('total', [S.totalBoost], boost(line.kind, line.total)));
+      rows.push(row('current', [S.current], fmt(line.value)));
+      return h('section', { class: 'stat-block', 'data-stat': key }, [
+        h('h4', { class: 'stat-name' }, S.names[key]),
+        h('dl', { class: 'stat-rows' }, rows),
+      ]);
+    });
+
+    const upgrades = upgradeSummary(run.player.levels).map((u) => {
+      const U = t.upgrades[u.id];
+      const taken = u.level > 0;
+      const effect = !taken
+        ? S.notTaken
+        : u.effects.length === 0
+          ? S.noBoostYet
+          : u.effects.map((e) => `${S.names[e.stat]} ${boost(e.kind, e.amount)}`).join(', ');
+      const pips = Array.from({ length: u.max }, (_, i) => h('i', { class: i < u.level ? 'pip on' : 'pip' }));
+      return h('li', { class: `upgrade${taken ? '' : ' not-taken'}`, 'data-upgrade': u.id }, [
+        h('span', { class: 'upgrade-name' }, U.name),
+        h('span', { class: 'upgrade-kind' }, U.kind),
+        h('span', { class: 'upgrade-level' }, S.levelOf(u.level, u.max)),
+        h('span', { class: 'ladder', 'aria-hidden': 'true' }, pips),
+        h('p', { class: 'upgrade-effect' }, effect),
+      ]);
+    });
+
+    const section = (title: string, body: Node) =>
+      h('section', { class: 'stats-section' }, [h('h3', { class: 'stats-heading' }, title), body]);
+
+    this.open('menu-stats', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, S.title),
+        section(
+          S.run,
+          h('dl', { class: 'run-tally' }, totals.map(([key, label, value]) =>
+            h('div', { 'data-tally': key }, [h('dt', {}, label), h('dd', {}, value)]),
+          )),
+        ),
+        section(S.valuesTitle, h('div', { class: 'stat-grid' }, blocks)),
+        section(S.upgrades, h('ul', { class: 'upgrade-list' }, upgrades)),
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
+      ]),
+    ]);
+    this.back = back;
+    this.redrawOpen = () => this.showStats(run, back);
   }
 
   showSettings(back: () => void): void {
@@ -247,6 +339,7 @@ export class Menus {
         ]),
         h('nav', { class: 'actions' }, [
           this.button(t.menu.retry, () => a.retry(), 'primary'),
+          this.button(t.menu.stats, () => this.showStats(run, () => this.showResult(run))),
           this.button(t.menu.mainMenu, () => a.mainMenu()),
         ]),
       ]),

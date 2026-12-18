@@ -5,6 +5,8 @@
 import type { Strings } from './types';
 
 const pct = (v: number): string => `%${Math.round(v * 100)}`;
+/** A number with at most `digits` decimals, grouped the Turkish way (1.234,5). */
+const num = (v: number, digits: number): string => v.toLocaleString('tr-TR', { maximumFractionDigits: digits });
 
 export const tr = {
   gameTitle: 'SON NÖBET',
@@ -23,6 +25,51 @@ export const tr = {
     retry: 'TEKRAR',
     back: 'GERİ',
     paused: 'DURAKLATILDI',
+    stats: 'İSTATİSTİKLER',
+  },
+
+  stats: {
+    title: 'İSTATİSTİKLER',
+    run: 'Bu oyun',
+    valuesTitle: 'Değerler',
+    upgrades: 'Geliştirmeler',
+    time: 'Süre',
+    kills: 'Öldürülen',
+    level: 'Seviye',
+    xpCollected: 'Toplanan XP',
+    damageDealt: 'Verilen hasar',
+    damageTaken: 'Alınan hasar',
+    shotsFired: 'Atılan mermi',
+    hits: 'İsabet',
+    accuracy: 'İsabet oranı',
+    names: {
+      damage: 'Hasar',
+      fireRate: 'Atış hızı',
+      moveSpeed: 'Hareket hızı',
+      maxHp: 'Maksimum can',
+      range: 'Menzil',
+      pickupRadius: 'Toplama yarıçapı',
+    },
+    values: {
+      damage: (v: number): string => num(v, 1),
+      fireRate: (v: number): string => `${num(v, 2)}/sn`,
+      moveSpeed: (v: number): string => `${num(v, 2)} m/sn`,
+      maxHp: (v: number): string => num(v, 1),
+      range: (v: number): string => `${num(v, 1)} m`,
+      pickupRadius: (v: number): string => `${num(v, 1)} m`,
+    },
+    base: 'Temel',
+    boost: 'Artış',
+    none: 'yok',
+    totalBoost: 'Toplam artış',
+    current: 'Şu an',
+    notTaken: 'Alınmadı',
+    noBoostYet: 'Henüz artış yok',
+    levelOf: (level: number, max: number): string => `SV ${level}/${max}`,
+    pctBoost: (v: number): string => `+${pct(v)}`,
+    flatBoost: (v: number): string => `+${num(v, 1)}`,
+    percent: (v: number): string => pct(v),
+    num,
   },
 
   howTo: {

@@ -21,8 +21,10 @@ PC, telefon ve tablette aynı linkten çalışır. Kurulum ya da sunucu gerekmez
 | Esc | Duraklat / devam et; alt ekranlarda geri |
 
 Otomatik nişanda (varsayılan) silah, görüş hattındaki en yakın zombiye kendisi ateş eder.
-Nişan biçimi, ses düzeyi, grafik kalitesi ve kare hızı göstergesi **AYARLAR**'dan değişir;
-seçimler tarayıcıda saklanır.
+Nişan biçimi, ses düzeyi, grafik kalitesi, ekstra bilgiler (can çubuğu ve hasar sayıları) ve
+kare hızı göstergesi **AYARLAR**'dan değişir; seçimler tarayıcıda saklanır.
+Duraklatma menüsündeki ve sonuç ekranındaki **İSTATİSTİKLER** ekranı oyunun özetini, her değerin
+temelini, hangi geliştirmeden ne kadar arttığını ve alınan geliştirmeleri gösterir.
 
 **Telefonda ve tablette**
 
@@ -59,8 +61,8 @@ npm run icons       # ana ekran simgelerini paletten yeniden çizer → public/i
 
 `npm run e2e` Playwright ve Chromium ister; ikisi de `package.json`'da değildir.
 Kendi makinende bir kez `npm i -D playwright && npx playwright install chromium` çalıştır.
-Betik masaüstü akışını (başla → hareket → kart → seçim → duraklat → devam, yavaş karede
-otomatik kalite), telefonda dokunmatik joystick'i, ana ekrana ekleme bilgilerini (manifest,
+Betik masaüstü akışını (başla → hareket → kart → seçim → duraklat → devam, ekstra bilgiler,
+istatistik ekranı, yavaş karede otomatik kalite), telefonda dokunmatik joystick'i, ana ekrana ekleme bilgilerini (manifest,
 simgeler), internetsiz açılışı ve model laboratuvarını dener; her sayfada
 konsol hatası sıfır olmalıdır. Hepsi geçerse çıkış kodu 0'dır.
 

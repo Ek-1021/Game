@@ -163,7 +163,7 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 - **Görev listesinin tamamı:** `docs/handover/tasks-2026-12-17.md`.
   Her görevin durumu, gerekçesi, kabul ölçütleri ve test planı orada. **İşe oradan devam et.**
 - Sıra: T0 çevrimdışı (yarıda) → T5 dil → T1 çarpışma → T3 XP sekmesi → T4 menzil → T6 can sayısı → T7 ekstra bilgiler → T2 istatistik.
-- Durum: T0 kodu bitti (main'e yayın bekliyor), T5 bitti, T1 bitti, T3 bitti, T4 bitti, T6 bitti, T7 bitti; **sıradaki T2**.
+- Durum: T0 kodu bitti (main'e yayın bekliyor), T5, T1, T3, T4, T6, T7 ve T2 bitti. **Kalan: T0'ın main'e yayını ve canlı denetimi** (Eren'in onayıyla).
 - Önceki durum:
   - plan ve son inceleme bitti;
   - oyun yayında: https://ek-1021.github.io/Game/
@@ -189,7 +189,8 @@ src/core/
   rng.ts                      tohumlu RNG
   vec2.ts
 src/sim/                      saf TS, three yok, 60 Hz
-  run.ts                      Run: player, enemies, bullets, spits, orbs, time, step(), choose(),
+  run.ts                      Run: player, enemies, bullets, spits, orbs, time, tally (RunTally: verilen/alınan hasar,
+                              toplanan XP, atış, isabet), step(), choose(),
                               spawnEnemy(kind, x, z, {emerge}), damageEnemy, killEnemy, dropOrb,
                               setView, drainEvents, debugGrantXp/SkipTo/SpawnBoss/KillAll
   entities.ts                 Player, Enemy (state chase|windup|recover|dying, stateTime, facing,
@@ -199,6 +200,8 @@ src/sim/                      saf TS, three yok, 60 Hz
                               bossStep, xpCollected, levelUp, surge, victory, defeat
   player-sim.ts, weapon-sim.ts, enemy-sim.ts, pickup-sim.ts (küreler: sekme, kayma, akış alanıyla dolaşma), spawner.ts, targeting.ts
   stats.ts, upgrades.ts, leveling.ts
+  stat-breakdown.ts           statBreakdown(levels): değer başına temel, kaynak başına artış, toplam, şu an (computeStats'tan);
+                              upgradeSummary(levels): geliştirme başına seviye ve katkı — istatistik ekranı bunları çizer
   city-layout.ts, world-map.ts, flowfield.ts, spatial-hash.ts, input.ts
   prop-shapes.ts              her nesne türünün çarpışma şekli + tepe yüksekliği (çizimle ortak şablon rastgeleliği)
   colliders.ts                Collider (kutu/daire + top), pushOut, distanceTo, segmentSpan, Flight, blockAlong
@@ -262,7 +265,7 @@ src/ui/
   damage-numbers.ts           DamageNumbers: vuruş üstünde yükselip sönen hasar sayısı; 40'lık DOM havuzu; koşu zamanıyla
   hud.ts                      Hud.update(run, project): yalnız değişeni yazar; can çubuğunda 80/100; showHealth(on); warn(text, time) 3 sn oyun zamanı
   levelup.ts                  LevelUpView.show(choices, onPick): 300 ms bekleme, gösterim başına tek seçim, 1/2/3
-  menus.ts                    Menus: showMain/showHowTo/showPause/showSettings/showResult, escape()
+  menus.ts                    Menus: showMain/showHowTo/showPause(run)/showStats(run, back)/showSettings/showResult(run), escape()
   joystick-view.ts            iki dokunmatik çubuğun görünümü
   icons.ts, dom.ts, fonts.ts  SVG ikonlar; h(), applyTheme() (UI paleti → --c-*); Barlow içe aktarımı
   styles.css                  tüm arayüz stili (renk sabiti yok; pah köşeler, dikey/yatay/kısa yatay kuralları)
@@ -353,6 +356,7 @@ http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|gl
 - Ana ekran bilgileri (2026-12-17, Eren'in isteğiyle): `public/manifest.webmanifest` + `public/icons/` + `index.html`'de manifest, favicon ve `apple-touch-icon` bağlantıları. `display: fullscreen` (Android'de tam ekran; belirtime göre desteklemeyen tarayıcı `standalone`'a düşer, iOS durum çubuğunu gösterir). Service worker yükleme için gerekmiyor (Chrome 108'den, Android); çevrimdışı oynama için ayrıca eklendi (aşağıda).
   - Karar: manifest JSON olduğu için `UI.bg` ve `STR.gameTitle` dosyada tekrar yazılı; `tests/app/manifest.test.ts` ikisinin paletle ve metin dosyasıyla aynı kaldığını denetliyor (index.html'deki `theme-color` dahil). Yanlışsa: palet değişince test kırmızı olur ve JSON elle güncellenir.
   - Bulgu: bu ortamdaki başsız Chromium 158'de `Page.getInstallabilityErrors`, manifesti hiç olmayan sayfa için de `[]` döndürüyor; kanıt değil. e2e bu yüzden Chrome'un ölçütlerini alan alan denetliyor (manifest okunuyor, tam ekran + `/Game/`, ad, 192/512 PNG simgeler 200 + image/png). Olumsuz deneme yapıldı: manifest ya da 512 simge silinince ilgili kontroller kırmızı.
+- İstatistik ekranı (T2, 2026-12-18, Eren'in isteğiyle): duraklatma ve sonuç ekranında STATS / İSTATİSTİKLER. Değerler `sim/stat-breakdown.ts`'den, sayaçlar `run.tally`'den. Kararlar `docs/handover/tasks-2026-12-17.md` T2'de (sayaç adı, gerçekte düşen can, sonuç ekranından da açılması, menzil/yarıçapta "artış yok", tek kaynakta da toplam satırı).
 - Dil desteği (T5, 2026-12-17, Eren'in isteğiyle): İngilizce varsayılan, Türkçe ek dil. Ayrıntı `docs/handover/tasks-2026-12-17.md` T5.
   - Karar: oyunun adı "SON NÖBET" ve kahramanın adı "Kerem" iki dilde aynı (marka ve isim); manifest `lang: "en"`, adı yine "SON NÖBET". Yanlışsa: İngilizce ad (örn. "LAST WATCH") `en.ts`'de `gameTitle` ve manifestte tek satırla değişir; manifest testi ikisini birlikte denetler.
   - Karar: eski kaydı olan oyuncu (kayıtta `lang` yok) İngilizce görür; Eren'in "varsayılan İngilizce" isteği. Yanlışsa: o oyuncu bir kez EN | TR'ye dokunur.

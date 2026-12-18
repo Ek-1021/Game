@@ -2,9 +2,32 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { stringsFor } from '../../src/config/strings';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings/settings';
-import { Menus, type MenuActions } from '../../src/ui/menus';
+import { Menus, type MenuActions, type ResultSource, type StatsSource } from '../../src/ui/menus';
 
 const STR = stringsFor('en');
+
+/** A run nine levels in: Glock 4, two damage passives, one attack speed, three health. */
+const RUN: StatsSource = {
+  time: 192,
+  kills: 54,
+  player: { levels: { pistol: 4, damage: 2, attackSpeed: 1, hp: 3, move: 0 }, xp: { level: 9 } },
+  tally: { damageDealt: 1234.4, damageTaken: 60, xpCollected: 130, shotsFired: 300, hits: 210 },
+};
+
+function result(state: string, time: number, kills: number, level: number): ResultSource {
+  return { ...RUN, state, time, kills, player: { ...RUN.player, xp: { level } } };
+}
+
+/** [row kind, label, value] of every line in one value block of the stats screen. */
+function statRows(el: Element, stat: string): string[][] {
+  const block = el.querySelector(`[data-stat="${stat}"]`);
+  if (!block) throw new Error(`no block for ${stat}`);
+  return [...block.querySelectorAll<HTMLElement>('.stat-row')].map((r) => [
+    r.dataset.row ?? '',
+    r.querySelector('dt')?.textContent ?? '',
+    r.querySelector('dd')?.textContent ?? '',
+  ]);
+}
 
 function fakeSettings(initial: Partial<Settings> = {}) {
   let value: Settings = { ...DEFAULT_SETTINGS, ...initial };
@@ -73,7 +96,7 @@ describe('Menus', () => {
     byText(menus.el, STR.menu.back).click();
     expect(menus.el.querySelector('h1')?.textContent).toBe(STR.gameTitle);
 
-    menus.showPause();
+    menus.showPause(RUN);
     byText(menus.el, STR.menu.settings).click();
     byText(menus.el, STR.menu.back).click();
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.menu.paused);
@@ -90,9 +113,14 @@ describe('Menus', () => {
     expect(menus.el.textContent).not.toContain(STR.howTo.desktop[0]);
   });
 
-  it('pauses with resume, settings and main menu', () => {
-    menus.showPause();
-    expect(buttons(menus.el).map((b) => b.textContent)).toEqual([STR.menu.resume, STR.menu.settings, STR.menu.mainMenu]);
+  it('pauses with resume, stats, settings and main menu', () => {
+    menus.showPause(RUN);
+    expect(buttons(menus.el).map((b) => b.textContent)).toEqual([
+      STR.menu.resume,
+      STR.menu.stats,
+      STR.menu.settings,
+      STR.menu.mainMenu,
+    ]);
     byText(menus.el, STR.menu.resume).click();
     byText(menus.el, STR.menu.mainMenu).click();
     expect(calls).toEqual(['sound', 'resume', 'sound', 'mainMenu']);
@@ -159,7 +187,7 @@ describe('Menus', () => {
   });
 
   it('reports a won run with its time, kills and level', () => {
-    menus.showResult({ state: 'victory', time: 642, kills: 812, player: { xp: { level: 23 } } });
+    menus.showResult(result('victory', 642, 812, 23));
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.result.victory);
     expect(menus.el.textContent).toContain(STR.result.victorySub);
     const stats = [...menus.el.querySelectorAll('.stats dd')].map((d) => d.textContent);
@@ -170,7 +198,7 @@ describe('Menus', () => {
   });
 
   it('reports a lost run and offers the main menu', () => {
-    menus.showResult({ state: 'defeat', time: 75, kills: 40, player: { xp: { level: 3 } } });
+    menus.showResult(result('defeat', 75, 40, 3));
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.result.defeat);
     expect(menus.el.textContent).toContain(STR.result.defeatSub);
     byText(menus.el, STR.menu.mainMenu).click();
@@ -178,7 +206,7 @@ describe('Menus', () => {
   });
 
   it('takes Escape as the back button in sub-screens only', () => {
-    menus.showPause();
+    menus.showPause(RUN);
     expect(menus.escape()).toBe(false);
     byText(menus.el, STR.menu.settings).click();
     expect(menus.escape()).toBe(true);
@@ -188,6 +216,167 @@ describe('Menus', () => {
     expect(menus.escape()).toBe(true);
     expect(menus.el.querySelector('h1')?.textContent).toBe(STR.gameTitle);
     expect(menus.escape()).toBe(false);
+  });
+
+  describe('stats', () => {
+    const S = STR.stats;
+
+    it('opens from the pause and goes back to it', () => {
+      menus.showPause(RUN);
+      byText(menus.el, STR.menu.stats).click();
+      expect(menus.el.querySelector('h2')?.textContent).toBe(S.title);
+      expect(document.activeElement).toBe(byText(menus.el, STR.menu.back));
+      byText(menus.el, STR.menu.back).click();
+      expect(menus.el.querySelector('h2')?.textContent).toBe(STR.menu.paused);
+      expect(calls).toEqual(['sound', 'sound']);
+    });
+
+    it('takes Escape back to the pause', () => {
+      menus.showPause(RUN);
+      byText(menus.el, STR.menu.stats).click();
+      expect(menus.escape()).toBe(true);
+      expect(menus.el.querySelector('h2')?.textContent).toBe(STR.menu.paused);
+    });
+
+    it('shows damage as its base, the boost and the value in play (the Glock 4 example)', () => {
+      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { ...RUN.player.levels, damage: 0 } } }, () => {});
+      expect(menus.el.querySelector('[data-stat="damage"] .stat-name')?.textContent).toBe(S.names.damage);
+      expect(statRows(menus.el, 'damage')).toEqual([
+        ['base', 'Base', '10'],
+        ['source', 'Glock 17 LV 4', '+50%'],
+        ['total', 'Total boost', '+50%'],
+        ['current', 'Current', '15'],
+      ]);
+    });
+
+    it('splits a boost by where it comes from and adds it up', () => {
+      menus.showStats(RUN, () => {});
+      expect(statRows(menus.el, 'damage')).toEqual([
+        ['base', 'Base', '10'],
+        ['source', 'Glock 17 LV 4', '+50%'],
+        ['source', 'Damage LV 2', '+20%'],
+        ['total', 'Total boost', '+70%'],
+        ['current', 'Current', '17'],
+      ]);
+      // 1.6 shots a second, +26% from the Glock, +8% from one attack speed pick.
+      expect(statRows(menus.el, 'fireRate')).toEqual([
+        ['base', 'Base', '1.6/s'],
+        ['source', 'Glock 17 LV 4', '+26%'],
+        ['source', 'Attack Speed LV 1', '+8%'],
+        ['total', 'Total boost', '+34%'],
+        ['current', 'Current', '2.14/s'],
+      ]);
+      // Health adds points, not a percentage: 20 + 20 + 25.
+      expect(statRows(menus.el, 'maxHp')).toEqual([
+        ['base', 'Base', '100'],
+        ['source', 'Health LV 3', '+65'],
+        ['total', 'Total boost', '+65'],
+        ['current', 'Current', '165'],
+      ]);
+    });
+
+    it('says when nothing raises a value', () => {
+      menus.showStats(RUN, () => {});
+      expect(statRows(menus.el, 'moveSpeed')).toEqual([
+        ['base', 'Base', '5 m/s'],
+        ['none', 'Boost', 'none'],
+        ['current', 'Current', '5 m/s'],
+      ]);
+      expect(statRows(menus.el, 'range')).toEqual([
+        ['base', 'Base', '9 m'],
+        ['none', 'Boost', 'none'],
+        ['current', 'Current', '9 m'],
+      ]);
+      expect(menus.el.querySelectorAll('[data-stat]').length).toBe(6);
+    });
+
+    it('lists every upgrade with its level and what it has added, untaken ones marked', () => {
+      menus.showStats(RUN, () => {});
+      const items = [...menus.el.querySelectorAll<HTMLElement>('.upgrade')];
+      expect(items.map((li) => li.dataset.upgrade)).toEqual(['pistol', 'damage', 'attackSpeed', 'hp', 'move']);
+      const text = (li: Element, cls: string) => li.querySelector(`.${cls}`)?.textContent;
+      const pistol = items[0]!;
+      expect(text(pistol, 'upgrade-name')).toBe('Glock 17');
+      expect(text(pistol, 'upgrade-kind')).toBe('Pistol');
+      expect(text(pistol, 'upgrade-level')).toBe('LV 4/10');
+      expect(text(pistol, 'upgrade-effect')).toBe('Damage +50%, Fire rate +26%');
+      expect(text(items[3]!, 'upgrade-effect')).toBe('Max health +65');
+      const move = items[4]!;
+      expect(move.classList.contains('not-taken')).toBe(true);
+      expect(text(move, 'upgrade-level')).toBe('LV 0/10');
+      expect(text(move, 'upgrade-effect')).toBe(S.notTaken);
+      expect(pistol.classList.contains('not-taken')).toBe(false);
+    });
+
+    it('notes that the starting Glock has added nothing yet', () => {
+      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, damage: 0, attackSpeed: 0, hp: 0, move: 0 } } }, () => {});
+      const pistol = menus.el.querySelector('[data-upgrade="pistol"]')!;
+      expect(pistol.classList.contains('not-taken')).toBe(false);
+      expect(pistol.querySelector('.upgrade-effect')?.textContent).toBe(S.noBoostYet);
+    });
+
+    it('sums up the run so far', () => {
+      menus.showStats(RUN, () => {});
+      const tally = Object.fromEntries(
+        [...menus.el.querySelectorAll<HTMLElement>('[data-tally]')].map((d) => [
+          d.dataset.tally,
+          [d.querySelector('dt')?.textContent, d.querySelector('dd')?.textContent],
+        ]),
+      );
+      expect(tally).toEqual({
+        time: [S.time, '03:12'],
+        kills: [S.kills, '54'],
+        level: [S.level, '9'],
+        xpCollected: [S.xpCollected, '130'],
+        damageDealt: [S.damageDealt, '1,234'],
+        damageTaken: [S.damageTaken, '60'],
+        shotsFired: [S.shotsFired, '300'],
+        hits: [S.hits, '210'],
+        accuracy: [S.accuracy, '70%'],
+      });
+    });
+
+    it('shows no accuracy before the first shot', () => {
+      menus.showStats({ ...RUN, tally: { ...RUN.tally, shotsFired: 0, hits: 0 } }, () => {});
+      expect(menus.el.querySelector('[data-tally="accuracy"] dd')?.textContent).toBe('0%');
+    });
+
+    it('opens from the result screen and goes back to it', () => {
+      menus.showResult(result('defeat', 75, 40, 3));
+      expect(buttons(menus.el).map((b) => b.textContent)).toEqual([STR.menu.retry, STR.menu.stats, STR.menu.mainMenu]);
+      byText(menus.el, STR.menu.stats).click();
+      expect(menus.el.querySelector('h2')?.textContent).toBe(S.title);
+      expect(menus.escape()).toBe(true);
+      expect(menus.el.querySelector('h2')?.textContent).toBe(STR.result.defeat);
+    });
+
+    it('reads in Turkish, with Turkish numbers', () => {
+      const TR = stringsFor('tr');
+      settings.update({ lang: 'tr' });
+      menus.showPause(RUN);
+      byText(menus.el, TR.menu.stats).click();
+      expect(menus.el.querySelector('h2')?.textContent).toBe(TR.stats.title);
+      expect(menus.el.querySelector('[data-stat="damage"] .stat-name')?.textContent).toBe('Hasar');
+      expect(statRows(menus.el, 'damage')).toEqual([
+        ['base', 'Temel', '10'],
+        ['source', 'Glock 17 SV 4', '+%50'],
+        ['source', 'Hasar SV 2', '+%20'],
+        ['total', 'Toplam artış', '+%70'],
+        ['current', 'Şu an', '17'],
+      ]);
+      expect(statRows(menus.el, 'fireRate').at(-1)).toEqual(['current', 'Şu an', '2,14/sn']);
+      expect(menus.el.querySelector('[data-tally="damageDealt"] dd')?.textContent).toBe('1.234');
+      expect(menus.el.querySelector('[data-tally="accuracy"] dd')?.textContent).toBe('%70');
+    });
+
+    it('redraws in the new language while open and stays on the stats', () => {
+      menus.showPause(RUN);
+      byText(menus.el, STR.menu.stats).click();
+      settings.update({ lang: 'tr' });
+      expect(menus.el.querySelector('h2')?.textContent).toBe(stringsFor('tr').stats.title);
+      byText(menus.el, stringsFor('tr').menu.back).click();
+      expect(menus.el.querySelector('h2')?.textContent).toBe(stringsFor('tr').menu.paused);
+    });
   });
 
   it('hides away', () => {
@@ -229,7 +418,7 @@ describe('Menus', () => {
     });
 
     it('follows a language change made elsewhere while a screen is open', () => {
-      menus.showPause();
+      menus.showPause(RUN);
       settings.update({ lang: 'tr' });
       expect(menus.el.querySelector('h2')?.textContent).toBe(TR.menu.paused);
       expect(buttons(menus.el).map((b) => b.textContent)).toContain(TR.menu.resume);
@@ -237,7 +426,7 @@ describe('Menus', () => {
 
     it('shows the result screen in the chosen language', () => {
       settings.update({ lang: 'tr' });
-      menus.showResult({ state: 'defeat', time: 61, kills: 3, player: { xp: { level: 2 } } });
+      menus.showResult(result('defeat', 61, 3, 2));
       expect(menus.el.textContent).toContain(TR.result.defeat);
       expect(menus.el.textContent).toContain(TR.result.kills);
     });

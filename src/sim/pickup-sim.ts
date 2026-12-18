@@ -93,6 +93,7 @@ export function updateOrbs(run: Run, dt: number): void {
     // Collect if this step's path passed through the collect radius.
     if (segmentNear(o.prevX, o.prevZ, o.x, o.z, p.x, p.z, PLAYER.collectRadius)) {
       o.alive = false;
+      run.tally.xpCollected += o.value;
       run.emit({ type: 'xpCollected', value: o.value, x: p.x, z: p.z });
       const gained = addXp(p.xp, o.value);
       for (let i = 0; i < gained; i++) {

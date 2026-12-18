@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { MAX_UPGRADE_LEVEL, PASSIVES, PISTOL, PLAYER, UPGRADE_IDS } from '../../src/config/balance';
+import { STAT_KEYS, statBreakdown, upgradeSummary } from '../../src/sim/stat-breakdown';
+import { computeStats, hpBonus, initialLevels, pistolBonus, type UpgradeLevels } from '../../src/sim/stats';
+
+/** A run four picks in: Glock 4, two damage passives, one of each other. */
+const SAMPLE: UpgradeLevels = { pistol: 4, damage: 2, attackSpeed: 1, hp: 3, move: 2 };
+
+const SHAPES: UpgradeLevels[] = [
+  initialLevels(),
+  SAMPLE,
+  { pistol: 10, damage: 10, attackSpeed: 10, hp: 10, move: 10 },
+  { pistol: 1, damage: 0, attackSpeed: 5, hp: 0, move: 7 },
+];
+
+describe('statBreakdown', () => {
+  it('lists every value the stats screen shows, in its order', () => {
+    expect(STAT_KEYS).toEqual(['damage', 'fireRate', 'moveSpeed', 'maxHp', 'range', 'pickupRadius']);
+    expect(Object.keys(statBreakdown(SAMPLE)).sort()).toEqual([...STAT_KEYS].sort());
+  });
+
+  it('starts every value from its base in balance.ts', () => {
+    const b = statBreakdown(SAMPLE);
+    expect(b.damage.base).toBe(PISTOL.damage);
+    expect(b.fireRate.base).toBe(PISTOL.fireRate);
+    expect(b.moveSpeed.base).toBe(PLAYER.moveSpeed);
+    expect(b.maxHp.base).toBe(PLAYER.maxHp);
+    expect(b.range.base).toBe(PISTOL.range);
+    expect(b.pickupRadius.base).toBe(PLAYER.pickupRadius);
+  });
+
+  it.each(SHAPES)('ends every value where the game computes it (%o)', (levels) => {
+    const b = statBreakdown(levels);
+    const s = computeStats(levels);
+    expect(b.damage.value).toBe(s.damage);
+    expect(b.fireRate.value).toBe(s.fireRate);
+    expect(b.moveSpeed.value).toBe(s.moveSpeed);
+    expect(b.maxHp.value).toBe(s.maxHp);
+    expect(b.range.value).toBe(PISTOL.range);
+    expect(b.pickupRadius.value).toBe(PLAYER.pickupRadius);
+  });
+
+  it.each(SHAPES)('adds the boosts up to the totals the game applies (%o)', (levels) => {
+    const b = statBreakdown(levels);
+    const s = computeStats(levels);
+    expect(b.damage.total).toBeCloseTo(s.damageBonus, 12);
+    expect(b.fireRate.total).toBeCloseTo(s.attackSpeedBonus, 12);
+    for (const key of STAT_KEYS) {
+      const line = b[key];
+      expect(line.total).toBeCloseTo(line.sources.reduce((sum, src) => sum + src.amount, 0), 12);
+      const rebuilt = line.kind === 'pct' ? line.base * (1 + line.total) : line.base + line.total;
+      expect(rebuilt).toBeCloseTo(line.value, 9);
+    }
+  });
+
+  it('splits damage into the Glock level and the damage passive', () => {
+    const d = statBreakdown(SAMPLE).damage;
+    expect(d.kind).toBe('pct');
+    expect(d.sources).toEqual([
+      { id: 'pistol', level: 4, amount: pistolBonus(4).damagePct },
+      { id: 'damage', level: 2, amount: PASSIVES.damagePct * 2 },
+    ]);
+    // Glock 4 = +15% +15% +20%: the user's "+50%" example.
+    expect(Math.round(d.sources[0]!.amount * 100)).toBe(50);
+  });
+
+  it('splits fire rate into the Glock level and the attack speed passive', () => {
+    expect(statBreakdown(SAMPLE).fireRate.sources).toEqual([
+      { id: 'pistol', level: 4, amount: pistolBonus(4).attackSpeedPct },
+      { id: 'attackSpeed', level: 1, amount: PASSIVES.attackSpeedPct },
+    ]);
+  });
+
+  it('gives health as flat points, not a percentage', () => {
+    const hp = statBreakdown(SAMPLE).maxHp;
+    expect(hp.kind).toBe('flat');
+    expect(hp.sources).toEqual([{ id: 'hp', level: 3, amount: hpBonus(3) }]);
+  });
+
+  it('names only the upgrades that add something', () => {
+    const b = statBreakdown(initialLevels());
+    for (const key of STAT_KEYS) expect(b[key].sources).toEqual([]);
+    expect(b.damage.total).toBe(0);
+    // Nothing raises range or pickup radius yet.
+    const max = statBreakdown(SHAPES[2]!);
+    expect(max.range.sources).toEqual([]);
+    expect(max.pickupRadius.sources).toEqual([]);
+  });
+});
+
+describe('upgradeSummary', () => {
+  it('lists every upgrade once, in the order of the cards', () => {
+    expect(upgradeSummary(SAMPLE).map((u) => u.id)).toEqual(UPGRADE_IDS);
+    for (const u of upgradeSummary(SAMPLE)) expect(u.max).toBe(MAX_UPGRADE_LEVEL);
+  });
+
+  it('gives each upgrade its level and everything it has added so far', () => {
+    const byId = Object.fromEntries(upgradeSummary(SAMPLE).map((u) => [u.id, u]));
+    expect(byId.pistol).toEqual({
+      id: 'pistol',
+      level: 4,
+      max: MAX_UPGRADE_LEVEL,
+      effects: [
+        { stat: 'damage', kind: 'pct', amount: pistolBonus(4).damagePct },
+        { stat: 'fireRate', kind: 'pct', amount: pistolBonus(4).attackSpeedPct },
+      ],
+    });
+    expect(byId.hp!.effects).toEqual([{ stat: 'maxHp', kind: 'flat', amount: hpBonus(3) }]);
+    expect(byId.move!.effects).toEqual([{ stat: 'moveSpeed', kind: 'pct', amount: PASSIVES.movePct * 2 }]);
+  });
+
+  it('shows an upgrade not taken, and the starting Glock, with nothing added', () => {
+    const byId = Object.fromEntries(upgradeSummary(initialLevels()).map((u) => [u.id, u]));
+    expect(byId.pistol).toMatchObject({ level: 1, effects: [] });
+    expect(byId.damage).toMatchObject({ level: 0, effects: [] });
+  });
+});

@@ -6,9 +6,12 @@
  * Names and story are placeholders (spec header): change them here and in
  * every other language, nowhere else.
  */
+import type { StatKey } from '../../sim/stat-breakdown';
 import type { UpgradeId } from '../balance';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
+/** A number with at most `digits` decimals, grouped the English way (1,234.5). */
+const num = (v: number, digits: number): string => v.toLocaleString('en-US', { maximumFractionDigits: digits });
 
 export const en = {
   /** The brand: the same in every language. */
@@ -29,6 +32,52 @@ export const en = {
     retry: 'TRY AGAIN',
     back: 'BACK',
     paused: 'PAUSED',
+    stats: 'STATS',
+  },
+
+  stats: {
+    title: 'STATS',
+    run: 'This run',
+    valuesTitle: 'Values',
+    upgrades: 'Upgrades',
+    time: 'Time',
+    kills: 'Kills',
+    level: 'Level',
+    xpCollected: 'XP collected',
+    damageDealt: 'Damage dealt',
+    damageTaken: 'Damage taken',
+    shotsFired: 'Shots fired',
+    hits: 'Hits',
+    accuracy: 'Accuracy',
+    names: {
+      damage: 'Damage',
+      fireRate: 'Fire rate',
+      moveSpeed: 'Move speed',
+      maxHp: 'Max health',
+      range: 'Range',
+      pickupRadius: 'Pickup radius',
+    } satisfies Record<StatKey, string>,
+    /** Each value with its unit. */
+    values: {
+      damage: (v: number): string => num(v, 1),
+      fireRate: (v: number): string => `${num(v, 2)}/s`,
+      moveSpeed: (v: number): string => `${num(v, 2)} m/s`,
+      maxHp: (v: number): string => num(v, 1),
+      range: (v: number): string => `${num(v, 1)} m`,
+      pickupRadius: (v: number): string => `${num(v, 1)} m`,
+    } satisfies Record<StatKey, (v: number) => string>,
+    base: 'Base',
+    boost: 'Boost',
+    none: 'none',
+    totalBoost: 'Total boost',
+    current: 'Current',
+    notTaken: 'Not taken',
+    noBoostYet: 'No boost yet',
+    levelOf: (level: number, max: number): string => `LV ${level}/${max}`,
+    pctBoost: (v: number): string => `+${pct(v)}`,
+    flatBoost: (v: number): string => `+${num(v, 1)}`,
+    percent: (v: number): string => pct(v),
+    num,
   },
 
   howTo: {

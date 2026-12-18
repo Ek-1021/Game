@@ -34,7 +34,8 @@ export function applyAdditivePct(base: number, pcts: readonly number[]): number 
   return base * (1 + sum);
 }
 
-function clampLevel(level: number): number {
+/** Upgrade levels outside 0..MAX_UPGRADE_LEVEL count as the nearest end. */
+export function clampLevel(level: number): number {
   return Math.max(0, Math.min(MAX_UPGRADE_LEVEL, Math.floor(level)));
 }
 

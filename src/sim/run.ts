@@ -38,6 +38,19 @@ export interface RunOptions {
   chunks?: ChunkGenerator;
 }
 
+/** Running totals of a play-through, for the stats screen. */
+export interface RunTally {
+  /** Zombie health actually removed (an overkill counts only what was left). */
+  damageDealt: number;
+  /** Player health actually lost (blows stopped by the grace window count 0). */
+  damageTaken: number;
+  /** XP of every orb collected. */
+  xpCollected: number;
+  shotsFired: number;
+  /** Rounds that struck a zombie. */
+  hits: number;
+}
+
 export interface SpawnOptions {
   /** Seconds the zombie spends rising from the ground before it acts. */
   emerge?: number;
@@ -61,6 +74,7 @@ export class Run {
 
   time = 0;
   kills = 0;
+  readonly tally: RunTally = { damageDealt: 0, damageTaken: 0, xpCollected: 0, shotsFired: 0, hits: 0 };
   state: RunState = 'playing';
   choices: UpgradeChoice[] = [];
   boss: Enemy | null = null;
@@ -261,6 +275,7 @@ export class Run {
   /** Deals damage; returns true if this blow killed the zombie. */
   damageEnemy(e: Enemy, amount: number, dirX: number, dirZ: number): boolean {
     if (!e.alive) return false;
+    this.tally.damageDealt += Math.min(amount, e.hp);
     e.hp -= amount;
     e.flash = 1;
     if (e.hp <= 0) {

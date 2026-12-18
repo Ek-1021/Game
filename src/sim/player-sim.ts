@@ -41,7 +41,9 @@ export function hurtPlayer(
 ): boolean {
   const p = run.player;
   if (run.invulnerable || p.iframes > 0 || p.hp <= 0) return false;
+  const before = p.hp;
   p.hp = Math.max(0, p.hp - amount);
+  run.tally.damageTaken += before - p.hp;
   p.iframes = PLAYER.iframesSec;
   run.emit({ type: 'playerHurt', amount, hp: p.hp, fromX, fromZ, source });
   return true;

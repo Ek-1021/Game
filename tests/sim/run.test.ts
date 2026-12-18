@@ -241,3 +241,55 @@ describe('Run: boss and time', () => {
     expect(w.hp).toBe(w.maxHp);
   });
 });
+
+describe('Run: tally for the stats screen', () => {
+  it('starts at zero', () => {
+    expect(quietRun().tally).toEqual({ damageDealt: 0, damageTaken: 0, xpCollected: 0, shotsFired: 0, hits: 0 });
+  });
+
+  it('counts shots, hits and the health a round really took', () => {
+    const run = quietRun('auto');
+    const w = run.spawnEnemy('walker', 25, 20);
+    const events = stepFor(run, 2);
+    expect(run.tally.shotsFired).toBe(count(events, 'shot'));
+    expect(run.tally.hits).toBe(events.filter((e) => e.type === 'bulletHit' && e.enemyId !== null).length);
+    expect(run.tally.hits).toBeGreaterThan(0);
+    expect(run.tally.damageDealt).toBe(WALKER.hp - w.hp);
+  });
+
+  it('counts only the health left when a blow overkills', () => {
+    const run = quietRun();
+    const w = run.spawnEnemy('walker', 25, 20);
+    w.hp = 4;
+    run.damageEnemy(w, 10, 1, 0);
+    expect(run.tally.damageDealt).toBe(4);
+    run.damageEnemy(w, 10, 1, 0);
+    expect(run.tally.damageDealt).toBe(4);
+  });
+
+  it('counts the health the player really lost, not blows the grace window stopped', () => {
+    const run = quietRun();
+    run.spawnEnemy('walker', 21, 20);
+    run.spawnEnemy('walker', 19, 20);
+    stepFor(run, 0.6);
+    expect(run.tally.damageTaken).toBe(100 - run.player.hp);
+    expect(run.tally.damageTaken).toBe(10);
+  });
+
+  it('counts only the health left on the final blow', () => {
+    const run = quietRun();
+    run.player.hp = 5;
+    run.spawnEnemy('walker', 21, 20);
+    stepFor(run, 0.6);
+    expect(run.tally.damageTaken).toBe(5);
+  });
+
+  it('adds up the XP of every orb collected', () => {
+    const run = quietRun();
+    run.spawnEnemy('walker', 21.5, 20);
+    run.spawnEnemy('spitter', 18.5, 20);
+    run.debugKillAll();
+    stepFor(run, 1);
+    expect(run.tally.xpCollected).toBe(4);
+  });
+});

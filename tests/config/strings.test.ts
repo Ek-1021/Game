@@ -87,6 +87,24 @@ describe('string tables', () => {
     expect(stringsFor('en').upgrades.damage.desc(0.5)).toContain('50%');
     expect(stringsFor('tr').upgrades.damage.desc(0.5)).toContain('%50');
   });
+
+  it('writes the numbers of the stats screen the way each language does', () => {
+    const en = stringsFor('en').stats;
+    const tr = stringsFor('tr').stats;
+    expect(en.num(1234.5, 1)).toBe('1,234.5');
+    expect(tr.num(1234.5, 1)).toBe('1.234,5');
+    expect(en.num(17.0001, 1)).toBe('17');
+    expect(en.pctBoost(0.5)).toBe('+50%');
+    expect(tr.pctBoost(0.5)).toBe('+%50');
+    expect(en.flatBoost(20)).toBe('+20');
+    expect(en.percent(0.7)).toBe('70%');
+    expect(tr.percent(0.7)).toBe('%70');
+    expect(en.values.fireRate(2.016)).toBe('2.02/s');
+    expect(tr.values.fireRate(2.016)).toBe('2,02/sn');
+    expect(en.values.range(9)).toBe('9 m');
+    expect(en.levelOf(4, 10)).toBe('LV 4/10');
+    expect(tr.levelOf(4, 10)).toBe('SV 4/10');
+  });
 });
 
 /** Source files that may hold player-facing words. */

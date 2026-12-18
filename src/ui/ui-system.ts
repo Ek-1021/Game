@@ -157,7 +157,7 @@ export class UiSystem implements AppSystem {
         this.menus.hide();
         break;
       case 'paused':
-        this.menus.showPause();
+        this.menus.showPause(run);
         break;
       case 'levelup':
         this.menus.hide();
@@ -209,6 +209,8 @@ export class UiSystem implements AppSystem {
         }
         break;
       case 'menu':
+      case 'result':
+        // Backs out of a sub-screen (how to play, settings, stats); nothing on the screen itself.
         this.menus.escape();
         break;
       default:

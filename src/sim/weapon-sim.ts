@@ -71,6 +71,7 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
   p.fireCooldown += p.stats.fireInterval;
   if (p.fireCooldown < 0) p.fireCooldown = 0;
 
+  run.tally.shotsFired++;
   run.emit({
     type: 'shot',
     x: p.x + dirX * PISTOL.muzzleForward,
@@ -136,6 +137,7 @@ export function updateBullets(run: Run, dt: number): void {
       b.x = hx;
       b.z = hz;
       b.alive = false;
+      run.tally.hits++;
       const killed = run.damageEnemy(e, b.damage, b.dirX, b.dirZ);
       run.emit({ type: 'bulletHit', x: hx, z: hz, dirX: b.dirX, dirZ: b.dirZ, enemyId: e.id, killed, damage: b.damage });
       continue;

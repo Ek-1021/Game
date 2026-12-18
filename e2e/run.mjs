@@ -5,6 +5,7 @@
 //
 // Flows: desktop (menu → start → move → level-up card by key → pick → play on,
 // tab hidden → paused, Escape → resume, extra info off → no health bar,
+// stats screen from the pause (sections, value blocks, shot count, Escape back),
 // slow frames → lower resolution),
 // phone (start by tap, drag the left stick with real touch events through the
 // Chrome DevTools Protocol → the survivor moves), home-screen install (Chrome's
@@ -133,6 +134,43 @@ async function desktop(browser) {
     'desktop: turning extra info off hides the health bar',
     barBefore && !barAfter && (await screen(page)) === 'playing',
     `before ${barBefore}, after ${barAfter}`,
+  );
+
+  // The stats screen from the pause: its sections, the six values, the five upgrades and the shots counted so far.
+  // A zombie in reach first, so auto aim fires and the counters have something to count.
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    run.spawnEnemy('walker', run.player.x + 5, run.player.z);
+  });
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  await page.click('.menus button:has-text("STATS")');
+  await page.waitForTimeout(200);
+  const stats = await page.evaluate(() => ({
+    title: document.querySelector('.menus h2')?.textContent,
+    sections: [...document.querySelectorAll('.stats-heading')].map((e) => e.textContent).join(' / '),
+    blocks: document.querySelectorAll('.stat-block').length,
+    upgrades: document.querySelectorAll('.upgrade').length,
+    shown: Number(document.querySelector('[data-tally="shotsFired"] dd')?.textContent?.replace(/,/g, '')),
+    shots: window.__app.run.tally.shotsFired,
+  }));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  const backTo = await page.evaluate(() => document.querySelector('.menus h2')?.textContent);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  check(
+    'desktop: the stats screen opens from the pause, and Escape backs out to it',
+    stats.title === 'STATS' &&
+      stats.sections === 'This run / Values / Upgrades' &&
+      stats.blocks === 6 &&
+      stats.upgrades === 5 &&
+      stats.shots > 0 &&
+      stats.shown === stats.shots &&
+      backTo === 'PAUSED' &&
+      (await screen(page)) === 'playing',
+    `${stats.sections}; ${stats.blocks} values, ${stats.upgrades} upgrades, ${stats.shown}/${stats.shots} shots; back to ${backTo}`,
   );
 
   // Slow frames (busy main thread) lower the render resolution under 'auto' quality.
