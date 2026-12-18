@@ -1,0 +1,239 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CARD_RARITY,
+  DIFFICULTY,
+  MAP,
+  MAX_UPGRADE_LEVEL,
+  PASSIVES,
+  RARITY_WEIGHT,
+  RIFLE_UNLOCK,
+  WEAPONS,
+  WEAPON_IDS,
+  WALKER,
+  SPITTER,
+} from '../../src/config/balance';
+import { Rng } from '../../src/core/rng';
+import { LANGS } from '../../src/config/strings';
+import { UI } from '../../src/config/palette';
+import { xpToNext } from '../../src/sim/leveling';
+import { computeStats, initialLevels, NO_SUPPLY } from '../../src/sim/stats';
+import { rollChoices } from '../../src/sim/upgrades';
+import {
+  cardKey,
+  dealOutcomes,
+  dealScenario,
+  DEAL_SCENARIOS,
+  mapInfo,
+  passiveLevels,
+  rarityRows,
+  weaponInfo,
+  wikiData,
+  xpRows,
+  type CardKey,
+} from '../../scripts/wiki/wiki-data';
+import { wikiDocument, type Block, type Cell, type WikiDoc } from '../../scripts/wiki/wiki-doc';
+import { wikiEn, wikiTr } from '../../scripts/wiki/wiki-text';
+
+const META = { date: '2026-12-18', commit: 'abc1234' };
+
+/** Letters only Turkish has; the English wiki must not contain them. */
+const TURKISH_ONLY = /[ğĞşŞıİ]/;
+
+const cellText = (c: Cell): string => (typeof c === 'string' ? c : c.text);
+
+/** Every text a block shows. */
+function blockTexts(b: Block): string[] {
+  switch (b.type) {
+    case 'h3':
+      return [b.text, ...(b.sub !== undefined ? [b.sub] : [])];
+    case 'p':
+    case 'quote':
+    case 'note':
+      return [b.text];
+    case 'facts':
+      return b.rows.flat();
+    case 'table':
+      return [...b.head, ...b.rows.flat().map(cellText)];
+  }
+}
+
+function docTexts(d: WikiDoc): string[] {
+  return [
+    d.title,
+    d.subtitle,
+    d.tagline,
+    d.story,
+    d.generated,
+    d.tocTitle,
+    d.footer,
+    d.pageLabel,
+    ...d.sections.flatMap((s) => [s.title, ...s.blocks.flatMap(blockTexts)]),
+  ];
+}
+
+/** The shape of a document without its words: what a translation must keep. */
+function docShape(d: WikiDoc): unknown {
+  return d.sections.map((s) => ({
+    id: s.id,
+    blocks: s.blocks.map((b) =>
+      b.type === 'table'
+        ? { type: b.type, cols: b.head.length, rows: b.rows.length, widths: b.widths, align: b.align }
+        : b.type === 'facts'
+          ? { type: b.type, rows: b.rows.length }
+          : { type: b.type },
+    ),
+  }));
+}
+
+describe('wiki data: the level-up deal', () => {
+  it('lists every way a deal can come out, with chances that add up to 1', () => {
+    for (const playerLevel of [1, RIFLE_UNLOCK.minPlayerLevel]) {
+      const outcomes = dealOutcomes(initialLevels(), { playerLevel, held: 'pistol' });
+      const total = outcomes.reduce((a, o) => a + o.p, 0);
+      expect(total).toBeCloseTo(1, 12);
+      for (const o of outcomes) {
+        expect(o.cards).toHaveLength(3);
+        expect(new Set(o.cards).size).toBe(3);
+      }
+    }
+  });
+
+  it('gives each scenario card chances that add up to the three cards dealt', () => {
+    for (const id of DEAL_SCENARIOS) {
+      const s = dealScenario(id);
+      const sum = Object.values(s.cardChance).reduce((a, p) => a + (p ?? 0), 0);
+      expect(sum).toBeCloseTo(3, 12);
+      for (const k of s.pool) expect(s.cardChance[k]).toBeGreaterThan(0);
+    }
+  });
+
+  it('matches the game’s own random deal over many level-ups', () => {
+    // The worked-out chances against the real deal with the real generator.
+    const s = dealScenario('newGun');
+    const counts: Partial<Record<CardKey, number>> = {};
+    const N = 40_000;
+    const rng = new Rng(12345);
+    for (let i = 0; i < N; i++) {
+      for (const c of rollChoices(initialLevels(), rng, { playerLevel: RIFLE_UNLOCK.minPlayerLevel, held: 'pistol' })) {
+        const k = cardKey(c);
+        counts[k] = (counts[k] ?? 0) + 1;
+      }
+    }
+    for (const k of s.pool) expect((counts[k] ?? 0) / N).toBeCloseTo(s.cardChance[k] ?? 0, 2);
+  });
+
+  it('offers the new gun only from its unlock level, and the rifle’s upgrades only with the rifle in hand', () => {
+    expect(dealScenario('start').pool).not.toContain('weapon:rifle');
+    expect(dealScenario('newGun').pool).toContain('weapon:rifle');
+    expect(dealScenario('start').pool).toContain('upgrade:pistol');
+    expect(dealScenario('rifleHeld').pool).toContain('upgrade:rifle');
+    expect(dealScenario('rifleHeld').pool).not.toContain('upgrade:pistol');
+  });
+
+  it('sorts every card under its rarity with the rarity’s weight', () => {
+    const rows = rarityRows();
+    expect(rows.map((r) => r.weight)).toEqual(rows.map((r) => RARITY_WEIGHT[r.id]));
+    expect(rows.find((r) => r.id === CARD_RARITY.damage)?.cards).toContain('upgrade:damage');
+    expect(rows.find((r) => r.id === 'legendary')?.cards).toEqual(['weapon:rifle']);
+    expect(rows.find((r) => r.id === 'common')?.cards).toContain('heal');
+  });
+});
+
+describe('wiki data: values', () => {
+  it('reads each gun’s values from the game, level 1 being its base', () => {
+    for (const id of WEAPON_IDS) {
+      const g = weaponInfo(id);
+      expect(g.levels).toHaveLength(MAX_UPGRADE_LEVEL);
+      expect(g.levels[0]?.damage).toBeCloseTo(WEAPONS[id].damage, 9);
+      expect(g.levels[0]?.fireRate).toBeCloseTo(WEAPONS[id].fireRate, 9);
+      for (const l of g.levels) {
+        const s = computeStats({ ...initialLevels(), [id]: l.level }, NO_SUPPLY, id);
+        expect(l.damage).toBeCloseTo(s.damage, 9);
+        expect(l.burstDps).toBeCloseTo(s.damage * s.fireRate, 9);
+      }
+    }
+  });
+
+  it('adds up the passive upgrades the way the game does', () => {
+    const hp = passiveLevels('hp');
+    expect(hp.at(-1)?.total).toBe(PASSIVES.hpPerLevel.reduce((a, b) => a + b, 0));
+    expect(hp.map((r) => r.step)).toEqual([...PASSIVES.hpPerLevel]);
+    expect(passiveLevels('damage').at(-1)?.total).toBeCloseTo(PASSIVES.damagePct * MAX_UPGRADE_LEVEL, 9);
+    expect(passiveLevels('move').at(-1)?.total).toBeCloseTo(PASSIVES.movePct * MAX_UPGRADE_LEVEL, 9);
+  });
+
+  it('counts the XP to each level from the game’s curve', () => {
+    let total = 0;
+    for (const r of xpRows()) {
+      expect(r.toNext).toBe(xpToNext(r.level));
+      total += r.toNext;
+      expect(r.total).toBe(total);
+    }
+  });
+
+  it('scales the zombies of each minute by the difficulty curve', () => {
+    for (const m of wikiData().difficulty) {
+      const row = DIFFICULTY[m.minute];
+      expect(m.walker.hp).toBeCloseTo(WALKER.hp * (row?.hpMul ?? NaN), 9);
+      expect(m.spitter.damage).toBeCloseTo(SPITTER.damage * (row?.damageMul ?? NaN), 9);
+    }
+  });
+
+  it('measures the bounded city', () => {
+    const m = mapInfo();
+    expect(m.chunksPerSide).toBe(2 * MAP.chunkRadius + 1);
+    expect(m.side).toBe(m.chunksPerSide * m.chunkSize);
+    expect(m.blocks.reduce((a, b) => a + b.share, 0)).toBeCloseTo(1, 12);
+  });
+});
+
+describe('wiki document', () => {
+  const docs = LANGS.map((lang) => wikiDocument(lang, META));
+
+  it('has no empty text in any language', () => {
+    for (const d of docs) for (const t of docTexts(d)) expect(t.trim()).not.toBe('');
+  });
+
+  it('keeps the same sections, blocks and tables in every language', () => {
+    const [first, ...rest] = docs.map(docShape);
+    for (const shape of rest) expect(shape).toEqual(first);
+  });
+
+  it('gives every table row as many cells as the table has columns', () => {
+    for (const d of docs) {
+      for (const s of d.sections) {
+        for (const b of s.blocks) {
+          if (b.type !== 'table') continue;
+          expect(b.widths).toHaveLength(b.head.length);
+          expect(b.align).toHaveLength(b.head.length);
+          for (const row of b.rows) expect(row).toHaveLength(b.head.length);
+        }
+      }
+    }
+  });
+
+  it('colours cells only with the game’s palette', () => {
+    for (const d of docs)
+      for (const s of d.sections)
+        for (const b of s.blocks)
+          if (b.type === 'table')
+            for (const c of b.rows.flat()) if (typeof c !== 'string' && c.color) expect(UI).toHaveProperty(c.color);
+  });
+
+  it('writes the English wiki in English', () => {
+    const en = docs[LANGS.indexOf('en')] as WikiDoc;
+    for (const t of docTexts(en)) expect(t, t).not.toMatch(TURKISH_ONLY);
+  });
+
+  it('writes numbers the language’s way', () => {
+    expect(wikiEn.num(1234.5, 1)).toBe('1,234.5');
+    expect(wikiTr.num(1234.5, 1)).toBe('1.234,5');
+    expect(wikiEn.pct(0.153)).toBe('15.3%');
+    expect(wikiTr.pct(0.153)).toBe('%15,3');
+    expect(wikiEn.clock(600)).toBe('10:00');
+  });
+
+  it('puts the page number where the layout expects it', () => {
+    for (const d of docs) expect(d.pageLabel).toContain('{n}');
+  });
+});

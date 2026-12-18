@@ -1,0 +1,506 @@
+/**
+ * The wiki as a document (W5): sections of paragraphs, fact lists and tables,
+ * all text already written in one language. build_wiki.py only lays these
+ * blocks out; every word and number is decided here, from the game's data
+ * (wiki-data.ts), the game's strings and the wiki's own words (wiki-text.ts).
+ */
+import { MAX_UPGRADE_LEVEL, UPGRADE_IDS, WEAPONS, type Rarity, type UpgradeId, type WeaponId } from '../../src/config/balance';
+import { LANGS, stringsFor, type Lang, type Strings } from '../../src/config/strings';
+import { UI } from '../../src/config/palette';
+import { cardModel } from '../../src/ui/levelup';
+import { keyRarity, PASSIVE_IDS, wikiData, type CardKey, type WikiData } from './wiki-data';
+import { wikiEn, wikiTr, type WikiText } from './wiki-text';
+
+/** A palette key (src/config/palette.ts UI) the layout colours a cell with. */
+export type PaletteKey = keyof typeof UI;
+
+export type Cell = string | { text: string; color?: PaletteKey; bold?: boolean };
+
+export type Block =
+  | { type: 'h3'; text: string; sub?: string }
+  | { type: 'p'; text: string }
+  | { type: 'quote'; text: string }
+  | { type: 'note'; text: string }
+  | { type: 'facts'; rows: [string, string][] }
+  | {
+      type: 'table';
+      head: string[];
+      rows: Cell[][];
+      /** Relative column widths. */
+      widths: number[];
+      /** Column alignment: left, right or centre. */
+      align: ('l' | 'r' | 'c')[];
+    };
+
+export interface Section {
+  id: string;
+  title: string;
+  blocks: Block[];
+}
+
+export interface WikiDoc {
+  lang: Lang;
+  title: string;
+  subtitle: string;
+  tagline: string;
+  story: string;
+  generated: string;
+  tocTitle: string;
+  footer: string;
+  /** "Page {n}" with {n} for the layout to fill in. */
+  pageLabel: string;
+  sections: Section[];
+}
+
+export interface WikiMeta {
+  /** The day the wiki was built, already written for the reader (YYYY-MM-DD). */
+  date: string;
+  /** Short id of the game's version the wiki was built from. */
+  commit: string;
+}
+
+const WIKI_TEXT: Readonly<Record<Lang, WikiText>> = { en: wikiEn, tr: wikiTr };
+
+const RARITY_COLOR: Readonly<Record<Rarity, PaletteKey>> = {
+  common: 'rarityCommon',
+  uncommon: 'rarityUncommon',
+  rare: 'rarityRare',
+  veryRare: 'rarityVeryRare',
+  epic: 'rarityEpic',
+  legendary: 'rarityLegendary',
+};
+
+const rarityCell = (t: Strings, r: Rarity): Cell => ({ text: t.rarity[r], color: RARITY_COLOR[r], bold: true });
+
+/** A card's name as the wiki lists it. */
+function cardName(t: Strings, key: CardKey): string {
+  if (key === 'heal') return t.heal.name;
+  const [kind, id] = key.split(':') as ['upgrade' | 'weapon', UpgradeId];
+  if (kind === 'weapon') return `${t.upgrades[id].name} (${t.levelUp.newWeapon})`;
+  return t.upgrades[id].name;
+}
+
+function overview(d: WikiData, t: Strings, w: WikiText): Section {
+  const u = w.units;
+  return {
+    id: 'overview',
+    title: w.overview.title,
+    blocks: [
+      { type: 'quote', text: t.story },
+      { type: 'p', text: w.overview.goal(w.clock(d.run.bossTimeSec)) },
+      { type: 'h3', text: w.overview.survivorTitle },
+      {
+        type: 'facts',
+        rows: [
+          [w.overview.maxHp, u.count(d.player.maxHp)],
+          [w.overview.moveSpeed, u.metresPerSec(d.player.moveSpeed)],
+          [w.overview.pickupRadius, u.metres(d.player.pickupRadius)],
+          [w.overview.iframes, u.seconds(d.player.iframesSec)],
+          [w.overview.startGun, `${t.upgrades.pistol.name} (${t.upgrades.pistol.kind})`],
+          [w.overview.bossTime, w.clock(d.run.bossTimeSec)],
+        ],
+      },
+    ],
+  };
+}
+
+function rarities(d: WikiData, t: Strings, w: WikiText): Section {
+  const blocks: Block[] = [
+    { type: 'p', text: w.rarity.intro },
+    {
+      type: 'table',
+      head: w.rarity.tableHead,
+      rows: d.rarities.map((r) => [
+        rarityCell(t, r.id),
+        w.units.count(r.weight),
+        r.cards.length > 0 ? r.cards.map((k) => cardName(t, k)).join(', ') : w.none,
+      ]),
+      widths: [2, 1.2, 5],
+      align: ['l', 'r', 'l'],
+    },
+    { type: 'note', text: w.rarity.emptyNote },
+    { type: 'h3', text: w.rarity.oddsTitle },
+    { type: 'p', text: w.rarity.oddsIntro },
+  ];
+  for (const s of d.deals) {
+    blocks.push({ type: 'h3', text: w.rarity.scenario[s.id](d.rifleUnlockLevel) });
+    blocks.push({
+      type: 'table',
+      head: w.rarity.cardHead,
+      rows: s.pool.map((k) => [cardName(t, k), rarityCell(t, keyRarity(k)), w.pct(s.cardChance[k] ?? 0)]),
+      widths: [4, 2, 2],
+      align: ['l', 'l', 'r'],
+    });
+    const present = (Object.keys(s.rarityChance) as Rarity[]).filter((r) => s.rarityChance[r] > 0);
+    blocks.push({
+      type: 'table',
+      head: w.rarity.rarityHead,
+      rows: present.map((r) => [rarityCell(t, r), w.pct(s.rarityChance[r])]),
+      widths: [4, 4],
+      align: ['l', 'r'],
+    });
+  }
+  return { id: 'rarities', title: w.rarity.title, blocks };
+}
+
+function cards(d: WikiData, t: Strings, w: WikiText): Section {
+  const blocks: Block[] = [{ type: 'p', text: w.cards.intro(MAX_UPGRADE_LEVEL) }];
+  for (const id of UPGRADE_IDS) {
+    // A gun's upgrade cards start from level 1 → 2 (each gun starts at level 1); a passive's from 0 → 1.
+    const first = id in WEAPONS ? 1 : 0;
+    const steps: Cell[][] = [];
+    let kind = '';
+    let rarity: Rarity = 'common';
+    let flavor = '';
+    for (let from = first; from < MAX_UPGRADE_LEVEL; from++) {
+      const m = cardModel({ kind: 'upgrade', id, from, to: from + 1 }, t);
+      kind = m.kind;
+      rarity = m.rarity;
+      flavor = m.flavor;
+      steps.push([w.units.count(m.to), m.desc]);
+    }
+    blocks.push({ type: 'h3', text: t.upgrades[id].name, sub: w.cards.kindRarity(kind, t.rarity[rarity]) });
+    if (id === 'pistol') blocks.push({ type: 'p', text: w.cards.pistolWhen });
+    blocks.push({ type: 'table', head: w.cards.levelHead, rows: steps, widths: [1.4, 6], align: ['c', 'l'] });
+    if (flavor) blocks.push({ type: 'quote', text: flavor });
+  }
+  const gun = cardModel({ kind: 'weapon', id: 'rifle', level: d.newGunLevel }, t);
+  blocks.push({ type: 'h3', text: gun.name, sub: w.cards.kindRarity(gun.kind, t.rarity[gun.rarity]) });
+  blocks.push({
+    type: 'facts',
+    rows: [
+      [w.cards.when, w.cards.rifleWhen(d.rifleUnlockLevel)],
+      [w.cards.startsAt, w.units.count(gun.from)],
+      ...gun.specs.map((s): [string, string] => [s.label, s.value]),
+    ],
+  });
+  blocks.push({ type: 'quote', text: gun.flavor });
+  const heal = cardModel({ kind: 'heal' }, t);
+  blocks.push({ type: 'h3', text: heal.name, sub: w.cards.kindRarity(heal.kind, t.rarity[heal.rarity]) });
+  blocks.push({
+    type: 'facts',
+    rows: [
+      [w.cards.when, w.cards.healWhen],
+      [w.cards.says, heal.desc],
+    ],
+  });
+  return { id: 'cards', title: w.cards.title, blocks };
+}
+
+function weapons(d: WikiData, t: Strings, w: WikiText): Section {
+  const u = w.units;
+  const blocks: Block[] = [{ type: 'p', text: w.weapons.intro }];
+  for (const g of d.weapons) {
+    const id: WeaponId = g.id;
+    blocks.push({ type: 'h3', text: t.upgrades[id].name, sub: t.upgrades[id].kind });
+    blocks.push({
+      type: 'facts',
+      rows: [
+        [w.weapons.howToGet, id === 'pistol' ? w.weapons.pistolGet : w.weapons.rifleGet(d.rifleUnlockLevel)],
+        [w.weapons.damage, u.count(g.damage)],
+        [w.weapons.fireRate, u.perSec(g.fireRate)],
+        [w.weapons.range, u.metres(g.range)],
+        [w.weapons.magazine, u.rounds(g.magazine)],
+        [w.weapons.reload, u.seconds(g.reloadSec)],
+        [w.weapons.bulletSpeed, u.metresPerSec(g.bulletSpeed)],
+      ],
+    });
+    blocks.push({
+      type: 'table',
+      head: w.weapons.levelHead,
+      rows: g.levels.map((l) => [
+        u.count(l.level),
+        w.signedPct(l.damageBonus),
+        w.signedPct(l.attackSpeedBonus),
+        w.num(l.damage, 1),
+        u.perSec(l.fireRate),
+        w.num(l.burstDps, 1),
+      ]),
+      widths: [1, 1.6, 1.8, 1.3, 1.5, 1.4],
+      align: ['c', 'r', 'r', 'r', 'r', 'r'],
+    });
+    if (id === 'rifle' && t.upgrades.rifle.flavor) blocks.push({ type: 'quote', text: t.upgrades.rifle.flavor });
+  }
+  blocks.push({ type: 'note', text: w.weapons.dpsNote });
+  return { id: 'weapons', title: w.weapons.title, blocks };
+}
+
+function passives(d: WikiData, w: WikiText): Section {
+  const u = w.units;
+  const blocks: Block[] = [{ type: 'p', text: w.passives.intro }];
+  for (const id of PASSIVE_IDS) {
+    const rows = d.passives[id];
+    const flat = id === 'hp';
+    const value = (v: number): string => {
+      if (id === 'damage') return w.num(v, 1);
+      if (id === 'attackSpeed') return u.perSec(v);
+      if (id === 'move') return u.metresPerSec(v);
+      return u.count(v);
+    };
+    blocks.push({ type: 'h3', text: w.passives.name[id] });
+    blocks.push({
+      type: 'table',
+      head: w.passives.head(w.passives.valueHead[id]),
+      rows: rows.map((r) => [
+        u.count(r.level),
+        flat ? `+${u.count(r.step)}` : w.signedPct(r.step),
+        flat ? `+${u.count(r.total)}` : w.signedPct(r.total),
+        value(r.value),
+      ]),
+      widths: [1, 1.5, 1.5, 2],
+      align: ['c', 'r', 'r', 'r'],
+    });
+    if (id === 'hp') blocks.push({ type: 'note', text: w.passives.hpNote });
+  }
+  return { id: 'passives', title: w.passives.title, blocks };
+}
+
+function xp(d: WikiData, w: WikiText): Section {
+  const walker = d.enemies.find((e) => e.id === 'walker');
+  const spitter = d.enemies.find((e) => e.id === 'spitter');
+  const first = d.xp[0];
+  const second = d.xp[1];
+  if (!walker || !spitter || !first || !second) throw new Error('wiki: XP section is missing its data');
+  return {
+    id: 'xp',
+    title: w.xp.title,
+    blocks: [
+      { type: 'p', text: w.xp.intro(walker.xp, spitter.xp, first.toNext, second.toNext - first.toNext) },
+      {
+        type: 'table',
+        head: w.xp.head,
+        rows: d.xp.map((r) => [w.units.count(r.level), w.units.count(r.toNext), w.units.count(r.total)]),
+        widths: [1, 2, 2],
+        align: ['c', 'r', 'r'],
+      },
+    ],
+  };
+}
+
+function enemies(d: WikiData, w: WikiText): Section {
+  const u = w.units;
+  const blocks: Block[] = [
+    {
+      type: 'table',
+      head: w.enemies.head,
+      rows: d.enemies.map((e) => [
+        { text: w.enemies.name[e.id], bold: true },
+        u.count(e.hp),
+        u.metresPerSec(e.speed),
+        u.count(e.damage),
+        u.seconds(e.cooldown),
+        u.count(e.xp),
+      ]),
+      widths: [1.6, 1, 1.4, 1, 1.5, 0.8],
+      align: ['l', 'r', 'r', 'r', 'r', 'r'],
+    },
+    { type: 'facts', rows: [[w.enemies.name.walker, w.enemies.walker]] },
+    {
+      type: 'facts',
+      rows: [
+        [
+          w.enemies.name.spitter,
+          w.enemies.spitter(
+            d.spitter.preferredMin,
+            d.spitter.preferredMax,
+            d.spitter.fireRange,
+            d.spitter.projectileSpeed,
+            d.spitter.projectileRange,
+          ),
+        ],
+      ],
+    },
+    { type: 'facts', rows: [[w.enemies.name.boss, w.enemies.boss(w.clock(d.run.bossTimeSec))]] },
+    { type: 'note', text: w.enemies.scalingNote },
+  ];
+  return { id: 'enemies', title: w.enemies.title, blocks };
+}
+
+function difficulty(d: WikiData, w: WikiText): Section {
+  const u = w.units;
+  const minuteCell = (m: number): string => w.clock(m * 60);
+  return {
+    id: 'difficulty',
+    title: w.difficulty.title,
+    blocks: [
+      { type: 'p', text: w.difficulty.intro },
+      {
+        type: 'table',
+        head: w.difficulty.head,
+        rows: d.difficulty.map((r) => [
+          minuteCell(r.minute),
+          u.times(r.hpMul),
+          u.times(r.damageMul),
+          u.times(r.speedMul),
+          u.count(r.targetAlive),
+          w.num(r.perSec, 1),
+          w.pct(r.spitterShare),
+          u.count(r.surge),
+        ]),
+        widths: [1, 1, 1, 1, 1.2, 1.1, 1.1, 0.9],
+        align: ['c', 'r', 'r', 'r', 'r', 'r', 'r', 'r'],
+      },
+      { type: 'note', text: w.difficulty.surgeNote(d.run.surgeAtSecond, d.run.surgeRingRadius) },
+      { type: 'h3', text: w.difficulty.enemyTitle },
+      {
+        type: 'table',
+        head: w.difficulty.enemyHead,
+        rows: d.difficulty.map((r) => [
+          minuteCell(r.minute),
+          w.num(r.walker.hp, 1),
+          w.num(r.walker.damage, 1),
+          u.metresPerSec(r.walker.speed),
+          w.num(r.spitter.hp, 1),
+          w.num(r.spitter.damage, 1),
+        ]),
+        widths: [1, 1.3, 1.3, 1.4, 1.3, 1.3],
+        align: ['c', 'r', 'r', 'r', 'r', 'r'],
+      },
+      { type: 'note', text: w.difficulty.speedNote(d.player.moveSpeed) },
+      {
+        type: 'note',
+        text: w.difficulty.bossNote(
+          w.clock(d.run.bossTimeSec),
+          d.bossPhase.targetAlive,
+          d.bossPhase.perSec,
+          d.bossPhase.spitterShare,
+        ),
+      },
+    ],
+  };
+}
+
+function crates(d: WikiData, t: Strings, w: WikiText): Section {
+  const u = w.units;
+  const c = d.crate;
+  const gives = (kind: (typeof d.loot)[number]['kind']): string => {
+    switch (kind) {
+      case 'heal':
+        return w.crates.heal(c.healFraction);
+      case 'xp':
+        return w.crates.xp;
+      case 'damage':
+        return w.crates.boost(c.boostPct, c.boostSec, w.crates.damage);
+      case 'attackSpeed':
+        return w.crates.boost(c.boostPct, c.boostSec, w.crates.fireRate);
+    }
+  };
+  return {
+    id: 'crates',
+    title: w.crates.title,
+    blocks: [
+      { type: 'p', text: w.crates.intro },
+      {
+        type: 'facts',
+        rows: [
+          [w.crates.first, u.secondsRange(c.firstMinSec, c.firstMaxSec)],
+          [w.crates.next, w.crates.nextValue(c.nextMinSec, c.nextMaxSec)],
+          [w.crates.distance, u.metresRange(c.minDist, c.maxDist)],
+          [w.crates.health, u.count(c.hp)],
+          [w.crates.pickup, u.metres(c.pickupRadius)],
+        ],
+      },
+      {
+        type: 'table',
+        head: w.crates.lootHead,
+        rows: d.loot.map((l) => [{ text: t.supply.loot[l.kind], bold: true }, w.pct(l.chance), gives(l.kind)]),
+        widths: [2, 1, 4],
+        align: ['l', 'r', 'l'],
+      },
+      { type: 'note', text: w.crates.boostNote },
+    ],
+  };
+}
+
+function map(d: WikiData, w: WikiText): Section {
+  const u = w.units;
+  const m = d.map;
+  return {
+    id: 'map',
+    title: w.map.title,
+    blocks: [
+      { type: 'p', text: w.map.intro },
+      {
+        type: 'facts',
+        rows: [
+          [w.map.side, u.metres(m.side)],
+          [w.map.area, u.squareMetres(m.area)],
+          [w.map.chunks, w.map.chunksValue(m.chunksPerSide, m.chunkSize)],
+          [w.map.cross, w.map.crossValue(m.crossSec)],
+        ],
+      },
+      {
+        type: 'table',
+        head: w.map.blockHead,
+        rows: m.blocks.map((b) => [w.map.block[b.kind], w.pct(b.share)]),
+        widths: [4, 2],
+        align: ['l', 'r'],
+      },
+    ],
+  };
+}
+
+function cheats(d: WikiData, t: Strings, w: WikiText): Section {
+  const c = d.cheats;
+  const C = t.cheats;
+  return {
+    id: 'cheats',
+    title: w.cheats.title,
+    blocks: [
+      { type: 'p', text: w.cheats.intro },
+      {
+        type: 'table',
+        head: w.cheats.head,
+        rows: [
+          [{ text: C.level, bold: true }, w.cheats.levelStep, w.cheats.levelLimit],
+          [{ text: C.damage, bold: true }, `±${w.pct(c.damageStepPct)}`, w.cheats.pctLimit(c.maxPct)],
+          [{ text: C.fireRate, bold: true }, `±${w.pct(c.attackSpeedStepPct)}`, w.cheats.pctLimit(c.maxPct)],
+          [{ text: C.moveSpeed, bold: true }, `±${w.pct(c.moveStepPct)}`, w.cheats.pctLimit(c.maxPct)],
+          [{ text: C.maxHp, bold: true }, `±${w.units.count(c.hpStep)}`, w.cheats.flatLimit(c.maxHpFlat)],
+        ],
+        widths: [1.6, 4, 1.4],
+        align: ['l', 'l', 'r'],
+      },
+      { type: 'p', text: w.cheats.toggles },
+      { type: 'p', text: w.cheats.guns },
+      { type: 'note', text: w.cheats.floorNote(c.minFireRateFactor, c.minMaxHp) },
+      { type: 'note', text: w.cheats.offNote },
+    ],
+  };
+}
+
+export function wikiDocument(lang: Lang, meta: WikiMeta, data: WikiData = wikiData()): WikiDoc {
+  const t = stringsFor(lang);
+  const w = WIKI_TEXT[lang];
+  return {
+    lang,
+    title: t.gameTitle,
+    subtitle: w.subtitle,
+    tagline: t.tagline,
+    story: t.story,
+    generated: w.generated(meta.date, meta.commit),
+    tocTitle: w.tocTitle,
+    footer: w.footer,
+    pageLabel: w.page,
+    sections: [
+      overview(data, t, w),
+      rarities(data, t, w),
+      cards(data, t, w),
+      weapons(data, t, w),
+      passives(data, w),
+      xp(data, w),
+      enemies(data, w),
+      difficulty(data, w),
+      crates(data, t, w),
+      map(data, w),
+      cheats(data, t, w),
+    ],
+  };
+}
+
+/** What the layout needs besides the documents: the game's UI colours. */
+export function wikiBundle(meta: WikiMeta): { palette: typeof UI; docs: Record<Lang, WikiDoc> } {
+  const data = wikiData();
+  const docs = Object.fromEntries(LANGS.map((lang) => [lang, wikiDocument(lang, meta, data)])) as Record<Lang, WikiDoc>;
+  return { palette: UI, docs };
+}

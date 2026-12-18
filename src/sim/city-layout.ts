@@ -109,13 +109,14 @@ export function localIndex(lx: number, lz: number): number {
   return lz * CHUNK_SIZE + lx;
 }
 
-const KINDS: readonly BlockKind[] = ['buildings', 'park', 'plaza', 'parking', 'rubble'];
-const KIND_WEIGHTS = [52, 14, 8, 14, 12];
+/** The kinds of city block, and how often each is drawn (BLOCK_KIND_WEIGHTS, same order; the start chunk is always a plaza). */
+export const BLOCK_KINDS: readonly BlockKind[] = ['buildings', 'park', 'plaza', 'parking', 'rubble'];
+export const BLOCK_KIND_WEIGHTS: readonly number[] = [52, 14, 8, 14, 12];
 
 export function blockKindFor(cx: number, cz: number, seed: number): BlockKind {
   if (cx === 0 && cz === 0) return 'plaza';
   const r = new Rng(hash2(cx, cz, seed ^ 0x0b10c));
-  return KINDS[r.weightedIndex(KIND_WEIGHTS)] as BlockKind;
+  return BLOCK_KINDS[r.weightedIndex(BLOCK_KIND_WEIGHTS)] as BlockKind;
 }
 
 /** Accumulates a chunk's contents in local coordinates. */

@@ -194,7 +194,6 @@ export const en = {
     newWeapon: 'New weapon',
     /** The level a new gun starts at. */
     weaponLevel: (level: number): string => `LV ${level}`,
-    /** The new gun's card: it starts at the pistol's level and the pistol is kept (U8). */
   },
 
   /** Card rarities (U7), most common first. */

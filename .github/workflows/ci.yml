@@ -18,3 +18,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npx vite build
+      # The game wiki (W5), built from the code just tested: dist/wiki/son-nobet-wiki-<lang>.pdf.
+      - run: python3 -m venv /tmp/wiki-venv && /tmp/wiki-venv/bin/pip install -r scripts/wiki/requirements.txt
+      - run: /tmp/wiki-venv/bin/python scripts/wiki/build_wiki.py --out dist/wiki
