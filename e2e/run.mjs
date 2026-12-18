@@ -4,7 +4,8 @@
 //   npm run e2e -- --no-build   reuses an existing dist/
 //
 // Flows: desktop (menu → start → move → level-up card by key → pick → play on,
-// tab hidden → paused, Escape → resume, slow frames → lower resolution),
+// tab hidden → paused, Escape → resume, extra info off → no health bar,
+// slow frames → lower resolution),
 // phone (start by tap, drag the left stick with real touch events through the
 // Chrome DevTools Protocol → the survivor moves), home-screen install (Chrome's
 // manifest parser finds the install fields and the icons load), offline play (visit,
@@ -116,6 +117,23 @@ async function desktop(browser) {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
   check('desktop: Escape resumes from the pause menu', (await screen(page)) === 'playing');
+
+  // Extra info off in the settings: the health bar under the survivor goes away.
+  const barBefore = await page.isVisible('.hpbar');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  await page.click('.menus button:has-text("SETTINGS")');
+  await page.click('[role="switch"][aria-label="Extra info"]');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  const barAfter = await page.isVisible('.hpbar');
+  check(
+    'desktop: turning extra info off hides the health bar',
+    barBefore && !barAfter && (await screen(page)) === 'playing',
+    `before ${barBefore}, after ${barAfter}`,
+  );
 
   // Slow frames (busy main thread) lower the render resolution under 'auto' quality.
   await page.evaluate(() => {

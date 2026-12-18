@@ -48,11 +48,11 @@ describe('FxView', () => {
 
   it('throws sparks off walls and dark green blood off zombies', () => {
     const { view, ctx, step } = setup();
-    view.onEvents([{ type: 'bulletHit', x: 4, z: 0, dirX: 1, dirZ: 0, enemyId: null, killed: false }], ctx());
+    view.onEvents([{ type: 'bulletHit', x: 4, z: 0, dirX: 1, dirZ: 0, enemyId: null, killed: false, damage: 10 }], ctx());
     step(0);
     expect(view.glow.alive).toBeGreaterThan(0);
     expect(view.solid.alive).toBe(0);
-    view.onEvents([{ type: 'bulletHit', x: 4, z: 0, dirX: 1, dirZ: 0, enemyId: 7, killed: false }], ctx());
+    view.onEvents([{ type: 'bulletHit', x: 4, z: 0, dirX: 1, dirZ: 0, enemyId: 7, killed: false, damage: 10 }], ctx());
     step(0);
     expect(view.solid.alive).toBeGreaterThan(0);
   });
@@ -91,7 +91,7 @@ describe('FxView', () => {
 
   it('freezes particles while the run is paused', () => {
     const { view, ctx, step } = setup();
-    view.onEvents([{ type: 'bulletHit', x: 4, z: 0, dirX: 1, dirZ: 0, enemyId: null, killed: false }], ctx());
+    view.onEvents([{ type: 'bulletHit', x: 4, z: 0, dirX: 1, dirZ: 0, enemyId: null, killed: false, damage: 10 }], ctx());
     step(0);
     const n = view.glow.alive;
     for (let i = 0; i < 60; i++) step(0);

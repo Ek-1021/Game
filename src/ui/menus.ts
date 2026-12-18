@@ -188,6 +188,7 @@ export class Menus {
       ['low', S.qualityLow],
     ], (v) => set({ quality: v }));
     const fps = toggle(t, S.showFps, () => set({ showFps: !store.get().showFps }));
+    const extra = toggle(t, S.extraInfo, () => set({ extraInfo: !store.get().extraInfo }));
 
     const row = (label: string, ...controls: (Node | string)[]) =>
       h('div', { class: 'row' }, [h('span', { class: 'row-label' }, label), h('div', { class: 'row-controls' }, controls)]);
@@ -201,6 +202,8 @@ export class Menus {
           hint,
           row(S.volume, volume, readout, mute.el),
           row(S.quality, quality.el),
+          row(S.extraInfo, extra.el),
+          h('p', { class: 'hint' }, S.extraInfoHint),
           row(S.showFps, fps.el),
         ]),
         h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
@@ -219,6 +222,7 @@ export class Menus {
         mute.set(s.muted);
         quality.set(s.quality);
         fps.set(s.showFps);
+        extra.set(s.extraInfo);
       },
     };
     this.settingsView = view;

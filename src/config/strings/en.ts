@@ -65,6 +65,8 @@ export const en = {
     qualityHigh: 'High',
     qualityLow: 'Low',
     showFps: 'Show frame rate',
+    extraInfo: 'Extra info',
+    extraInfoHint: 'Health bar and damage numbers',
     on: 'On',
     off: 'Off',
   },

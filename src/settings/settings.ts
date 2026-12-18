@@ -10,6 +10,8 @@ export interface Settings {
   muted: boolean;
   quality: Quality;
   showFps: boolean;
+  /** Extra info: the health bar under the survivor (with its number) and damage numbers over hit zombies. */
+  extraInfo: boolean;
   /** Interface language; English unless the player picks another. */
   lang: Lang;
 }
@@ -20,6 +22,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   muted: false,
   quality: 'auto',
   showFps: false,
+  extraInfo: true,
   lang: DEFAULT_LANG,
 });
 
@@ -41,6 +44,7 @@ function sanitize(raw: unknown): Settings {
     muted: typeof r.muted === 'boolean' ? r.muted : DEFAULT_SETTINGS.muted,
     quality: r.quality === 'auto' || r.quality === 'high' || r.quality === 'low' ? r.quality : DEFAULT_SETTINGS.quality,
     showFps: typeof r.showFps === 'boolean' ? r.showFps : DEFAULT_SETTINGS.showFps,
+    extraInfo: typeof r.extraInfo === 'boolean' ? r.extraInfo : DEFAULT_SETTINGS.extraInfo,
     // A save from before languages existed has no `lang`: it opens in the default (English).
     lang: isLang(r.lang) ? r.lang : DEFAULT_LANG,
   };

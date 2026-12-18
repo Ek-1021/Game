@@ -2,7 +2,8 @@
  * The interface as an app system: shows the right screen for the app state
  * (menu, play, pause, level-up, result), keeps the HUD and the joysticks
  * current each frame, maps Escape to pause/back, warns when the boss comes
- * and plays the menu and card sounds. Keeps the page, the canvas label and
+ * and plays the menu and card sounds. Pops damage numbers over hit zombies
+ * and, with the extra info setting off, hides them and the health bar. Keeps the page, the canvas label and
  * every view in the chosen language.
  */
 import { Vector3 } from 'three';
@@ -13,6 +14,7 @@ import type { StickTracker } from '../input/stick-tracker';
 import type { RunEvent } from '../sim/events';
 import type { UpgradeChoice } from '../sim/upgrades';
 import type { SfxPlayer } from '../audio/sound-director';
+import { DamageNumbers } from './damage-numbers';
 import { applyTheme, h } from './dom';
 import { FpsView } from './fps-view';
 import { Hud, type HudSource } from './hud';
@@ -61,12 +63,13 @@ export interface UiDeps {
 export class UiSystem implements AppSystem {
   readonly el: HTMLElement;
   readonly hud: Hud;
+  readonly damage: DamageNumbers;
   readonly menus: Menus;
   readonly levelUp: LevelUpView;
   private readonly sticks: JoystickView;
   private readonly loadingEl: HTMLElement;
   private readonly fps: FpsView;
-  private readonly feet = new Vector3();
+  private readonly point = new Vector3();
   private loadingShown = false;
   private readonly loadingText: HTMLElement;
   private lang: Lang;
@@ -85,6 +88,8 @@ export class UiSystem implements AppSystem {
     const text = () => this.t;
     this.lang = host.settings.get().lang;
     this.sticks = new JoystickView(this.el, host.input.touch);
+    // Under the HUD: numbers never cover the clock or the pause button.
+    this.damage = new DamageNumbers(this.el);
     this.hud = new Hud(this.el, { onPause: () => host.pause(), text });
     this.hud.el.hidden = true;
     this.levelUp = new LevelUpView(this.el, deps.thumbnail ? { thumbnail: deps.thumbnail, text } : { text });
@@ -142,6 +147,7 @@ export class UiSystem implements AppSystem {
     const run = this.host.run;
     this.el.setAttribute('data-screen', screen);
     this.hud.el.hidden = screen === 'menu' || screen === 'result';
+    if (this.hud.el.hidden) this.damage.clear();
     if (screen !== 'levelup') this.levelUp.hide();
     switch (screen) {
       case 'menu':
@@ -167,11 +173,21 @@ export class UiSystem implements AppSystem {
   }
 
   onEvents(events: readonly RunEvent[], ctx: FrameContext): void {
-    for (const ev of events) if (ev.type === 'bossSpawned') this.hud.warn(() => this.t.boss.incoming, ctx.run.time);
+    const extra = this.host.settings.get().extraInfo;
+    for (const ev of events) {
+      if (ev.type === 'bossSpawned') this.hud.warn(() => this.t.boss.incoming, ctx.run.time);
+      else if (ev.type === 'bulletHit' && ev.enemyId !== null && extra) this.damage.spawn(ev.x, ev.z, ev.damage, ev.killed, ctx.run.time);
+    }
   }
 
   frame(ctx: FrameContext): void {
-    if (!this.hud.el.hidden) this.hud.update(this.host.run, () => this.projectFeet(ctx));
+    const extra = this.host.settings.get().extraInfo;
+    this.hud.showHealth(extra);
+    if (!extra) this.damage.clear();
+    if (!this.hud.el.hidden) {
+      this.hud.update(this.host.run, () => this.project(ctx, this.feetX(ctx), 0, this.feetZ(ctx)));
+      if (extra) this.damage.update(this.host.run.time, (x, y, z) => this.project(ctx, x, y, z));
+    }
     this.sticks.update();
     this.fps.update(ctx.frameSec, this.deps.debug === true || this.host.settings.get().showFps);
     const loading = this.deps.loading?.() ?? false;
@@ -200,13 +216,22 @@ export class UiSystem implements AppSystem {
     }
   }
 
-  /** The survivor's feet in page pixels (interpolated like the view). */
-  private projectFeet(ctx: FrameContext): { x: number; y: number } {
+  /** The survivor's feet, interpolated like the view. */
+  private feetX(ctx: FrameContext): number {
     const p = this.host.run.player;
-    const a = ctx.alpha;
-    this.feet.set(p.prevX + (p.x - p.prevX) * a, 0, p.prevZ + (p.z - p.prevZ) * a).project(ctx.camera.camera);
+    return p.prevX + (p.x - p.prevX) * ctx.alpha;
+  }
+
+  private feetZ(ctx: FrameContext): number {
+    const p = this.host.run.player;
+    return p.prevZ + (p.z - p.prevZ) * ctx.alpha;
+  }
+
+  /** A world point in page pixels. */
+  private project(ctx: FrameContext, x: number, y: number, z: number): { x: number; y: number } {
+    this.point.set(x, y, z).project(ctx.camera.camera);
     const w = this.el.clientWidth;
     const hgt = this.el.clientHeight;
-    return { x: ((this.feet.x + 1) / 2) * w, y: ((1 - this.feet.y) / 2) * hgt };
+    return { x: ((this.point.x + 1) / 2) * w, y: ((1 - this.point.y) / 2) * hgt };
   }
 }

@@ -121,6 +121,12 @@ describe('Menus', () => {
     expect(sw(STR.settings.mute).getAttribute('aria-checked')).toBe('true');
     sw(STR.settings.showFps).click();
     expect(settings.get().showFps).toBe(true);
+    expect(menus.el.textContent).toContain(STR.settings.extraInfo);
+    expect(menus.el.textContent).toContain(STR.settings.extraInfoHint);
+    expect(sw(STR.settings.extraInfo).getAttribute('aria-checked')).toBe('true');
+    sw(STR.settings.extraInfo).click();
+    expect(settings.get().extraInfo).toBe(false);
+    expect(sw(STR.settings.extraInfo).getAttribute('aria-checked')).toBe('false');
 
     radio(STR.settings.qualityLow).click();
     expect(settings.get().quality).toBe('low');

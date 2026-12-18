@@ -86,7 +86,7 @@ describe('SoundDirector', () => {
   it('thins out a hail of hits and deaths in one frame', () => {
     const r = recorder();
     const d = new SoundDirector(r);
-    const hits: RunEvent[] = Array.from({ length: 30 }, (_, i) => ({ type: 'bulletHit', x: i, z: 0, dirX: 1, dirZ: 0, enemyId: i, killed: false }));
+    const hits: RunEvent[] = Array.from({ length: 30 }, (_, i) => ({ type: 'bulletHit', x: i, z: 0, dirX: 1, dirZ: 0, enemyId: i, killed: false, damage: 10 }));
     d.handle(hits, 0);
     expect(r.calls.filter((c) => c.name === 'hit').length).toBeLessThanOrEqual(SOUND.maxPerFrame);
   });

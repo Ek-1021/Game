@@ -9,8 +9,8 @@ export type HurtSource = 'melee' | 'boss' | 'spit';
 export type RunEvent =
   /** Muzzle position and unit direction of a pistol shot. */
   | { type: 'shot'; x: number; z: number; dirX: number; dirZ: number }
-  /** enemyId is null when the bullet hit a wall or a car. */
-  | { type: 'bulletHit'; x: number; z: number; dirX: number; dirZ: number; enemyId: number | null; killed: boolean }
+  /** enemyId is null when the bullet hit a wall or a car; damage is the round's (dealt only to a zombie). */
+  | { type: 'bulletHit'; x: number; z: number; dirX: number; dirZ: number; enemyId: number | null; killed: boolean; damage: number }
   /** A round reached the end of its range without hitting anything: it fades out here. */
   | { type: 'bulletExpired'; x: number; z: number; dirX: number; dirZ: number }
   | { type: 'enemyDied'; id: number; kind: EnemyKind; x: number; z: number; dirX: number; dirZ: number }

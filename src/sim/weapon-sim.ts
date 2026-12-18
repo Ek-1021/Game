@@ -137,14 +137,14 @@ export function updateBullets(run: Run, dt: number): void {
       b.z = hz;
       b.alive = false;
       const killed = run.damageEnemy(e, b.damage, b.dirX, b.dirZ);
-      run.emit({ type: 'bulletHit', x: hx, z: hz, dirX: b.dirX, dirZ: b.dirZ, enemyId: e.id, killed });
+      run.emit({ type: 'bulletHit', x: hx, z: hz, dirX: b.dirX, dirZ: b.dirZ, enemyId: e.id, killed, damage: b.damage });
       continue;
     }
     if (wallDist !== Infinity) {
       b.x += b.dirX * wallDist;
       b.z += b.dirZ * wallDist;
       b.alive = false;
-      run.emit({ type: 'bulletHit', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, enemyId: null, killed: false });
+      run.emit({ type: 'bulletHit', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, enemyId: null, killed: false, damage: b.damage });
       continue;
     }
     b.x = ex;

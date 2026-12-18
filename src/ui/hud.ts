@@ -121,6 +121,12 @@ export class Hud {
     this.shown.buildKey = '';
   }
 
+  /** Extra info setting: shows or hides the health bar and its number. */
+  showHealth(on: boolean): void {
+    if (this.hpBar.hidden === !on) return;
+    this.hpBar.hidden = !on;
+  }
+
   /**
    * Shows a warning in the banner until `WARNING_SEC` of play after `time`.
    * Pass a function to have the text follow a language change.

@@ -59,6 +59,8 @@ export const tr = {
     qualityHigh: 'Yüksek',
     qualityLow: 'Düşük',
     showFps: 'Kare hızını göster',
+    extraInfo: 'Ekstra bilgiler',
+    extraInfoHint: 'Can çubuğu ve hasar sayıları',
     on: 'Açık',
     off: 'Kapalı',
   },

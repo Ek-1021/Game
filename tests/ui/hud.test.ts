@@ -91,6 +91,16 @@ describe('Hud', () => {
     expect(hud.el.querySelector('.hpbar .hpnum')!.firstChild).toBe(node);
   });
 
+  it('hides the health bar and its number when extra info is off, and brings them back', () => {
+    hud.update(source(), feet);
+    const bar = hud.el.querySelector<HTMLElement>('.hpbar')!;
+    expect(bar.hidden).toBe(false);
+    hud.showHealth(false);
+    expect(bar.hidden).toBe(true);
+    hud.showHealth(true);
+    expect(bar.hidden).toBe(false);
+  });
+
   it('lists the weapon and every passive taken, with their levels', () => {
     const levels = { ...initialLevels(), pistol: 3, hp: 2 };
     hud.update(source({ player: { hp: 80, maxHp: 140, levels, xp: { level: 4, xp: 0 } } }), feet);

@@ -111,6 +111,34 @@ describe('UiSystem', () => {
     expect(root.querySelector('.hud .time')?.textContent).toBe('02:05');
   });
 
+  it('pops a damage number where a round hits a zombie, not where it hits a wall', () => {
+    host.go('playing');
+    const c = ctx('playing');
+    ui.onEvents([{ type: 'bulletHit', x: 1, z: 1, dirX: 1, dirZ: 0, enemyId: 4, killed: false, damage: 11.5 }], c);
+    ui.onEvents([{ type: 'bulletHit', x: 2, z: 1, dirX: 1, dirZ: 0, enemyId: null, killed: false, damage: 10 }], c);
+    ui.frame(c);
+    const nums = [...root.querySelectorAll<HTMLElement>('.dmg')].filter((e) => !e.hidden);
+    expect(nums.map((e) => e.textContent)).toEqual(['12']);
+  });
+
+  it('with extra info off: no health bar and no damage numbers', () => {
+    host.go('playing');
+    const c = ctx('playing');
+    ui.onEvents([{ type: 'bulletHit', x: 1, z: 1, dirX: 1, dirZ: 0, enemyId: 4, killed: false, damage: 10 }], c);
+    ui.frame(c);
+    host.settings.update({ extraInfo: false });
+    ui.frame(c);
+    const shownDmg = () => [...root.querySelectorAll<HTMLElement>('.dmg')].filter((e) => !e.hidden).length;
+    expect(shownDmg()).toBe(0);
+    expect(visible('.hpbar')).toBe(false);
+    ui.onEvents([{ type: 'bulletHit', x: 1, z: 1, dirX: 1, dirZ: 0, enemyId: 4, killed: true, damage: 10 }], c);
+    ui.frame(c);
+    expect(shownDmg()).toBe(0);
+    host.settings.update({ extraInfo: true });
+    ui.frame(c);
+    expect(visible('.hpbar')).toBe(true);
+  });
+
   it('deals the run’s cards on a level-up and passes the pick on with its sound', () => {
     host.go('levelup');
     const cards = root.querySelectorAll<HTMLButtonElement>('.levelup button.card');

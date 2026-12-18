@@ -15,16 +15,17 @@ function memory(initial: Record<string, string> = {}): KeyValueStorage & { data:
 describe('SettingsStore', () => {
   it('starts from the defaults on empty storage', () => {
     const s = new SettingsStore(memory());
-    expect(s.get()).toEqual({ aimMode: 'auto', volume: 0.8, muted: false, quality: 'auto', showFps: false, lang: 'en' });
+    expect(s.get()).toEqual({ aimMode: 'auto', volume: 0.8, muted: false, quality: 'auto', showFps: false, extraInfo: true, lang: 'en' });
     expect(DEFAULT_SETTINGS.aimMode).toBe('auto');
   });
 
   it('persists updates', () => {
     const store = memory();
-    new SettingsStore(store).update({ aimMode: 'manual', muted: true });
+    new SettingsStore(store).update({ aimMode: 'manual', muted: true, extraInfo: false });
     const again = new SettingsStore(store);
     expect(again.get().aimMode).toBe('manual');
     expect(again.get().muted).toBe(true);
+    expect(again.get().extraInfo).toBe(false);
   });
 
   it('falls back to defaults on broken JSON', () => {
@@ -33,8 +34,9 @@ describe('SettingsStore', () => {
   });
 
   it('clamps and validates values', () => {
-    const s = new SettingsStore(memory({ 'son-nobet.settings.v1': JSON.stringify({ volume: 5, aimMode: 'laser', quality: 'ultra', showFps: 'yes' }) }));
+    const s = new SettingsStore(memory({ 'son-nobet.settings.v1': JSON.stringify({ volume: 5, aimMode: 'laser', quality: 'ultra', showFps: 'yes', extraInfo: 'no' }) }));
     expect(s.get().volume).toBe(1);
+    expect(s.get().extraInfo).toBe(true);
     expect(s.get().aimMode).toBe('auto');
     expect(s.get().quality).toBe('auto');
     expect(s.get().showFps).toBe(false);
