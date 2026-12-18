@@ -2,12 +2,14 @@
  * The M4A1 Carbine (U3): a rifle offered on an upgrade card that replaces the
  * pistol. Golden rule from Eren: the rifle beats the pistol in every way
  * (damage, fire rate, range, ...) at every level; only its reload is a
- * little slower. Taking it keeps the pistol's level, so the swap is always
- * an improvement, and only one weapon ever fires.
+ * little slower: at the same level, it is ahead on every value. Each gun
+ * levels up on its own (W1, replacing ruling U3-1): the rifle starts at level
+ * 1 however far the pistol got, and only the gun in the hands fires.
  */
 import { describe, expect, it } from 'vitest';
 import {
   MAX_UPGRADE_LEVEL,
+  NEW_GUN_LEVEL,
   PISTOL,
   PISTOL_LEVELS,
   RIFLE,
@@ -131,10 +133,13 @@ describe('the rifle card', () => {
     expect(weaponCards(levelsWith({ pistol: 3 }), 1)).toHaveLength(0);
   });
 
-  it('shows from that level on, carrying the pistol level over', () => {
-    const cards = weaponCards(levelsWith({ pistol: 3 }), RIFLE_UNLOCK.minPlayerLevel);
-    expect(cards.length).toBeGreaterThan(0);
-    for (const c of cards) expect(c).toEqual({ kind: 'weapon', id: 'rifle', level: 3 });
+  it('shows from that level on, always at level 1 whatever the pistol level (W1)', () => {
+    for (const pistol of [1, 3, 10]) {
+      const cards = weaponCards(levelsWith({ pistol }), RIFLE_UNLOCK.minPlayerLevel);
+      expect(cards.length).toBeGreaterThan(0);
+      for (const c of cards) expect(c).toEqual({ kind: 'weapon', id: 'rifle', level: NEW_GUN_LEVEL });
+    }
+    expect(NEW_GUN_LEVEL).toBe(1);
   });
 
   it('is gone once the rifle is taken; the rifle in the hands gets its upgrade cards (U8-1)', () => {
@@ -161,14 +166,14 @@ describe('the rifle card', () => {
     }
   });
 
-  it('taking it keeps the pistol level and leaves the pistol on record', () => {
-    const next = applyChoice(levelsWith({ pistol: 4 }), { kind: 'weapon', id: 'rifle', level: 4 });
-    expect(next.rifle).toBe(4);
+  it('taking it starts the rifle on its own level and leaves the pistol level on record (W1)', () => {
+    const next = applyChoice(levelsWith({ pistol: 4 }), { kind: 'weapon', id: 'rifle', level: NEW_GUN_LEVEL });
+    expect(next.rifle).toBe(1);
     expect(next.pistol).toBe(4);
     expect(activeWeapon(next)).toBe('rifle');
   });
 
-  it('taking it is always an improvement, whatever the pistol level', () => {
+  it('at the same level, the rifle is ahead of the pistol on every value', () => {
     for (let lv = 1; lv <= MAX_UPGRADE_LEVEL; lv++) {
       const before = levelsWith({ pistol: lv, damage: 3, attackSpeed: 2 });
       const after = applyChoice(before, { kind: 'weapon', id: 'rifle', level: lv });

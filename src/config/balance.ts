@@ -155,6 +155,12 @@ export const WEAPON_LEVELS: Readonly<Record<WeaponId, readonly WeaponLevel[]>> =
  */
 export const RIFLE_UNLOCK = { minPlayerLevel: 5 } as const;
 
+/**
+ * Level a new gun starts at, from its card or the cheat panel (W1): each gun
+ * levels up on its own, so the M4A1 starts here however far the pistol got.
+ */
+export const NEW_GUN_LEVEL = 1;
+
 export const PASSIVES = {
   /** Flat max-HP gained at each level 1..10 (index 0 = level 1). */
   hpPerLevel: [20, 20, 25, 25, 30, 30, 35, 35, 40, 40] as readonly number[],
@@ -306,8 +312,52 @@ export const ENEMIES: Readonly<Record<EnemyKind, EnemyDef>> = {
   boss: BOSS,
 };
 
-/** Enemies spawned at minute m get hp × (1 + hpPerMin·m), damage × (1 + dmgPerMin·m). */
-export const SCALING = { hpPerMin: 0.18, dmgPerMin: 0.08 } as const;
+/**
+ * The difficulty curve (W4), one row for the start of each minute 0..10; the
+ * game moves smoothly from one row to the next through the minute (sim/
+ * difficulty.ts), so nothing jumps at a minute mark. Eren: harder every minute
+ * in more ways as time goes on, "direkt zorlaşmasın, keskin bir geçiş
+ * olmasın", until the boss at 10:00. Each way joins in turn, as in his example:
+ * - minute 0–1: zombie health rises;
+ * - minute 1–2: their numbers too (more alive at once, faster arrivals, the
+ *   minute's surge, the first spitters);
+ * - minute 2–3: their speed too;
+ * - minute 3–4 on: their damage too; from there everything keeps rising.
+ * Multipliers apply to zombies that scale with time (not the boss) when they
+ * appear. Row 10 is where the curve ends at 10:00 (zombies after that, and
+ * the end point of the last minute's slope).
+ */
+export interface DifficultyRow {
+  /** × base health. */
+  hpMul: number;
+  /** × base damage. */
+  damageMul: number;
+  /** × base speed. */
+  speedMul: number;
+  /** Zombies kept alive at once (the trickle tops up to this). */
+  targetAlive: number;
+  /** Trickle spawns per second while below targetAlive. */
+  perSec: number;
+  /** Share of spawns that are spitters. */
+  spitterShare: number;
+  /** Zombies in the ring at second 30 of the minute. */
+  surge: number;
+}
+
+/** Index = elapsed minutes (0..10); see DifficultyRow. */
+export const DIFFICULTY: readonly DifficultyRow[] = [
+  { hpMul: 1.0, damageMul: 1.0, speedMul: 1.0, targetAlive: 6, perSec: 0.8, spitterShare: 0, surge: 12 },
+  { hpMul: 1.25, damageMul: 1.0, speedMul: 1.0, targetAlive: 6, perSec: 0.8, spitterShare: 0, surge: 12 },
+  { hpMul: 1.5, damageMul: 1.0, speedMul: 1.0, targetAlive: 16, perSec: 1.4, spitterShare: 0.08, surge: 16 },
+  { hpMul: 1.8, damageMul: 1.0, speedMul: 1.05, targetAlive: 26, perSec: 1.9, spitterShare: 0.12, surge: 20 },
+  { hpMul: 2.1, damageMul: 1.25, speedMul: 1.1, targetAlive: 36, perSec: 2.3, spitterShare: 0.15, surge: 24 },
+  { hpMul: 2.45, damageMul: 1.4, speedMul: 1.14, targetAlive: 46, perSec: 2.7, spitterShare: 0.18, surge: 28 },
+  { hpMul: 2.85, damageMul: 1.55, speedMul: 1.18, targetAlive: 56, perSec: 3.1, spitterShare: 0.2, surge: 32 },
+  { hpMul: 3.3, damageMul: 1.7, speedMul: 1.22, targetAlive: 66, perSec: 3.5, spitterShare: 0.22, surge: 36 },
+  { hpMul: 3.75, damageMul: 1.85, speedMul: 1.26, targetAlive: 78, perSec: 3.9, spitterShare: 0.24, surge: 40 },
+  { hpMul: 4.25, damageMul: 2.0, speedMul: 1.3, targetAlive: 90, perSec: 4.4, spitterShare: 0.25, surge: 44 },
+  { hpMul: 4.75, damageMul: 2.15, speedMul: 1.34, targetAlive: 100, perSec: 4.8, spitterShare: 0.25, surge: 48 },
+];
 
 export interface SpawnRow {
   targetAlive: number;
@@ -315,27 +365,11 @@ export interface SpawnRow {
   spitterShare: number;
 }
 
-/** Index = elapsed whole minutes (0..9). */
-export const SPAWN_TABLE: readonly SpawnRow[] = [
-  { targetAlive: 6, perSec: 0.8, spitterShare: 0 },
-  { targetAlive: 14, perSec: 1.2, spitterShare: 0.08 },
-  { targetAlive: 22, perSec: 1.6, spitterShare: 0.12 },
-  { targetAlive: 30, perSec: 1.9, spitterShare: 0.15 },
-  { targetAlive: 38, perSec: 2.2, spitterShare: 0.18 },
-  { targetAlive: 46, perSec: 2.5, spitterShare: 0.2 },
-  { targetAlive: 54, perSec: 2.8, spitterShare: 0.22 },
-  { targetAlive: 62, perSec: 3.1, spitterShare: 0.24 },
-  { targetAlive: 70, perSec: 3.4, spitterShare: 0.25 },
-  { targetAlive: 80, perSec: 3.8, spitterShare: 0.25 },
-];
-
 export const BOSS_PHASE_SPAWN: SpawnRow = { targetAlive: 30, perSec: 1.0, spitterShare: 0.15 };
 
-/** A ring of zombies at second 30 of every minute: base + perMinute · minute. */
+/** A ring of zombies at second 30 of every minute (how many: DIFFICULTY's surge). */
 export const SURGE = {
   atSecond: 30,
-  base: 12,
-  perMinute: 2,
   ringRadius: 11,
   /** A zombie whose ring spot is inside a block slides along the ring in steps this big (rad), this many each way. */
   slideStepRad: Math.PI / 24,

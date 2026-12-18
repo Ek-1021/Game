@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RUN, SURGE } from '../../src/config/balance';
+import { difficultyAt } from '../../src/sim/difficulty';
 import type { InputState } from '../../src/sim/input';
 import { Run } from '../../src/sim/run';
 
@@ -42,7 +43,7 @@ describe('SpawnDirector', () => {
     expect(checked).toBeGreaterThanOrEqual(6);
   });
 
-  it('rings the player with 12 zombies at 0:30', () => {
+  it('rings the player with the curve\'s surge at 0:30', () => {
     const run = new Run({ seed: 1, aimMode: 'manual' });
     run.invulnerable = true;
     let surge: { count: number } | null = null;
@@ -56,8 +57,9 @@ describe('SpawnDirector', () => {
         createdThatStep = run.nextEnemyId - before;
       }
     }
-    expect(surge?.count).toBe(SURGE.base);
-    expect(createdThatStep).toBeGreaterThanOrEqual(SURGE.base);
+    const wanted = Math.round(difficultyAt(SURGE.atSecond / 60).surge);
+    expect(surge?.count).toBe(wanted);
+    expect(createdThatStep).toBeGreaterThanOrEqual(wanted);
     expect(run.time).toBeGreaterThanOrEqual(SURGE.atSecond);
     expect(run.time).toBeLessThan(SURGE.atSecond + 2 * DT);
   });

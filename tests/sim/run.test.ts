@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RUN, SCALING, SPITTER, WALKER } from '../../src/config/balance';
+import { BOSS, DIFFICULTY, RUN, SPITTER, WALKER } from '../../src/config/balance';
 import type { AimMode, InputState } from '../../src/sim/input';
 import type { RunEvent } from '../../src/sim/events';
 import { Run } from '../../src/sim/run';
@@ -233,12 +233,24 @@ describe('Run: boss and time', () => {
     expect(count(events, 'victory')).toBe(1);
   });
 
-  it('zombies spawned at minute 5 have 90% more HP', () => {
+  it('zombies spawned at minute 5 take the minute-5 health, damage and speed of the curve (W4)', () => {
     const run = quietRun();
     run.debugSkipTo(300);
     const w = run.spawnEnemy('walker', 25, 20);
-    expect(w.maxHp).toBe(20 * (1 + SCALING.hpPerMin * 5));
+    const d = DIFFICULTY[5]!;
+    expect(w.maxHp).toBeCloseTo(WALKER.hp * d.hpMul, 9);
     expect(w.hp).toBe(w.maxHp);
+    expect(w.damage).toBeCloseTo(WALKER.damage * d.damageMul, 9);
+    expect(w.speed).toBeGreaterThanOrEqual(WALKER.speed * d.speedMul * (1 - WALKER.speedJitter) - 1e-9);
+    expect(w.speed).toBeLessThanOrEqual(WALKER.speed * d.speedMul * (1 + WALKER.speedJitter) + 1e-9);
+  });
+
+  it('the boss is spawned as defined, whatever the time', () => {
+    const run = quietRun();
+    run.debugSkipTo(600);
+    const b = run.spawnEnemy('boss', 25, 20);
+    expect(b.maxHp).toBe(BOSS.hp);
+    expect(b.damage).toBe(BOSS.damage);
   });
 });
 

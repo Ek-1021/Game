@@ -1,9 +1,9 @@
 import {
   ENEMIES,
   HEAL_FRACTION,
+  NEW_GUN_LEVEL,
   PISTOL,
   RUN,
-  SCALING,
   SIM,
   SPAWN,
   WEAPONS,
@@ -16,6 +16,7 @@ import {
 } from '../config/balance';
 import { Rng } from '../core/rng';
 import { cheatBonus, noCheats, stepCheat, type CheatStat, type CheatState } from './cheats';
+import { difficultyAt } from './difficulty';
 import { PLAYER_START } from './city-layout';
 import { CrateDirector } from './crate-sim';
 import { removeCorpses, updateEnemies, updateSpits } from './enemy-sim';
@@ -326,10 +327,11 @@ export class Run {
   /** Creates a zombie at (x, z) with stats scaled to the current time. */
   spawnEnemy(kind: EnemyKind, x: number, z: number, opts: SpawnOptions = {}): Enemy {
     const def = ENEMIES[kind];
-    const m = def.scalesWithTime ? this.minutes() : 0;
-    const maxHp = def.hp * (1 + SCALING.hpPerMin * m);
-    const damage = def.damage * (1 + SCALING.dmgPerMin * m);
-    const speed = def.speed * (1 + this.lootRng.range(-def.speedJitter, def.speedJitter));
+    // The difficulty curve (W4) for zombies that scale with time; the boss is as defined.
+    const d = def.scalesWithTime ? difficultyAt(this.minutes()) : null;
+    const maxHp = def.hp * (d?.hpMul ?? 1);
+    const damage = def.damage * (d?.damageMul ?? 1);
+    const speed = def.speed * (d?.speedMul ?? 1) * (1 + this.lootRng.range(-def.speedJitter, def.speedJitter));
     const p = this.player;
     const e: Enemy = {
       id: this.nextEnemyId++,
@@ -491,7 +493,7 @@ export class Run {
     const p = this.player;
     if (give) {
       if (p.levels.rifle > 0) return false;
-      this.applyUpgrade({ kind: 'weapon', id: 'rifle', level: Math.max(1, p.levels.pistol) });
+      this.applyUpgrade({ kind: 'weapon', id: 'rifle', level: NEW_GUN_LEVEL });
       return true;
     }
     if (p.levels.rifle <= 0) return false;

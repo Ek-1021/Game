@@ -303,12 +303,13 @@ describe('the level cheat', () => {
 });
 
 describe('the rifle cheat', () => {
-  it('gives the M4A1 into the hands, loaded, at the pistol level', () => {
+  it('gives the M4A1 into the hands, loaded, at level 1 on its own progression (W1)', () => {
     const run = openRun();
     run.player.levels = { ...run.player.levels, pistol: 3 };
     expect(run.cheatRifle(true)).toBe(true);
     expect(run.player.weapon).toBe('rifle');
-    expect(run.player.levels.rifle).toBe(3);
+    expect(run.player.levels.rifle).toBe(1);
+    expect(run.player.levels.pistol).toBe(3);
     expect(run.player.ammo).toBe(RIFLE.magazine);
     expect(run.drainEvents()).toContainEqual({ type: 'weaponChange', weapon: 'rifle' });
     expect(run.cheatRifle(true)).toBe(false);

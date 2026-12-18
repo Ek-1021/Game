@@ -3,13 +3,13 @@ import {
   RUN,
   SIM,
   SPAWN,
-  SPAWN_TABLE,
   SURGE,
   type SpawnRow,
   type ViewBox,
 } from '../config/balance';
 import type { Rng } from '../core/rng';
 import { headingOf } from '../core/vec2';
+import { difficultyAt } from './difficulty';
 import type { Run } from './run';
 
 /** Number of minutes with a surge before the boss (surges at m:30 for m < this). */
@@ -17,7 +17,8 @@ const SURGE_MINUTES = Math.floor(RUN.bossTimeSec / 60);
 
 /**
  * Decides when, where and what zombies appear: a steady trickle that tracks
- * the per-minute table, a ring-shaped surge every minute at :30, the boss at
+ * the difficulty curve (DIFFICULTY, smooth through each minute), a ring-shaped
+ * surge every minute at :30, the boss at
  * 10:00, and relocation of zombies the player has left far behind.
  */
 export class SpawnDirector {
@@ -43,11 +44,11 @@ export class SpawnDirector {
     this.nextSurgeMinute = Math.max(0, Math.ceil((time - SURGE.atSecond) / 60));
   }
 
-  /** The spawn row in effect now. */
+  /** The spawn row in effect now: the curve's, or the boss phase's while the boss lives. */
   row(run: Run): SpawnRow {
     if (run.boss && run.boss.alive) return BOSS_PHASE_SPAWN;
-    const minute = Math.min(SPAWN_TABLE.length - 1, Math.floor(run.time / 60));
-    return SPAWN_TABLE[minute] as SpawnRow;
+    const d = difficultyAt(run.minutes());
+    return { targetAlive: Math.round(d.targetAlive), perSec: d.perSec, spitterShare: d.spitterShare };
   }
 
   update(run: Run, dt: number): void {
@@ -89,8 +90,8 @@ export class SpawnDirector {
   }
 
   private surge(run: Run, minute: number): void {
-    const row = SPAWN_TABLE[Math.min(minute, SPAWN_TABLE.length - 1)] as SpawnRow;
-    const wanted = Math.min(SURGE.base + SURGE.perMinute * minute, SPAWN.maxAlive - run.aliveCount());
+    const d = difficultyAt(minute + SURGE.atSecond / 60);
+    const wanted = Math.min(Math.round(d.surge), SPAWN.maxAlive - run.aliveCount());
     const p = run.player;
     const offset = this.rng.range(0, Math.PI * 2);
     let spawned = 0;
@@ -104,7 +105,7 @@ export class SpawnDirector {
         if (at && run.flow.reachable(at.x, at.z)) spot = at;
       }
       if (!spot) continue;
-      const kind = this.rng.chance(row.spitterShare) ? 'spitter' : 'walker';
+      const kind = this.rng.chance(d.spitterShare) ? 'spitter' : 'walker';
       run.spawnEnemy(kind, spot.x, spot.z, { emerge: SIM.surgeEmergeSec });
       spawned++;
     }

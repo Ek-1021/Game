@@ -2,6 +2,7 @@ import type { Rng } from '../core/rng';
 import {
   CARD_RARITY,
   MAX_UPGRADE_LEVEL,
+  NEW_GUN_LEVEL,
   NEW_WEAPON_RARITY,
   RARITY_WEIGHT,
   RIFLE_UNLOCK,
@@ -15,7 +16,7 @@ import { activeWeapon, clampLevel, type UpgradeLevels } from './stats';
 
 export type UpgradeChoice =
   | { kind: 'upgrade'; id: UpgradeId; from: number; to: number }
-  /** A new gun that replaces the one in the hands and starts at `level` (the old gun's). */
+  /** A new gun that comes into the hands and starts at `level` (NEW_GUN_LEVEL: each gun levels up on its own, W1). */
   | { kind: 'weapon'; id: 'rifle'; level: number }
   | { kind: 'heal' };
 
@@ -72,7 +73,7 @@ export function rollChoices(levels: UpgradeLevels, rng: Rng, opts: RollOptions =
     const [e] = pool.splice(i, 1);
     if (e === undefined) break;
     if (e.kind === 'weapon') {
-      out.push({ kind: 'weapon', id: 'rifle', level: Math.max(1, clampLevel(levels.pistol)) });
+      out.push({ kind: 'weapon', id: 'rifle', level: NEW_GUN_LEVEL });
     } else {
       out.push({ kind: 'upgrade', id: e.id, from: levels[e.id], to: levels[e.id] + 1 });
     }
@@ -86,8 +87,9 @@ export function applyChoice(levels: UpgradeLevels, choice: UpgradeChoice): Upgra
   if (choice.kind === 'upgrade') {
     next[choice.id] = Math.min(MAX_UPGRADE_LEVEL, next[choice.id] + 1);
   } else if (choice.kind === 'weapon') {
-    // The rifle keeps the pistol's level (ruling U3-1); the pistol stays on record.
-    next.rifle = Math.max(1, clampLevel(next.pistol));
+    // The new gun starts at the card's level, on its own progression (W1, replacing
+    // ruling U3-1); the pistol keeps its level on record.
+    next[choice.id] = Math.max(1, clampLevel(choice.level));
   }
   return next;
 }
