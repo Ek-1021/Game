@@ -58,6 +58,14 @@ function watchErrors(page, into) {
 }
 
 const screen = (page) => page.evaluate(() => window.__app.screen);
+/** Picks the first card of every level-up already earned, until the game is back in play. */
+async function settleLevelUps(page) {
+  for (let i = 0; i < 10 && (await screen(page)) === 'levelup'; i++) {
+    await page.waitForTimeout(400);
+    await page.keyboard.press('Digit1');
+    await page.waitForTimeout(300);
+  }
+}
 /** Scroll state of the open stats screen: how far it is scrolled, and whether its last upgrade row sits above the Back bar. */
 const statsScroll = (page) =>
   page.evaluate(() => {
@@ -179,10 +187,15 @@ async function desktop(browser) {
   await page.mouse.wheel(0, 3000);
   await page.waitForTimeout(400);
   const wheel = await statsScroll(page);
+  // What the pointer was over, so a wheel that scrolled nothing says where it went.
+  const under = await page.evaluate(() => {
+    const e = document.elementFromPoint(640, 360);
+    return e ? `${e.tagName.toLowerCase()}.${[...e.classList].join('.')} in ${e.closest('[class]')?.parentElement?.className ?? '?'}` : 'nothing';
+  });
   check(
     'desktop: the mouse wheel scrolls the stats screen to its end',
     wheel.lastVisible && (wheel.max <= 0 || wheel.top >= wheel.max - 2),
-    `scrollTop ${wheel.top} of ${wheel.max}; last upgrade ${wheel.lastVisible ? 'in view' : 'hidden'}`,
+    `scrollTop ${wheel.top} of ${wheel.max}; last upgrade ${wheel.lastVisible ? 'in view' : 'hidden'}; pointer over ${under}, screen ${await screen(page)}`,
   );
   await page.keyboard.press('Escape');
   await page.waitForTimeout(150);
@@ -276,7 +289,13 @@ async function desktop(browser) {
   // left and brings the pistol back with the rounds it kept; clicking the rifle button brings it back at 15.
   // A reload cut short by a switch starts over in full when the gun comes back. K (debug) clears the
   // zombies first so auto fire spends no rounds while the counters are read.
+  // The XP those zombies drop is taken away too, and a level already earned is picked: a
+  // level-up arriving mid-switch would stop the game with the counters half read.
   await page.keyboard.press('KeyK');
+  await page.evaluate(() => {
+    window.__app.run.orbs.length = 0;
+  });
+  await settleLevelUps(page);
   await page.evaluate(() => {
     window.__app.run.invulnerable = true;
     window.__app.run.player.ammo = 15;
@@ -321,7 +340,7 @@ async function desktop(browser) {
       onPistol.weapon === 'pistol' && onPistol.counter === `${kept}/${onPistol.mag}` && onPistol.rifleBtn === '15' &&
       back.weapon === 'rifle' && back.counter === '15/30' &&
       restart.weapon === 'rifle' && restart.left > restart.full * 0.8,
-    `buttons ${buttons.shown ? buttons.count : 'hidden'} (${buttons.held}), Q → ${onPistol.weapon} "${onPistol.counter}" ` +
+    `screen ${await screen(page)}, buttons ${buttons.shown ? buttons.count : 'hidden'} (${buttons.held}), Q → ${onPistol.weapon} "${onPistol.counter}" ` +
       `(rifle button "${onPistol.rifleBtn}"), click → ${back.weapon} "${back.counter}", ` +
       `reload ${restart.left.toFixed(2)} of ${restart.full.toFixed(2)} s`,
   );
