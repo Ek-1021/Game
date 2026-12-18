@@ -61,6 +61,7 @@ export const en = {
       magazine: 'Magazine',
       reloadTime: 'Reload time',
       pickupRadius: 'Pickup radius',
+      pierce: 'Piercing',
     } satisfies Record<StatKey, string>,
     /** Each value with its unit. */
     values: {
@@ -72,6 +73,7 @@ export const en = {
       magazine: (v: number): string => `${num(v, 0)} rounds`,
       reloadTime: (v: number): string => `${num(v, 2)} s`,
       pickupRadius: (v: number): string => `${num(v, 1)} m`,
+      pierce: (v: number): string => `${num(v, 0)} ${v === 1 ? 'zombie' : 'zombies'}`,
     } satisfies Record<StatKey, (v: number) => string>,
     base: 'Base',
     boost: 'Boost',
@@ -249,6 +251,13 @@ export const en = {
       name: 'Damage',
       kind: 'Passive',
       desc: (p: number): string => `Base damage +${pct(p)}.`,
+    },
+    piercing: {
+      name: 'Piercing',
+      kind: 'Passive',
+      /** `n` = zombies a round passes through at this level. */
+      desc: (n: number): string =>
+        `Rifle rounds and heavier pass through ${n} ${n === 1 ? 'zombie' : 'zombies'}. Not the pistol.`,
     },
   } satisfies Record<UpgradeId, { name: string; kind: string; desc: (...a: number[]) => string; flavor?: string }>,
 

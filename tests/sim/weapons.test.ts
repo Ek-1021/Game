@@ -254,7 +254,7 @@ describe('a run swapping to the rifle', () => {
   it('a rifle round flies 12 m in the open, then disappears', () => {
     const run = openRun();
     const x = AT.x;
-    run.bullets.push({ x, z: AT.z, prevX: x, prevZ: AT.z, dirX: 1, dirZ: 0, traveled: 0, damage: 14, speed: RIFLE.bulletSpeed, range: RIFLE.range, alive: true });
+    run.bullets.push({ x, z: AT.z, prevX: x, prevZ: AT.z, dirX: 1, dirZ: 0, traveled: 0, damage: 14, speed: RIFLE.bulletSpeed, range: RIFLE.range, alive: true, pierce: 0, hits: [] });
     const events: RunEvent[] = [];
     for (let i = 0; i < 120 && run.bullets.length > 0; i++) {
       updateBullets(run, DT);

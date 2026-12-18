@@ -105,6 +105,10 @@ export interface Bullet {
   /** Metres the round flies before it fades out. */
   range: number;
   alive: boolean;
+  /** Zombies it may still pass through (X3: Piercing); 0 = it stops in the next one. */
+  pierce: number;
+  /** Ids of the zombies it has hit, so a pierced zombie is never hit twice. */
+  hits: number[];
 }
 
 export class Spit {

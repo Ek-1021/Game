@@ -53,6 +53,7 @@ export const tr = {
       magazine: 'Şarjör',
       reloadTime: 'Şarjör değiştirme',
       pickupRadius: 'Toplama yarıçapı',
+      pierce: 'Delme',
     },
     values: {
       damage: (v: number): string => num(v, 1),
@@ -63,6 +64,7 @@ export const tr = {
       magazine: (v: number): string => `${num(v, 0)} mermi`,
       reloadTime: (v: number): string => `${num(v, 2)} sn`,
       pickupRadius: (v: number): string => `${num(v, 1)} m`,
+      pierce: (v: number): string => `${num(v, 0)} zombi`,
     },
     base: 'Temel',
     boost: 'Artış',
@@ -219,6 +221,11 @@ export const tr = {
       name: 'Hasar',
       kind: 'Pasif',
       desc: (p: number): string => `Temel hasar +${pct(p)}.`,
+    },
+    piercing: {
+      name: 'Delme',
+      kind: 'Pasif',
+      desc: (n: number): string => `Tüfek ve daha ağır silahların mermisi ${n} zombinin içinden geçer. Tabancada işlemez.`,
     },
   },
 

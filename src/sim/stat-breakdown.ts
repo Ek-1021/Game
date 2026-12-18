@@ -19,7 +19,16 @@ import {
   type UpgradeLevels,
 } from './stats';
 
-export type StatKey = 'damage' | 'fireRate' | 'moveSpeed' | 'maxHp' | 'range' | 'magazine' | 'reloadTime' | 'pickupRadius';
+export type StatKey =
+  | 'damage'
+  | 'fireRate'
+  | 'moveSpeed'
+  | 'maxHp'
+  | 'range'
+  | 'magazine'
+  | 'reloadTime'
+  | 'pickupRadius'
+  | 'pierce';
 
 /** The values in the order the screen lists them. */
 export const STAT_KEYS: readonly StatKey[] = [
@@ -31,7 +40,17 @@ export const STAT_KEYS: readonly StatKey[] = [
   'magazine',
   'reloadTime',
   'pickupRadius',
+  'pierce',
 ];
+
+/**
+ * The values the stats screen lists for a gun: all of them, but piercing only
+ * once it is taken and only for a gun it works with (X3), so the screen never
+ * shows a value no card has touched (the V2 rule against giving cards away).
+ */
+export function shownStatKeys(levels: UpgradeLevels, gun: WeaponId): StatKey[] {
+  return STAT_KEYS.filter((key) => key !== 'pierce' || (WEAPONS[gun].highCaliber && clampLevel(levels.piercing) > 0));
+}
 
 /**
  * How boosts combine: 'pct' amounts are fractions of the base, summed and
@@ -108,6 +127,10 @@ export function statBreakdown(
     magazine: line('flat', def.magazine, stats.magazine, []),
     reloadTime: line('flat', def.reloadSec, stats.reloadSec, []),
     pickupRadius: line('pct', PLAYER.pickupRadius, PLAYER.pickupRadius, []),
+    // Zombies a round passes through: only the Piercing card adds any, and only for a high-calibre gun.
+    pierce: line('flat', 0, stats.pierce, [
+      { id: 'piercing', level: lv('piercing'), amount: def.highCaliber ? PASSIVES.piercePerLevel * lv('piercing') : 0 },
+    ]),
   };
 }
 
@@ -156,6 +179,9 @@ export function upgradeSummary(levels: UpgradeLevels, held: WeaponId = activeWea
       const bonus = weaponBonus(id, level);
       if (bonus.damagePct > 0) effects.push({ stat: 'damage', kind: 'pct', amount: bonus.damagePct });
       if (bonus.attackSpeedPct > 0) effects.push({ stat: 'fireRate', kind: 'pct', amount: bonus.attackSpeedPct });
+    } else if (id === 'piercing') {
+      // Listed as what it gives a high-calibre gun, even with the pistol in the hands (it never works there).
+      effects.push({ stat: 'pierce', kind: 'flat', amount: PASSIVES.piercePerLevel * level });
     } else {
       for (const stat of STAT_KEYS) {
         const src = b[stat].sources.find((s) => s.id === id);

@@ -25,6 +25,23 @@ describe('cardModel', () => {
     expect(m.icon).toBe('pistol');
   });
 
+  it('describes Piercing as an epic passive with the zombies a round passes through at the level it reaches (X3)', () => {
+    const first = cardModel({ kind: 'upgrade', id: 'piercing', from: 0, to: 1 });
+    expect(first.name).toBe(STR.upgrades.piercing.name);
+    expect(first.kind).toBe(STR.upgrades.piercing.kind);
+    expect(first.level).toBe(STR.levelUp.fresh);
+    expect(first.rarity).toBe('epic');
+    expect(first.icon).toBe('piercing');
+    expect(first.desc).toBe(STR.upgrades.piercing.desc(PASSIVES.piercePerLevel));
+    expect(first.desc).toBe('Rifle rounds and heavier pass through 1 zombie. Not the pistol.');
+    expect(cardModel({ kind: 'upgrade', id: 'piercing', from: 3, to: 4 }).desc).toBe(
+      'Rifle rounds and heavier pass through 4 zombies. Not the pistol.',
+    );
+    expect(cardModel({ kind: 'upgrade', id: 'piercing', from: 1, to: 2 }, stringsFor('tr')).desc).toBe(
+      'Tüfek ve daha ağır silahların mermisi 2 zombinin içinden geçer. Tabancada işlemez.',
+    );
+  });
+
   it('marks a passive the survivor does not have yet as new', () => {
     const m = cardModel(hpNew);
     expect(m.level).toBe(STR.levelUp.fresh);

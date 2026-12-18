@@ -13,7 +13,7 @@ import type { AimMode } from '../sim/input';
 import { WEAPON_IDS, type SupplyBoost, type WeaponId } from '../config/balance';
 import type { RunTally } from '../sim/run';
 import { cheatAmount, cheatBonus, cheatLimit, isPctCheat, CHEAT_STATS, type CheatStat, type CheatState } from '../sim/cheats';
-import { STAT_KEYS, statBreakdown, upgradeSummary, type BoostKind, type StatKey } from '../sim/stat-breakdown';
+import { shownStatKeys, statBreakdown, upgradeSummary, type BoostKind, type StatKey } from '../sim/stat-breakdown';
 import { supplyBonus, type UpgradeLevels } from '../sim/stats';
 import { clear, h } from './dom';
 import { icon } from './icons';
@@ -235,7 +235,7 @@ export class Menus {
     const breakdown = statBreakdown(run.player.levels, supplyBonus(run.boosts), shown, cheatBonus(run.cheats));
     /** Which boost a value's supply source is: damage, or fire rate for the fire rate. */
     const supplyLeft = (key: StatKey) => (key === 'fireRate' ? run.boosts.attackSpeed : run.boosts.damage);
-    const blocks = STAT_KEYS.map((key) => {
+    const blocks = shownStatKeys(run.player.levels, shown).map((key) => {
       const line = breakdown[key];
       const fmt = S.values[key];
       const rows = [row('base', [S.base], fmt(line.base))];

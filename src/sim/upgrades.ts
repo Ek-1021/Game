@@ -30,8 +30,15 @@ const isGun = (id: UpgradeId): id is WeaponId => id in WEAPONS;
 export function availableUpgrades(levels: UpgradeLevels, held: WeaponId = activeWeapon(levels)): UpgradeId[] {
   return UPGRADE_IDS.filter((id) => {
     if (isGun(id) && (id !== held || levels[id] <= 0)) return false;
+    // Piercing shows only once a gun it works for is owned (X3).
+    if (id === 'piercing' && !ownsHighCaliber(levels)) return false;
     return levels[id] < MAX_UPGRADE_LEVEL;
   });
+}
+
+/** True when a high-calibre gun (one whose rounds can pierce) is owned. */
+export function ownsHighCaliber(levels: UpgradeLevels): boolean {
+  return (Object.keys(WEAPONS) as WeaponId[]).some((g) => WEAPONS[g].highCaliber && levels[g] > 0);
 }
 
 export interface RollOptions {

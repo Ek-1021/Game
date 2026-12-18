@@ -38,10 +38,12 @@ export interface PlayerStats {
   muzzleForward: number;
   /** To the right of the aim line (m). */
   muzzleSide: number;
+  /** Zombies a round passes through before it stops (X3): Piercing, for a high-calibre gun only. */
+  pierce: number;
 }
 
 export function initialLevels(): UpgradeLevels {
-  return { pistol: 1, rifle: 0, hp: 0, move: 0, attackSpeed: 0, damage: 0 };
+  return { pistol: 1, rifle: 0, hp: 0, move: 0, attackSpeed: 0, damage: 0, piercing: 0 };
 }
 
 /** The best gun owned: the rifle once taken, else the pistol. Only the gun in the hands fires (U8). */
@@ -158,5 +160,6 @@ export function computeStats(
     bulletSpeed: def.bulletSpeed,
     muzzleForward: def.muzzleForward,
     muzzleSide: def.muzzleSide,
+    pierce: def.highCaliber ? PASSIVES.piercePerLevel * clampLevel(levels.piercing) : 0,
   };
 }

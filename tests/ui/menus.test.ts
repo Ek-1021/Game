@@ -18,7 +18,7 @@ const RUN: CheatSource = {
   time: 192,
   kills: 54,
   player: {
-    levels: { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0 },
+    levels: { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0, piercing: 0 },
     weapon: 'pistol',
     xp: { level: 9 },
     hp: 100,
@@ -341,7 +341,7 @@ describe('Menus', () => {
     });
 
     it('at the start of a run lists only the Glock', () => {
-      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0 } } }, () => {});
+      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0 } } }, () => {});
       expect([...menus.el.querySelectorAll<HTMLElement>('.upgrade')].map((li) => li.dataset.upgrade)).toEqual(['pistol']);
     });
 
@@ -402,6 +402,24 @@ describe('Menus', () => {
       const RIFLE_RUN: StatsSource = { ...RUN, player: { ...RUN.player, weapon: 'rifle', levels: { ...RUN.player.levels, rifle: 4 } } };
       const PISTOL_BACK_OUT: StatsSource = { ...RIFLE_RUN, player: { ...RIFLE_RUN.player, weapon: 'pistol' } };
 
+      it('shows Piercing with the rifle once it is taken, and never with the pistol (X3)', () => {
+        menus.showStats(RIFLE_RUN, () => {});
+        expect(menus.el.querySelector('[data-stat="pierce"]')).toBeNull();
+        const pierced: StatsSource = { ...RIFLE_RUN, player: { ...RIFLE_RUN.player, levels: { ...RIFLE_RUN.player.levels, piercing: 2 } } };
+        menus.showStats(pierced, () => {});
+        expect(statRows(menus.el, 'pierce')).toEqual([
+          ['base', 'Base', '0 zombies'],
+          ['source', 'Piercing LV 2', '+2'],
+          ['total', 'Total boost', '+2'],
+          ['current', 'Current', '2 zombies'],
+        ]);
+        menus.showStats({ ...pierced, player: { ...pierced.player, weapon: 'pistol' } }, () => {});
+        expect(menus.el.querySelector('[data-stat="pierce"]')).toBeNull();
+        const row = menus.el.querySelector('[data-upgrade="piercing"]');
+        expect(row?.querySelector('.upgrade-name')?.textContent).toBe('Piercing');
+        expect(row?.textContent).toContain('+2');
+      });
+
       it('names the rifle as the weapon', () => {
         menus.showStats(RIFLE_RUN, () => {});
         expect(menus.el.querySelector('[data-tally="weapon"] dd')?.textContent).toBe('M4A1 Carbine');
@@ -461,7 +479,7 @@ describe('Menus', () => {
     });
 
     it('notes that the starting Glock has added nothing yet', () => {
-      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0 } } }, () => {});
+      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0 } } }, () => {});
       const pistol = menus.el.querySelector('[data-upgrade="pistol"]')!;
       expect(pistol.querySelector('.upgrade-effect')?.textContent).toBe(S.noBoostYet);
     });

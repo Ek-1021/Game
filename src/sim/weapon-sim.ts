@@ -1,4 +1,4 @@
-import { PISTOL } from '../config/balance';
+import { ENEMIES, PISTOL } from '../config/balance';
 import { headingOf } from '../core/vec2';
 import { level, segmentSpan } from './colliders';
 import type { Bullet } from './entities';
@@ -119,6 +119,8 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
     speed: p.stats.bulletSpeed,
     range: p.stats.range,
     alive: true,
+    pierce: p.stats.pierce,
+    hits: [],
   });
   // The endless-magazine cheat (V3): the round is fired but the count stays.
   if (run.cheats.infiniteAmmo) return;
@@ -146,7 +148,13 @@ function crateInSight(run: Run, zombie: { x: number; z: number } | null): { x: n
 
 const BULLET_FLIGHT = level(PISTOL.shotHeight);
 
-/** Moves bullets with a swept test against zombies and the props and buildings standing in their way. */
+/**
+ * Moves bullets with a swept test against zombies and the props and buildings
+ * standing in their way. A round with piercing left (X3) goes on through the
+ * zombie it hit, within the same step, and never hits that zombie again; a
+ * Tank or the Giant stops it (`stopsRounds`), as do walls, the crate and the
+ * end of its range.
+ */
 export function updateBullets(run: Run, dt: number): void {
   for (const b of run.bullets) {
     if (!b.alive) continue;
@@ -158,68 +166,81 @@ export function updateBullets(run: Run, dt: number): void {
       expire(run, b);
       continue;
     }
-    const ex = b.x + b.dirX * len;
-    const ez = b.z + b.dirZ * len;
-
-    // Bullets fly level at the muzzle's height: they pass over anything lower.
-    const wallT = run.map.shotBlockedAt(b.x, b.z, ex, ez, BULLET_FLIGHT);
-    const wallDist = wallT === Infinity ? Infinity : wallT * len;
-
-    let hitIndex = -1;
-    let hitDist = Infinity;
-    near.length = 0;
-    run.hash.query(b.x + b.dirX * len * 0.5, b.z + b.dirZ * len * 0.5, len * 0.5 + HIT_QUERY_PAD, near);
-    for (const i of near) {
-      const e = run.enemies[i];
-      if (!e || !e.alive) continue;
-      const d = rayCircle(b, e.x, e.z, e.radius + PISTOL.bulletRadius, len);
-      if (d < hitDist) {
-        hitDist = d;
-        hitIndex = i;
-      }
-    }
-
-    // The crate is struck whatever the height the round flies at (ruling U2-4).
-    const crate = run.crate;
-    let crateDist = Infinity;
-    if (crate && crate.alive) {
-      const span = segmentSpan(crate.collider, b.x, b.z, ex, ez);
-      if (span) crateDist = span[0] * len;
-    }
-    if (crateDist < hitDist && crateDist <= wallDist && crate) {
-      b.x += b.dirX * crateDist;
-      b.z += b.dirZ * crateDist;
-      b.alive = false;
-      run.crates.damage(run, crate, b.damage, b.x, b.z, b.dirX, b.dirZ);
-      continue;
-    }
-
-    if (hitIndex >= 0 && hitDist <= wallDist) {
-      const e = run.enemies[hitIndex];
-      if (!e) continue;
-      const hx = b.x + b.dirX * hitDist;
-      const hz = b.z + b.dirZ * hitDist;
-      b.x = hx;
-      b.z = hz;
-      b.alive = false;
-      run.tally.hits++;
-      const killed = run.damageEnemy(e, b.damage, b.dirX, b.dirZ);
-      run.emit({ type: 'bulletHit', x: hx, z: hz, dirX: b.dirX, dirZ: b.dirZ, enemyId: e.id, killed, damage: b.damage });
-      continue;
-    }
-    if (wallDist !== Infinity) {
-      b.x += b.dirX * wallDist;
-      b.z += b.dirZ * wallDist;
-      b.alive = false;
-      run.emit({ type: 'bulletHit', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, enemyId: null, killed: false, damage: b.damage });
-      continue;
-    }
-    b.x = ex;
-    b.z = ez;
-    b.traveled += len;
-    if (b.traveled >= b.range - 1e-9) expire(run, b);
+    // One segment per zombie passed through; each starts where the last hit was.
+    while (b.alive && len > 1e-9) len = flySegment(run, b, len);
+    if (b.alive && b.traveled >= b.range - 1e-9) expire(run, b);
   }
   compact(run.bullets);
+}
+
+/** Flies `len` metres or up to the first thing struck; returns the length left to fly this step. */
+function flySegment(run: Run, b: Bullet, len: number): number {
+  const ex = b.x + b.dirX * len;
+  const ez = b.z + b.dirZ * len;
+
+  // Bullets fly level at the muzzle's height: they pass over anything lower.
+  const wallT = run.map.shotBlockedAt(b.x, b.z, ex, ez, BULLET_FLIGHT);
+  const wallDist = wallT === Infinity ? Infinity : wallT * len;
+
+  let hitIndex = -1;
+  let hitDist = Infinity;
+  near.length = 0;
+  run.hash.query(b.x + b.dirX * len * 0.5, b.z + b.dirZ * len * 0.5, len * 0.5 + HIT_QUERY_PAD, near);
+  for (const i of near) {
+    const e = run.enemies[i];
+    if (!e || !e.alive || b.hits.includes(e.id)) continue;
+    const d = rayCircle(b, e.x, e.z, e.radius + PISTOL.bulletRadius, len);
+    if (d < hitDist) {
+      hitDist = d;
+      hitIndex = i;
+    }
+  }
+
+  // The crate is struck whatever the height the round flies at (ruling U2-4).
+  const crate = run.crate;
+  let crateDist = Infinity;
+  if (crate && crate.alive) {
+    const span = segmentSpan(crate.collider, b.x, b.z, ex, ez);
+    if (span) crateDist = span[0] * len;
+  }
+  if (crateDist < hitDist && crateDist <= wallDist && crate) {
+    advance(b, crateDist);
+    b.alive = false;
+    run.crates.damage(run, crate, b.damage, b.x, b.z, b.dirX, b.dirZ);
+    return 0;
+  }
+
+  const e = hitIndex >= 0 && hitDist <= wallDist ? run.enemies[hitIndex] : undefined;
+  if (e) {
+    advance(b, hitDist);
+    // The tally counts rounds that struck a zombie, not zombies struck, so accuracy stays within 100%.
+    if (b.hits.length === 0) run.tally.hits++;
+    b.hits.push(e.id);
+    // Decided before the blow: a zombie that dies of it still stopped the round if it stops rounds.
+    const passes = b.pierce > 0 && !ENEMIES[e.kind].stopsRounds;
+    const killed = run.damageEnemy(e, b.damage, b.dirX, b.dirZ);
+    run.emit({ type: 'bulletHit', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, enemyId: e.id, killed, damage: b.damage });
+    if (!passes) {
+      b.alive = false;
+      return 0;
+    }
+    b.pierce--;
+    return len - hitDist;
+  }
+  if (wallDist !== Infinity) {
+    advance(b, wallDist);
+    b.alive = false;
+    run.emit({ type: 'bulletHit', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, enemyId: null, killed: false, damage: b.damage });
+    return 0;
+  }
+  advance(b, len);
+  return 0;
+}
+
+function advance(b: Bullet, d: number): void {
+  b.x += b.dirX * d;
+  b.z += b.dirZ * d;
+  b.traveled += d;
 }
 
 function expire(run: Run, b: Bullet): void {

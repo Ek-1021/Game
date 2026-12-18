@@ -103,6 +103,9 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
     case 'damage':
       desc = t.upgrades.damage.desc(PASSIVES.damagePct);
       break;
+    case 'piercing':
+      desc = t.upgrades.piercing.desc(PASSIVES.piercePerLevel * to);
+      break;
   }
   return {
     icon: id,

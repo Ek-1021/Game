@@ -1,27 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { CRATE, MAX_UPGRADE_LEVEL, PASSIVES, PISTOL, PLAYER, RIFLE, UPGRADE_IDS } from '../../src/config/balance';
-import { STAT_KEYS, statBreakdown, upgradeSummary } from '../../src/sim/stat-breakdown';
+import { shownStatKeys, STAT_KEYS, statBreakdown, upgradeSummary } from '../../src/sim/stat-breakdown';
 import { computeStats, hpBonus, initialLevels, pistolBonus, weaponBonus, type UpgradeLevels } from '../../src/sim/stats';
 
 /** A run four picks in: Glock 4, two damage passives, one of each other. */
-const SAMPLE: UpgradeLevels = { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 2 };
+const SAMPLE: UpgradeLevels = { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 2, piercing: 0 };
 
 const SHAPES: UpgradeLevels[] = [
   initialLevels(),
   SAMPLE,
-  { pistol: 10, rifle: 0, damage: 10, attackSpeed: 10, hp: 10, move: 10 },
-  { pistol: 1, rifle: 0, damage: 0, attackSpeed: 5, hp: 0, move: 7 },
-  { pistol: 4, rifle: 6, damage: 2, attackSpeed: 1, hp: 3, move: 2 },
+  { pistol: 10, rifle: 0, damage: 10, attackSpeed: 10, hp: 10, move: 10, piercing: 0 },
+  { pistol: 1, rifle: 0, damage: 0, attackSpeed: 5, hp: 0, move: 7, piercing: 0 },
+  { pistol: 4, rifle: 6, damage: 2, attackSpeed: 1, hp: 3, move: 2, piercing: 0 },
 ];
 
 /** The same run after taking the M4A1 Carbine at Glock level 4. */
 const RIFLED: UpgradeLevels = { ...SAMPLE, rifle: 4 };
-/** Upgrades the screen lists while the pistol is in the hands (the rifle shows once taken). */
-const PISTOL_ROWS = UPGRADE_IDS.filter((id) => id !== 'rifle');
+/** Upgrades the screen lists for SAMPLE: the ones taken (the rifle and Piercing are not). */
+const PISTOL_ROWS = UPGRADE_IDS.filter((id) => id !== 'rifle' && id !== 'piercing');
 
 describe('statBreakdown', () => {
   it('lists every value the stats screen shows, in its order', () => {
-    expect(STAT_KEYS).toEqual(['damage', 'fireRate', 'moveSpeed', 'maxHp', 'range', 'magazine', 'reloadTime', 'pickupRadius']);
+    expect(STAT_KEYS).toEqual(['damage', 'fireRate', 'moveSpeed', 'maxHp', 'range', 'magazine', 'reloadTime', 'pickupRadius', 'pierce']);
     expect(Object.keys(statBreakdown(SAMPLE)).sort()).toEqual([...STAT_KEYS].sort());
   });
 
@@ -128,7 +128,7 @@ describe('upgradeSummary', () => {
 
   it('lists only the upgrades taken: one never picked does not give the card away (V2)', () => {
     expect(upgradeSummary(initialLevels()).map((u) => u.id)).toEqual(['pistol']);
-    const some: UpgradeLevels = { pistol: 2, rifle: 0, damage: 0, attackSpeed: 3, hp: 0, move: 0 };
+    const some: UpgradeLevels = { pistol: 2, rifle: 0, damage: 0, attackSpeed: 3, hp: 0, move: 0, piercing: 0 };
     expect(upgradeSummary(some).map((u) => u.id)).toEqual(['pistol', 'attackSpeed']);
     for (const u of upgradeSummary(some)) expect(u.level).toBeGreaterThan(0);
   });
@@ -157,7 +157,7 @@ describe('with the M4A1 Carbine in the hands', () => {
 
   it('lists the rifle in the hands after the pistol on the belt, which still shows what it adds', () => {
     const rows = upgradeSummary(RIFLED);
-    expect(rows.map((u) => u.id)).toEqual(UPGRADE_IDS);
+    expect(rows.map((u) => u.id)).toEqual(UPGRADE_IDS.filter((id) => id !== 'piercing'));
     const byId = Object.fromEntries(rows.map((u) => [u.id, u]));
     expect(byId.pistol).toEqual({
       id: 'pistol',
@@ -223,5 +223,43 @@ describe('supply boosts on the stats screen', () => {
 
   it('keeps the boost out of the upgrade list', () => {
     expect(upgradeSummary(SAMPLE).map((u) => u.id)).toEqual(PISTOL_ROWS);
+  });
+});
+
+describe('Piercing on the stats screen (X3)', () => {
+  const PIERCED: UpgradeLevels = { ...RIFLED, piercing: 3 };
+
+  it('lists piercing only once it is taken, and only for a gun it works with', () => {
+    expect(shownStatKeys(SAMPLE, 'pistol')).not.toContain('pierce');
+    expect(shownStatKeys(RIFLED, 'rifle')).not.toContain('pierce');
+    expect(shownStatKeys(PIERCED, 'pistol')).not.toContain('pierce');
+    expect(shownStatKeys(PIERCED, 'rifle')).toEqual(STAT_KEYS);
+  });
+
+  it('counts the zombies a round passes through from the card, for a high-calibre gun only', () => {
+    const rifle = statBreakdown(PIERCED, undefined, 'rifle').pierce;
+    expect(rifle).toEqual({
+      kind: 'flat',
+      base: 0,
+      sources: [{ id: 'piercing', level: 3, amount: 3 * PASSIVES.piercePerLevel }],
+      total: 3 * PASSIVES.piercePerLevel,
+      value: computeStats(PIERCED, undefined, 'rifle').pierce,
+    });
+    const pistol = statBreakdown(PIERCED, undefined, 'pistol').pierce;
+    expect(pistol.sources).toEqual([]);
+    expect(pistol.value).toBe(0);
+  });
+
+  it('lists the card with what it gives a high-calibre gun, whichever gun is in the hands', () => {
+    for (const held of ['pistol', 'rifle'] as const) {
+      const row = upgradeSummary(PIERCED, held).find((u) => u.id === 'piercing');
+      expect(row).toEqual({
+        id: 'piercing',
+        level: 3,
+        max: MAX_UPGRADE_LEVEL,
+        slot: null,
+        effects: [{ stat: 'pierce', kind: 'flat', amount: 3 * PASSIVES.piercePerLevel }],
+      });
+    }
   });
 });

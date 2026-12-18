@@ -6,11 +6,14 @@
 export type WeaponId = 'pistol' | 'rifle';
 /** Every gun in the game, in the order lists show them (the stats screen, the cheat panel). */
 export const WEAPON_IDS: readonly WeaponId[] = ['pistol', 'rifle'];
-export type UpgradeId = WeaponId | 'hp' | 'move' | 'attackSpeed' | 'damage';
+export type UpgradeId = WeaponId | 'hp' | 'move' | 'attackSpeed' | 'damage' | 'piercing';
 export type EnemyKind = 'walker' | 'spitter' | 'boss';
 
-/** Card order. The rifle is offered only once it has replaced the pistol (see RIFLE_UNLOCK). */
-export const UPGRADE_IDS: readonly UpgradeId[] = ['pistol', 'rifle', 'damage', 'attackSpeed', 'hp', 'move'];
+/**
+ * Card order. The rifle is offered only once it has replaced the pistol (see
+ * RIFLE_UNLOCK); piercing only once a high-calibre gun is owned (X3).
+ */
+export const UPGRADE_IDS: readonly UpgradeId[] = ['pistol', 'rifle', 'damage', 'attackSpeed', 'hp', 'move', 'piercing'];
 
 export const RUN = {
   /** Seconds until the boss appears. */
@@ -47,6 +50,11 @@ export interface WeaponDef {
   muzzleForward: number;
   /** Muzzle position relative to the player, to the right of the aim direction. */
   muzzleSide: number;
+  /**
+   * A high-calibre gun (X3): only its rounds pierce (the Piercing passive).
+   * Eren decides it for each new gun ("yeni silahlar eklerken sorarsın").
+   */
+  highCaliber: boolean;
 }
 
 /** Bonuses one weapon level grants. */
@@ -83,6 +91,8 @@ export const PISTOL = {
   muzzleForward: 0.75,
   /** Held in both hands in front of the chest: the muzzle is on the centre line. */
   muzzleSide: 0,
+  /** Piercing does nothing for the pistol (X3, Eren: "tabancada çalışmayacak"). */
+  highCaliber: false,
   /**
    * Height bullets fly at (m above the ground): the muzzle on the survivor
    * rig's aim pose. Props lower than this are shot over.
@@ -129,6 +139,8 @@ export const RIFLE = {
    */
   muzzleForward: 0.8,
   muzzleSide: 0.14,
+  /** Its rounds pierce with the Piercing passive (X3). */
+  highCaliber: true,
 } as const;
 
 /** 1.5 times the pistol's percentage at each level (Eren: "%10 ise tüfekte %15"). */
@@ -169,6 +181,8 @@ export const PASSIVES = {
   movePct: 0.05,
   attackSpeedPct: 0.08,
   damagePct: 0.1,
+  /** Zombies a high-calibre round passes through per Piercing level (X3; Eren: level 1 = 1 … level 10 = 10). */
+  piercePerLevel: 1,
 } as const;
 
 export const MAX_UPGRADE_LEVEL = 10;
@@ -179,8 +193,9 @@ export type Rarity = (typeof RARITIES)[number];
 
 /**
  * Relative chance of a card of each rarity in a level-up draw: a card's
- * weight comes from its rarity alone. Very rare and epic hold no card yet
- * (ruling U7-2): they wait for the weapons and upgrades still to come.
+ * weight comes from its rarity alone. Very rare holds no card yet (ruling
+ * U7-2): it waits for the weapons and upgrades still to come. Epic holds
+ * Piercing (X3); legendary the new gun and the Dual Pistols (X7).
  */
 export const RARITY_WEIGHT: Readonly<Record<Rarity, number>> = {
   common: 30,
@@ -199,6 +214,8 @@ export const CARD_RARITY: Readonly<Record<UpgradeId, Rarity>> = {
   attackSpeed: 'rare',
   hp: 'rare',
   move: 'rare',
+  /** Eren: "Bunu epic nadirlikte pasif upgrade olarak sayabiliriz" (X3). */
+  piercing: 'epic',
 };
 
 /** The rarity of the card that brings a new gun the first time (ruling U7-1). */
@@ -238,6 +255,8 @@ export interface EnemyDef {
   /** 0 = full knockback, 1 = immune. */
   knockbackResist: number;
   scalesWithTime: boolean;
+  /** A round stops in it even with piercing left (X3): the Tank's hide and the Giant's bulk. */
+  stopsRounds: boolean;
 }
 
 export interface SpitterDef extends EnemyDef {
@@ -269,6 +288,7 @@ export const WALKER: EnemyDef = {
   cooldown: 1.0,
   knockbackResist: 0,
   scalesWithTime: true,
+  stopsRounds: false,
 };
 
 export const SPITTER: SpitterDef = {
@@ -284,6 +304,7 @@ export const SPITTER: SpitterDef = {
   cooldown: 3.0,
   knockbackResist: 0,
   scalesWithTime: true,
+  stopsRounds: false,
   preferredMin: 5.5,
   preferredMax: 7,
   /** Spits from this close: 1.5 m inside the pistol's reach, so the survivor can answer first. */
@@ -309,6 +330,7 @@ export const BOSS: EnemyDef = {
   cooldown: 1.4,
   knockbackResist: 1,
   scalesWithTime: false,
+  stopsRounds: true,
 };
 
 export const ENEMIES: Readonly<Record<EnemyKind, EnemyDef>> = {

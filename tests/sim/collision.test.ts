@@ -201,7 +201,7 @@ describe('bullets', () => {
   it('a bullet in flight stops at the side of a car', () => {
     const run = new Run({ seed: 1, aimMode: 'manual', spawning: false, chunks: chunksWith([place('car', 0)]) });
     const x = AT.x - 6;
-    run.bullets.push({ x, z: AT.z, prevX: x, prevZ: AT.z, dirX: 1, dirZ: 0, traveled: 0, damage: 10, speed: PISTOL.bulletSpeed, range: PISTOL.range, alive: true });
+    run.bullets.push({ x, z: AT.z, prevX: x, prevZ: AT.z, dirX: 1, dirZ: 0, traveled: 0, damage: 10, speed: PISTOL.bulletSpeed, range: PISTOL.range, alive: true, pierce: 0, hits: [] });
     for (let i = 0; i < 30; i++) updateBullets(run, 1 / 60);
     const hit = run.drainEvents().find((e) => e.type === 'bulletHit');
     expect(hit).toBeDefined();
