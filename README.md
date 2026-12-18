@@ -27,7 +27,8 @@ Nişan biçimi, ses düzeyi, grafik kalitesi, ekstra bilgiler (can çubuğu ve h
 kare hızı göstergesi **AYARLAR**'dan değişir; seçimler tarayıcıda saklanır.
 Duraklatma menüsündeki ve sonuç ekranındaki **İSTATİSTİKLER** ekranı oyunun özetini, her değerin
 temelini, hangi geliştirmeden ne kadar arttığını ve alınan geliştirmeleri gösterir (alınmamış
-geliştirme listelenmez). Bütün menüler her ekranda kaydırılabilir.
+geliştirme listelenmez). Değerler bölümündeki **Silah seç** listesinden sahip olunan herhangi bir
+silahın değerleri, geliştirmeleriyle birlikte görülür. Bütün menüler her ekranda kaydırılabilir.
 
 **Hileler**
 
@@ -39,8 +40,10 @@ hileler kapanır. Panelde:
   o kartın geliştirmesini geri alır.
 - **Hasar** (±%50), **Atış hızı** (±%25), **Hareket hızı** (±%25), **Maksimum can** (±25):
   her basış bir adım; eksi eklenenleri geri alır ve sıfırın altına da iner.
-- **Canı doldur**, **Ölümsüzlük**, **Sınırsız mermi** (şarjör hiç bitmez), **M4A1 Carbine**
-  (tüfeği hemen verir ya da geri alır).
+- **Canı doldur**, **Ölümsüzlük**, **Sınırsız mermi** (şarjör hiç bitmez).
+- **Silahlar** satırındaki **+ EDİN** oyundaki bütün silahların listesini açar: birine dokununca
+  o silah 1. seviyeden doğrudan ele gelir. Zaten sahip olunan silah soluk görünür, "Sahipsin"
+  yazar ve seçilemez.
 
 Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
 
@@ -48,8 +51,9 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
 
 - Kerem bir Glock 17 ile başlar: 17 mermilik şarjör, boşalınca kendiliğinden değişir.
 - 5. seviyeden sonra kartlarda M4A1 Carbine çıkabilir (efsanevi, seyrek): 30 mermilik şarjör,
-  her seviyede tabancadan daha çok hasar, daha hızlı atış ve daha uzun menzil. Tabancanın
-  seviyesiyle gelir; tabanca bacaktaki kılıfa geçer, birikimi kaybolmaz.
+  aynı seviyede tabancadan daha çok hasar, daha hızlı atış ve daha uzun menzil. Her silah kendi
+  seviyesiyle ilerler: tüfek 1. seviyeden başlar, tabanca bacaktaki kılıfa geçer ve seviyesini korur.
+  Kartında tüfeğin hasarı, atış hızı ve şarjörü kısa satırlarla yazar.
 - İki silah varken sağ alttaki silah düğmeleri (ya da Q, 1, 2) silah değiştirir. Her silah kalan
   mermisini saklar; şarjör değiştirirken silah değiştirilirse değiştirme, o silah yeniden ele
   alınınca baştan başlar. Tabanca eldeyken tüfek sırtta görünür.
@@ -60,6 +64,21 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   sonra 15–25 m ötede düşer. Ekranın kenarındaki ok yönünü ve uzaklığını gösterir. Sandık
   vurularak kırılır; içinden can, XP ya da 15 saniyelik hasar veya atış hızı güçlendirmesi çıkar,
   üstünden yürüyünce alınır.
+
+**Şehir ve zorluk**
+
+- Şehir, görünmez duvarlarla çevrili 360 m × 360 m'lik bir karedir: binalar, sokaklar, parklar,
+  otoparklar, çeşmeli meydanlar ve yıkıntılar. Duvarın ötesi görünür ama geçilmez.
+- Gece dakika dakika zorlaşır, hiçbir zaman birden değil: önce zombilerin canı, sonra sayıları,
+  sonra hızları, sonra hasarları artar. 10. dakikada en güçlü düşman Dev gelir.
+
+**Oyun wikisi**
+
+Oyunun bütün sayıları (nadirlikler ve kartların çıkma olasılıkları, kartlar, silahlar, düşmanlar,
+zorluk eğrisi, sandıklar, harita, hileler) bir PDF wikide:
+[Türkçe](https://ek-1021.github.io/Game/wiki/son-nobet-wiki-tr.pdf) ·
+[English](https://ek-1021.github.io/Game/wiki/son-nobet-wiki-en.pdf).
+Wiki elle yazılmaz; oyunun kodundan üretilir ve her yayında yeniden kurulur.
 
 **Telefonda ve tablette**
 
@@ -93,7 +112,12 @@ npm run build       # üretim derlemesi → dist/
 npm run preview     # dist/'i yerelde sun
 npm run e2e         # derler, sunar, tarayıcıda uçtan uca dener
 npm run icons       # ana ekran simgelerini paletten yeniden çizer → public/icons/
+npm run wiki        # oyun wikisini üretir → dist/wiki/son-nobet-wiki-<dil>.pdf (build'den sonra)
 ```
+
+`npm run wiki` Python 3 ve `scripts/wiki/requirements.txt`'teki paketleri ister
+(`pip install -r scripts/wiki/requirements.txt`). Sayılar `scripts/wiki/wiki-data.ts`'te oyunun
+kodundan okunur, wikinin kendi metni `wiki-text.ts`'te iki dilde, sayfa düzeni `build_wiki.py`'de.
 
 `npm run e2e` Playwright ve Chromium ister; ikisi de `package.json`'da değildir.
 Kendi makinende bir kez `npm i -D playwright && npx playwright install chromium` çalıştır.

@@ -2,13 +2,14 @@
 
 > Sohbet geçmişi olmayan yeni bir Claude Code oturumu bu belgeyle işi kaldığı yerden
 > sürdürebilsin diye yazıldı. Her kilometre taşında güncellenir.
-> Son güncelleme: 2026-12-18 — U1–U8 ve V1–V3 bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
+> Son güncelleme: 2026-12-18 — U1–U8, V1–V3 ve W1–W5 bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
+> Oyun wikisi (PDF, koddan üretilir): https://ek-1021.github.io/Game/wiki/son-nobet-wiki-tr.pdf
 
 ---
 
 ## 0. İlk 10 dakika: başlangıç kontrol listesi (sırayla yap)
 
-1. **Dalı al.** Güncel iş `main`'de (V1–V3 `claude/project-thread-hlx19q` dalında yapılıp main'e alındı; ondan önce
+1. **Dalı al.** Güncel iş `main`'de (V1–V3 ve W1–W5 `claude/project-thread-hlx19q` dalında yapılıp main'e alındı; ondan önce
    U1–U8 `claude/bold-goldberg-222li8`, Task 1–11 `claude/determined-maxwell-3chxag` dalındaydı).
    ```bash
    git fetch origin main
@@ -161,6 +162,16 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 
 ## 4. Şu anki iş
 
+### W1–W5 (2026-12-18 gecesi): `docs/handover/tasks-2026-12-18c.md`
+
+- W1: her silah kendi seviyesiyle ilerler, yeni silah 1. seviyeden başlar (`NEW_GUN_LEVEL`; U3-1'in yerini aldı); tüfek kartı
+  kısa (hasar, atış hızı, şarjör; kıyas yok, Eren'in isteğiyle), Abdullah satırı en altta; istatistik ekranında "Silah seç" listesi.
+  · W2: hilelerde M4A1 anahtarı yerine tek "Silahlar" satırı → bütün silahların listesi, sahip olunan soluk ve "Sahipsin".
+  · W3: şehir 9 × 9 parça (360 m), görünmez duvarlar (`src/sim/world-bounds.ts`). · W4: dakika dakika zorluk eğrisi
+  (`DIFFICULTY`, `src/sim/difficulty.ts`), 10:00'da Dev. · W5: oyun wikisi, iki dilde PDF, koddan üretilir (`scripts/wiki/`),
+  Pages'te `/wiki/` altında yayında; CI ve yayın işi her seferinde kurar.
+- Kararlar W3-1, W4-1, W5-1, W5-2 görev dosyasında (incelenecek).
+
 ### V1–V3 (2026-12-18 akşamı): `docs/handover/tasks-2026-12-18b.md`
 
 - V1: bütün menüler her cihazda okunur ve kaydırılır (dikey telefonda ayarların dil satırı ekranın üstünde kalıyordu: panel
@@ -225,7 +236,9 @@ src/sim/                      saf TS, three yok, 60 Hz
   player-sim.ts, weapon-sim.ts, enemy-sim.ts, pickup-sim.ts (küreler: sekme, kayma, akış alanıyla dolaşma), spawner.ts, targeting.ts
   stats.ts, upgrades.ts, leveling.ts
   cheats.ts                   V3 hileleri: CheatState, stepCheat (adım, sınır), cheatBonus (computeStats'a), cheatLimit; Run.cheat*
-                              yöntemleri uygular (cheatStep, cheatLevel, setGodMode, setInfiniteAmmo, cheatRifle, cheatHeal, resetCheats)
+                              yöntemleri uygular (cheatStep, cheatLevel, setGodMode, setInfiniteAmmo, cheatGun (W2), cheatHeal, resetCheats)
+  difficulty.ts               W4: difficultyAt(dakika) — DIFFICULTY satırları arasında yumuşak geçiş (spawner ve spawnEnemy kullanır)
+  world-bounds.ts             W3: WORLD_MIN/MAX, chunkInWorld, inWorld, sealChunk (dışarıdaki parçalar geçilmez)
   stat-breakdown.ts           statBreakdown(levels): değer başına temel, kaynak başına artış, toplam, şu an (computeStats'tan);
                               upgradeSummary(levels): geliştirme başına seviye ve katkı — istatistik ekranı bunları çizer
   city-layout.ts, world-map.ts, flowfield.ts, spatial-hash.ts, input.ts
@@ -307,6 +320,9 @@ e2e/run.mjs                   tarayıcı denemesi (npm run e2e; --webkit, --shot
 public/manifest.webmanifest   ana ekran bilgileri (ad, tam ekran, başlangıç ./, renkler, simgeler); Vite /Game/ altına kopyalar
 public/icons/                 192/512 any, 512 maskable, 180 apple-touch (npm run icons ile üretilir)
 scripts/make-icons.mjs        simgeleri paletten çizer (Playwright Chromium; Node TS içe aktarımı)
+scripts/wiki/                 W5 oyun wikisi: wiki-data.ts (sayılar, oyunun kodundan; kart olasılıkları ScriptedRng ile
+                              rollChoices'tan tam hesap), wiki-text.ts (EN/TR metin), wiki-doc.ts (belge modeli),
+                              export-wiki.mjs (Vite modül çalıştırıcısıyla JSON), build_wiki.py (reportlab PDF; npm run wiki)
 build/offline.ts              Vite eklentisi (yalnızca derlemede): dist/sw.js'i üretir — önbellek listesi, içerikten sürüm, index.html SHA-256
 build/sw.js                   service worker: yükle (tümünü önbelleğe al, index.html özetini doğrula), etkinleş (yalnızca eski son-nobet- önbelleklerini sil, clients.claim), getir (önbellek, ignoreVary)
 src/app/offline.ts            üretimde load sonrası service worker kaydı; hata konsola bir kez uyarı
