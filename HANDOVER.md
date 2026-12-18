@@ -169,9 +169,10 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
   tabanca eldeyken tüfek sırta geçer; sağ alttaki iki düğme ya da Q/1/2 tuşları silah değiştirir; her silah kendi mermisini
   saklar, yarıda kalan şarjör değiştirme baştan başlar; kartlarda yalnızca eldeki silahın geliştirmesi çıkar (U8-1).
   Bitiş denetimi (2026-12-18): npm test 764/764, tsc temiz, e2e 41/41, dalda CI yeşil; ekran görüntüleri masaüstü ve
-  Pixel 7, iki dil, konsol hatası 0; README güncel. **main'e push Eren'in onayını bekliyor** (otomatik denetim istedi).
-  Onaydan sonra: Actions'ta "Deploy to GitHub Pages" yeşil olunca canlı sitede e2e (yerel betiğin `BASE`'i canlı adrese
-  çevrilmiş kopyası; sunucu başlatmaz).
+  Pixel 7, iki dil, konsol hatası 0; README güncel. main `974a70e`'ye push edildi, ama yayın işi derlemede durdu: U8c'nin
+  bir model testi CI makinesinde 5 sn sınırını aştı (aynı iskeleti dört kez pişiriyordu; dal CI'ında geçmişti). Test
+  önbellekteki iskeletleri kullanacak şekilde düzeltildi (3 ms). Site hâlâ önceki sürümde; düzeltmenin main'e push'u ve
+  ardından canlı sitede e2e (yerel betiğin `BASE`'i canlı adrese çevrilmiş kopyası) sırada.
 - Önceki iş (T0–T7, `docs/handover/tasks-2026-12-17.md`): hepsi bitti ve yayında (2026-12-18, main `f730051`; canlı sitede e2e 34/34).
 - Oyun yayında: https://ek-1021.github.io/Game/ · main'e her push siteyi yeniden yayınlar; main'e push en sonda (onay istemi çıkar).
 

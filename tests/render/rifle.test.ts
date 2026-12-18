@@ -53,9 +53,14 @@ const TORSO = SURVIVOR_PARTS.indexOf('torso');
 
 /** World points of the gun on a posed survivor standing at the origin, facing +Z. */
 const rigs = new Map<'pistol' | 'rifle', RigDef>();
-function posed(weapon: 'pistol' | 'rifle', input: Partial<SurvivorPoseInput> = {}) {
+/** The survivor rig with `weapon` in the hands, baked once per file (a bake takes about a second). */
+function baked(weapon: 'pistol' | 'rifle'): RigDef {
   const rig = rigs.get(weapon) ?? buildSurvivorRig(weapon);
   rigs.set(weapon, rig);
+  return rig;
+}
+function posed(weapon: 'pistol' | 'rifle', input: Partial<SurvivorPoseInput> = {}) {
+  const rig = baked(weapon);
   const pose = createPose(rig);
   poseSurvivor(pose, 0, { phase: 0, moveSpeed: 0, moveAngleRel: 0, aimAngleRel: 0, aim: 1, recoil: 0, weapon, ...input });
   const mats = rig.parts.map(() => new Matrix4());
@@ -167,10 +172,10 @@ describe('the gun that is put away (U8)', () => {
   });
 
   it('adds the holstered pistol to the right thigh only, and the slung rifle to the torso only', () => {
-    const plainRifle = buildSurvivorRig('rifle');
-    const rifleAndPistol = buildSurvivorRig('rifle', 'pistol');
-    const plainPistol = buildSurvivorRig('pistol');
-    const pistolAndRifle = buildSurvivorRig('pistol', 'rifle');
+    const plainRifle = baked('rifle');
+    const rifleAndPistol = stowGun(plainRifle, 'rifle', 'pistol');
+    const plainPistol = baked('pistol');
+    const pistolAndRifle = stowGun(plainPistol, 'pistol', 'rifle');
     const tris = (rig: RigDef, name: string) => triCount(rig.parts.find((p) => p.name === name)!.geometry);
     for (const p of plainRifle.parts) {
       const grows = p.name === 'thighR';
@@ -186,7 +191,7 @@ describe('the gun that is put away (U8)', () => {
   });
 
   it('puts a gun away on a built rig without baking it again: every other part is shared', () => {
-    const base = buildSurvivorRig('rifle');
+    const base = baked('rifle');
     const stowed = stowGun(base, 'rifle', 'pistol');
     stowed.parts.forEach((p, i) => {
       if (p.name === 'thighR') expect(p.geometry).not.toBe(base.parts[i]!.geometry);
@@ -199,6 +204,7 @@ describe('the gun that is put away (U8)', () => {
   });
 
   it('never puts away the gun in the hands', () => {
-    expect(totalTris(buildSurvivorRig('pistol', 'pistol'))).toBe(totalTris(buildSurvivorRig('pistol')));
+    const base = baked('pistol');
+    expect(stowGun(base, 'pistol', 'pistol')).toBe(base);
   });
 });
