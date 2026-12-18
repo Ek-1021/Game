@@ -239,6 +239,8 @@ async function desktop(browser) {
   const rifle = await page.evaluate(() => ({
     counter: document.querySelector('.ammo .ammo-num')?.textContent,
     weapon: window.__app.run.player.stats.weapon,
+    ammo: window.__app.run.player.ammo,
+    mag: window.__app.run.player.stats.magazine,
   }));
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
@@ -257,8 +259,11 @@ async function desktop(browser) {
   await page.waitForTimeout(300);
   check(
     'desktop: the M4A1 Carbine fills a 30-round magazine and shows on the stats screen',
+    // A zombie still in reach may take a round or two before the counter is read.
     rifle.weapon === 'rifle' &&
-      rifle.counter === '30/30' &&
+      rifle.mag === 30 &&
+      rifle.ammo >= rifle.mag - 2 &&
+      rifle.counter === `${rifle.ammo}/${rifle.mag}` &&
       rifleStats.weapon === 'M4A1 Carbine' &&
       rifleStats.upgrades === rifleStats.owned &&
       rifleStats.stowed === 1 &&

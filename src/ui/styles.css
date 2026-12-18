@@ -1664,6 +1664,10 @@
   --edge: var(--c-line-strong);
   --fill: var(--c-panel-solid);
   width: 15.5rem;
+  /* Three cards a little wider than the screen (a tablet held upright) give way
+     instead of pushing the row past the edge (V1); a flex item's automatic
+     minimum, its content's width, would hold them at full size. */
+  min-width: 0;
   min-height: 21rem;
   padding: 18px 18px 16px;
   display: flex;

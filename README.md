@@ -26,7 +26,23 @@ Otomatik nişanda (varsayılan) silah, görüş hattındaki en yakın zombiye ke
 Nişan biçimi, ses düzeyi, grafik kalitesi, ekstra bilgiler (can çubuğu ve hasar sayıları) ve
 kare hızı göstergesi **AYARLAR**'dan değişir; seçimler tarayıcıda saklanır.
 Duraklatma menüsündeki ve sonuç ekranındaki **İSTATİSTİKLER** ekranı oyunun özetini, her değerin
-temelini, hangi geliştirmeden ne kadar arttığını ve alınan geliştirmeleri gösterir.
+temelini, hangi geliştirmeden ne kadar arttığını ve alınan geliştirmeleri gösterir (alınmamış
+geliştirme listelenmez). Bütün menüler her ekranda kaydırılabilir.
+
+**Hileler**
+
+**Ayarlar**'ın son satırı **Hileler: Evet | Hayır** (varsayılan Hayır). Evet seçilince duraklatma
+menüsüne **HİLELER** düğmesi gelir; Hayır'dayken hilelere hiçbir yoldan erişilmez ve açık
+hileler kapanır. Panelde:
+
+- **Seviye** + / −: + bir seviye kazandırır, kartı oyuna dönünce gelir; − en son seviyeyi ve
+  o kartın geliştirmesini geri alır.
+- **Hasar** (±%50), **Atış hızı** (±%25), **Hareket hızı** (±%25), **Maksimum can** (±25):
+  her basış bir adım; eksi eklenenleri geri alır ve sıfırın altına da iner.
+- **Canı doldur**, **Ölümsüzlük**, **Sınırsız mermi** (şarjör hiç bitmez), **M4A1 Carbine**
+  (tüfeği hemen verir ya da geri alır).
+
+Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
 
 **Silahlar, kartlar ve sandıklar**
 
@@ -83,8 +99,12 @@ npm run icons       # ana ekran simgelerini paletten yeniden çizer → public/i
 Kendi makinende bir kez `npm i -D playwright && npx playwright install chromium` çalıştır.
 Betik masaüstü akışını (başla → hareket → kart → seçim → duraklat → devam, ekstra bilgiler,
 istatistik ekranı, şarjör değiştirme, tüfek ve silah değiştirme, ikmal sandığı, yavaş karede otomatik kalite), telefonda dokunmatik joystick'i, ana ekrana ekleme bilgilerini (manifest,
-simgeler), internetsiz açılışı ve model laboratuvarını dener; her sayfada
-konsol hatası sıfır olmalıdır. Hepsi geçerse çıkış kodu 0'dır.
+simgeler), internetsiz açılışı, hileleri, her ekranın telefon, tablet ve masaüstünde ulaşılır
+ve kaydırılabilir olmasını ve model laboratuvarını dener; her sayfada konsol hatası sıfır
+olmalıdır. Hepsi geçerse çıkış kodu 0'dır. `--webkit` aynı ekran denetimini Safari'nin motoru
+WebKit'te iPhone ve iPad biçimleriyle de yapar (`npx playwright install webkit` ister);
+`--shots <klasör>` her ekranın görüntüsünü kaydeder. GitHub'da `E2E` işi (`.github/workflows/e2e.yml`)
+`claude/` dallarına her push'ta ikisiyle birlikte çalışır ve görüntüleri eser olarak saklar.
 
 ### Hata ayıklama adresi
 
