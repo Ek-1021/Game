@@ -82,6 +82,8 @@ export const en = {
     slot: { hands: 'In the hands', belt: 'On the belt', back: 'On the back' },
     /** The gun in the hands. */
     weapon: 'Weapon',
+    /** The list that picks whose values the Values section shows (W1). */
+    gunPick: 'Show weapon',
     noBoostYet: 'No boost yet',
     levelOf: (level: number, max: number): string => `LV ${level}/${max}`,
     /** A boost with its sign; only a cheat can be negative. */
@@ -184,8 +186,6 @@ export const en = {
     /** The level a new gun starts at. */
     weaponLevel: (level: number): string => `LV ${level}`,
     /** The new gun's card: it starts at the pistol's level and the pistol is kept (U8). */
-    joins: (gun: string, magazine: number): string =>
-      `Comes at the ${gun}'s level; the pistol goes on your belt. More damage, faster fire, longer range, ${magazine}-round magazine.`,
   },
 
   /** Card rarities (U7), most common first. */

@@ -10,7 +10,7 @@
 import { formatTime, LANG_CODES, LANG_NAMES, LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
 import type { Quality, Settings } from '../settings/settings';
 import type { AimMode } from '../sim/input';
-import type { SupplyBoost, WeaponId } from '../config/balance';
+import { WEAPON_IDS, type SupplyBoost, type WeaponId } from '../config/balance';
 import type { RunTally } from '../sim/run';
 import { cheatAmount, cheatBonus, cheatLimit, isPctCheat, CHEAT_STATS, type CheatStat, type CheatState } from '../sim/cheats';
 import { STAT_KEYS, statBreakdown, upgradeSummary, type BoostKind, type StatKey } from '../sim/stat-breakdown';
@@ -198,7 +198,12 @@ export class Menus {
    * boosts by source, total boost and the value in play, and every upgrade
    * with its level and what it has added.
    */
-  showStats(run: StatsSource, back: () => void): void {
+  /**
+   * `gun` picks the gun whose values the Values section shows (W1: Eren
+   * compares guns here, not on the card): any gun owned, the one in the
+   * hands by default, each with every upgrade and boost it gets.
+   */
+  showStats(run: StatsSource, back: () => void, gun: WeaponId = run.player.weapon): void {
     const t = this.t;
     const S = t.stats;
     const boost = (kind: BoostKind, amount: number) => (kind === 'pct' ? S.pctBoost(amount) : S.flatBoost(amount));
@@ -222,7 +227,9 @@ export class Menus {
     const row = (kind: string, label: (Node | string)[], value: string) =>
       h('div', { class: `stat-row ${kind}`, 'data-row': kind }, [h('dt', {}, label), h('dd', {}, value)]);
     const lv = (level: number) => h('span', { class: 'stat-lv' }, `${t.hud.levelShort} ${level}`);
-    const breakdown = statBreakdown(run.player.levels, supplyBonus(run.boosts), run.player.weapon, cheatBonus(run.cheats));
+    const owned = WEAPON_IDS.filter((id) => run.player.levels[id] > 0);
+    const shown = owned.includes(gun) ? gun : run.player.weapon;
+    const breakdown = statBreakdown(run.player.levels, supplyBonus(run.boosts), shown, cheatBonus(run.cheats));
     /** Which boost a value's supply source is: damage, or fire rate for the fire rate. */
     const supplyLeft = (key: StatKey) => (key === 'fireRate' ? run.boosts.attackSpeed : run.boosts.damage);
     const blocks = STAT_KEYS.map((key) => {
@@ -276,13 +283,33 @@ export class Menus {
             h('div', { 'data-tally': key }, [h('dt', {}, label), h('dd', {}, value)]),
           )),
         ),
-        section(S.valuesTitle, h('div', { class: 'stat-grid' }, blocks)),
+        section(S.valuesTitle, h('div', { class: 'stat-values' }, [this.gunPick(owned, shown, (id) => this.showStats(run, back, id)), h('div', { class: 'stat-grid' }, blocks)])),
         section(S.upgrades, h('ul', { class: 'upgrade-list' }, upgrades)),
         h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
       ]),
     ]);
     this.back = back;
-    this.redrawOpen = () => this.showStats(run, back);
+    this.redrawOpen = () => this.showStats(run, back, shown);
+  }
+
+  /**
+   * The list of guns owned above the Values (W1). Picking one redraws the
+   * screen with that gun's values and keeps the focus on the list.
+   */
+  private gunPick(owned: readonly WeaponId[], shown: WeaponId, onPick: (id: WeaponId) => void): HTMLElement {
+    const t = this.t;
+    const select = h(
+      'select',
+      { class: 'gun-select', 'aria-label': t.stats.gunPick, 'data-key': 'stats:gun' },
+      owned.map((id) => h('option', { value: id }, t.upgrades[id].name)),
+    );
+    select.value = shown;
+    select.addEventListener('change', () => {
+      this.deps.actions.sound?.();
+      onPick(select.value as WeaponId);
+      this.el.querySelector<HTMLElement>('[data-key="stats:gun"]')?.focus({ preventScroll: true });
+    });
+    return h('label', { class: 'gun-pick' }, [h('span', { class: 'gun-pick-label' }, t.stats.gunPick), h('span', { class: 'gun-select-wrap cut' }, select)]);
   }
 
   showSettings(back: () => void): void {

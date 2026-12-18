@@ -11,7 +11,7 @@ const pistol12: UpgradeChoice = { kind: 'upgrade', id: 'pistol', from: 1, to: 2 
 const hpNew: UpgradeChoice = { kind: 'upgrade', id: 'hp', from: 0, to: 1 };
 const move34: UpgradeChoice = { kind: 'upgrade', id: 'move', from: 3, to: 4 };
 const heal: UpgradeChoice = { kind: 'heal' };
-const newRifle: UpgradeChoice = { kind: 'weapon', id: 'rifle', level: 4 };
+const newRifle: UpgradeChoice = { kind: 'weapon', id: 'rifle', level: 1 };
 const rifle45: UpgradeChoice = { kind: 'upgrade', id: 'rifle', from: 4, to: 5 };
 
 describe('cardModel', () => {
@@ -31,14 +31,24 @@ describe('cardModel', () => {
     expect(m.desc).toBe(STR.upgrades.hp.desc(PASSIVES.hpPerLevel[0]!));
   });
 
-  it('presents the rifle as a new weapon at the pistol level that sends the pistol to the belt', () => {
+  it('presents the rifle as a new weapon at level 1 with its own values in short lines, no long text and no comparison (W1)', () => {
     const m = cardModel(newRifle);
     expect(m.icon).toBe('rifle');
     expect(m.name).toBe('M4A1 Carbine');
     expect(m.kind).toBe(STR.levelUp.newWeapon);
-    expect(m.level).toBe(STR.levelUp.weaponLevel(4));
-    expect(m.desc).toBe(STR.levelUp.joins(STR.upgrades.pistol.name, RIFLE.magazine));
-    expect([m.from, m.to]).toEqual([4, 4]);
+    expect(m.level).toBe(STR.levelUp.weaponLevel(1));
+    expect(m.desc).toBe('');
+    expect(m.specs).toEqual([
+      { key: 'damage', label: 'Damage', value: STR.stats.values.damage(RIFLE.damage) },
+      { key: 'fireRate', label: 'Fire rate', value: STR.stats.values.fireRate(RIFLE.fireRate) },
+      { key: 'magazine', label: 'Magazine', value: STR.stats.values.magazine(RIFLE.magazine) },
+    ]);
+    expect([m.from, m.to]).toEqual([1, 1]);
+  });
+
+  it('gives no other card value lines', () => {
+    expect(cardModel(hpNew).specs).toEqual([]);
+    expect(cardModel(rifle45).specs).toEqual([]);
   });
 
   it('describes a rifle level with the rifle bonuses of the level it reaches', () => {
@@ -54,8 +64,13 @@ describe('cardModel', () => {
     const tr = stringsFor('tr');
     const m = cardModel(newRifle, tr);
     expect(m.kind).toBe('Yeni silah');
-    expect(m.level).toBe('SV 4');
-    expect(m.desc).toBe(tr.levelUp.joins('Glock 17', RIFLE.magazine));
+    expect(m.level).toBe('SV 1');
+    expect(m.desc).toBe('');
+    expect(m.specs.map((s) => `${s.label}: ${s.value}`)).toEqual([
+      `Hasar: ${tr.stats.values.damage(RIFLE.damage)}`,
+      `Atış hızı: ${tr.stats.values.fireRate(RIFLE.fireRate)}`,
+      `Şarjör: ${tr.stats.values.magazine(RIFLE.magazine)}`,
+    ]);
   });
 
   it('describes first aid with its heal share and no level', () => {
@@ -163,9 +178,28 @@ describe('LevelUpView', () => {
     const card = v.el.querySelector('button.card');
     expect(card?.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,rifle');
     expect(card?.classList.contains('card-weapon')).toBe(true);
-    expect(card?.querySelectorAll('.pip.on').length).toBe(4);
+    expect(card?.querySelectorAll('.pip.on').length).toBe(1);
     expect(card?.querySelectorAll('.pip.next').length).toBe(0);
     expect(asked).toEqual(['rifle']);
+  });
+
+  it('lays the new weapon card out as name, value lines, then the Abdullah line at the bottom (W1)', () => {
+    const v = make(() => null);
+    v.show([newRifle, hpNew, move34], () => undefined);
+    const card = v.el.querySelector('button.card')!;
+    expect(card.querySelector('.card-name')?.textContent).toBe('M4A1 Carbine');
+    expect(card.querySelector('.card-desc')).toBeNull();
+    const rows = [...card.querySelectorAll('.card-specs > div')].map((r) => [r.querySelector('dt')?.textContent, r.querySelector('dd')?.textContent]);
+    expect(rows).toEqual([
+      ['Damage', STR.stats.values.damage(RIFLE.damage)],
+      ['Fire rate', STR.stats.values.fireRate(RIFLE.fireRate)],
+      ['Magazine', STR.stats.values.magazine(RIFLE.magazine)],
+    ]);
+    const body = card.querySelector('.card-body')!;
+    expect(body.lastElementChild?.classList.contains('card-flavor')).toBe(true);
+    // No comparison with the pistol anywhere on the card.
+    expect(card.textContent).not.toContain('Glock');
+    expect(card.querySelector('.card-specs .up, .card-specs .down')).toBeNull();
   });
 
   it('falls back to the pistol icon without a picture, and focuses the first card', () => {

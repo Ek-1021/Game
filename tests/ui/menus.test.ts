@@ -351,6 +351,53 @@ describe('Menus', () => {
       expect(menus.el.querySelector('[data-tally="weapon"] dd')?.textContent).toBe('Glock 17');
     });
 
+    describe('the gun list over the values (W1)', () => {
+      const BOTH: StatsSource = { ...RUN, player: { ...RUN.player, weapon: 'pistol', levels: { ...RUN.player.levels, rifle: 2 } } };
+      const select = () => menus.el.querySelector<HTMLSelectElement>('select.gun-select')!;
+      const pick = (id: string) => {
+        select().value = id;
+        select().dispatchEvent(new Event('change'));
+      };
+
+      it('lists the guns owned, with the one in the hands chosen', () => {
+        menus.showStats(BOTH, () => {});
+        expect([...select().options].map((o) => [o.value, o.textContent])).toEqual([
+          ['pistol', 'Glock 17'],
+          ['rifle', 'M4A1 Carbine'],
+        ]);
+        expect(select().value).toBe('pistol');
+        expect(select().getAttribute('aria-label')).toBe(S.gunPick);
+      });
+
+      it('with only the pistol owned, offers only the pistol', () => {
+        menus.showStats(RUN, () => {});
+        expect([...select().options].map((o) => o.value)).toEqual(['pistol']);
+      });
+
+      it('picking a gun shows all its values with every upgrade it gets, and keeps the pick on a language change', () => {
+        menus.showStats(BOTH, () => {});
+        expect(statRows(menus.el, 'damage')[0]).toEqual(['base', 'Base', '10']);
+        pick('rifle');
+        expect(calls).toContain('sound');
+        expect(select().value).toBe('rifle');
+        // 14 damage, rifle level 2 (+22.5%) and two damage passives (+20%): 19.95, shown as 20.
+        expect(statRows(menus.el, 'damage')).toEqual([
+          ['base', 'Base', '14'],
+          ['source', 'M4A1 Carbine LV 2', '+23%'],
+          ['source', 'Damage LV 2', '+20%'],
+          ['total', 'Total boost', '+43%'],
+          ['current', 'Current', '20'],
+        ]);
+        expect(statRows(menus.el, 'magazine')[0]).toEqual(['base', 'Base', '30 rounds']);
+        expect(document.activeElement).toBe(select());
+        // The tally still names the gun in the hands.
+        expect(menus.el.querySelector('[data-tally="weapon"] dd')?.textContent).toBe('Glock 17');
+        settings.update({ lang: 'tr' });
+        expect(select().value).toBe('rifle');
+        expect(statRows(menus.el, 'magazine')[0]![2]).toBe('30 mermi');
+      });
+    });
+
     describe('with the M4A1 Carbine in the hands', () => {
       const RIFLE_RUN: StatsSource = { ...RUN, player: { ...RUN.player, weapon: 'rifle', levels: { ...RUN.player.levels, rifle: 4 } } };
       const PISTOL_BACK_OUT: StatsSource = { ...RIFLE_RUN, player: { ...RIFLE_RUN.player, weapon: 'pistol' } };

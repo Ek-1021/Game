@@ -4,7 +4,7 @@
  * after the cards appear swallows a tap meant for the play field, and each
  * showing accepts exactly one pick.
  */
-import { HEAL_FRACTION, MAX_UPGRADE_LEVEL, PASSIVES, RIFLE, WEAPON_LEVELS, type Rarity, type WeaponId } from '../config/balance';
+import { HEAL_FRACTION, MAX_UPGRADE_LEVEL, PASSIVES, WEAPON_LEVELS, WEAPONS, type Rarity, type WeaponId } from '../config/balance';
 import { DEFAULT_LANG, stringsFor, type Strings } from '../config/strings';
 import { cardRarity, type UpgradeChoice } from '../sim/upgrades';
 import { clear, h } from './dom';
@@ -23,8 +23,21 @@ export interface CardModel {
   weapon: boolean;
   /** How rare the card is (U7): its label and colour. */
   rarity: Rarity;
-  /** A line under the description (the rifle's, U6), or ''. */
+  /** A line at the bottom of the card (the rifle's, U6), or ''. */
   flavor: string;
+  /**
+   * Short value lines of a new gun (W1): its own damage, fire rate and
+   * magazine, no comparison (Eren: the stats screen compares guns). Empty
+   * for every other card.
+   */
+  specs: CardSpec[];
+}
+
+/** One value line of a new gun's card. */
+export interface CardSpec {
+  key: 'damage' | 'fireRate' | 'magazine';
+  label: string;
+  value: string;
 }
 
 /** One card's texts in the language `t` (English by default). */
@@ -41,21 +54,30 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       weapon: false,
       rarity: cardRarity(choice),
       flavor: '',
+      specs: [],
     };
   }
   if (choice.kind === 'weapon') {
     const lv = choice.level;
+    const gun = WEAPONS[choice.id];
+    const S = t.stats;
     return {
       icon: choice.id,
       name: t.upgrades[choice.id].name,
       kind: t.levelUp.newWeapon,
       level: t.levelUp.weaponLevel(lv),
-      desc: t.levelUp.joins(t.upgrades.pistol.name, RIFLE.magazine),
+      desc: '',
       from: lv,
       to: lv,
       weapon: true,
       rarity: cardRarity(choice),
       flavor: t.upgrades.rifle.flavor,
+      // The gun's own values at the level it starts at (level 1 adds nothing).
+      specs: [
+        { key: 'damage', label: S.names.damage, value: S.values.damage(gun.damage) },
+        { key: 'fireRate', label: S.names.fireRate, value: S.values.fireRate(gun.fireRate) },
+        { key: 'magazine', label: S.names.magazine, value: S.values.magazine(gun.magazine) },
+      ],
     };
   }
   const { id, from, to } = choice;
@@ -93,6 +115,7 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
     weapon: false,
     rarity: cardRarity(choice),
     flavor: id === 'rifle' ? t.upgrades.rifle.flavor : '',
+    specs: [],
   };
 }
 
@@ -206,8 +229,16 @@ export class LevelUpView {
       h('span', { class: 'card-name' }, m.name),
     ];
     if (m.level) body.push(h('span', { class: 'card-level' + (m.from === 0 || m.weapon ? ' fresh' : '') }, m.level));
-    body.push(h('span', { class: 'card-desc' }, m.desc));
-    if (m.flavor) body.push(h('span', { class: 'card-flavor' }, m.flavor));
+    if (m.desc) body.push(h('span', { class: 'card-desc' }, m.desc));
+    if (m.specs.length > 0) {
+      body.push(
+        h(
+          'dl',
+          { class: 'card-specs' },
+          m.specs.map((s) => h('div', { 'data-spec': s.key }, [h('dt', {}, s.label), h('dd', {}, s.value)])),
+        ),
+      );
+    }
     if (m.to > 0) {
       const pips: HTMLElement[] = [];
       for (let lv = 1; lv <= MAX_UPGRADE_LEVEL; lv++) {
@@ -215,6 +246,8 @@ export class LevelUpView {
       }
       body.push(h('span', { class: 'ladder', 'aria-hidden': 'true' }, pips));
     }
+    // Last, by the bottom edge of the card (W1).
+    if (m.flavor) body.push(h('span', { class: 'card-flavor' }, m.flavor));
     const btn = h(
       'button',
       { class: `card cut card-${m.icon}${m.weapon ? ' card-weapon' : ''}`, type: 'button', style: `--i: ${i}`, 'data-rarity': m.rarity },

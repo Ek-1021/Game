@@ -1279,6 +1279,76 @@
   background: linear-gradient(90deg, var(--c-scrim) 0%, var(--c-scrim) 58%, var(--c-scrim-soft) 80%, transparent 100%);
 }
 
+/* The Values section's gun list (W1): which owned gun the values are of. */
+.stat-values {
+  display: grid;
+  gap: 10px;
+}
+
+.gun-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.gun-pick-label {
+  font-size: 15px;
+  color: var(--c-text-dim);
+}
+
+.gun-select-wrap {
+  --cut: 7px;
+  --fill: var(--c-panel-solid);
+  display: inline-flex;
+  align-items: center;
+  min-width: 12rem;
+  max-width: 100%;
+}
+
+/* A chevron drawn with two borders, so the native arrow can go. */
+.gun-select-wrap::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--c-warm);
+  border-bottom: 2px solid var(--c-warm);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.gun-select {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 40px 0 14px;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: 0.03em;
+  color: var(--c-text);
+  cursor: pointer;
+}
+
+.gun-select:focus-visible {
+  outline: none;
+}
+
+.gun-select-wrap:focus-within {
+  --edge: var(--c-warm);
+}
+
+.gun-select option {
+  background: var(--c-panel-solid);
+  color: var(--c-text);
+}
+
 /* Long screens (stats, settings, cheats): the Back strip stays on screen while the rows scroll under it. */
 .menus .menu-stats.screen,
 .menus .menu-settings.screen,
@@ -1866,9 +1936,40 @@
   color: var(--c-text-dim);
 }
 
-/* A line of story under the description (the rifle's, U6): quieter than the rules above it. */
+/* A new gun's own values (W1): short label and value lines, the value in the display face. */
+.card-specs {
+  display: grid;
+  gap: 3px;
+  margin: 10px 0 0;
+}
+
+.card-specs > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.card-specs dt {
+  font-size: 14px;
+  color: var(--c-text-dim);
+}
+
+.card-specs dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+}
+
+/* A line of story at the bottom of the card (the rifle's, U6; by the bottom edge, W1): quieter than the rules above it. */
 .card-flavor {
-  margin-top: 6px;
+  margin-top: auto;
+  padding-top: 8px;
   font-size: 13px;
   line-height: 1.4;
   font-style: italic;

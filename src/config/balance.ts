@@ -4,6 +4,8 @@
  */
 
 export type WeaponId = 'pistol' | 'rifle';
+/** Every gun in the game, in the order lists show them (the stats screen, the cheat panel). */
+export const WEAPON_IDS: readonly WeaponId[] = ['pistol', 'rifle'];
 export type UpgradeId = WeaponId | 'hp' | 'move' | 'attackSpeed' | 'damage';
 export type EnemyKind = 'walker' | 'spitter' | 'boss';
 
