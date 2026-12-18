@@ -1674,10 +1674,6 @@
   min-width: 0;
   min-height: 21rem;
   padding: 18px 18px 16px;
-  /* The chamfer (clip-path) already cuts the card at its edge; clip says so to the
-     layout too, so the gun picture's overhang (.card-art img, 112% wide) never
-     makes the screen scroll sideways (V1: iPad held upright, 5 px). */
-  overflow: clip;
   display: flex;
   flex-direction: column;
   gap: 12px;
