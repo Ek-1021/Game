@@ -234,6 +234,13 @@ export const UI = {
   /** Supply crates: the stencil-yellow star on the olive lid, and the olive under it. */
   supply: '#f2c84b',
   supplyOlive: '#3d4a2c',
+  /** Card rarities (U7, ruling U7-3), most common first: grey, green, blue, cyan, purple, orange-gold. */
+  rarityCommon: '#b4afa3',
+  rarityUncommon: '#6fcf6a',
+  rarityRare: '#4f9dff',
+  rarityVeryRare: '#35d4e6',
+  rarityEpic: '#b57bff',
+  rarityLegendary: '#ffa531',
   /** Darkening behind menus and cards so text reads over the city. */
   scrim: 'rgba(11, 13, 17, 0.9)',
   scrimSoft: 'rgba(11, 13, 17, 0.62)',

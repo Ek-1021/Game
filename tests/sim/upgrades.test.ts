@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { CARD_RARITY, NEW_WEAPON_RARITY, RARITIES, RARITY_WEIGHT, UPGRADE_IDS } from '../../src/config/balance';
 import { Rng } from '../../src/core/rng';
 import { initialLevels } from '../../src/sim/stats';
-import { applyChoice, availableUpgrades, rollChoices } from '../../src/sim/upgrades';
+import { applyChoice, availableUpgrades, cardRarity, cardWeight, rollChoices } from '../../src/sim/upgrades';
 
 describe('rollChoices', () => {
   it('offers three distinct upgrades from a fresh run', () => {
@@ -54,6 +55,49 @@ describe('rollChoices', () => {
       if (first?.kind === 'upgrade' && first.id === 'pistol') pistol++;
     }
     expect(Math.abs(pistol / n - 0.3)).toBeLessThan(0.02);
+  });
+});
+
+describe('rarity', () => {
+  it('orders six tiers from common to legendary, each rarer than the last', () => {
+    expect(RARITIES).toEqual(['common', 'uncommon', 'rare', 'veryRare', 'epic', 'legendary']);
+    for (let i = 1; i < RARITIES.length; i++) {
+      expect(RARITY_WEIGHT[RARITIES[i]!]).toBeLessThan(RARITY_WEIGHT[RARITIES[i - 1]!]);
+    }
+  });
+
+  it('classes every card: the new rifle legendary, the pistol and first aid common', () => {
+    expect(cardRarity({ kind: 'weapon', id: 'rifle', level: 3 })).toBe('legendary');
+    expect(NEW_WEAPON_RARITY.rifle).toBe('legendary');
+    expect(cardRarity({ kind: 'upgrade', id: 'pistol', from: 1, to: 2 })).toBe('common');
+    expect(cardRarity({ kind: 'heal' })).toBe('common');
+    for (const id of UPGRADE_IDS) {
+      expect(cardRarity({ kind: 'upgrade', id, from: 1, to: 2 })).toBe(CARD_RARITY[id]);
+    }
+  });
+
+  it('takes every card weight from its rarity alone', () => {
+    for (const id of UPGRADE_IDS) {
+      const c = { kind: 'upgrade', id, from: 1, to: 2 } as const;
+      expect(cardWeight(c)).toBe(RARITY_WEIGHT[CARD_RARITY[id]]);
+    }
+    expect(cardWeight({ kind: 'weapon', id: 'rifle', level: 2 })).toBe(RARITY_WEIGHT.legendary);
+  });
+
+  it('deals the new rifle far less often than a pistol upgrade (about the ratio of their weights)', () => {
+    const rng = new Rng(5);
+    const levels = { ...initialLevels(), pistol: 3 };
+    let rifle = 0;
+    let pistol = 0;
+    const n = 20_000;
+    for (let i = 0; i < n; i++) {
+      const first = rollChoices(levels, rng, { playerLevel: 10 })[0];
+      if (first?.kind === 'weapon') rifle++;
+      if (first?.kind === 'upgrade' && first.id === 'pistol') pistol++;
+    }
+    const expected = RARITY_WEIGHT.legendary / RARITY_WEIGHT[CARD_RARITY.pistol];
+    expect(rifle).toBeGreaterThan(0);
+    expect(Math.abs(rifle / pistol - expected)).toBeLessThan(0.03);
   });
 });
 

@@ -154,6 +154,16 @@ export const en = {
       `Replaces the ${gun} and keeps its level. More damage, faster fire, longer range, ${magazine}-round magazine.`,
   },
 
+  /** Card rarities (U7), most common first. */
+  rarity: {
+    common: 'Common',
+    uncommon: 'Uncommon',
+    rare: 'Rare',
+    veryRare: 'Very rare',
+    epic: 'Epic',
+    legendary: 'Legendary',
+  },
+
   upgrades: {
     pistol: {
       /** A gun model: the same in every language. */
@@ -168,6 +178,8 @@ export const en = {
       kind: 'Rifle',
       desc: (damagePct: number, attackSpeedPct: number): string =>
         `Damage +${pct(damagePct)}, fire rate +${pct(attackSpeedPct)}.`,
+      /** A line on the rifle's cards for Eren's friend (U6, ruling U6-1). */
+      flavor: 'Legendary Navy SEAL Marine Abdullah knew this gun inside out.',
     },
     hp: {
       name: 'Health',
@@ -189,7 +201,7 @@ export const en = {
       kind: 'Passive',
       desc: (p: number): string => `Base damage +${pct(p)}.`,
     },
-  } satisfies Record<UpgradeId, { name: string; kind: string; desc: (...a: number[]) => string }>,
+  } satisfies Record<UpgradeId, { name: string; kind: string; desc: (...a: number[]) => string; flavor?: string }>,
 
   heal: {
     name: 'First Aid',

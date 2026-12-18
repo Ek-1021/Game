@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { HEAL_FRACTION, PASSIVES, PISTOL_LEVELS, RIFLE, RIFLE_LEVELS } from '../../src/config/balance';
+import { CARD_RARITY, HEAL_FRACTION, PASSIVES, PISTOL_LEVELS, RIFLE, RIFLE_LEVELS } from '../../src/config/balance';
 import { stringsFor } from '../../src/config/strings';
 import type { UpgradeChoice } from '../../src/sim/upgrades';
 import { cardModel, LevelUpView } from '../../src/ui/levelup';
@@ -174,6 +174,36 @@ describe('LevelUpView', () => {
     expect(v.el.querySelector('button.card img')).toBeNull();
     expect(v.el.querySelector('button.card svg.icon-pistol')).not.toBeNull();
     expect(document.activeElement).toBe(v.el.querySelector('button.card'));
+  });
+
+  it('labels each card with its rarity, in the language in use', () => {
+    let lang: 'en' | 'tr' = 'en';
+    const v = new LevelUpView(document.body, { armDelayMs: 0, text: () => stringsFor(lang) });
+    v.show([newRifle, pistol12, hpNew], () => undefined);
+    const cards = [...v.el.querySelectorAll<HTMLElement>('button.card')];
+    expect(cards.map((c) => c.dataset.rarity)).toEqual(['legendary', 'common', CARD_RARITY.hp]);
+    const label = () => cards.map((c) => c.querySelector('.card-rarity')?.textContent);
+    expect(label()[0]).toBe('Legendary');
+    lang = 'tr';
+    v.relabel();
+    const tr = [...v.el.querySelectorAll<HTMLElement>('button.card')].map((c) => c.querySelector('.card-rarity')?.textContent);
+    expect(tr[0]).toBe('Efsanevi');
+    expect(tr[1]).toBe('Sıradan');
+  });
+
+  it('adds the rifle\'s line about Abdullah to its cards only, in both languages', () => {
+    const TR = stringsFor('tr');
+    expect(STR.upgrades.rifle.flavor).toBe('Legendary Navy SEAL Marine Abdullah knew this gun inside out.');
+    expect(TR.upgrades.rifle.flavor).toBe('Efsanevi Navy SEAL deniz piyadesi Abdullah bu silahı avucunun içi gibi bilirdi.');
+    expect(cardModel(newRifle).flavor).toBe(STR.upgrades.rifle.flavor);
+    expect(cardModel(rifle45).flavor).toBe(STR.upgrades.rifle.flavor);
+    expect(cardModel(newRifle, TR).flavor).toBe(TR.upgrades.rifle.flavor);
+    expect(cardModel(pistol12).flavor).toBe('');
+    expect(cardModel(heal).flavor).toBe('');
+    const v = make(() => null);
+    v.show([newRifle, rifle45, pistol12], () => undefined);
+    const lines = [...v.el.querySelectorAll('button.card')].map((c) => c.querySelector('.card-flavor')?.textContent ?? null);
+    expect(lines).toEqual([STR.upgrades.rifle.flavor, STR.upgrades.rifle.flavor, null]);
   });
 
   it('writes the cards in the language it is given', () => {

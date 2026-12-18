@@ -92,6 +92,25 @@ describe('string tables', () => {
     ]);
   });
 
+  it('names the six rarities in both languages, as Eren listed them', () => {
+    expect(stringsFor('en').rarity).toEqual({
+      common: 'Common',
+      uncommon: 'Uncommon',
+      rare: 'Rare',
+      veryRare: 'Very rare',
+      epic: 'Epic',
+      legendary: 'Legendary',
+    });
+    expect(stringsFor('tr').rarity).toEqual({
+      common: 'Sıradan',
+      uncommon: 'Sıra dışı',
+      rare: 'Nadir',
+      veryRare: 'Çok nadir',
+      epic: 'Epik',
+      legendary: 'Efsanevi',
+    });
+  });
+
   it('names the supply crate, its loot and its boosts in both languages', () => {
     const en = stringsFor('en');
     const tr = stringsFor('tr');

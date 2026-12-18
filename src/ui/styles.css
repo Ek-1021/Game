@@ -1361,13 +1361,21 @@
 .levelup.screen {
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 22px;
   background: var(--c-scrim-soft);
 }
 
+/* Centred by auto margins, not justify-content: when the cards are taller than
+   the screen the margins go to zero and the overflow scrolls from the title down
+   (centring would push the title out of reach above the top). */
 .levelup-head {
+  margin-top: auto;
   text-align: center;
+}
+
+.levelup .cards {
+  margin-bottom: auto;
 }
 
 .levelup-title {
@@ -1413,6 +1421,76 @@
     opacity: 0;
     transform: translateY(26px);
   }
+}
+
+/* Rarity (U7): a colour per tier for the label and the strip along the top edge. */
+.card {
+  --rarity: var(--c-rarity-common);
+}
+
+.card[data-rarity='uncommon'] {
+  --rarity: var(--c-rarity-uncommon);
+}
+
+.card[data-rarity='rare'] {
+  --rarity: var(--c-rarity-rare);
+}
+
+.card[data-rarity='veryRare'] {
+  --rarity: var(--c-rarity-very-rare);
+}
+
+.card[data-rarity='epic'] {
+  --rarity: var(--c-rarity-epic);
+}
+
+.card[data-rarity='legendary'] {
+  --rarity: var(--c-rarity-legendary);
+  --edge: color-mix(in srgb, var(--rarity) 72%, transparent);
+}
+
+.card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--rarity);
+  pointer-events: none;
+}
+
+/* the one card worth stopping for: a low glow of its colour behind the art */
+.card[data-rarity='legendary']::before {
+  background:
+    radial-gradient(ellipse 80% 42% at 50% 0%, color-mix(in srgb, var(--rarity) 22%, transparent) 0%, transparent 100%),
+    var(--fill);
+}
+
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+}
+
+.card-rarity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.03em;
+  color: var(--rarity);
+}
+
+.card-rarity::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  transform: rotate(45deg);
 }
 
 .card:hover,
@@ -1521,6 +1599,16 @@
   color: var(--c-text-dim);
 }
 
+/* A line of story under the description (the rifle's, U6): quieter than the rules above it. */
+.card-flavor {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  font-style: italic;
+  /* between the description and the faint labels: quieter, still easy to read */
+  color: color-mix(in srgb, var(--c-text-dim) 75%, var(--c-text-faint));
+}
+
 /* Level ladder: ten facets, owned levels brass, the one being taken lit. */
 .ladder {
   display: flex;
@@ -1591,8 +1679,12 @@
   }
 
   .levelup.screen {
-    justify-content: flex-end;
-    gap: 14px;
+    gap: 10px;
+  }
+
+  /* cards low, by the thumbs */
+  .levelup .cards {
+    margin-bottom: 0;
   }
 
   .cards {
@@ -1747,13 +1839,20 @@
     gap: 10px;
   }
 
+  /* three cards share the full width, so long texts take fewer lines */
+  .levelup .cards {
+    width: 100%;
+  }
+
   .levelup-title {
     font-size: 30px;
   }
 
   .card {
     min-height: 0;
-    width: 13.5rem;
+    flex: 1 1 0;
+    width: auto;
+    max-width: 17rem;
     padding: 12px 14px;
     gap: 6px;
   }
@@ -1782,6 +1881,72 @@
 
   .ladder {
     padding-top: 8px;
+  }
+}
+
+/* Short screens (small phones, phones on their side): the cards come first.
+   The subtitle goes, and the cards lose some air, so three of them fit where
+   they can; where they still cannot, the screen scrolls from the title down. */
+@media (max-height: 640px) {
+  .levelup-sub {
+    display: none;
+  }
+
+  /* the title and the first card take the top strip, where the clock and the build sit */
+  .ui[data-screen='levelup'] .hud-top,
+  .ui[data-screen='levelup'] .hud-left {
+    visibility: hidden;
+  }
+
+  .levelup.screen {
+    gap: 8px;
+  }
+
+  .levelup-title {
+    font-size: 28px;
+  }
+
+  .cards {
+    gap: 8px;
+  }
+
+  .card {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .card-art {
+    flex-basis: 52px;
+    height: 52px;
+  }
+
+  .card-art .icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .card-art img {
+    height: 64px;
+  }
+
+  .card-name {
+    font-size: 22px;
+  }
+
+  .card-desc {
+    margin-top: 2px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .card-flavor {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .ladder {
+    padding-top: 6px;
   }
 }
 

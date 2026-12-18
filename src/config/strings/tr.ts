@@ -140,6 +140,16 @@ export const tr = {
       `${gun} yerine geçer, seviyesini korur. Daha çok hasar, daha hızlı atış, daha uzun menzil, ${magazine} mermilik şarjör.`,
   },
 
+  /** Kart nadirlikleri (U7), en sık görülenden başlayarak. */
+  rarity: {
+    common: 'Sıradan',
+    uncommon: 'Sıra dışı',
+    rare: 'Nadir',
+    veryRare: 'Çok nadir',
+    epic: 'Epik',
+    legendary: 'Efsanevi',
+  },
+
   upgrades: {
     pistol: {
       name: 'Glock 17',
@@ -152,6 +162,7 @@ export const tr = {
       kind: 'Tüfek',
       desc: (damagePct: number, attackSpeedPct: number): string =>
         `Hasar +${pct(damagePct)}, atış hızı +${pct(attackSpeedPct)}.`,
+      flavor: 'Efsanevi Navy SEAL deniz piyadesi Abdullah bu silahı avucunun içi gibi bilirdi.',
     },
     hp: {
       name: 'Can',

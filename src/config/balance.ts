@@ -150,9 +150,10 @@ export const WEAPON_LEVELS: Readonly<Record<WeaponId, readonly WeaponLevel[]>> =
 
 /**
  * The "new weapon" card joins the level-up draw from this player level on,
- * while the pistol is still in the hands, with this draw weight.
+ * while the pistol is still in the hands. How often it comes is its rarity's
+ * (NEW_WEAPON_RARITY).
  */
-export const RIFLE_UNLOCK = { minPlayerLevel: 5, weight: 30 } as const;
+export const RIFLE_UNLOCK = { minPlayerLevel: 5 } as const;
 
 export const PASSIVES = {
   /** Flat max-HP gained at each level 1..10 (index 0 = level 1). */
@@ -164,15 +165,36 @@ export const PASSIVES = {
 
 export const MAX_UPGRADE_LEVEL = 10;
 
-/** Relative chance of a card appearing in a level-up draw. */
-export const UPGRADE_WEIGHTS: Readonly<Record<UpgradeId, number>> = {
-  pistol: 30,
-  rifle: 30,
-  damage: 22,
-  attackSpeed: 18,
-  hp: 16,
-  move: 14,
+/** Card rarities, most common first (U7). */
+export const RARITIES = ['common', 'uncommon', 'rare', 'veryRare', 'epic', 'legendary'] as const;
+export type Rarity = (typeof RARITIES)[number];
+
+/**
+ * Relative chance of a card of each rarity in a level-up draw: a card's
+ * weight comes from its rarity alone. Very rare and epic hold no card yet
+ * (ruling U7-2): they wait for the weapons and upgrades still to come.
+ */
+export const RARITY_WEIGHT: Readonly<Record<Rarity, number>> = {
+  common: 30,
+  uncommon: 22,
+  rare: 16,
+  veryRare: 10,
+  epic: 6,
+  legendary: 3,
 };
+
+/** The rarity of each upgrade card (ruling U7-1). First aid, the filler, counts as common. */
+export const CARD_RARITY: Readonly<Record<UpgradeId, Rarity>> = {
+  pistol: 'common',
+  rifle: 'uncommon',
+  damage: 'uncommon',
+  attackSpeed: 'rare',
+  hp: 'rare',
+  move: 'rare',
+};
+
+/** The rarity of the card that brings a new gun the first time (ruling U7-1). */
+export const NEW_WEAPON_RARITY: Readonly<Record<'rifle', Rarity>> = { rifle: 'legendary' };
 
 /** The first-aid card restores this fraction of max HP. */
 export const HEAL_FRACTION = 0.3;

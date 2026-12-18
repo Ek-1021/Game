@@ -4,9 +4,9 @@
  * after the cards appear swallows a tap meant for the play field, and each
  * showing accepts exactly one pick.
  */
-import { HEAL_FRACTION, MAX_UPGRADE_LEVEL, PASSIVES, RIFLE, WEAPON_LEVELS, type WeaponId } from '../config/balance';
+import { HEAL_FRACTION, MAX_UPGRADE_LEVEL, PASSIVES, RIFLE, WEAPON_LEVELS, type Rarity, type WeaponId } from '../config/balance';
 import { DEFAULT_LANG, stringsFor, type Strings } from '../config/strings';
-import type { UpgradeChoice } from '../sim/upgrades';
+import { cardRarity, type UpgradeChoice } from '../sim/upgrades';
 import { clear, h } from './dom';
 import { icon, type IconName } from './icons';
 
@@ -21,12 +21,27 @@ export interface CardModel {
   to: number;
   /** A card that brings a new gun (it replaces the one in the hands). */
   weapon: boolean;
+  /** How rare the card is (U7): its label and colour. */
+  rarity: Rarity;
+  /** A line under the description (the rifle's, U6), or ''. */
+  flavor: string;
 }
 
 /** One card's texts in the language `t` (English by default). */
 export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT_LANG)): CardModel {
   if (choice.kind === 'heal') {
-    return { icon: 'heal', name: t.heal.name, kind: t.heal.kind, level: '', desc: t.heal.desc(HEAL_FRACTION), from: 0, to: 0, weapon: false };
+    return {
+      icon: 'heal',
+      name: t.heal.name,
+      kind: t.heal.kind,
+      level: '',
+      desc: t.heal.desc(HEAL_FRACTION),
+      from: 0,
+      to: 0,
+      weapon: false,
+      rarity: cardRarity(choice),
+      flavor: '',
+    };
   }
   if (choice.kind === 'weapon') {
     const lv = choice.level;
@@ -39,6 +54,8 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       from: lv,
       to: lv,
       weapon: true,
+      rarity: cardRarity(choice),
+      flavor: t.upgrades.rifle.flavor,
     };
   }
   const { id, from, to } = choice;
@@ -65,7 +82,18 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       desc = t.upgrades.damage.desc(PASSIVES.damagePct);
       break;
   }
-  return { icon: id, name: s.name, kind: s.kind, level: t.levelUp.levelLabel(from, to), desc, from, to, weapon: false };
+  return {
+    icon: id,
+    name: s.name,
+    kind: s.kind,
+    level: t.levelUp.levelLabel(from, to),
+    desc,
+    from,
+    to,
+    weapon: false,
+    rarity: cardRarity(choice),
+    flavor: id === 'rifle' ? t.upgrades.rifle.flavor : '',
+  };
 }
 
 export interface LevelUpOptions {
@@ -174,11 +202,12 @@ export class LevelUpView {
     const thumb = m.icon === 'pistol' || m.icon === 'rifle' ? (this.opts.thumbnail?.(m.icon) ?? null) : null;
     const art = thumb ? h('img', { src: thumb, alt: '', draggable: 'false' }) : icon(m.icon);
     const body: (Node | string)[] = [
-      h('span', { class: 'card-kind' }, m.kind),
+      h('span', { class: 'card-meta' }, [h('span', { class: 'card-rarity' }, t.rarity[m.rarity]), h('span', { class: 'card-kind' }, m.kind)]),
       h('span', { class: 'card-name' }, m.name),
     ];
     if (m.level) body.push(h('span', { class: 'card-level' + (m.from === 0 || m.weapon ? ' fresh' : '') }, m.level));
     body.push(h('span', { class: 'card-desc' }, m.desc));
+    if (m.flavor) body.push(h('span', { class: 'card-flavor' }, m.flavor));
     if (m.to > 0) {
       const pips: HTMLElement[] = [];
       for (let lv = 1; lv <= MAX_UPGRADE_LEVEL; lv++) {
@@ -186,11 +215,15 @@ export class LevelUpView {
       }
       body.push(h('span', { class: 'ladder', 'aria-hidden': 'true' }, pips));
     }
-    const btn = h('button', { class: `card cut card-${m.icon}${m.weapon ? ' card-weapon' : ''}`, type: 'button', style: `--i: ${i}` }, [
-      h('span', { class: 'card-key', 'aria-hidden': 'true' }, t.levelUp.keyHint(i + 1)),
-      h('span', { class: 'card-art' }, art),
-      h('span', { class: 'card-body' }, body),
-    ]);
+    const btn = h(
+      'button',
+      { class: `card cut card-${m.icon}${m.weapon ? ' card-weapon' : ''}`, type: 'button', style: `--i: ${i}`, 'data-rarity': m.rarity },
+      [
+        h('span', { class: 'card-key', 'aria-hidden': 'true' }, t.levelUp.keyHint(i + 1)),
+        h('span', { class: 'card-art' }, art),
+        h('span', { class: 'card-body' }, body),
+      ],
+    );
     btn.addEventListener('click', () => this.pick(i));
     return btn;
   }

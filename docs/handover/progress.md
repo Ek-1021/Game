@@ -164,3 +164,5 @@ Post-release: live site verified after deploy run 50087574906 (build + deploy su
 - 2026-12-18 U2 (2/3): sandık göstergesi ve HUD (işaret, kenar oku + metre, güçlendirme süreleri, ganimet notu); npm test 712/712, tsc temiz.
 - 2026-12-18 U2 (3/4): sandık ve 4 ganimet modeli, düşüş ve kırılma efektleri, sesler, laboratuvar girdileri; npm test 725/725, tsc temiz.
 - 2026-12-18 U2 (4/4, kısmi): debug tuşu P (yakına sandık) ve e2e sandık adımı; e2e 40/40. Sandıklı denge ölçümü sürüyor.
+- 2026-12-18 U2 bitti: sandıklı denge ölçümü (ilk 3 dk değişmedi: erken ölüm 13/240 – 12/240; bot sandık aramıyor).
+- 2026-12-18 U7 + U6: kart nadirlikleri (sıradan … efsanevi, ağırlık nadirlikten; yeni tüfek efsanevi 3), kartta nadirlik etiketi ve şeridi; tüfek kartlarında Abdullah satırı; kısa ekranlarda kart ekranı sığar ya da başlıktan kaydırılır. Denge: tüfek teklifi 20/32 → 5/32 oyun. npm test 734/734, tsc temiz.

@@ -1,9 +1,12 @@
 import type { Rng } from '../core/rng';
 import {
+  CARD_RARITY,
   MAX_UPGRADE_LEVEL,
+  NEW_WEAPON_RARITY,
+  RARITY_WEIGHT,
   RIFLE_UNLOCK,
   UPGRADE_IDS,
-  UPGRADE_WEIGHTS,
+  type Rarity,
   type UpgradeId,
 } from '../config/balance';
 import { activeWeapon, clampLevel, type UpgradeLevels } from './stats';
@@ -34,7 +37,19 @@ export interface RollOptions {
   playerLevel?: number;
 }
 
-type Entry = { kind: 'upgrade'; id: UpgradeId } | { kind: 'weapon' };
+type Entry = { kind: 'upgrade'; id: UpgradeId } | { kind: 'weapon'; id: 'rifle' };
+
+/** How rare a card is (U7): first aid is common, a new gun its own rarity, an upgrade its card's. */
+export function cardRarity(choice: UpgradeChoice | Entry): Rarity {
+  if (choice.kind === 'heal') return 'common';
+  if (choice.kind === 'weapon') return NEW_WEAPON_RARITY[choice.id];
+  return CARD_RARITY[choice.id];
+}
+
+/** A card's weight in the draw: its rarity's, nothing else. */
+export function cardWeight(choice: UpgradeChoice | Entry): number {
+  return RARITY_WEIGHT[cardRarity(choice)];
+}
 
 /**
  * Weighted draw without replacement. If fewer upgrades remain than `count`,
@@ -44,11 +59,11 @@ export function rollChoices(levels: UpgradeLevels, rng: Rng, opts: RollOptions =
   const count = opts.count ?? 3;
   const pool: Entry[] = availableUpgrades(levels).map((id) => ({ kind: 'upgrade', id }));
   if (activeWeapon(levels) === 'pistol' && (opts.playerLevel ?? 1) >= RIFLE_UNLOCK.minPlayerLevel) {
-    pool.push({ kind: 'weapon' });
+    pool.push({ kind: 'weapon', id: 'rifle' });
   }
   const out: UpgradeChoice[] = [];
   while (out.length < count && pool.length > 0) {
-    const i = rng.weightedIndex(pool.map((e) => (e.kind === 'weapon' ? RIFLE_UNLOCK.weight : UPGRADE_WEIGHTS[e.id])));
+    const i = rng.weightedIndex(pool.map(cardWeight));
     const [e] = pool.splice(i, 1);
     if (e === undefined) break;
     if (e.kind === 'weapon') {
