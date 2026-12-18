@@ -1,9 +1,12 @@
 /**
  * Developer helpers reachable only with ?debug in the URL: a test crowd,
  * teleporting, and keyboard shortcuts (G +XP, B boss, T +60 s, K kill all,
- * I invulnerable, C collision outlines). The FPS readout lives in the interface (src/ui/fps-view.ts).
+ * I invulnerable, C collision outlines, P supply crate). The FPS readout lives in the interface (src/ui/fps-view.ts).
  */
 import { Rng } from '../core/rng';
+import { CRATE } from '../config/balance';
+import { CRATE_RADIUS } from '../sim/crate-sim';
+import type { Crate } from '../sim/entities';
 import { xpToNext } from '../sim/leveling';
 import type { Run } from '../sim/run';
 import type { Screen } from './app';
@@ -48,6 +51,30 @@ export function parseAt(value: string | null): { x: number; z: number } | null {
   return { x, z };
 }
 
+/** Distance from the survivor a debug crate drops at (m). */
+export const DEBUG_CRATE_DIST = 4;
+/** Directions tried around the survivor for a debug crate. */
+const DEBUG_CRATE_TRIES = 16;
+
+/**
+ * Drops a supply crate on open ground about DEBUG_CRATE_DIST from the
+ * survivor (screenshots, e2e). Replaces a standing crate. Null when no spot
+ * around the survivor is free.
+ */
+export function placeDebugCrate(run: Run): Crate | null {
+  const p = run.player;
+  for (let i = 0; i < DEBUG_CRATE_TRIES; i++) {
+    const a = (i / DEBUG_CRATE_TRIES) * Math.PI * 2;
+    const spot = run.map.findWalkableNear(p.x + Math.sin(a) * DEBUG_CRATE_DIST, p.z + Math.cos(a) * DEBUG_CRATE_DIST, 2);
+    if (!spot) continue;
+    const d = Math.hypot(spot.x - p.x, spot.z - p.z);
+    if (Math.abs(d - DEBUG_CRATE_DIST) > 1.2) continue;
+    if (run.map.blockedAt(spot.x, spot.z, CRATE_RADIUS + CRATE.clearance)) continue;
+    return run.placeCrate(spot.x, spot.z, 0);
+  }
+  return null;
+}
+
 /** Seconds one press of T moves the clock forward. */
 export const DEBUG_SKIP_SEC = 60;
 
@@ -84,6 +111,8 @@ export function debugKey(code: string, t: DebugTarget): boolean {
     case 'KeyI':
       run.invulnerable = !run.invulnerable;
       return true;
+    case 'KeyP':
+      return placeDebugCrate(run) !== null;
     case 'KeyC':
       if (!t.toggleColliders) return false;
       t.toggleColliders();

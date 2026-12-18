@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Screen } from '../../src/app/app';
-import { bindDebugKeys, DEBUG_SKIP_SEC, debugKey, parseAt, spawnDebugCrowd, teleportDebug } from '../../src/app/debug';
+import { bindDebugKeys, DEBUG_CRATE_DIST, DEBUG_SKIP_SEC, debugKey, parseAt, placeDebugCrate, spawnDebugCrowd, teleportDebug } from '../../src/app/debug';
+import { CRATE_RADIUS } from '../../src/sim/crate-sim';
 import { emptyInput } from '../../src/sim/input';
 import { Run } from '../../src/sim/run';
 
@@ -80,6 +81,32 @@ describe('debug keys', () => {
     expect(toggles).toBe(2);
     // Without an overlay to switch, C is not a debug key.
     expect(debugKey('KeyC', target())).toBe(false);
+  });
+
+  it('P drops a supply crate on open ground a few metres from the survivor', () => {
+    const t = target();
+    expect(debugKey('KeyP', t)).toBe(true);
+    const c = t.run.crate;
+    expect(c?.alive).toBe(true);
+    if (!c) return;
+    const p = t.run.player;
+    const d = Math.hypot(c.x - p.x, c.z - p.z);
+    expect(d).toBeGreaterThan(DEBUG_CRATE_DIST - 1.5);
+    expect(d).toBeLessThan(DEBUG_CRATE_DIST + 1.5);
+    expect(t.run.map.blockedAt(c.x, c.z, CRATE_RADIUS)).toBe(false);
+    // A second press replaces it: one crate at a time.
+    expect(debugKey('KeyP', t)).toBe(true);
+    expect(c.alive).toBe(false);
+    expect(t.run.crate?.alive).toBe(true);
+  });
+
+  it('placeDebugCrate finds open ground next to a wall too', () => {
+    const run = new Run({ seed: 3, aimMode: 'auto', spawning: false });
+    teleportDebug(run, 60, 20);
+    const c = placeDebugCrate(run);
+    expect(c).not.toBeNull();
+    if (!c) return;
+    expect(run.map.blockedAt(c.x, c.z, CRATE_RADIUS)).toBe(false);
   });
 
   it('does nothing off the playing screen or for other keys', () => {

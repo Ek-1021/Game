@@ -7,7 +7,7 @@
 // tab hidden → paused, Escape → resume, extra info off → no health bar,
 // stats screen from the pause (sections, value blocks, shot count, wheel scroll, Escape back),
 // round counter (reload shown, then a full magazine), the M4A1 swap (30-round counter, weapon row,
-// six upgrades),
+// six upgrades), a supply crate (debug P: banner and marker, auto aim breaks it, the loot applies),
 // slow frames → lower resolution),
 // phone (start by tap, drag the left stick with real touch events through the
 // Chrome DevTools Protocol → the survivor moves; swipe the stats screen down to its end), home-screen install (Chrome's
@@ -250,6 +250,73 @@ async function desktop(browser) {
       (await screen(page)) === 'playing',
     `counter "${rifle.counter}", weapon "${rifleStats.weapon}", ${rifleStats.upgrades} upgrades (${rifleStats.replaced} replaced)`,
   );
+
+  // A supply crate (debug key P, a few metres away): the banner and the marker show, auto aim breaks it,
+  // and walking over the loot applies it (health, a level, or a timed boost chip).
+  await page.evaluate(() => {
+    window.__app.run.invulnerable = true;
+  });
+  await page.keyboard.press('KeyK');
+  await page.keyboard.press('KeyP');
+  await page.waitForTimeout(250);
+  const drop = await page.evaluate(() => ({
+    marker: !document.querySelector('.crate-marker')?.hidden,
+    dist: document.querySelector('.crate-dist')?.textContent,
+    banner: document.querySelector('.banner')?.textContent,
+    tone: document.querySelector('.banner')?.dataset.tone,
+  }));
+  check(
+    'desktop: a supply crate drop shows its banner and a marker with the distance',
+    drop.marker && drop.banner === 'SUPPLY DROP' && drop.tone === 'supply' && /^\d+ m$/.test(drop.dist ?? ''),
+    `banner "${drop.banner}" (${drop.tone}), marker ${drop.marker ? `"${drop.dist}"` : 'hidden'}`,
+  );
+  let broke = true;
+  try {
+    await page.waitForFunction(() => window.__app.run.crate === null && window.__app.run.loot.length > 0, null, { timeout: 20000 });
+  } catch {
+    broke = false;
+  }
+  const loot = await page.evaluate(() => {
+    const run = window.__app.run;
+    const l = run.loot[0];
+    if (!l) return null;
+    run.player.hp = Math.round(run.player.maxHp / 2);
+    const before = { hp: run.player.hp, level: run.player.xp.level };
+    run.player.x = run.player.prevX = l.x;
+    run.player.z = run.player.prevZ = l.z;
+    return { kind: l.kind, before };
+  });
+  await page.waitForTimeout(400);
+  const took = await page.evaluate(() => {
+    const run = window.__app.run;
+    return {
+      left: run.loot.length,
+      hp: run.player.hp,
+      pending: run.pendingLevels,
+      screen: window.__app.screen,
+      toast: document.querySelector('.loot-toast')?.textContent,
+      chips: [...document.querySelectorAll('.boost')].filter((e) => !e.hidden).map((e) => e.dataset.boost),
+    };
+  });
+  const applied =
+    loot !== null &&
+    (loot.kind === 'heal'
+      ? took.hp > loot.before.hp
+      : loot.kind === 'xp'
+        ? took.screen === 'levelup' || took.pending > 0
+        : took.chips.includes(loot.kind));
+  check(
+    'desktop: auto aim breaks the crate and walking over its loot applies it',
+    broke && loot !== null && took.left === 0 && applied && (took.toast ?? '').length > 0,
+    `broke ${broke}, loot ${loot?.kind}, toast "${took.toast}", chips [${took.chips.join(', ')}], screen ${took.screen}`,
+  );
+  if ((await screen(page)) === 'levelup') {
+    await page.keyboard.press('Digit1');
+    await page.waitForTimeout(300);
+  }
+  await page.evaluate(() => {
+    window.__app.run.invulnerable = false;
+  });
 
   // Slow frames (busy main thread) lower the render resolution under 'auto' quality.
   await page.evaluate(() => {

@@ -156,15 +156,17 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 300 zombi (yüksek kalite, gölge geçişi dahil): 76 çizim çağrısı; düşük kalitede 39 (şehir öncesi ölçüm). Şehir 3×3 parça × 4 ağ = 36 çizim çağrısı ekler.
 
 Şu an `npm run dev` ana menüyle açılır (canlı şehir arkada); BAŞLA ile oyun, seviye atlayınca kartlar, Esc ile duraklatma, ayarlar ve sonuç ekranı çalışır. `?autostart` menüyü atlar. İlk tıklama/dokunuştan sonra ses gelir. İlk parçalar worker'da ~2–3 sn'de gelir (bu sırada alt ortada yükleme işareti).
-`?debug` ile sol altta kare hızı ve G/B/T/K/I/C tuşları açılır (C: çarpışma şekillerini çizer). Grafik ayarı Otomatik iken kare hızı 3 sn 50'nin altında kalırsa çözünürlük, sonra kalite düşer. Planın 17 görevi bitti.
+`?debug` ile sol altta kare hızı ve G/B/T/K/I/C/P tuşları açılır (C: çarpışma şekillerini çizer, P: yakına ikmal sandığı düşürür). Grafik ayarı Otomatik iken kare hızı 3 sn 50'nin altında kalırsa çözünürlük, sonra kalite düşer. Planın 17 görevi bitti.
 
-## 4. Şu anki iş: Eren'in 2026-12-18 istekleri (U1–U5)
+## 4. Şu anki iş: Eren'in 2026-12-18 istekleri (U1–U8)
 
 - **Görev listesinin tamamı:** `docs/handover/tasks-2026-12-18.md`.
   Her görevin durumu, Eren'in sözleri, tasarım, kabul ölçütleri, test planı ve kararlar orada. **İşe oradan devam et.**
 - İstekler: U1 istatistik ekranı kaydırılamıyor (hata) · U5 şarjör ve otomatik değiştirme · U3 M4A1 Carbine tüfeği ve silah değiştirme ·
-  U2 askerî ikmal sandıkları ve yön/mesafe göstergesi.
-- Sıra: U1 → U5 → U3 → U2. **Durum:** U1, U5, U3 (U4 dahil) bitti ve dalda; sırada U2 (ikmal sandıkları).
+  U2 askerî ikmal sandıkları ve yön/mesafe göstergesi · U7 kart nadirlikleri (sıradan … efsanevi) · U6 tüfek kartında
+  Abdullah açıklaması · U8 silah envanteri (tabanca belde, tüfek sırtta, köşede geçiş düğmeleri, silah başına şarjör).
+- Sıra: U1 → U5 → U3 → U2 → U7 → U6 → U8. **Durum:** U1, U5, U3 (U4 dahil) bitti; U2'de sim, gösterge, modeller, debug
+  tuşu P ve e2e adımı bitti, sandıklı denge ölçümü sürüyor; sırada U7.
 - Önceki iş (T0–T7, `docs/handover/tasks-2026-12-17.md`): hepsi bitti ve yayında (2026-12-18, main `f730051`; canlı sitede e2e 34/34).
 - Oyun yayında: https://ek-1021.github.io/Game/ · main'e her push siteyi yeniden yayınlar; main'e push en sonda (onay istemi çıkar).
 
@@ -212,7 +214,7 @@ src/app/
   app.ts                      App + AppSystem {onRunStart, onEvents, frame, onScreen, onQuality, onResize};
                               FrameContext {run, alpha, dt, frameSec, time, screen, camera, setup, renderer, quality};
                               otomatik kalitede QualityGovernor'u her karede besler
-  debug.ts                    ?debug: crowd, at, debugKey/bindDebugKeys (G/B/T/K/I/C)
+  debug.ts                    ?debug: crowd, at, debugKey/bindDebugKeys (G/B/T/K/I/C/P), placeDebugCrate
   loop.ts                     sabit adım; sekme dönüşünde dt sınırı
 src/render/
   renderer.ts, scene-setup.ts (scene, hemi, moon, fog, baseGround), camera-rig.ts, camera-math.ts
@@ -318,7 +320,7 @@ http://localhost:5173/Game/lab.html?model=<survivor|walker|spitter|boss|glock|gl
 
 **Oyunda herhangi bir nokta:** `?debug&autostart&seed=7&at=x,z` Kerem'i oraya ışınlar.
 
-**Hata ayıklama tuşları** (`?debug`, yalnız oyun ekranında): G sonraki seviye, B Dev (süre 10:00), T +60 sn, K hepsini öldür, I ölümsüz. Konsoldan `window.__app`, `window.__audio`.
+**Hata ayıklama tuşları** (`?debug`, yalnız oyun ekranında): G sonraki seviye, B Dev (süre 10:00), T +60 sn, K hepsini öldür, I ölümsüz, C çarpışma şekilleri, P oyuncunun 4–5 m yanına ikmal sandığı. Konsoldan `window.__app`, `window.__audio`.
 
 **Uçtan uca deneme:** `npm run e2e` (derler; `--no-build` ile mevcut `dist/`). `vite preview`'u 4317 portunda açar, başsız Chromium'da masaüstü akışı, telefonda CDP dokunuşuyla joystick, ana ekran bilgilerini (Chrome'un ayrıştırdığı manifest, simgelerin PNG olarak yüklenmesi, iOS simgesi), internetsiz açılışı (ilk ziyarette önbellek, ağ kapalıyken yeniden yükleme, oyun başlıyor, şehir worker'ı açılıyor), dili (İngilizce açılış, EN | TR anahtarı, yenilemeden sonra kalıcılık, ayarlardan geri dönüş) ve lab sayfasını dener; her sayfada konsol hatası 0 olmalı. 32/32 geçince çıkış kodu 0. Bu kapsayıcıda Playwright hazır; yerelde `npm i -D playwright && npx playwright install chromium` gerekir. CI'da çalışmaz (bilinçli).
 

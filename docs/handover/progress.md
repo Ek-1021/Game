@@ -163,3 +163,4 @@ Post-release: live site verified after deploy run 50087574906 (build + deploy su
 - 2026-12-18 U3: M4A1 Carbine kartı (oyuncu seviyesi 5'ten sonra), seçilince tabancanın yerini alır ve seviyesini korur (U4); hasar 14, 2,6/sn, 12 m, 44 m/sn, 30 fişek; seviye yüzdeleri tabancanın 1,5 katı. Model, omuzda duruş, kart resmi, HUD simgesi, ses, namlu alevi. Denge: tüfekli botta ortanca bitiş 7:36 → 8:43, zafer 1 → 7 (32 tohum), ilk 3 dk değişmedi. npm test 662/662, tsc temiz, e2e 38/38.
 - 2026-12-18 U2 (2/3): sandık göstergesi ve HUD (işaret, kenar oku + metre, güçlendirme süreleri, ganimet notu); npm test 712/712, tsc temiz.
 - 2026-12-18 U2 (3/4): sandık ve 4 ganimet modeli, düşüş ve kırılma efektleri, sesler, laboratuvar girdileri; npm test 725/725, tsc temiz.
+- 2026-12-18 U2 (4/4, kısmi): debug tuşu P (yakına sandık) ve e2e sandık adımı; e2e 40/40. Sandıklı denge ölçümü sürüyor.
