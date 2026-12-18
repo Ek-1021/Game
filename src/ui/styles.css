@@ -349,6 +349,66 @@
   }
 }
 
+/* Rounds left, under the health bar; the bar under the count fills while the magazine is changed. */
+.ammo {
+  position: absolute;
+  left: -48px;
+  top: 30px;
+  width: 96px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--c-text);
+  text-shadow:
+    0 1px 0 var(--c-shadow),
+    0 0 3px var(--c-shadow);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.ammo .icon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--c-brass);
+  filter: drop-shadow(0 1px 0 var(--c-shadow));
+}
+
+.ammo-fill {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: -4px;
+  height: 3px;
+  background: var(--c-brass);
+  box-shadow: 0 1px 0 var(--c-shadow);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  visibility: hidden;
+}
+
+.ammo.reloading .ammo-num {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--c-brass);
+}
+
+.ammo.reloading .ammo-fill {
+  visibility: visible;
+}
+
+.ammo.low {
+  color: var(--c-warm);
+}
+
 /* Damage numbers: placed by script at the hit's projected point (translate3d), centred over it. */
 .dmg-layer {
   position: absolute;

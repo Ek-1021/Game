@@ -10,6 +10,8 @@
 
 export const SFX_NAMES = [
   'pistol',
+  'reloadOut',
+  'reloadIn',
   'moan',
   'hit',
   'ricochet',
@@ -42,6 +44,8 @@ export interface PlayOptions {
 /** Mix level of each sound before the player's volume. */
 export const MIX: Readonly<Record<SfxName, number>> = {
   pistol: 0.5,
+  reloadOut: 0.34,
+  reloadIn: 0.4,
   moan: 0.32,
   hit: 0.38,
   ricochet: 0.22,
@@ -63,6 +67,8 @@ export const MIX: Readonly<Record<SfxName, number>> = {
 /** Copies of one sound that may ring at once; extra requests are dropped. */
 export const MAX_VOICES: Readonly<Record<SfxName, number>> = {
   pistol: 5,
+  reloadOut: 1,
+  reloadIn: 1,
   moan: 3,
   hit: 6,
   ricochet: 3,
@@ -232,6 +238,30 @@ const pistol: Recipe = (v) => {
   // Short street echo.
   burst(v, 'brown', 'lowpass', 900 * r, 0.5, t + 0.02, 0.01, 0.3, 0.35);
   return 0.45;
+};
+
+/** Magazine release: a dry latch click, then the empty magazine sliding out. */
+const reloadOut: Recipe = (v) => {
+  const { t, rate: r } = v;
+  burst(v, 'white', 'bandpass', 4200 * r, 6, t, 0.001, 0.8, 0.018);
+  tone(v, 'square', 1900 * r, t + 0.003, 0.001, 0.12, 0.012);
+  // The magazine scraping out of the well.
+  const slide = burst(v, 'white', 'bandpass', 1500 * r, 2.5, t + 0.03, 0.02, 0.32, 0.12);
+  slide.frequency.exponentialRampToValueAtTime(900 * r, t + 0.15);
+  return 0.2;
+};
+
+/** A fresh magazine seated with a thud, then the slide snapping forward. */
+const reloadIn: Recipe = (v) => {
+  const { t, rate: r } = v;
+  // Seat: low knock plus a short click.
+  const knock = tone(v, 'sine', 210 * r, t, 0.001, 0.6, 0.05);
+  knock.frequency.exponentialRampToValueAtTime(110 * r, t + 0.05);
+  burst(v, 'white', 'bandpass', 3000 * r, 5, t, 0.001, 0.6, 0.02);
+  // Slide release: a brighter metallic snap a moment later.
+  burst(v, 'white', 'bandpass', 5200 * r, 7, t + 0.11, 0.001, 0.9, 0.025);
+  tone(v, 'square', 2600 * r, t + 0.112, 0.001, 0.14, 0.015);
+  return 0.2;
 };
 
 const moan: Recipe = (v) => {
@@ -452,6 +482,8 @@ const defeat: Recipe = (v) => {
 
 export const RECIPES: Readonly<Record<SfxName, Recipe>> = {
   pistol,
+  reloadOut,
+  reloadIn,
   moan,
   hit,
   ricochet,

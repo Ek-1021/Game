@@ -15,7 +15,7 @@ const SHAPES: UpgradeLevels[] = [
 
 describe('statBreakdown', () => {
   it('lists every value the stats screen shows, in its order', () => {
-    expect(STAT_KEYS).toEqual(['damage', 'fireRate', 'moveSpeed', 'maxHp', 'range', 'pickupRadius']);
+    expect(STAT_KEYS).toEqual(['damage', 'fireRate', 'moveSpeed', 'maxHp', 'range', 'magazine', 'reloadTime', 'pickupRadius']);
     expect(Object.keys(statBreakdown(SAMPLE)).sort()).toEqual([...STAT_KEYS].sort());
   });
 
@@ -26,6 +26,8 @@ describe('statBreakdown', () => {
     expect(b.moveSpeed.base).toBe(PLAYER.moveSpeed);
     expect(b.maxHp.base).toBe(PLAYER.maxHp);
     expect(b.range.base).toBe(PISTOL.range);
+    expect(b.magazine.base).toBe(PISTOL.magazine);
+    expect(b.reloadTime.base).toBe(PISTOL.reloadSec);
     expect(b.pickupRadius.base).toBe(PLAYER.pickupRadius);
   });
 
@@ -37,6 +39,8 @@ describe('statBreakdown', () => {
     expect(b.moveSpeed.value).toBe(s.moveSpeed);
     expect(b.maxHp.value).toBe(s.maxHp);
     expect(b.range.value).toBe(PISTOL.range);
+    expect(b.magazine.value).toBe(s.magazine);
+    expect(b.reloadTime.value).toBe(s.reloadSec);
     expect(b.pickupRadius.value).toBe(PLAYER.pickupRadius);
   });
 

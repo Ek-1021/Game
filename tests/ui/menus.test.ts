@@ -287,7 +287,18 @@ describe('Menus', () => {
         ['none', 'Boost', 'none'],
         ['current', 'Current', '9 m'],
       ]);
-      expect(menus.el.querySelectorAll('[data-stat]').length).toBe(6);
+      // The magazine and the reload: no upgrade changes them.
+      expect(statRows(menus.el, 'magazine')).toEqual([
+        ['base', 'Base', '17 rounds'],
+        ['none', 'Boost', 'none'],
+        ['current', 'Current', '17 rounds'],
+      ]);
+      expect(statRows(menus.el, 'reloadTime')).toEqual([
+        ['base', 'Base', '1.4 s'],
+        ['none', 'Boost', 'none'],
+        ['current', 'Current', '1.4 s'],
+      ]);
+      expect(menus.el.querySelectorAll('[data-stat]').length).toBe(8);
     });
 
     it('lists every upgrade with its level and what it has added, untaken ones marked', () => {

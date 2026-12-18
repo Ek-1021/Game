@@ -8,10 +8,19 @@
 import { MAX_UPGRADE_LEVEL, PASSIVES, PISTOL, PLAYER, UPGRADE_IDS, type UpgradeId } from '../config/balance';
 import { clampLevel, computeStats, hpBonus, pistolBonus, type UpgradeLevels } from './stats';
 
-export type StatKey = 'damage' | 'fireRate' | 'moveSpeed' | 'maxHp' | 'range' | 'pickupRadius';
+export type StatKey = 'damage' | 'fireRate' | 'moveSpeed' | 'maxHp' | 'range' | 'magazine' | 'reloadTime' | 'pickupRadius';
 
 /** The values in the order the screen lists them. */
-export const STAT_KEYS: readonly StatKey[] = ['damage', 'fireRate', 'moveSpeed', 'maxHp', 'range', 'pickupRadius'];
+export const STAT_KEYS: readonly StatKey[] = [
+  'damage',
+  'fireRate',
+  'moveSpeed',
+  'maxHp',
+  'range',
+  'magazine',
+  'reloadTime',
+  'pickupRadius',
+];
 
 /**
  * How boosts combine: 'pct' amounts are fractions of the base, summed and
@@ -65,6 +74,8 @@ export function statBreakdown(levels: UpgradeLevels): StatBreakdown {
     maxHp: line('flat', PLAYER.maxHp, stats.maxHp, [{ id: 'hp', level: lv('hp'), amount: hpBonus(lv('hp')) }]),
     // No upgrade changes these yet; they are listed so the player sees them.
     range: line('pct', PISTOL.range, PISTOL.range, []),
+    magazine: line('flat', PISTOL.magazine, stats.magazine, []),
+    reloadTime: line('flat', PISTOL.reloadSec, stats.reloadSec, []),
     pickupRadius: line('pct', PLAYER.pickupRadius, PLAYER.pickupRadius, []),
   };
 }

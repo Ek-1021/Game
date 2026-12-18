@@ -13,6 +13,10 @@ export type RunEvent =
   | { type: 'bulletHit'; x: number; z: number; dirX: number; dirZ: number; enemyId: number | null; killed: boolean; damage: number }
   /** A round reached the end of its range without hitting anything: it fades out here. */
   | { type: 'bulletExpired'; x: number; z: number; dirX: number; dirZ: number }
+  /** The magazine ran empty: an automatic reload of `sec` seconds begins. */
+  | { type: 'reloadStart'; sec: number }
+  /** The reload finished: the magazine is full again. */
+  | { type: 'reloadEnd' }
   | { type: 'enemyDied'; id: number; kind: EnemyKind; x: number; z: number; dirX: number; dirZ: number }
   | { type: 'playerHurt'; amount: number; hp: number; fromX: number; fromZ: number; source: HurtSource }
   | { type: 'walkerWindup'; id: number }

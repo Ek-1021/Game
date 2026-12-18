@@ -21,6 +21,10 @@ export interface PlayerStats {
   damageBonus: number;
   /** Sum of every attack-speed percentage (weapon + passive). */
   attackSpeedBonus: number;
+  /** Rounds in the weapon's magazine. */
+  magazine: number;
+  /** Seconds an automatic reload takes (no upgrade changes it). */
+  reloadSec: number;
 }
 
 export function initialLevels(): UpgradeLevels {
@@ -76,5 +80,7 @@ export function computeStats(levels: UpgradeLevels): PlayerStats {
     maxHp: PLAYER.maxHp + hpBonus(levels.hp),
     damageBonus,
     attackSpeedBonus,
+    magazine: PISTOL.magazine,
+    reloadSec: PISTOL.reloadSec,
   };
 }

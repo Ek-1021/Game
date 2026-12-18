@@ -11,7 +11,15 @@ function source(over: Partial<HudSource> = {}): HudSource {
   return {
     time: 462,
     kills: 132,
-    player: { hp: 80, maxHp: 100, levels: initialLevels(), xp: { level: 4, xp: 3 } },
+    player: {
+      hp: 80,
+      maxHp: 100,
+      levels: initialLevels(),
+      xp: { level: 4, xp: 3 },
+      ammo: 17,
+      reloadLeft: 0,
+      stats: { magazine: 17, reloadSec: 1.4 },
+    },
     boss: null,
     ...over,
   };
@@ -47,14 +55,14 @@ describe('Hud', () => {
     expect(bar.style.transform).toContain('translate3d(400px, 300px, 0px)');
     expect(scaleX(bar.querySelector('i'))).toBeCloseTo(0.8, 3);
     expect(bar.classList.contains('low')).toBe(false);
-    hud.update(source({ player: { hp: 20, maxHp: 100, levels: initialLevels(), xp: { level: 4, xp: 3 } } }), () => ({ x: 10, y: 20 }));
+    hud.update(source({ player: { ...source().player, hp: 20, maxHp: 100, levels: initialLevels(), xp: { level: 4, xp: 3 } } }), () => ({ x: 10, y: 20 }));
     expect(bar.style.transform).toContain('translate3d(10px, 20px, 0px)');
     expect(bar.classList.contains('low')).toBe(true);
   });
 
   it('writes the health as a number inside the bar, current over max', () => {
     const num = () => hud.el.querySelector('.hpbar .hpnum')?.textContent;
-    const at = (hp: number, maxHp = 100) => hud.update(source({ player: { hp, maxHp, levels: initialLevels(), xp: { level: 4, xp: 3 } } }), feet);
+    const at = (hp: number, maxHp = 100) => hud.update(source({ player: { ...source().player, hp, maxHp, levels: initialLevels(), xp: { level: 4, xp: 3 } } }), feet);
     at(80);
     expect(num()).toBe('80/100');
     // Part of a point left is still alive: round up, never show 0 while living.
@@ -87,7 +95,7 @@ describe('Hud', () => {
   it('does not rewrite the health number while it stays the same', () => {
     hud.update(source(), feet);
     const node = hud.el.querySelector('.hpbar .hpnum')!.firstChild;
-    hud.update(source({ player: { hp: 79.7, maxHp: 100, levels: initialLevels(), xp: { level: 4, xp: 3 } } }), feet);
+    hud.update(source({ player: { ...source().player, hp: 79.7, maxHp: 100, levels: initialLevels(), xp: { level: 4, xp: 3 } } }), feet);
     expect(hud.el.querySelector('.hpbar .hpnum')!.firstChild).toBe(node);
   });
 
@@ -101,9 +109,43 @@ describe('Hud', () => {
     expect(bar.hidden).toBe(false);
   });
 
+  it('counts the rounds left under the survivor, under the health bar', () => {
+    hud.update(source({ player: { ...source().player, ammo: 9 } }), feet);
+    const ammo = hud.el.querySelector<HTMLElement>('.ammo')!;
+    expect(ammo.querySelector('.ammo-num')?.textContent).toBe('9/17');
+    expect(ammo.style.transform).toContain('translate3d(400px, 300px, 0px)');
+    expect(ammo.getAttribute('aria-label')).toBe(`${STR.hud.ammo} 9/17`);
+    expect(ammo.classList.contains('reloading')).toBe(false);
+  });
+
+  it('marks the last quarter of the magazine', () => {
+    const ammo = () => hud.el.querySelector<HTMLElement>('.ammo')!;
+    hud.update(source({ player: { ...source().player, ammo: 5 } }), feet);
+    expect(ammo().classList.contains('low')).toBe(false);
+    hud.update(source({ player: { ...source().player, ammo: 4 } }), feet);
+    expect(ammo().classList.contains('low')).toBe(true);
+  });
+
+  it('shows the reload filling up while the magazine is changed', () => {
+    const ammo = () => hud.el.querySelector<HTMLElement>('.ammo')!;
+    hud.update(source({ player: { ...source().player, ammo: 0, reloadLeft: 1.05 } }), feet);
+    expect(ammo().classList.contains('reloading')).toBe(true);
+    expect(ammo().querySelector('.ammo-num')?.textContent).toBe(STR.hud.reloading);
+    expect(scaleX(ammo().querySelector('.ammo-fill'))).toBeCloseTo(0.25, 3);
+    hud.update(source({ player: { ...source().player, ammo: 17, reloadLeft: 0 } }), feet);
+    expect(ammo().classList.contains('reloading')).toBe(false);
+    expect(ammo().querySelector('.ammo-num')?.textContent).toBe('17/17');
+  });
+
+  it('keeps the round count when extra info hides the health bar', () => {
+    hud.showHealth(false);
+    hud.update(source(), feet);
+    expect(hud.el.querySelector<HTMLElement>('.ammo')!.hidden).toBe(false);
+  });
+
   it('lists the weapon and every passive taken, with their levels', () => {
     const levels = { ...initialLevels(), pistol: 3, hp: 2 };
-    hud.update(source({ player: { hp: 80, maxHp: 140, levels, xp: { level: 4, xp: 0 } } }), feet);
+    hud.update(source({ player: { ...source().player, hp: 80, maxHp: 140, levels, xp: { level: 4, xp: 0 } } }), feet);
     const slots = [...hud.el.querySelectorAll('.build .slot')];
     expect(slots.map((s) => s.getAttribute('data-id'))).toEqual(['pistol', 'hp']);
     expect(slots.map((s) => s.querySelector('b')?.textContent)).toEqual(['3', '2']);
@@ -169,6 +211,7 @@ describe('Hud', () => {
     expect(own.el.querySelector('.kills')?.getAttribute('aria-label')).toBe(TR.hud.kills);
     expect(own.el.querySelector('.boss-name')?.textContent).toBe(TR.boss.name);
     expect(own.el.querySelector('.slot[data-id="hp"]')?.getAttribute('aria-label')).toBe(`${TR.upgrades.hp.name} ${TR.hud.levelShort} 2`);
+    expect(own.el.querySelector('.ammo')?.getAttribute('aria-label')).toBe(`${TR.hud.ammo} 17/17`);
   });
 });
 

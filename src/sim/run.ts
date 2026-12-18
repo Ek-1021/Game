@@ -126,6 +126,8 @@ export class Run {
       aimZ: -1,
       aiming: false,
       fireCooldown: 0,
+      ammo: stats.magazine,
+      reloadLeft: 0,
       animPhase: 0,
       levels,
       stats,

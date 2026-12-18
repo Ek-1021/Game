@@ -2,7 +2,7 @@
  * In-play overlay: a thin XP bar across the top with the level, the time
  * under it, kills and the pause button on the right, the weapon and passives
  * on the left, a health bar with its number (80/100) under the survivor's
- * feet, the boss bar while the
+ * feet and the rounds left under it (a filling bar while reloading), the boss bar while the
  * boss lives and a short warning banner. It writes to the page only when a
  * shown value changes, so the per-frame `update` costs next to nothing.
  * `relabel` rewrites its fixed texts after a language change.
@@ -18,7 +18,15 @@ import { icon } from './icons';
 export interface HudSource {
   time: number;
   kills: number;
-  player: { hp: number; maxHp: number; levels: UpgradeLevels; xp: { level: number; xp: number } };
+  player: {
+    hp: number;
+    maxHp: number;
+    levels: UpgradeLevels;
+    xp: { level: number; xp: number };
+    ammo: number;
+    reloadLeft: number;
+    stats: { magazine: number; reloadSec: number };
+  };
   boss: { hp: number; maxHp: number; alive: boolean } | null;
 }
 
@@ -26,6 +34,8 @@ export interface HudSource {
 export const WARNING_SEC = 3;
 /** Below this health share the bar is marked low. */
 const LOW_HP = 0.3;
+/** At or below this share of the magazine the round count is marked low. */
+const LOW_AMMO = 0.25;
 
 export interface HudOptions {
   onPause: () => void;
@@ -45,6 +55,10 @@ export class Hud {
   private readonly hpFill: HTMLElement;
   /** The "80/100" inside the health bar; its text node is rewritten in place. */
   private readonly hpNum = document.createTextNode('');
+  private readonly ammo: HTMLElement;
+  private readonly ammoFill: HTMLElement;
+  /** "9/17", or the reloading label; its text node is rewritten in place. */
+  private readonly ammoNum = document.createTextNode('');
   private readonly bossBar: HTMLElement;
   private readonly bossFill: HTMLElement;
   private readonly banner: HTMLElement;
@@ -56,7 +70,24 @@ export class Hud {
   private warnText: () => string = () => '';
 
   // Last values written, so unchanged ones are skipped.
-  private shown = { xp: -1, level: -1, sec: -1, kills: -1, hp: -1, hpText: '', low: false, x: NaN, y: NaN, boss: -1, buildKey: '' };
+  private shown = {
+    xp: -1,
+    level: -1,
+    sec: -1,
+    kills: -1,
+    hp: -1,
+    hpText: '',
+    low: false,
+    x: NaN,
+    y: NaN,
+    boss: -1,
+    buildKey: '',
+    ammoText: '',
+    ammoLabel: '',
+    ammoLow: false,
+    reloading: false,
+    reloadFill: -1,
+  };
   private warnUntil = -Infinity;
   private lastTime = 0;
 
@@ -72,6 +103,12 @@ export class Hud {
     this.hpBar = h('div', { class: 'hpbar', role: 'meter', 'aria-valuemin': '0' }, [
       this.hpFill,
       h('span', { class: 'hpnum' }, this.hpNum),
+    ]);
+    this.ammoFill = h('i', { class: 'ammo-fill' });
+    this.ammo = h('div', { class: 'ammo', role: 'status' }, [
+      icon('ammo'),
+      h('span', { class: 'ammo-num' }, this.ammoNum),
+      this.ammoFill,
     ]);
     this.bossFill = h('i', { class: 'bossfill' });
     this.bossName = h('span', { class: 'boss-name' });
@@ -101,6 +138,7 @@ export class Hud {
       this.bossBar,
       this.banner,
       this.hpBar,
+      this.ammo,
     ]);
     parent.append(this.el);
     this.relabel();
@@ -116,9 +154,11 @@ export class Hud {
     this.killsWrap.setAttribute('title', t.hud.kills);
     this.hpBar.setAttribute('aria-label', t.hud.health);
     if (!this.banner.hidden) this.banner.textContent = this.warnText();
-    // Force the level and the build slots to be written again.
+    // Force the level, the build slots and the round count to be written again.
     this.shown.level = -1;
     this.shown.buildKey = '';
+    this.shown.ammoText = '';
+    this.shown.ammoLabel = '';
   }
 
   /** Extra info setting: shows or hides the health bar and its number. */
@@ -191,7 +231,9 @@ export class Hud {
       s.x = x;
       s.y = y;
       this.hpBar.style.transform = `translate3d(${x}px, ${y}px, 0px)`;
+      this.ammo.style.transform = `translate3d(${x}px, ${y}px, 0px)`;
     }
+    this.updateAmmo(p);
 
     const boss = run.boss && run.boss.alive ? Math.max(0, run.boss.hp / run.boss.maxHp) : -1;
     if (boss !== s.boss) {
@@ -201,6 +243,39 @@ export class Hud {
     }
 
     if (!this.banner.hidden && this.lastTime >= this.warnUntil) this.banner.hidden = true;
+  }
+
+  private updateAmmo(p: HudSource['player']): void {
+    const s = this.shown;
+    const t = this.text();
+    const mag = p.stats.magazine;
+    const count = `${Math.max(0, p.ammo)}/${mag}`;
+    const reloading = p.reloadLeft > 0;
+    if (reloading !== s.reloading) {
+      s.reloading = reloading;
+      this.ammo.classList.toggle('reloading', reloading);
+      if (!reloading) s.reloadFill = -1;
+    }
+    const text = reloading ? t.hud.reloading : count;
+    if (text !== s.ammoText) {
+      s.ammoText = text;
+      this.ammoNum.data = text;
+    }
+    const label = `${t.hud.ammo} ${count}`;
+    if (label !== s.ammoLabel) {
+      s.ammoLabel = label;
+      this.ammo.setAttribute('aria-label', label);
+    }
+    const fill = reloading && p.stats.reloadSec > 0 ? Math.max(0, Math.min(1, 1 - p.reloadLeft / p.stats.reloadSec)) : 0;
+    if (fill !== s.reloadFill) {
+      s.reloadFill = fill;
+      this.ammoFill.style.transform = `scaleX(${fill.toFixed(4)})`;
+    }
+    const low = !reloading && mag > 0 && p.ammo / mag <= LOW_AMMO;
+    if (low !== s.ammoLow) {
+      s.ammoLow = low;
+      this.ammo.classList.toggle('low', low);
+    }
   }
 
   private updateBuild(levels: UpgradeLevels): void {

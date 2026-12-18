@@ -48,6 +48,8 @@ export const tr = {
       moveSpeed: 'Hareket hızı',
       maxHp: 'Maksimum can',
       range: 'Menzil',
+      magazine: 'Şarjör',
+      reloadTime: 'Şarjör değiştirme',
       pickupRadius: 'Toplama yarıçapı',
     },
     values: {
@@ -56,6 +58,8 @@ export const tr = {
       moveSpeed: (v: number): string => `${num(v, 2)} m/sn`,
       maxHp: (v: number): string => num(v, 1),
       range: (v: number): string => `${num(v, 1)} m`,
+      magazine: (v: number): string => `${num(v, 0)} mermi`,
+      reloadTime: (v: number): string => `${num(v, 2)} sn`,
       pickupRadius: (v: number): string => `${num(v, 1)} m`,
     },
     base: 'Temel',
@@ -117,6 +121,8 @@ export const tr = {
     pause: 'Duraklat',
     health: 'Can',
     kills: 'Öldürülen',
+    ammo: 'Mermi',
+    reloading: 'ŞARJÖR DEĞİŞİYOR',
   },
 
   levelUp: {

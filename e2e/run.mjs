@@ -6,6 +6,7 @@
 // Flows: desktop (menu → start → move → level-up card by key → pick → play on,
 // tab hidden → paused, Escape → resume, extra info off → no health bar,
 // stats screen from the pause (sections, value blocks, shot count, wheel scroll, Escape back),
+// round counter (reload shown, then a full magazine),
 // slow frames → lower resolution),
 // phone (start by tap, drag the left stick with real touch events through the
 // Chrome DevTools Protocol → the survivor moves; swipe the stats screen down to its end), home-screen install (Chrome's
@@ -150,7 +151,7 @@ async function desktop(browser) {
     `before ${barBefore}, after ${barAfter}`,
   );
 
-  // The stats screen from the pause: its sections, the six values, the five upgrades and the shots counted so far.
+  // The stats screen from the pause: its sections, the eight values, the five upgrades and the shots counted so far.
   // A zombie in reach first, so auto aim fires and the counters have something to count.
   await page.evaluate(() => {
     const run = window.__app.run;
@@ -188,13 +189,33 @@ async function desktop(browser) {
     'desktop: the stats screen opens from the pause, and Escape backs out to it',
     stats.title === 'STATS' &&
       stats.sections === 'This run / Values / Upgrades' &&
-      stats.blocks === 6 &&
+      stats.blocks === 8 &&
       stats.upgrades === 5 &&
       stats.shots > 0 &&
       stats.shown === stats.shots &&
       backTo === 'PAUSED' &&
       (await screen(page)) === 'playing',
     `${stats.sections}; ${stats.blocks} values, ${stats.upgrades} upgrades, ${stats.shown}/${stats.shots} shots; back to ${backTo}`,
+  );
+
+  // The round counter under the survivor: it counts down, shows the reload, then is full again.
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    run.spawnEnemy('walker', run.player.x + 5, run.player.z + 1);
+    run.player.ammo = 2;
+  });
+  await page.waitForFunction(() => document.querySelector('.ammo')?.classList.contains('reloading'), null, { timeout: 20000 });
+  const reloading = await page.evaluate(() => document.querySelector('.ammo .ammo-num')?.textContent);
+  await page.waitForFunction(() => !document.querySelector('.ammo')?.classList.contains('reloading'), null, { timeout: 20000 });
+  const refilled = await page.evaluate(() => ({
+    shown: document.querySelector('.ammo .ammo-num')?.textContent,
+    ammo: window.__app.run.player.ammo,
+    mag: window.__app.run.player.stats.magazine,
+  }));
+  check(
+    'desktop: the round counter shows the reload, then a full magazine',
+    reloading === 'RELOADING' && refilled.shown === `${refilled.ammo}/${refilled.mag}` && refilled.ammo >= refilled.mag - 2,
+    `reloading "${reloading}", then "${refilled.shown}"`,
   );
 
   // Slow frames (busy main thread) lower the render resolution under 'auto' quality.

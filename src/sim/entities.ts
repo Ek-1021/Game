@@ -29,6 +29,10 @@ export interface Player {
   aiming: boolean;
   /** Seconds until the pistol can fire again. */
   fireCooldown: number;
+  /** Rounds left in the magazine. */
+  ammo: number;
+  /** Seconds of reload left (0 = not reloading). The weapon does not fire meanwhile. */
+  reloadLeft: number;
   /** Walk cycle phase in strides. */
   animPhase: number;
   levels: UpgradeLevels;

@@ -15,11 +15,21 @@ const near: number[] = [];
 
 /**
  * Chooses the aim direction (nearest visible zombie in auto mode, the stick
- * or mouse in manual mode) and fires when the pistol is ready.
+ * or mouse in manual mode) and fires when the pistol is ready. Each shot uses
+ * a round; an empty magazine reloads by itself, and the weapon keeps aiming
+ * but holds its fire until the reload ends.
  */
 export function updateWeapon(run: Run, dt: number, input: InputState): void {
   const p = run.player;
   p.fireCooldown -= dt;
+  if (p.reloadLeft > 0) {
+    p.reloadLeft -= dt;
+    if (p.reloadLeft <= 1e-9) {
+      p.reloadLeft = 0;
+      p.ammo = p.stats.magazine;
+      run.emit({ type: 'reloadEnd' });
+    }
+  }
   let dirX = 0;
   let dirZ = 0;
   let wantsFire = false;
@@ -67,7 +77,7 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
     if (p.fireCooldown < 0) p.fireCooldown = 0;
     return;
   }
-  if (p.fireCooldown > 0) return;
+  if (p.reloadLeft > 0 || p.fireCooldown > 0) return;
   p.fireCooldown += p.stats.fireInterval;
   if (p.fireCooldown < 0) p.fireCooldown = 0;
 
@@ -92,6 +102,12 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
     damage: p.stats.damage,
     alive: true,
   });
+  p.ammo--;
+  if (p.ammo <= 0) {
+    p.ammo = 0;
+    p.reloadLeft = p.stats.reloadSec;
+    run.emit({ type: 'reloadStart', sec: p.stats.reloadSec });
+  }
 }
 
 const BULLET_FLIGHT = level(PISTOL.shotHeight);

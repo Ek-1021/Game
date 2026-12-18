@@ -89,6 +89,12 @@ export class SoundDirector {
       case 'shot':
         this.emit('pistol', { pitch: this.vary(0.04) });
         break;
+      case 'reloadStart':
+        this.emit('reloadOut', { pitch: this.vary(0.03) });
+        break;
+      case 'reloadEnd':
+        this.emit('reloadIn', { pitch: this.vary(0.03) });
+        break;
       case 'bulletHit':
         if (ev.enemyId === null) this.emit('ricochet', this.at(ev.x, ev.z, this.vary(0.12)));
         else this.emit('hit', this.at(ev.x, ev.z, this.vary(0.1)));

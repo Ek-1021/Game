@@ -38,6 +38,16 @@ export const PISTOL = {
    * inside every screen shape (CAMERA.viewRadius is 10 m at the ground).
    */
   range: 9,
+  /**
+   * Rounds in a magazine: the in-game pistol is a Glock 17, whose standard
+   * magazine holds 17 (us.glock.com). Eren asked for a realistic count (U5).
+   */
+  magazine: 17,
+  /**
+   * Seconds an automatic reload takes once the magazine is empty. Fixed:
+   * attack speed upgrades do not shorten it. A little quicker than the rifle's.
+   */
+  reloadSec: 1.4,
   bulletRadius: 0.15,
   /** Metres a hit pushes a (non-boss) zombie back. */
   knockback: 0.25,

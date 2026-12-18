@@ -55,6 +55,14 @@ describe('SoundDirector', () => {
     expect(r.calls.map((c) => c.name)).toEqual(['pistol', 'spitCharge', 'spitFire', 'acidSizzle', 'hurt', 'death', 'levelUp', 'bossRoar', 'victory']);
   });
 
+  it('clicks the magazine out when a reload starts and in when it ends', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    d.handle([{ type: 'reloadStart', sec: 1.4 }], 0);
+    d.handle([{ type: 'reloadEnd' }], 1.4);
+    expect(r.calls.map((c) => c.name)).toEqual(['reloadOut', 'reloadIn']);
+  });
+
   it('pans sounds toward their side and fades far boss steps', () => {
     const r = recorder();
     const d = new SoundDirector(r);

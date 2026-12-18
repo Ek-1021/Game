@@ -55,6 +55,8 @@ export const en = {
       moveSpeed: 'Move speed',
       maxHp: 'Max health',
       range: 'Range',
+      magazine: 'Magazine',
+      reloadTime: 'Reload time',
       pickupRadius: 'Pickup radius',
     } satisfies Record<StatKey, string>,
     /** Each value with its unit. */
@@ -64,6 +66,8 @@ export const en = {
       moveSpeed: (v: number): string => `${num(v, 2)} m/s`,
       maxHp: (v: number): string => num(v, 1),
       range: (v: number): string => `${num(v, 1)} m`,
+      magazine: (v: number): string => `${num(v, 0)} rounds`,
+      reloadTime: (v: number): string => `${num(v, 2)} s`,
       pickupRadius: (v: number): string => `${num(v, 1)} m`,
     } satisfies Record<StatKey, (v: number) => string>,
     base: 'Base',
@@ -125,6 +129,10 @@ export const en = {
     pause: 'Pause',
     health: 'Health',
     kills: 'Kills',
+    /** Spoken label of the round counter ("Ammo 9/17"). */
+    ammo: 'Ammo',
+    /** Shown in place of the count while the magazine is changed. */
+    reloading: 'RELOADING',
   },
 
   levelUp: {

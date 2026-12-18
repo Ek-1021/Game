@@ -4,7 +4,7 @@
  * line-icon look. Every shape is filled with `currentColor`; CSS colours it.
  */
 
-export const ICON_NAMES = ['pistol', 'damage', 'attackSpeed', 'hp', 'move', 'heal', 'pause', 'kills'] as const;
+export const ICON_NAMES = ['pistol', 'damage', 'attackSpeed', 'hp', 'move', 'heal', 'pause', 'kills', 'ammo'] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -57,6 +57,10 @@ const PATHS: Readonly<Record<IconName, string>> = {
     'M10.8 10.2 H13.2 V12.5 H15.5 V14.9 H13.2 V17.2 H10.8 V14.9 H8.5 V12.5 H10.8 Z ' +
     'M8.6 7 V4.6 H15.4 V7 H13.9 V5.9 H10.1 V7 Z',
   pause: 'M6.9 4.5 H10.2 V19.5 H6 V5.4 Z M14.7 4.5 H18 V19.5 H13.8 V5.4 Z',
+  // One stout cartridge, upright: the rounds left in the magazine.
+  ammo:
+    'M8.4 9.2 V6.4 L10.5 3 H13.5 L15.6 6.4 V9.2 Z ' +
+    'M8.4 10 H15.6 V18.4 H14.7 V19.5 H15.6 V21 H8.4 V19.5 H9.3 V18.4 H8.4 Z',
   // A watchman's tally: four strokes and the slash across them.
   kills:
     'M4.2 5 H6 V19 H4.2 Z M7.9 5 H9.7 V19 H7.9 Z M11.6 5 H13.4 V19 H11.6 Z M15.3 5 H17.1 V19 H15.3 Z ' +
