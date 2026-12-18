@@ -163,11 +163,11 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 - **Görev listesinin tamamı:** `docs/handover/tasks-2026-12-17.md`.
   Her görevin durumu, gerekçesi, kabul ölçütleri ve test planı orada. **İşe oradan devam et.**
 - Sıra: T0 çevrimdışı (yarıda) → T5 dil → T1 çarpışma → T3 XP sekmesi → T4 menzil → T6 can sayısı → T7 ekstra bilgiler → T2 istatistik.
-- Durum: T0 kodu bitti (main'e yayın bekliyor), T5, T1, T3, T4, T6, T7 ve T2 bitti. **Kalan: T0'ın main'e yayını ve canlı denetimi** (Eren'in onayıyla).
+- Durum: T0–T7'nin hepsi bitti ve yayında (2026-12-18, main `f730051`; canlı sitede e2e 34/34). Sıradaki iş Eren'in denemesinden gelecek geri bildirim.
 - Önceki durum:
   - plan ve son inceleme bitti;
   - oyun yayında: https://ek-1021.github.io/Game/
-  - `main` = `claude/bold-goldberg-222li8`; main'e her push siteyi yeniden yayınlar.
+  - `main` `f730051`'de; dal ondan sonra yalnızca belge commit'leri taşır. main'e her push siteyi yeniden yayınlar.
 
 ## 5. Sıradaki adımlar
 
