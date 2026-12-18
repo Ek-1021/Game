@@ -18,6 +18,8 @@ PC, telefon ve tablette aynı linkten çalışır. Kurulum ya da sunucu gerekmez
 | WASD ya da ok tuşları | Hareket |
 | Fare + sol tık (Manuel nişan) | Nişan al, basılı tuttukça ateş et |
 | 1, 2, 3 (sayısal tuş takımında da) | Seviye atlayınca kartı seç (fareyle de seçilir) |
+| Q | Tüfek alındıktan sonra diğer silaha geç |
+| 1 / 2 (oyun sırasında) | Tabancayı / tüfeği ele al |
 | Esc | Duraklat / devam et; alt ekranlarda geri |
 
 Otomatik nişanda (varsayılan) silah, görüş hattındaki en yakın zombiye kendisi ateş eder.
@@ -26,12 +28,30 @@ kare hızı göstergesi **AYARLAR**'dan değişir; seçimler tarayıcıda saklan
 Duraklatma menüsündeki ve sonuç ekranındaki **İSTATİSTİKLER** ekranı oyunun özetini, her değerin
 temelini, hangi geliştirmeden ne kadar arttığını ve alınan geliştirmeleri gösterir.
 
+**Silahlar, kartlar ve sandıklar**
+
+- Kerem bir Glock 17 ile başlar: 17 mermilik şarjör, boşalınca kendiliğinden değişir.
+- 5. seviyeden sonra kartlarda M4A1 Carbine çıkabilir (efsanevi, seyrek): 30 mermilik şarjör,
+  her seviyede tabancadan daha çok hasar, daha hızlı atış ve daha uzun menzil. Tabancanın
+  seviyesiyle gelir; tabanca bacaktaki kılıfa geçer, birikimi kaybolmaz.
+- İki silah varken sağ alttaki silah düğmeleri (ya da Q, 1, 2) silah değiştirir. Her silah kalan
+  mermisini saklar; şarjör değiştirirken silah değiştirilirse değiştirme, o silah yeniden ele
+  alınınca baştan başlar. Tabanca eldeyken tüfek sırtta görünür.
+- Kartlarda silahlardan yalnızca eldekinin geliştirmesi çıkar.
+- Kartların nadirliği: sıradan, sıra dışı, nadir, çok nadir, epik, efsanevi. Nadir kart daha
+  seyrek çıkar.
+- İlk askerî ikmal sandığı 1–1,5 dakikada, sonrakiler bir öncekinin kırılmasından 1–1,5 dakika
+  sonra 15–25 m ötede düşer. Ekranın kenarındaki ok yönünü ve uzaklığını gösterir. Sandık
+  vurularak kırılır; içinden can, XP ya da 15 saniyelik hasar veya atış hızı güçlendirmesi çıkar,
+  üstünden yürüyünce alınır.
+
 **Telefonda ve tablette**
 
 - Ekranda bir yere dokunup sürükle: başparmağın altında bir joystick açılır, Kerem o yöne yürür.
 - Manuel nişanda ekran ikiye ayrılır: sol yarı hareket, sağ yarı nişan; sağda basılı
   tuttukça ateş eder.
 - Kartlara dokunarak geliştirme seçilir; sağ üstteki düğme oyunu duraklatır.
+- Tüfek alındıktan sonra sağ alttaki silah düğmelerine dokunarak silah değiştirilir.
 - Sekme değişir ya da ekran kilitlenirse oyun kendiliğinden duraklar.
 - Oyun İngilizce açılır. Ana menünün sağ üst köşesindeki **EN | TR** düğmesiyle ya da
   **Ayarlar → Dil** satırından Türkçe seçilebilir; seçim saklanır.
@@ -62,7 +82,7 @@ npm run icons       # ana ekran simgelerini paletten yeniden çizer → public/i
 `npm run e2e` Playwright ve Chromium ister; ikisi de `package.json`'da değildir.
 Kendi makinende bir kez `npm i -D playwright && npx playwright install chromium` çalıştır.
 Betik masaüstü akışını (başla → hareket → kart → seçim → duraklat → devam, ekstra bilgiler,
-istatistik ekranı, yavaş karede otomatik kalite), telefonda dokunmatik joystick'i, ana ekrana ekleme bilgilerini (manifest,
+istatistik ekranı, şarjör değiştirme, tüfek ve silah değiştirme, ikmal sandığı, yavaş karede otomatik kalite), telefonda dokunmatik joystick'i, ana ekrana ekleme bilgilerini (manifest,
 simgeler), internetsiz açılışı ve model laboratuvarını dener; her sayfada
 konsol hatası sıfır olmalıdır. Hepsi geçerse çıkış kodu 0'dır.
 
@@ -79,6 +99,7 @@ sırasında):
 | K | Sahnedeki bütün düşmanları öldür |
 | I | Ölümsüzlüğü aç / kapat |
 | C | Çarpışma şekillerini çiz / gizle |
+| P | Yakına bir ikmal sandığı düşür |
 
 Diğer adres parametreleri:
 
@@ -92,8 +113,8 @@ Diğer adres parametreleri:
 ### Model laboratuvarı
 
 `http://localhost:5173/Game/lab.html` modelleri tek tek gösterir:
-`?model=survivor|walker|spitter|boss|glock|glock-game|toolkit|props|buildings|chunk`,
-`&anim=<ad>`, `&light=studio`, `&cam=game`, `&angle=35`, `&zoom=1`, `&still`.
+`?model=survivor|survivor-rifle|survivor-pistol-rifle-back|walker|spitter|boss|glock|glock-game|m4a1|m4a1-game|crate|loot|toolkit|props|buildings|chunk`,
+`&anim=<ad>`, `&light=studio`, `&cam=game`, `&angle=35`, `&zoom=1`, `&pitch=58`, `&still`.
 
 ### Kod düzeni
 
