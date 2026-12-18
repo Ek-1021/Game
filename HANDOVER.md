@@ -167,7 +167,8 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
   `align-items: flex-end` ile hizalıydı, taşma yukarı gidiyordu; artık yalnızca otomatik kenar boşluklarıyla yerleşir).
   Tabletin dik tutuşunda üç kart artık sığıyor. · V2: istatistiklerde yalnızca alınmış geliştirmeler (seviye 0 satırı yok).
   · V3: Ayarlar'ın son satırı Hileler: Evet/Hayır; Evet'te duraklatmada HİLELER paneli (seviye ±, hasar/atış/hareket ±,
-  maksimum can ±, canı doldur, ölümsüzlük, sınırsız mermi, M4A1). Kararlar V3-1…V3-5 görev dosyasında.
+  maksimum can ±, canı doldur, ölümsüzlük, sınırsız mermi, M4A1). Kararlar V3-1…V3-5 görev dosyasında; Eren hepsini
+  onayladı (2026-12-18).
 - **Durum:** bitti ve yayında (main `e3ccc9c`, Pages yeşil). npm test 810/810, tsc ve derleme temiz, E2E 75/75.
 - **Tarayıcı yok:** bu kapsayıcıda Playwright tarayıcıları kurulu değil ve indirme bilerek kapalı. e2e GitHub Actions'ta
   `E2E` işiyle (`.github/workflows/e2e.yml`, `claude/**` dalları) Chromium + WebKit ile çalışır; günlüğü
