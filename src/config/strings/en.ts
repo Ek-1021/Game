@@ -33,6 +33,8 @@ export const en = {
     back: 'BACK',
     paused: 'PAUSED',
     stats: 'STATS',
+    /** The pause menu's way to the cheat panel (only with the Cheats setting on). */
+    cheats: 'CHEATS',
   },
 
   stats: {
@@ -76,15 +78,15 @@ export const en = {
     none: 'none',
     totalBoost: 'Total boost',
     current: 'Current',
-    notTaken: 'Not taken',
     /** Where an owned gun is (U8). */
     slot: { hands: 'In the hands', belt: 'On the belt', back: 'On the back' },
     /** The gun in the hands. */
     weapon: 'Weapon',
     noBoostYet: 'No boost yet',
     levelOf: (level: number, max: number): string => `LV ${level}/${max}`,
-    pctBoost: (v: number): string => `+${pct(v)}`,
-    flatBoost: (v: number): string => `+${num(v, 1)}`,
+    /** A boost with its sign; only a cheat can be negative. */
+    pctBoost: (v: number): string => `${v < 0 ? '\u2212' : '+'}${pct(Math.abs(v))}`,
+    flatBoost: (v: number): string => `${v < 0 ? '\u2212' : '+'}${num(Math.abs(v), 1)}`,
     percent: (v: number): string => pct(v),
     num,
   },
@@ -127,6 +129,33 @@ export const en = {
     extraInfoHint: 'Health bar and damage numbers',
     on: 'On',
     off: 'Off',
+    cheats: 'Cheats',
+    cheatsHint: 'With Yes, the pause menu gets a Cheats button.',
+    yes: 'Yes',
+    no: 'No',
+  },
+
+  /** The cheat panel (V3), opened from the pause menu. */
+  cheats: {
+    title: 'CHEATS',
+    hint: 'Each + adds a step and each \u2212 takes one back. A value can go below zero.',
+    /** The stats screen's name for a boost from a cheat. */
+    source: 'Cheat',
+    level: 'Level',
+    /** Level-ups earned by the cheat and not yet chosen. */
+    pending: (n: number): string => `${num(n, 0)} to choose`,
+    levelHint: 'New levels deal their cards when you resume.',
+    damage: 'Damage',
+    fireRate: 'Fire rate',
+    moveSpeed: 'Move speed',
+    maxHp: 'Max health',
+    health: (hp: number, max: number): string => `Health ${num(Math.ceil(hp), 0)}/${num(Math.round(max), 0)}`,
+    heal: 'FILL HEALTH',
+    godMode: 'God mode',
+    infiniteAmmo: 'Endless magazine',
+    /** Spoken names of the step buttons. */
+    raise: (name: string): string => `${name}: one step up`,
+    lower: (name: string): string => `${name}: one step down`,
   },
 
   hud: {

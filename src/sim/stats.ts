@@ -1,4 +1,5 @@
 import {
+  CHEATS,
   CRATE,
   MAX_UPGRADE_LEVEL,
   PASSIVES,
@@ -105,31 +106,50 @@ export function supplyBonus(boosts: Readonly<Record<SupplyBoost, number>>): Supp
 }
 
 /**
- * The player's values from the upgrade levels, any supply boost in force and
+ * What the cheats add (V3): percentages of the base, summed with the upgrades
+ * like any other boost, and flat max health. Amounts may be negative.
+ */
+export interface CheatBonus {
+  damagePct: number;
+  attackSpeedPct: number;
+  movePct: number;
+  maxHp: number;
+}
+
+export const NO_CHEAT: Readonly<CheatBonus> = { damagePct: 0, attackSpeedPct: 0, movePct: 0, maxHp: 0 };
+
+/**
+ * The player's values from the upgrade levels, any supply boost in force,
  * the gun in the hands (by default the best one owned; a gun not owned counts
- * as that one too).
+ * as that one too) and any cheat in force.
  */
 export function computeStats(
   levels: UpgradeLevels,
   supply: Readonly<SupplyBonus> = NO_SUPPLY,
   held: WeaponId = activeWeapon(levels),
+  cheat: Readonly<CheatBonus> = NO_CHEAT,
 ): PlayerStats {
   const id = levels[held] > 0 ? held : activeWeapon(levels);
   const def = WEAPONS[id];
   const weapon = weaponBonus(id, levels[id]);
   // A supply boost is one more percentage in the same sum (the user rule above).
-  const damageBonus = weapon.damagePct + PASSIVES.damagePct * clampLevel(levels.damage) + supply.damagePct;
+  // So is a cheat; a negative sum can pull a value down only to its floor (CHEATS).
+  const damageBonus =
+    weapon.damagePct + PASSIVES.damagePct * clampLevel(levels.damage) + supply.damagePct + cheat.damagePct;
   const attackSpeedBonus =
-    weapon.attackSpeedPct + PASSIVES.attackSpeedPct * clampLevel(levels.attackSpeed) + supply.attackSpeedPct;
-  const damage = def.damage * (1 + damageBonus);
-  const fireRate = def.fireRate * (1 + attackSpeedBonus);
+    weapon.attackSpeedPct +
+    PASSIVES.attackSpeedPct * clampLevel(levels.attackSpeed) +
+    supply.attackSpeedPct +
+    cheat.attackSpeedPct;
+  const damage = Math.max(CHEATS.minDamage, def.damage * (1 + damageBonus));
+  const fireRate = Math.max(def.fireRate * CHEATS.minFireRateFactor, def.fireRate * (1 + attackSpeedBonus));
   return {
     weapon: id,
     damage,
     fireRate,
     fireInterval: 1 / fireRate,
-    moveSpeed: PLAYER.moveSpeed * (1 + PASSIVES.movePct * clampLevel(levels.move)),
-    maxHp: PLAYER.maxHp + hpBonus(levels.hp),
+    moveSpeed: Math.max(CHEATS.minMoveSpeed, PLAYER.moveSpeed * (1 + PASSIVES.movePct * clampLevel(levels.move) + cheat.movePct)),
+    maxHp: Math.max(CHEATS.minMaxHp, PLAYER.maxHp + hpBonus(levels.hp) + cheat.maxHp),
     damageBonus,
     attackSpeedBonus,
     magazine: def.magazine,

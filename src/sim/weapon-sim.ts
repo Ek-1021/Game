@@ -16,8 +16,8 @@ const near: number[] = [];
 /**
  * Chooses the aim direction (nearest visible zombie in auto mode, the stick
  * or mouse in manual mode) and fires when the pistol is ready. Each shot uses
- * a round; an empty magazine reloads by itself, and the weapon keeps aiming
- * but holds its fire until the reload ends.
+ * a round (none with the endless-magazine cheat); an empty magazine reloads by
+ * itself, and the weapon keeps aiming but holds its fire until the reload ends.
  */
 export function updateWeapon(run: Run, dt: number, input: InputState): void {
   const p = run.player;
@@ -120,6 +120,8 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
     range: p.stats.range,
     alive: true,
   });
+  // The endless-magazine cheat (V3): the round is fired but the count stays.
+  if (run.cheats.infiniteAmmo) return;
   p.ammo--;
   if (p.ammo <= 0) {
     p.ammo = 0;

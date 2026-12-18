@@ -14,6 +14,8 @@ export interface Settings {
   extraInfo: boolean;
   /** Interface language; English unless the player picks another. */
   lang: Lang;
+  /** Cheats (V3): with this on, the pause menu leads to the cheat panel; off, cheats cannot be reached at all. */
+  cheats: boolean;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
@@ -24,6 +26,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   showFps: false,
   extraInfo: true,
   lang: DEFAULT_LANG,
+  cheats: false,
 });
 
 /** The subset of Web Storage the store uses (localStorage in the browser). */
@@ -47,6 +50,8 @@ function sanitize(raw: unknown): Settings {
     extraInfo: typeof r.extraInfo === 'boolean' ? r.extraInfo : DEFAULT_SETTINGS.extraInfo,
     // A save from before languages existed has no `lang`: it opens in the default (English).
     lang: isLang(r.lang) ? r.lang : DEFAULT_LANG,
+    // A save from before cheats existed has none: off.
+    cheats: typeof r.cheats === 'boolean' ? r.cheats : DEFAULT_SETTINGS.cheats,
   };
 }
 

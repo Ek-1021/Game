@@ -11,8 +11,10 @@ import {
   clampLevel,
   computeStats,
   hpBonus,
+  NO_CHEAT,
   NO_SUPPLY,
   weaponBonus,
+  type CheatBonus,
   type SupplyBonus,
   type UpgradeLevels,
 } from './stats';
@@ -37,21 +39,21 @@ export const STAT_KEYS: readonly StatKey[] = [
  */
 export type BoostKind = 'pct' | 'flat';
 
-/** Where a boost comes from: an upgrade, or a supply crate's timed boost. */
-export type SourceId = UpgradeId | 'supply';
+/** Where a boost comes from: an upgrade, a supply crate's timed boost, or a cheat (V3). */
+export type SourceId = UpgradeId | 'supply' | 'cheat';
 
 export interface StatSource {
   id: SourceId;
-  /** The upgrade's level (0 for a supply boost). */
+  /** The upgrade's level (0 for a supply boost or a cheat). */
   level: number;
-  /** A fraction of the base (0.5 = +50%) for 'pct', units for 'flat'. */
+  /** A fraction of the base (0.5 = +50%) for 'pct', units for 'flat'; only a cheat can be negative. */
   amount: number;
 }
 
 export interface StatLine {
   kind: BoostKind;
   base: number;
-  /** Upgrades that add something to this value, in card order, then a supply boost in force. */
+  /** Upgrades that add something to this value, in card order, then a supply boost and a cheat in force. */
   sources: StatSource[];
   /** Sum of the sources' amounts. */
   total: number;
@@ -62,7 +64,7 @@ export interface StatLine {
 export type StatBreakdown = Record<StatKey, StatLine>;
 
 function line(kind: BoostKind, base: number, value: number, sources: StatSource[]): StatLine {
-  const kept = sources.filter((s) => s.amount > 0);
+  const kept = sources.filter((s) => s.amount !== 0);
   let total = 0;
   for (const s of kept) total += s.amount;
   return { kind, base, sources: kept, total, value };
@@ -72,8 +74,9 @@ export function statBreakdown(
   levels: UpgradeLevels,
   supply: Readonly<SupplyBonus> = NO_SUPPLY,
   held: WeaponId = activeWeapon(levels),
+  cheat: Readonly<CheatBonus> = NO_CHEAT,
 ): StatBreakdown {
-  const stats = computeStats(levels, supply, held);
+  const stats = computeStats(levels, supply, held, cheat);
   // Only the gun in the hands counts: its base values and its level bonuses.
   const gun = stats.weapon;
   const def = WEAPONS[gun];
@@ -84,16 +87,22 @@ export function statBreakdown(
       { id: gun, level: lv(gun), amount: weapon.damagePct },
       { id: 'damage', level: lv('damage'), amount: PASSIVES.damagePct * lv('damage') },
       { id: 'supply', level: 0, amount: supply.damagePct },
+      { id: 'cheat', level: 0, amount: cheat.damagePct },
     ]),
     fireRate: line('pct', def.fireRate, stats.fireRate, [
       { id: gun, level: lv(gun), amount: weapon.attackSpeedPct },
       { id: 'attackSpeed', level: lv('attackSpeed'), amount: PASSIVES.attackSpeedPct * lv('attackSpeed') },
       { id: 'supply', level: 0, amount: supply.attackSpeedPct },
+      { id: 'cheat', level: 0, amount: cheat.attackSpeedPct },
     ]),
     moveSpeed: line('pct', PLAYER.moveSpeed, stats.moveSpeed, [
       { id: 'move', level: lv('move'), amount: PASSIVES.movePct * lv('move') },
+      { id: 'cheat', level: 0, amount: cheat.movePct },
     ]),
-    maxHp: line('flat', PLAYER.maxHp, stats.maxHp, [{ id: 'hp', level: lv('hp'), amount: hpBonus(lv('hp')) }]),
+    maxHp: line('flat', PLAYER.maxHp, stats.maxHp, [
+      { id: 'hp', level: lv('hp'), amount: hpBonus(lv('hp')) },
+      { id: 'cheat', level: 0, amount: cheat.maxHp },
+    ]),
     // No upgrade changes these yet; they are listed so the player sees them.
     range: line('pct', def.range, stats.range, []),
     magazine: line('flat', def.magazine, stats.magazine, []),
@@ -118,8 +127,8 @@ export interface UpgradeSummary {
   /** Where the gun is, for a gun that is owned; null for anything else. */
   slot: GunSlot | null;
   /**
-   * Everything this upgrade has added so far (empty when not taken). A gun
-   * put away lists what it adds once it is back in the hands.
+   * Everything this upgrade has added so far (empty for a gun at level 1).
+   * A gun put away lists what it adds once it is back in the hands.
    */
   effects: UpgradeEffect[];
 }
@@ -131,13 +140,15 @@ function isGun(id: UpgradeId): id is WeaponId {
 }
 
 /**
- * Each upgrade with its level and what it adds, in card order. The rifle is
- * listed once it is taken (ruling U3-4), after the pistol.
+ * Each upgrade taken, with its level and what it adds, in card order. An
+ * upgrade never picked is not listed (V2: the stats screen must not give
+ * away which cards exist), so the rifle comes once it is taken (ruling
+ * U3-4), after the pistol, and a gun put away stays listed (U8-3).
  */
 export function upgradeSummary(levels: UpgradeLevels, held: WeaponId = activeWeapon(levels)): UpgradeSummary[] {
   const b = statBreakdown(levels, NO_SUPPLY, held);
   const inHands = computeStats(levels, NO_SUPPLY, held).weapon;
-  const ids = UPGRADE_IDS.filter((id) => id !== 'rifle' || levels.rifle > 0);
+  const ids = UPGRADE_IDS.filter((id) => clampLevel(levels[id]) > 0);
   return ids.map((id) => {
     const level = clampLevel(levels[id]);
     const effects: UpgradeEffect[] = [];
@@ -151,7 +162,7 @@ export function upgradeSummary(levels: UpgradeLevels, held: WeaponId = activeWea
         if (src) effects.push({ stat, kind: b[stat].kind, amount: src.amount });
       }
     }
-    const slot = !isGun(id) || level <= 0 ? null : id === inHands ? 'hands' : STOWED[id];
+    const slot = !isGun(id) ? null : id === inHands ? 'hands' : STOWED[id];
     return { id, level, max: MAX_UPGRADE_LEVEL, slot, effects };
   });
 }

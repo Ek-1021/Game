@@ -23,7 +23,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { chromium, devices } = require('playwright');
+const { chromium, devices, webkit } = require('playwright');
 
 const PORT = 4317;
 const BASE = `http://localhost:${PORT}/Game/`;
@@ -168,6 +168,9 @@ async function desktop(browser) {
     sections: [...document.querySelectorAll('.stats-heading')].map((e) => e.textContent).join(' / '),
     blocks: document.querySelectorAll('.stat-block').length,
     upgrades: document.querySelectorAll('.upgrade').length,
+    // Only the upgrades taken are listed (V2): as many rows as levels above zero, none at "LV 0".
+    owned: Object.values(window.__app.run.player.levels).filter((v) => v > 0).length,
+    levelZero: [...document.querySelectorAll('.upgrade-level')].some((e) => /^\D+ 0\//.test(e.textContent ?? '')),
     shown: Number(document.querySelector('[data-tally="shotsFired"] dd')?.textContent?.replace(/,/g, '')),
     shots: window.__app.run.tally.shotsFired,
   }));
@@ -178,7 +181,7 @@ async function desktop(browser) {
   const wheel = await statsScroll(page);
   check(
     'desktop: the mouse wheel scrolls the stats screen to its end',
-    wheel.top > 0 && wheel.lastVisible,
+    wheel.lastVisible && (wheel.max <= 0 || wheel.top >= wheel.max - 2),
     `scrollTop ${wheel.top} of ${wheel.max}; last upgrade ${wheel.lastVisible ? 'in view' : 'hidden'}`,
   );
   await page.keyboard.press('Escape');
@@ -191,12 +194,13 @@ async function desktop(browser) {
     stats.title === 'STATS' &&
       stats.sections === 'This run / Values / Upgrades' &&
       stats.blocks === 8 &&
-      stats.upgrades === 5 &&
+      stats.upgrades === stats.owned &&
+      !stats.levelZero &&
       stats.shots > 0 &&
       stats.shown === stats.shots &&
       backTo === 'PAUSED' &&
       (await screen(page)) === 'playing',
-    `${stats.sections}; ${stats.blocks} values, ${stats.upgrades} upgrades, ${stats.shown}/${stats.shots} shots; back to ${backTo}`,
+    `${stats.sections}; ${stats.blocks} values, ${stats.upgrades} upgrades of ${stats.owned} owned${stats.levelZero ? ' (an LV 0 row!)' : ''}, ${stats.shown}/${stats.shots} shots; back to ${backTo}`,
   );
 
   // The round counter under the survivor: it counts down, shows the reload, then is full again.
@@ -220,7 +224,7 @@ async function desktop(browser) {
   );
 
   // The M4A1 Carbine taken (as its level-up card does): a full 30-round magazine on the counter,
-  // the rifle in the survivor's hands, and the stats screen naming it with six upgrades listed,
+  // the rifle in the survivor's hands, and the stats screen naming it with every upgrade taken listed,
   // the pistol among them on the belt (U8).
   await page.evaluate(() => window.__app.run.applyUpgrade({ kind: 'weapon', id: 'rifle', level: 1 }));
   await page.waitForTimeout(300);
@@ -235,6 +239,7 @@ async function desktop(browser) {
   const rifleStats = await page.evaluate(() => ({
     weapon: document.querySelector('[data-tally="weapon"] dd')?.textContent,
     upgrades: document.querySelectorAll('.upgrade').length,
+    owned: Object.values(window.__app.run.player.levels).filter((v) => v > 0).length,
     stowed: document.querySelectorAll('.upgrade.stowed').length,
     pistolSlot: document.querySelector('[data-upgrade="pistol"] .upgrade-slot')?.textContent,
   }));
@@ -247,11 +252,11 @@ async function desktop(browser) {
     rifle.weapon === 'rifle' &&
       rifle.counter === '30/30' &&
       rifleStats.weapon === 'M4A1 Carbine' &&
-      rifleStats.upgrades === 6 &&
+      rifleStats.upgrades === rifleStats.owned &&
       rifleStats.stowed === 1 &&
       rifleStats.pistolSlot === 'On the belt' &&
       (await screen(page)) === 'playing',
-    `counter "${rifle.counter}", weapon "${rifleStats.weapon}", ${rifleStats.upgrades} upgrades (${rifleStats.stowed} put away, pistol "${rifleStats.pistolSlot}")`,
+    `counter "${rifle.counter}", weapon "${rifleStats.weapon}", ${rifleStats.upgrades} of ${rifleStats.owned} upgrades (${rifleStats.stowed} put away, pistol "${rifleStats.pistolSlot}")`,
   );
 
   // Weapon switching (U8): both guns owned, so the corner buttons show. Q puts the rifle away with 15 rounds
@@ -616,6 +621,354 @@ async function lab(browser) {
   await ctx.close();
 }
 
+/**
+ * Where screenshots go (`--shots <dir>`); none are taken without it. The CI e2e job uploads them.
+ */
+const SHOTS = (() => {
+  const i = process.argv.indexOf('--shots');
+  return i >= 0 ? process.argv[i + 1] : null;
+})();
+
+/**
+ * Layout of the open screen (V1). Every control and heading must lie inside the
+ * screen's scrollable area: above its top or past its sides nothing can reach
+ * it (the bug of the settings' language row on phones, which a centred flex
+ * item pushed above the top). Controls fully in view at the scroll position
+ * now must also take a tap at their centre (nothing laid over them, the sticky
+ * Back strip aside, which rows scroll under on purpose).
+ */
+const layoutReport = (page, sel) =>
+  page.evaluate((sel) => {
+    const sc = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0 && !e.closest('[hidden]'));
+    if (!sc) return { missing: true };
+    const sr = sc.getBoundingClientRect();
+    const sticky = [...sc.querySelectorAll('nav.actions')].find((n) => getComputedStyle(n).position === 'sticky');
+    const stickyTop = sticky ? sticky.getBoundingClientRect().top : Infinity;
+    const name = (el) => (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 24);
+    const outside = [];
+    const covered = [];
+    for (const el of sc.querySelectorAll('button, input, output, h1, h2, .row-label')) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      const y0 = r.top - sr.top + sc.scrollTop;
+      const y1 = r.bottom - sr.top + sc.scrollTop;
+      if (y0 < -1 || y1 > sc.scrollHeight + 1 || r.left < sr.left - 1 || r.right > sr.left + sc.clientWidth + 1) {
+        outside.push(`${name(el)} [${Math.round(r.left - sr.left)},${Math.round(y0)}]`);
+      }
+      const inView = r.top >= sr.top && r.bottom <= sr.bottom && r.left >= sr.left && r.right <= sr.right;
+      const underStrip = sticky && !sticky.contains(el) && r.bottom > stickyTop;
+      if (!inView || underStrip || !el.matches('button, input')) continue;
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (!hit || !(hit === el || el.contains(hit))) covered.push(`${name(el)} under ${hit ? name(hit) : 'nothing'}`);
+    }
+    return {
+      missing: false,
+      outside,
+      covered,
+      hOverflow: sc.scrollWidth - sc.clientWidth,
+      top: Math.round(sc.scrollTop),
+      max: sc.scrollHeight - sc.clientHeight,
+    };
+  }, sel);
+
+/**
+ * Whether the end of the open screen is in view: its last content row above
+ * the sticky Back strip (if any) and its last button inside the screen.
+ */
+const endReport = (page, sel) =>
+  page.evaluate((sel) => {
+    const sc = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0 && !e.closest('[hidden]'));
+    const sr = sc.getBoundingClientRect();
+    const sticky = [...sc.querySelectorAll('nav.actions')].find((n) => getComputedStyle(n).position === 'sticky');
+    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .howto li, .stats > div, .card')].filter(
+      (e) => e.getClientRects().length > 0 && !(sticky && sticky.contains(e)),
+    );
+    const last = content.at(-1);
+    const button = [...sc.querySelectorAll('button')].filter((e) => e.getClientRects().length > 0).at(-1);
+    const limit = sticky ? sticky.getBoundingClientRect().top + 1 : sr.bottom + 1;
+    const lastIn = !last || (last.getBoundingClientRect().top >= sr.top - 1 && last.getBoundingClientRect().bottom <= limit);
+    const b = button?.getBoundingClientRect();
+    const buttonIn = !!b && b.top >= sr.top - 1 && b.bottom <= sr.bottom + 1;
+    return { lastIn, buttonIn, top: Math.round(sc.scrollTop), max: sc.scrollHeight - sc.clientHeight };
+  }, sel);
+
+/**
+ * Scrolls the open screen to its end the way a player would: thumb swipes
+ * (real touch events through the DevTools Protocol) on a Chromium touch
+ * screen, the mouse wheel elsewhere. Never by setting scrollTop.
+ */
+async function scrollToEnd(page, cdp, sel) {
+  const vp = page.viewportSize();
+  const x = Math.round(vp.width * 0.3);
+  for (let i = 0; i < 12; i++) {
+    const r = await endReport(page, sel);
+    if (r.max <= 0 || r.top >= r.max - 1) return;
+    if (cdp) {
+      const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 7 }] });
+      const y0 = Math.round(vp.height * 0.8);
+      await touch('touchStart', y0);
+      for (let k = 1; k <= 10; k++) {
+        await touch('touchMove', y0 - k * Math.round(vp.height * 0.055));
+        await page.waitForTimeout(16);
+      }
+      await touch('touchEnd');
+    } else {
+      await page.mouse.move(x, Math.round(vp.height * 0.5));
+      await page.mouse.wheel(0, vp.height);
+    }
+    await page.waitForTimeout(300);
+  }
+}
+
+/** The device shapes every screen is laid out on (V1): phones and tablets both ways, desktops, a small phone. */
+const LAYOUT_DEVICES = {
+  chromium: [
+    ['Pixel 7', devices['Pixel 7']],
+    ['Pixel 7 landscape', devices['Pixel 7 landscape']],
+    ['iPhone SE (Chromium)', { ...devices['iPhone SE'], defaultBrowserType: undefined }],
+    ['iPhone 13 (Chromium)', { ...devices['iPhone 13'], defaultBrowserType: undefined }],
+    ['iPhone 13 landscape (Chromium)', { ...devices['iPhone 13 landscape'], defaultBrowserType: undefined }],
+    ['iPad Pro 11 (Chromium)', { ...devices['iPad Pro 11'], defaultBrowserType: undefined }],
+    ['Desktop 1280x720', { viewport: { width: 1280, height: 720 } }],
+    ['Desktop 1440x900', { viewport: { width: 1440, height: 900 } }],
+  ],
+  webkit: [
+    ['iPhone SE', devices['iPhone SE']],
+    ['iPhone 13', devices['iPhone 13']],
+    ['iPhone 13 landscape', devices['iPhone 13 landscape']],
+    ['iPad Pro 11', devices['iPad Pro 11']],
+    ['iPad Pro 11 landscape', devices['iPad Pro 11 landscape']],
+  ],
+};
+
+const MENU_SCREEN = '.menus .screen';
+
+/**
+ * Every screen on every device shape (V1): the main menu, how to play, the
+ * settings (from the menu and from the pause), the pause menu, the stats, the
+ * cheats, the level-up cards and the result. Each must start inside its
+ * scroll area, overflow no side, take taps where it shows, and scroll to its
+ * end.
+ */
+async function layouts(browser, engine) {
+  for (const [label, device] of LAYOUT_DEVICES[engine]) {
+    const errors = [];
+    const ctx = await browser.newContext({ ...device });
+    const page = await ctx.newPage();
+    watchErrors(page, errors);
+    const cdp = engine === 'chromium' && device.hasTouch ? await ctx.newCDPSession(page) : null;
+    const problems = [];
+    const seen = [];
+    const examine = async (name, sel = MENU_SCREEN) => {
+      await page.waitForTimeout(250);
+      const r = await layoutReport(page, sel);
+      if (r.missing) {
+        problems.push(`${name}: no screen`);
+        return;
+      }
+      seen.push(name);
+      if (r.outside.length) problems.push(`${name}: out of reach ${r.outside.slice(0, 3).join('; ')}`);
+      if (r.covered.length) problems.push(`${name}: covered ${r.covered.slice(0, 3).join('; ')}`);
+      if (r.hOverflow > 1) problems.push(`${name}: ${r.hOverflow}px too wide`);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/${engine}-${label.replace(/\W+/g, '_')}-${name}-top.png` });
+      await scrollToEnd(page, cdp, sel);
+      const end = await endReport(page, sel);
+      if (!end.lastIn || !end.buttonIn || (end.max > 0 && end.top < end.max - 2)) {
+        problems.push(`${name}: end not reached (scrollTop ${end.top}/${end.max}, last row ${end.lastIn}, last button ${end.buttonIn})`);
+      }
+      const after = await layoutReport(page, sel);
+      if (after.covered.length) problems.push(`${name} (end): covered ${after.covered.slice(0, 3).join('; ')}`);
+      if (SHOTS && end.max > 0) await page.screenshot({ path: `${SHOTS}/${engine}-${label.replace(/\W+/g, '_')}-${name}-end.png` });
+    };
+    const press = async (text) => {
+      await page.click(`.menus button:has-text("${text}")`);
+      await page.waitForTimeout(150);
+    };
+
+    try {
+      await page.goto(`${BASE}?debug&seed=5`);
+      await page.waitForSelector('#app[data-ready="1"]', { timeout: 30000 });
+      await examine('main');
+      await press('HOW TO PLAY');
+      await examine('howto');
+      await press('BACK');
+      await press('SETTINGS');
+      await examine('settings');
+      await press('BACK');
+      await page.evaluate(() => window.__app.newRun(5));
+      await page.evaluate(() => window.__app.pause());
+      await examine('pause');
+      await press('STATS');
+      await examine('stats');
+      await press('BACK');
+      await press('SETTINGS');
+      await page.click('.menus [role="radio"]:has-text("Yes")');
+      await examine('settings-pause');
+      await press('BACK');
+      await press('CHEATS');
+      await examine('cheats');
+      await press('BACK');
+      await page.evaluate(() => {
+        window.__app.run.cheatLevel(1);
+        window.__app.resume();
+      });
+      await page.waitForFunction(() => window.__app.screen === 'levelup', null, { timeout: 5000 });
+      await examine('levelup', '.levelup.screen');
+      await page.evaluate(() => {
+        const app = window.__app;
+        app.chooseCard(0);
+        app.run.invulnerable = false;
+        app.run.player.hp = 0;
+      });
+      await page.waitForFunction(() => window.__app.screen === 'result', null, { timeout: 5000 });
+      await examine('result');
+    } catch (e) {
+      problems.push(`flow stopped: ${String(e.message ?? e).split('\n')[0]}`);
+    }
+    check(
+      `layout (${engine}, ${label}): every screen starts in reach, fits, takes taps and scrolls to its end`,
+      problems.length === 0 && seen.length === 10,
+      problems.length ? problems.slice(0, 4).join(' | ') : `${seen.length} screens`,
+    );
+    check(`layout (${engine}, ${label}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
+}
+
+/**
+ * The cheats (V3) end to end on a desktop: off by default with no way in; Yes
+ * in the settings brings the pause menu's Cheats button; the panel's + and −
+ * change the run (damage, the rifle, god mode, the endless magazine, a level);
+ * No takes every cheat out of force and the button away.
+ */
+async function cheats(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await page.goto(`${BASE}?debug&seed=9`);
+  await page.waitForSelector('#app[data-ready="1"]');
+  const pauseButtons = () => page.$$eval('.menus nav.actions button', (els) => els.map((e) => e.textContent));
+  const run = (fn) => page.evaluate(fn);
+
+  await page.click('.menus .btn.primary');
+  await page.waitForFunction(() => window.__app.screen === 'playing');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  const offButtons = await pauseButtons();
+  check('cheats: off by default, the pause menu has no Cheats button', !offButtons.includes('CHEATS'), offButtons.join(' | '));
+
+  await page.click('.menus button:has-text("SETTINGS")');
+  const lastRow = await page.$$eval('.settings .row-label', (els) => els.at(-1)?.textContent);
+  await page.click('.menus [role="radio"]:has-text("Yes")');
+  await page.click('.menus button:has-text("BACK")');
+  await page.waitForTimeout(150);
+  const onButtons = await pauseButtons();
+  check(
+    'cheats: the settings end with Cheats Yes/No; Yes brings the Cheats button to the pause menu',
+    lastRow === 'Cheats' && onButtons.join('|') === 'RESUME|STATS|SETTINGS|CHEATS|MAIN MENU',
+    `last row "${lastRow}"; ${onButtons.join(' | ')}`,
+  );
+
+  await page.click('.menus button:has-text("CHEATS")');
+  const base = await run(() => window.__app.run.player.stats.damage);
+  await page.click('[data-cheat="damage"] .step-btn.up');
+  await page.click('[data-cheat="damage"] .step-btn.up');
+  const up = await run(() => ({ pct: window.__app.run.cheats.damagePct, dmg: window.__app.run.player.stats.damage }));
+  const upText = await page.textContent('[data-cheat="damage"] .step-value');
+  await page.click('[data-cheat="damage"] .step-btn.down');
+  await page.click('[data-cheat="damage"] .step-btn.down');
+  await page.click('[data-cheat="damage"] .step-btn.down');
+  const down = await run(() => window.__app.run.cheats.damagePct);
+  const downText = await page.textContent('[data-cheat="damage"] .step-value');
+  await page.click('[data-cheat="damage"] .step-btn.up');
+  check(
+    'cheats: damage + adds 50% a press, − takes it back and below zero',
+    up.pct === 1 && Math.abs(up.dmg - base * 2) < 1e-9 && upText === '+100%' && down === -0.5 && downText === '\u221250%',
+    `+2: ${up.pct} ("${upText}"), damage ${base} → ${up.dmg}; −3: ${down} ("${downText}")`,
+  );
+
+  await page.click('[data-cheat="rifle"] [role="switch"]');
+  await page.click('[data-cheat="godMode"] [role="switch"]');
+  await page.click('[data-cheat="infiniteAmmo"] [role="switch"]');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  await run(() => {
+    const r = window.__app.run;
+    for (let i = 0; i < 6; i++) r.spawnEnemy('walker', r.player.x + 1.5 + i * 0.4, r.player.z + 0.5);
+  });
+  const shots0 = await run(() => window.__app.run.tally.shotsFired);
+  await page.waitForTimeout(4000);
+  const play = await run(() => {
+    const r = window.__app.run;
+    return {
+      weapon: r.player.weapon,
+      ammo: r.player.ammo,
+      mag: r.player.stats.magazine,
+      reloadLeft: r.player.reloadLeft,
+      shots: r.tally.shotsFired,
+      hp: r.player.hp,
+      maxHp: r.player.maxHp,
+      counter: document.querySelector('.ammo .ammo-num')?.textContent,
+    };
+  });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/cheats-rifle-in-play.png` });
+  check(
+    'cheats: the rifle comes to the hands; with the endless magazine it never reloads; god mode keeps the health full',
+    play.weapon === 'rifle' && play.ammo === play.mag && play.reloadLeft === 0 && play.shots > shots0 && play.hp === play.maxHp,
+    `${play.weapon}, counter "${play.counter}", ${play.shots - shots0} shots, health ${play.hp}/${play.maxHp}`,
+  );
+
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  await page.click('.menus button:has-text("CHEATS")');
+  const lv0 = await run(() => window.__app.run.player.xp.level);
+  await page.click('[data-cheat="level"] .step-btn.up');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  const lv = await run(() => ({ level: window.__app.run.player.xp.level, screen: window.__app.screen }));
+  check(
+    'cheats: the level + earns a level, and its cards come when play goes on',
+    lv.level === lv0 + 1 && lv.screen === 'levelup',
+    `level ${lv0} → ${lv.level}, screen ${lv.screen}`,
+  );
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Digit1');
+  await page.waitForTimeout(300);
+
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  await page.click('.menus button:has-text("SETTINGS")');
+  await page.click('.menus [role="radio"]:has-text("No")');
+  await page.click('.menus button:has-text("BACK")');
+  await page.waitForTimeout(150);
+  const after = await pauseButtons();
+  const reset = await run(() => {
+    const r = window.__app.run;
+    return { cheats: { ...r.cheats }, god: r.invulnerable, weapon: r.player.weapon };
+  });
+  check(
+    'cheats: No takes every cheat out of force and the Cheats button away; guns and levels stay',
+    !after.includes('CHEATS') &&
+      reset.cheats.damagePct === 0 &&
+      !reset.cheats.infiniteAmmo &&
+      !reset.god &&
+      reset.weapon === 'rifle',
+    `${after.join(' | ')}; ${JSON.stringify(reset)}`,
+  );
+  const kept = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('son-nobet.settings.v1') ?? '{}');
+    return s.cheats;
+  });
+  check('cheats: the setting is kept in storage', kept === false, `stored ${kept}`);
+  check('cheats: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
 async function main() {
   if (!process.argv.includes('--no-build')) {
     console.log('building…');
@@ -633,9 +986,20 @@ async function main() {
       await install(browser);
       await offline(browser);
       await language(browser);
+      await cheats(browser);
+      await layouts(browser, 'chromium');
       await lab(browser);
     } finally {
       await browser.close();
+    }
+    // WebKit, the engine of Safari on iPhone and iPad (`--webkit`; needs Playwright's WebKit build).
+    if (process.argv.includes('--webkit')) {
+      const wk = await webkit.launch();
+      try {
+        await layouts(wk, 'webkit');
+      } finally {
+        await wk.close();
+      }
     }
     const failed = results.filter((r) => !r.ok);
     console.log(`\n${results.length - failed.length}/${results.length} checks passed`);

@@ -7,6 +7,7 @@ import { CameraRig } from '../../src/render/camera-rig';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings/settings';
 import type { UpgradeChoice } from '../../src/sim/upgrades';
 import { initialLevels } from '../../src/sim/stats';
+import { noCheats } from '../../src/sim/cheats';
 import type { WeaponId } from '../../src/config/balance';
 import { UiSystem, type UiHost, type UiRun } from '../../src/ui/ui-system';
 
@@ -22,6 +23,15 @@ function fakeRun(): UiRun {
     boosts: { damage: 0, attackSpeed: 0 },
     crate: null,
     boss: null,
+    cheats: noCheats(),
+    invulnerable: false,
+    pendingLevels: 0,
+    cheatStep: () => 0,
+    cheatLevel: () => false,
+    setGodMode: () => {},
+    setInfiniteAmmo: () => {},
+    cheatRifle: () => false,
+    cheatHeal: () => {},
     choices: [
       { kind: 'upgrade', id: 'damage', from: 0, to: 1 },
       { kind: 'upgrade', id: 'move', from: 0, to: 1 },

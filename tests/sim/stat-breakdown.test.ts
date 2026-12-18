@@ -124,7 +124,13 @@ describe('upgradeSummary', () => {
   it('shows an upgrade not taken, and the starting Glock, with nothing added', () => {
     const byId = Object.fromEntries(upgradeSummary(initialLevels()).map((u) => [u.id, u]));
     expect(byId.pistol).toMatchObject({ level: 1, effects: [] });
-    expect(byId.damage).toMatchObject({ level: 0, effects: [] });
+  });
+
+  it('lists only the upgrades taken: one never picked does not give the card away (V2)', () => {
+    expect(upgradeSummary(initialLevels()).map((u) => u.id)).toEqual(['pistol']);
+    const some: UpgradeLevels = { pistol: 2, rifle: 0, damage: 0, attackSpeed: 3, hp: 0, move: 0 };
+    expect(upgradeSummary(some).map((u) => u.id)).toEqual(['pistol', 'attackSpeed']);
+    for (const u of upgradeSummary(some)) expect(u.level).toBeGreaterThan(0);
   });
 });
 

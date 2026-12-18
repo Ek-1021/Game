@@ -15,6 +15,7 @@ import {
   type WeaponId,
 } from '../config/balance';
 import { Rng } from '../core/rng';
+import { cheatBonus, noCheats, stepCheat, type CheatStat, type CheatState } from './cheats';
 import { PLAYER_START } from './city-layout';
 import { CrateDirector } from './crate-sim';
 import { removeCorpses, updateEnemies, updateSpits } from './enemy-sim';
@@ -22,12 +23,12 @@ import type { Bullet, Crate, Enemy, Loot, Orb, Player, Spit } from './entities';
 import type { RunEvent } from './events';
 import { FlowField } from './flowfield';
 import type { AimMode, InputState } from './input';
-import { addXp } from './leveling';
+import { addXp, xpToNext } from './leveling';
 import { dropOrb, updateOrbs } from './pickup-sim';
 import { updatePlayer } from './player-sim';
 import { SpatialHash } from './spatial-hash';
 import { SpawnDirector } from './spawner';
-import { computeStats, hpBonus, initialLevels, supplyBonus, type SupplyBonus } from './stats';
+import { computeStats, hpBonus, initialLevels, supplyBonus, type PlayerStats, type SupplyBonus, type UpgradeLevels } from './stats';
 import { applyChoice, rollChoices, type UpgradeChoice } from './upgrades';
 import { updateBullets, updateWeapon } from './weapon-sim';
 import { WorldMap, type ChunkGenerator } from './world-map';
@@ -97,7 +98,10 @@ export class Run {
   /** The zombie auto aim is locked on, if any. */
   target: Enemy | null = null;
   aimMode: AimMode;
+  /** God mode: nothing hurts the survivor (the I debug key and the cheat panel). */
   invulnerable = false;
+  /** Cheats in force (V3); all off unless the player turns them on from the pause menu. */
+  readonly cheats: CheatState = noCheats();
   readonly spawning: boolean;
   /** Supply crates drop by themselves. */
   readonly dropping: boolean;
@@ -111,6 +115,11 @@ export class Run {
   nextOrbId = 1;
 
   private events: RunEvent[] = [];
+  /**
+   * Each card picked, oldest first, as the upgrade levels before and after it,
+   * so the level cheat can take the newest level-up back exactly (V3).
+   */
+  private readonly picks: { before: UpgradeLevels; after: UpgradeLevels }[] = [];
   private bossDefeated = false;
   private readonly cardRng: Rng;
   private readonly lootRng: Rng;
@@ -200,7 +209,9 @@ export class Run {
     if (this.state !== 'levelup') return;
     const choice = this.choices[i];
     if (!choice) return;
+    const before = this.player.levels;
     this.applyUpgrade(choice);
+    this.picks.push({ before, after: this.player.levels });
     this.pendingLevels = Math.max(0, this.pendingLevels - 1);
     if (this.pendingLevels > 0) {
       this.choices = this.rollCards();
@@ -227,7 +238,7 @@ export class Run {
       p.ammo = WEAPONS[choice.id].magazine;
       p.reloadLeft = 0;
     }
-    p.stats = computeStats(p.levels, this.supplyBonus(), p.weapon);
+    p.stats = this.statsFor(p.levels, p.weapon);
     const gained = hpBonus(p.levels.hp) - before;
     p.maxHp = p.stats.maxHp;
     if (gained > 0) p.hp = Math.min(p.maxHp, p.hp + gained);
@@ -245,8 +256,8 @@ export class Run {
     if (id === p.weapon || p.levels[id] <= 0) return false;
     p.rounds[p.weapon] = p.ammo;
     p.weapon = id;
-    p.stats = computeStats(p.levels, this.supplyBonus(), id);
-    p.ammo = Math.min(p.rounds[id], p.stats.magazine);
+    p.stats = this.statsFor(p.levels, id);
+    p.ammo = this.cheats.infiniteAmmo ? p.stats.magazine : Math.min(p.rounds[id], p.stats.magazine);
     p.reloadLeft = p.ammo <= 0 ? p.stats.reloadSec : 0;
     this.emit({ type: 'weaponChange', weapon: id });
     return true;
@@ -257,9 +268,14 @@ export class Run {
     return supplyBonus(this.boosts);
   }
 
-  /** Recomputes the player's values after a boost starts or ends. */
+  /** Recomputes the player's values after a boost or a cheat starts or ends. */
   refreshStats(): void {
-    this.player.stats = computeStats(this.player.levels, this.supplyBonus(), this.player.weapon);
+    this.player.stats = this.statsFor(this.player.levels, this.player.weapon);
+  }
+
+  /** The player's values for these levels and gun, with the boosts and cheats in force. */
+  private statsFor(levels: UpgradeLevels, held: WeaponId): PlayerStats {
+    return computeStats(levels, this.supplyBonus(), held, cheatBonus(this.cheats));
   }
 
   /** Puts a supply crate at (x, z), replacing any standing one (tests and debug). */
@@ -386,6 +402,143 @@ export class Run {
 
   dropOrb(x: number, z: number, value: number): Orb | null {
     return dropOrb(this, x, z, value, this.lootRng);
+  }
+
+  // ---- cheats (V3: only reachable with the Cheats setting on) ----
+
+  /**
+   * Moves a numeric cheat one step up (+1) or down (−1). Max health carries
+   * the survivor's health with it, as a max-health card does, but never down
+   * to zero: a cheat does not kill. Returns how much the cheat moved.
+   */
+  cheatStep(stat: CheatStat, dir: 1 | -1): number {
+    const moved = stepCheat(this.cheats, stat, dir);
+    if (moved === 0) return 0;
+    const p = this.player;
+    const oldMax = p.maxHp;
+    this.refreshStats();
+    p.maxHp = p.stats.maxHp;
+    if (stat === 'maxHp') {
+      const delta = p.maxHp - oldMax;
+      p.hp = Math.max(Math.min(1, p.maxHp), Math.min(p.maxHp, p.hp + delta));
+    } else {
+      p.hp = Math.min(p.hp, p.maxHp);
+    }
+    return moved;
+  }
+
+  /** Turns god mode on or off (the same switch as the I debug key). */
+  setGodMode(on: boolean): void {
+    this.invulnerable = on;
+  }
+
+  /**
+   * Turns the endless magazine on or off. On, the gun in the hands is loaded
+   * at once (a reload under way is dropped) and never empties; off, it goes
+   * on from a full magazine.
+   */
+  setInfiniteAmmo(on: boolean): void {
+    if (this.cheats.infiniteAmmo === on) return;
+    this.cheats.infiniteAmmo = on;
+    if (!on) return;
+    const p = this.player;
+    const wasReloading = p.reloadLeft > 0;
+    p.ammo = p.stats.magazine;
+    p.reloadLeft = 0;
+    if (wasReloading) this.emit({ type: 'reloadEnd' });
+  }
+
+  /** Fills the survivor's health. */
+  cheatHeal(): void {
+    this.player.hp = this.player.maxHp;
+  }
+
+  /**
+   * The level cheat. Up: one level-up, earned at once, with its cards (dealt
+   * when play goes on, like any level-up). Down: takes the newest level back,
+   * first a level-up not yet chosen, else the newest card picked, whose
+   * upgrade is undone. Level 1 is the floor. Returns false when nothing changed.
+   */
+  cheatLevel(dir: 1 | -1): boolean {
+    const xp = this.player.xp;
+    if (dir > 0) {
+      if (this.state === 'victory' || this.state === 'defeat') return false;
+      this.debugGrantXp(xpToNext(xp.level) - xp.xp);
+      return true;
+    }
+    if (xp.level <= 1) return false;
+    if (this.pendingLevels > 0) {
+      this.pendingLevels--;
+      if (this.pendingLevels === 0 && this.state === 'levelup') {
+        this.state = 'playing';
+        this.choices = [];
+      }
+    } else {
+      const pick = this.picks.pop();
+      if (pick) this.undoPick(pick.before, pick.after);
+    }
+    xp.level--;
+    xp.xp = 0;
+    return true;
+  }
+
+  /**
+   * Gives (true) or takes away (false) the rifle. Given, it comes into the
+   * hands as its card does; taken, the pistol comes back. Returns false when
+   * nothing changed.
+   */
+  cheatRifle(give: boolean): boolean {
+    const p = this.player;
+    if (give) {
+      if (p.levels.rifle > 0) return false;
+      this.applyUpgrade({ kind: 'weapon', id: 'rifle', level: Math.max(1, p.levels.pistol) });
+      return true;
+    }
+    if (p.levels.rifle <= 0) return false;
+    this.setLevels({ ...p.levels, rifle: 0 });
+    return true;
+  }
+
+  /** Takes every cheat out of force (the Cheats setting was turned off). Levels and guns stay. */
+  resetCheats(): void {
+    Object.assign(this.cheats, noCheats());
+    this.invulnerable = false;
+    const p = this.player;
+    this.refreshStats();
+    p.maxHp = p.stats.maxHp;
+    p.hp = Math.max(Math.min(1, p.maxHp), Math.min(p.hp, p.maxHp));
+  }
+
+  /** Subtracts what one card added (its levels after minus before) from the levels now. */
+  private undoPick(before: UpgradeLevels, after: UpgradeLevels): void {
+    const p = this.player;
+    const next = { ...p.levels };
+    for (const id of Object.keys(next) as (keyof UpgradeLevels)[]) {
+      const added = after[id] - before[id];
+      if (added !== 0) next[id] = Math.max(id === 'pistol' ? 1 : 0, next[id] - added);
+    }
+    this.setLevels(next);
+  }
+
+  /**
+   * Replaces the upgrade levels (the cheats' way back). A gun no longer owned
+   * leaves the hands for the pistol; health keeps its value within the new max.
+   */
+  private setLevels(levels: UpgradeLevels): void {
+    const p = this.player;
+    p.levels = levels;
+    if (levels[p.weapon] <= 0) {
+      p.rounds[p.weapon] = p.ammo;
+      p.weapon = 'pistol';
+      p.stats = this.statsFor(levels, 'pistol');
+      p.ammo = this.cheats.infiniteAmmo ? p.stats.magazine : Math.min(p.rounds.pistol, p.stats.magazine);
+      p.reloadLeft = p.ammo <= 0 ? p.stats.reloadSec : 0;
+      this.emit({ type: 'weaponChange', weapon: 'pistol' });
+    } else {
+      p.stats = this.statsFor(levels, p.weapon);
+    }
+    p.maxHp = p.stats.maxHp;
+    p.hp = Math.max(Math.min(1, p.maxHp), Math.min(p.hp, p.maxHp));
   }
 
   // ---- debug (only reachable with ?debug) ----

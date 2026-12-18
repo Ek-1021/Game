@@ -418,6 +418,33 @@ export const CRATE = {
   boostSec: 15,
 } as const;
 
+/**
+ * Cheats (V3): reachable only with the Cheats setting on, from the pause menu.
+ * Each press of + or − moves a value one step; a value may go below zero
+ * (Eren: "fazla bastığımızda eksiye bile gitsin"), and the value in play
+ * never goes below its floor.
+ */
+export const CHEATS = {
+  /** One step of the damage cheat: a share of the base, summed with the upgrades. */
+  damageStepPct: 0.5,
+  /** One step of the fire rate cheat. */
+  attackSpeedStepPct: 0.25,
+  /** One step of the move speed cheat. */
+  moveStepPct: 0.25,
+  /** One step of the max health cheat (flat). */
+  hpStep: 25,
+  /** A percentage cheat stays within ± this (10 = ±1000%). */
+  maxPct: 10,
+  /** The max health cheat stays within ± this. */
+  maxHpFlat: 1000,
+  /** The values in play never go below these. */
+  minDamage: 0,
+  minMoveSpeed: 0,
+  /** Share of the gun's base fire rate the rate never drops under (a gun that never fires would hang its cooldown). */
+  minFireRateFactor: 0.1,
+  minMaxHp: 1,
+} as const;
+
 /** Timings and steering constants for the simulation (not spec values). */
 export const SIM = {
   /** How long a dead zombie stays for its fall animation. */

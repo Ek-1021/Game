@@ -1,0 +1,34 @@
+name: E2E
+
+# The browser flows of e2e/run.mjs (Chromium and WebKit, the engine of Safari
+# on iPhone and iPad), with screenshots of every screen on every device shape
+# kept as an artifact. Runs on work branches, never on main, and never blocks
+# the Pages deploy. The cloud container that writes the code may have no
+# browser of its own; this job is where the flows run then.
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The same Playwright the flows were written against; not a project dependency.
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps chromium webkit
+      - run: mkdir -p e2e-shots
+      - run: npm run e2e -- --webkit --shots e2e-shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-shots
+          path: e2e-shots
+          retention-days: 14

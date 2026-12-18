@@ -15,6 +15,7 @@ import { browserStorage, SettingsStore } from '../settings/settings';
 import type { RunEvent } from '../sim/events';
 import { Run } from '../sim/run';
 import { FixedStepLoop } from './loop';
+import { gateCheats } from './cheat-gate';
 
 export type Screen = 'menu' | 'playing' | 'paused' | 'levelup' | 'result';
 
@@ -107,6 +108,8 @@ export class App {
         this.governor = new QualityGovernor(this.quality.level);
       }
     });
+
+    gateCheats(this.settings, () => this.run);
 
     const onResize = () => this.resize();
     window.addEventListener('resize', onResize);

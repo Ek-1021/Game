@@ -22,12 +22,12 @@ import { FpsView } from './fps-view';
 import { Hud, type HudSource } from './hud';
 import { JoystickView } from './joystick-view';
 import { LevelUpView } from './levelup';
-import { Menus, type MenuSettings, type ResultSource } from './menus';
+import { Menus, type CheatSource, type MenuSettings, type ResultSource } from './menus';
 import './styles.css';
 import './fonts';
 
 /** What the interface reads from a run (a Run satisfies it). */
-export interface UiRun extends HudSource, ResultSource {
+export interface UiRun extends HudSource, ResultSource, CheatSource {
   state: string;
   boosts: ResultSource['boosts'];
   crate: HudSource['crate'];

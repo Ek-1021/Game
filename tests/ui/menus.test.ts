@@ -2,20 +2,42 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { stringsFor } from '../../src/config/strings';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings/settings';
-import { Menus, type MenuActions, type ResultSource, type StatsSource } from '../../src/ui/menus';
+import { CHEATS, PLAYER, RIFLE } from '../../src/config/balance';
+import { noCheats } from '../../src/sim/cheats';
+import { Run } from '../../src/sim/run';
+import { chunksWith } from '../sim/prop-scene';
+import { Menus, type CheatSource, type MenuActions, type ResultSource, type StatsSource } from '../../src/ui/menus';
 
 const STR = stringsFor('en');
 
-/** A run nine levels in: Glock 4, two damage passives, one attack speed, three health. */
-const RUN: StatsSource = {
+/**
+ * A run nine levels in: Glock 4, two damage passives, one attack speed, three
+ * health. Its cheat methods do nothing (the cheat panel's own tests drive a real Run).
+ */
+const RUN: CheatSource = {
   time: 192,
   kills: 54,
-  player: { levels: { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0 }, weapon: 'pistol', xp: { level: 9 } },
+  player: {
+    levels: { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0 },
+    weapon: 'pistol',
+    xp: { level: 9 },
+    hp: 100,
+    maxHp: 165,
+  },
   tally: { damageDealt: 1234.4, damageTaken: 60, xpCollected: 130, shotsFired: 300, hits: 210, cratesOpened: 2 },
   boosts: { damage: 0, attackSpeed: 0 },
+  cheats: noCheats(),
+  invulnerable: false,
+  pendingLevels: 0,
+  cheatStep: () => 0,
+  cheatLevel: () => false,
+  setGodMode: () => {},
+  setInfiniteAmmo: () => {},
+  cheatRifle: () => false,
+  cheatHeal: () => {},
 };
 
-function result(state: string, time: number, kills: number, level: number): ResultSource {
+function result(state: string, time: number, kills: number, level: number): ResultSource & CheatSource {
   return { ...RUN, state, time, kills, player: { ...RUN.player, xp: { level } } };
 }
 
@@ -302,10 +324,13 @@ describe('Menus', () => {
       expect(menus.el.querySelectorAll('[data-stat]').length).toBe(8);
     });
 
-    it('lists every upgrade with its level and what it has added, untaken ones marked', () => {
+    it('lists every upgrade taken with its level and what it has added, and nothing never picked (V2)', () => {
       menus.showStats(RUN, () => {});
       const items = [...menus.el.querySelectorAll<HTMLElement>('.upgrade')];
-      expect(items.map((li) => li.dataset.upgrade)).toEqual(['pistol', 'damage', 'attackSpeed', 'hp', 'move']);
+      // Move speed was never picked: no row, no "LV 0" giving the card away.
+      expect(items.map((li) => li.dataset.upgrade)).toEqual(['pistol', 'damage', 'attackSpeed', 'hp']);
+      expect(menus.el.querySelector('[data-upgrade="move"]')).toBeNull();
+      expect(menus.el.querySelector('.upgrade-list')?.textContent).not.toContain('LV 0');
       const text = (li: Element, cls: string) => li.querySelector(`.${cls}`)?.textContent;
       const pistol = items[0]!;
       expect(text(pistol, 'upgrade-name')).toBe('Glock 17');
@@ -313,11 +338,11 @@ describe('Menus', () => {
       expect(text(pistol, 'upgrade-level')).toBe('LV 4/10');
       expect(text(pistol, 'upgrade-effect')).toBe('Damage +50%, Fire rate +26%');
       expect(text(items[3]!, 'upgrade-effect')).toBe('Max health +65');
-      const move = items[4]!;
-      expect(move.classList.contains('not-taken')).toBe(true);
-      expect(text(move, 'upgrade-level')).toBe('LV 0/10');
-      expect(text(move, 'upgrade-effect')).toBe(S.notTaken);
-      expect(pistol.classList.contains('not-taken')).toBe(false);
+    });
+
+    it('at the start of a run lists only the Glock', () => {
+      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0 } } }, () => {});
+      expect([...menus.el.querySelectorAll<HTMLElement>('.upgrade')].map((li) => li.dataset.upgrade)).toEqual(['pistol']);
     });
 
     it('names the gun in the hands at the top of the run', () => {
@@ -353,7 +378,7 @@ describe('Menus', () => {
       it('lists the rifle in the hands after the pistol on the belt', () => {
         menus.showStats(RIFLE_RUN, () => {});
         const items = [...menus.el.querySelectorAll<HTMLElement>('.upgrade')];
-        expect(items.map((li) => li.dataset.upgrade)).toEqual(['pistol', 'rifle', 'damage', 'attackSpeed', 'hp', 'move']);
+        expect(items.map((li) => li.dataset.upgrade)).toEqual(['pistol', 'rifle', 'damage', 'attackSpeed', 'hp']);
         const pistol = items[0]!;
         expect(pistol.classList.contains('stowed')).toBe(true);
         expect(pistol.querySelector('.upgrade-slot')?.textContent).toBe('On the belt');
@@ -391,7 +416,6 @@ describe('Menus', () => {
     it('notes that the starting Glock has added nothing yet', () => {
       menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0 } } }, () => {});
       const pistol = menus.el.querySelector('[data-upgrade="pistol"]')!;
-      expect(pistol.classList.contains('not-taken')).toBe(false);
       expect(pistol.querySelector('.upgrade-effect')?.textContent).toBe(S.noBoostYet);
     });
 
@@ -471,6 +495,157 @@ describe('Menus', () => {
       expect(menus.el.querySelector('h2')?.textContent).toBe(stringsFor('tr').stats.title);
       byText(menus.el, stringsFor('tr').menu.back).click();
       expect(menus.el.querySelector('h2')?.textContent).toBe(stringsFor('tr').menu.paused);
+    });
+  });
+
+  describe('cheats (V3)', () => {
+    const radio = (label: string) =>
+      [...menus.el.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((b) => b.textContent === label)!;
+    const openRun = () => new Run({ seed: 1, aimMode: 'manual', spawning: false, crates: false, chunks: chunksWith([]) });
+    const cheatRow = (key: string) => menus.el.querySelector<HTMLElement>(`[data-cheat="${key}"]`)!;
+    const value = (key: string) => cheatRow(key).querySelector('.step-value')?.textContent;
+    const press = (key: string, dir: 'up' | 'down') =>
+      cheatRow(key).querySelector<HTMLButtonElement>(`.step-btn.${dir}`)!.click();
+    const flip = (key: string) => cheatRow(key).querySelector<HTMLButtonElement>('[role="switch"]')!.click();
+
+    it('the settings end with a Cheats row, No by default; Yes and No set it', () => {
+      menus.showSettings(() => {});
+      const rows = [...menus.el.querySelectorAll('.settings .row-label')].map((l) => l.textContent);
+      expect(rows.at(-1)).toBe(STR.settings.cheats);
+      expect(menus.el.textContent).toContain(STR.settings.cheatsHint);
+      expect(radio(STR.settings.no).getAttribute('aria-checked')).toBe('true');
+      radio(STR.settings.yes).click();
+      expect(settings.get().cheats).toBe(true);
+      expect(radio(STR.settings.yes).getAttribute('aria-checked')).toBe('true');
+      radio(STR.settings.no).click();
+      expect(settings.get().cheats).toBe(false);
+    });
+
+    it('with the setting off, the pause menu has no Cheats button and the panel does not open', () => {
+      menus.showPause(RUN);
+      expect(buttons(menus.el).map((b) => b.textContent)).not.toContain(STR.menu.cheats);
+      menus.showCheats(RUN, () => {});
+      expect(menus.el.querySelector('.menu-cheats')).toBeNull();
+    });
+
+    it('with the setting on, the pause menu leads to the panel and back', () => {
+      settings.update({ cheats: true });
+      menus.showPause(RUN);
+      expect(buttons(menus.el).map((b) => b.textContent)).toEqual([
+        STR.menu.resume,
+        STR.menu.stats,
+        STR.menu.settings,
+        STR.menu.cheats,
+        STR.menu.mainMenu,
+      ]);
+      byText(menus.el, STR.menu.cheats).click();
+      expect(menus.el.querySelector('h2')?.textContent).toBe(STR.cheats.title);
+      expect(menus.escape()).toBe(true);
+      expect(menus.el.querySelector('h2')?.textContent).toBe(STR.menu.paused);
+    });
+
+    it('a setting turned on from the pause menu brings the button when the pause menu comes back', () => {
+      menus.showPause(RUN);
+      byText(menus.el, STR.menu.settings).click();
+      radio(STR.settings.yes).click();
+      byText(menus.el, STR.menu.back).click();
+      expect(buttons(menus.el).map((b) => b.textContent)).toContain(STR.menu.cheats);
+    });
+
+    it('lists every cheat the panel offers', () => {
+      settings.update({ cheats: true });
+      menus.showCheats(openRun(), () => {});
+      const keys = [...menus.el.querySelectorAll<HTMLElement>('[data-cheat]')].map((r) => r.dataset.cheat);
+      expect(keys).toEqual(['level', 'damage', 'fireRate', 'moveSpeed', 'maxHp', 'godMode', 'heal', 'infiniteAmmo', 'rifle']);
+    });
+
+    it('damage: + adds 50% to the run and − takes it back, then below zero', () => {
+      settings.update({ cheats: true });
+      const run = openRun();
+      menus.showCheats(run, () => {});
+      expect(value('damage')).toBe('0%');
+      press('damage', 'up');
+      expect(run.cheats.damagePct).toBe(CHEATS.damageStepPct);
+      expect(value('damage')).toBe('+50%');
+      expect(cheatRow('damage').querySelector('.stepper')?.classList.contains('changed')).toBe(true);
+      press('damage', 'down');
+      press('damage', 'down');
+      expect(run.cheats.damagePct).toBe(-CHEATS.damageStepPct);
+      expect(value('damage')).toBe('\u221250%');
+      expect(calls.filter((c) => c === 'sound').length).toBe(3);
+    });
+
+    it('max health shows the health beside it, and fill health tops it up', () => {
+      settings.update({ cheats: true });
+      const run = openRun();
+      run.player.hp = 40;
+      menus.showCheats(run, () => {});
+      const health = () => menus.el.querySelector('.cheat-health')?.textContent;
+      expect(health()).toBe(STR.cheats.health(40, PLAYER.maxHp));
+      press('maxHp', 'up');
+      expect(value('maxHp')).toBe(`+${CHEATS.hpStep}`);
+      expect(health()).toBe(STR.cheats.health(40 + CHEATS.hpStep, PLAYER.maxHp + CHEATS.hpStep));
+      byText(menus.el, STR.cheats.heal).click();
+      expect(run.player.hp).toBe(run.player.maxHp);
+      expect(byText(menus.el, STR.cheats.heal).disabled).toBe(true);
+    });
+
+    it('level: + earns a level with cards waiting, − takes it back; − is off at level 1', () => {
+      settings.update({ cheats: true });
+      const run = openRun();
+      menus.showCheats(run, () => {});
+      const down = () => cheatRow('level').querySelector<HTMLButtonElement>('.step-btn.down')!;
+      expect(value('level')).toBe('LV 1');
+      expect(down().disabled).toBe(true);
+      press('level', 'up');
+      press('level', 'up');
+      expect(run.player.xp.level).toBe(3);
+      expect(value('level')).toBe('LV 3');
+      expect(cheatRow('level').querySelector('.cheat-pending')?.textContent).toBe(STR.cheats.pending(2));
+      press('level', 'down');
+      expect(run.player.xp.level).toBe(2);
+      expect(cheatRow('level').querySelector('.cheat-pending')?.textContent).toBe(STR.cheats.pending(1));
+    });
+
+    it('god mode, the endless magazine and the rifle are switches on the run', () => {
+      settings.update({ cheats: true });
+      const run = openRun();
+      menus.showCheats(run, () => {});
+      flip('godMode');
+      expect(run.invulnerable).toBe(true);
+      flip('infiniteAmmo');
+      expect(run.cheats.infiniteAmmo).toBe(true);
+      flip('rifle');
+      expect(run.player.weapon).toBe('rifle');
+      expect(run.player.ammo).toBe(RIFLE.magazine);
+      expect(cheatRow('rifle').querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true');
+      flip('rifle');
+      flip('godMode');
+      expect(run.player.levels.rifle).toBe(0);
+      expect(run.invulnerable).toBe(false);
+    });
+
+    it('the stats screen lists a cheat as its own source, with its sign', () => {
+      settings.update({ cheats: true });
+      const run = openRun();
+      run.cheatStep('damage', -1);
+      menus.showStats(run, () => {});
+      expect(statRows(menus.el, 'damage')).toEqual([
+        ['base', 'Base', '10'],
+        ['source', STR.cheats.source, '\u221250%'],
+        ['total', 'Total boost', '\u221250%'],
+        ['current', 'Current', '5'],
+      ]);
+    });
+
+    it('speaks Turkish too, and gives every step button a spoken name', () => {
+      settings.update({ cheats: true, lang: 'tr' });
+      const TR = stringsFor('tr');
+      menus.showCheats(openRun(), () => {});
+      expect(menus.el.querySelector('h2')?.textContent).toBe(TR.cheats.title);
+      expect(cheatRow('damage').querySelector('.step-btn.up')?.getAttribute('aria-label')).toBe(TR.cheats.raise(TR.cheats.damage));
+      expect(cheatRow('damage').querySelector('.step-btn.down')?.getAttribute('aria-label')).toBe(TR.cheats.lower(TR.cheats.damage));
+      expect(value('damage')).toBe('%0');
     });
   });
 

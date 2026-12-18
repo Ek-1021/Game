@@ -15,7 +15,16 @@ function memory(initial: Record<string, string> = {}): KeyValueStorage & { data:
 describe('SettingsStore', () => {
   it('starts from the defaults on empty storage', () => {
     const s = new SettingsStore(memory());
-    expect(s.get()).toEqual({ aimMode: 'auto', volume: 0.8, muted: false, quality: 'auto', showFps: false, extraInfo: true, lang: 'en' });
+    expect(s.get()).toEqual({
+      aimMode: 'auto',
+      volume: 0.8,
+      muted: false,
+      quality: 'auto',
+      showFps: false,
+      extraInfo: true,
+      lang: 'en',
+      cheats: false,
+    });
     expect(DEFAULT_SETTINGS.aimMode).toBe('auto');
   });
 
@@ -79,5 +88,21 @@ describe('SettingsStore', () => {
     expect(new SettingsStore(old).get()).toMatchObject({ aimMode: 'manual', lang: 'en' });
     const odd = memory({ 'son-nobet.settings.v1': JSON.stringify({ lang: 'de' }) });
     expect(new SettingsStore(odd).get().lang).toBe('en');
+  });
+
+  it('keeps cheats off unless turned on, and keeps the choice (V3)', () => {
+    const store = memory();
+    expect(new SettingsStore(store).get().cheats).toBe(false);
+    new SettingsStore(store).update({ cheats: true });
+    expect(new SettingsStore(store).get().cheats).toBe(true);
+    new SettingsStore(store).update({ cheats: false });
+    expect(new SettingsStore(store).get().cheats).toBe(false);
+  });
+
+  it('reads an older save without the cheats setting, or a broken one, as cheats off', () => {
+    const old = memory({ 'son-nobet.settings.v1': JSON.stringify({ aimMode: 'manual', lang: 'tr' }) });
+    expect(new SettingsStore(old).get()).toMatchObject({ aimMode: 'manual', lang: 'tr', cheats: false });
+    const odd = memory({ 'son-nobet.settings.v1': JSON.stringify({ cheats: 'yes' }) });
+    expect(new SettingsStore(odd).get().cheats).toBe(false);
   });
 });

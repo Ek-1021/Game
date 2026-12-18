@@ -1,6 +1,7 @@
 /**
  * Full-screen menus over the live city: main menu (with the story), how to
- * play, pause, stats, settings and the result of a run. One screen shows at a time;
+ * play, pause, stats, settings, cheats (V3, only with the Cheats setting on)
+ * and the result of a run. One screen shows at a time;
  * every button plays the menu sound first. Settings write to the store at
  * once and follow changes made elsewhere while open. Texts come from the
  * chosen language; changing it redraws the open screen in place, keeping the
@@ -11,6 +12,7 @@ import type { Quality, Settings } from '../settings/settings';
 import type { AimMode } from '../sim/input';
 import type { SupplyBoost, WeaponId } from '../config/balance';
 import type { RunTally } from '../sim/run';
+import { cheatAmount, cheatBonus, cheatLimit, isPctCheat, CHEAT_STATS, type CheatStat, type CheatState } from '../sim/cheats';
 import { STAT_KEYS, statBreakdown, upgradeSummary, type BoostKind, type StatKey } from '../sim/stat-breakdown';
 import { supplyBonus, type UpgradeLevels } from '../sim/stats';
 import { clear, h } from './dom';
@@ -38,6 +40,26 @@ export interface StatsSource {
   tally: Readonly<RunTally>;
   /** Seconds left of each supply boost (0 = not in force). */
   boosts: Readonly<Record<SupplyBoost, number>>;
+  /** Cheats in force (V3): listed as a source of their own. */
+  cheats: Readonly<CheatState>;
+}
+
+/**
+ * What the cheat panel reads and changes (a Run satisfies it). Every change
+ * goes through the run's own cheat methods, so the panel holds no state.
+ */
+export interface CheatSource extends StatsSource {
+  /** God mode. */
+  readonly invulnerable: boolean;
+  /** Level-ups earned but not yet chosen. */
+  readonly pendingLevels: number;
+  player: StatsSource['player'] & { hp: number; maxHp: number };
+  cheatStep(stat: CheatStat, dir: 1 | -1): number;
+  cheatLevel(dir: 1 | -1): boolean;
+  setGodMode(on: boolean): void;
+  setInfiniteAmmo(on: boolean): void;
+  cheatRifle(give: boolean): boolean;
+  cheatHeal(): void;
 }
 
 /** What the result screen reads from a finished run (a Run satisfies it). */
@@ -151,9 +173,11 @@ export class Menus {
     this.redrawOpen = () => this.showHowTo(back);
   }
 
-  showPause(run: StatsSource): void {
+  /** The pause menu; the Cheats button is there only while the Cheats setting is on (V3). */
+  showPause(run: CheatSource): void {
     const a = this.deps.actions;
     const t = this.t;
+    const cheats = this.deps.settings.get().cheats;
     this.open('menu-pause', [
       h('div', { class: 'menu-panel' }, [
         h('h2', { class: 'heading' }, t.menu.paused),
@@ -161,6 +185,7 @@ export class Menus {
           this.button(t.menu.resume, () => a.resume(), 'primary'),
           this.button(t.menu.stats, () => this.showStats(run, () => this.showPause(run))),
           this.button(t.menu.settings, () => this.showSettings(() => this.showPause(run))),
+          ...(cheats ? [this.button(t.menu.cheats, () => this.showCheats(run, () => this.showPause(run)), 'cheat')] : []),
           this.button(t.menu.mainMenu, () => a.mainMenu()),
         ]),
       ]),
@@ -197,7 +222,7 @@ export class Menus {
     const row = (kind: string, label: (Node | string)[], value: string) =>
       h('div', { class: `stat-row ${kind}`, 'data-row': kind }, [h('dt', {}, label), h('dd', {}, value)]);
     const lv = (level: number) => h('span', { class: 'stat-lv' }, `${t.hud.levelShort} ${level}`);
-    const breakdown = statBreakdown(run.player.levels, supplyBonus(run.boosts), run.player.weapon);
+    const breakdown = statBreakdown(run.player.levels, supplyBonus(run.boosts), run.player.weapon, cheatBonus(run.cheats));
     /** Which boost a value's supply source is: damage, or fire rate for the fire rate. */
     const supplyLeft = (key: StatKey) => (key === 'fireRate' ? run.boosts.attackSpeed : run.boosts.damage);
     const blocks = STAT_KEYS.map((key) => {
@@ -209,7 +234,9 @@ export class Menus {
         const label =
           src.id === 'supply'
             ? [t.supply.source, ' ', h('span', { class: 'stat-lv' }, t.supply.secondsLeft(supplyLeft(key)))]
-            : [t.upgrades[src.id].name, ' ', lv(src.level)];
+            : src.id === 'cheat'
+              ? [t.cheats.source]
+              : [t.upgrades[src.id].name, ' ', lv(src.level)];
         rows.push(row('source', label, boost(line.kind, src.amount)));
       }
       if (line.sources.length > 0) rows.push(row('total', [S.totalBoost], boost(line.kind, line.total)));
@@ -220,17 +247,14 @@ export class Menus {
       ]);
     });
 
+    // Only the upgrades taken (V2): a card never picked is not given away.
     const upgrades = upgradeSummary(run.player.levels, run.player.weapon).map((u) => {
       const U = t.upgrades[u.id];
-      const taken = u.level > 0;
-      const effect = !taken
-        ? S.notTaken
-        : u.effects.length === 0
-          ? S.noBoostYet
-          : u.effects.map((e) => `${S.names[e.stat]} ${boost(e.kind, e.amount)}`).join(', ');
+      const effect =
+        u.effects.length === 0 ? S.noBoostYet : u.effects.map((e) => `${S.names[e.stat]} ${boost(e.kind, e.amount)}`).join(', ');
       const pips = Array.from({ length: u.max }, (_, i) => h('i', { class: i < u.level ? 'pip on' : 'pip' }));
       const stowed = u.slot !== null && u.slot !== 'hands';
-      return h('li', { class: `upgrade${taken ? '' : ' not-taken'}${stowed ? ' stowed' : ''}`, 'data-upgrade': u.id }, [
+      return h('li', { class: `upgrade${stowed ? ' stowed' : ''}`, 'data-upgrade': u.id }, [
         h('span', { class: 'upgrade-name' }, U.name),
         h('span', { class: 'upgrade-kind' }, U.kind),
         h('span', { class: 'upgrade-level' }, S.levelOf(u.level, u.max)),
@@ -294,6 +318,11 @@ export class Menus {
     ], (v) => set({ quality: v }));
     const fps = toggle(t, S.showFps, () => set({ showFps: !store.get().showFps }));
     const extra = toggle(t, S.extraInfo, () => set({ extraInfo: !store.get().extraInfo }));
+    // Yes or No, as Eren asked; the last row, under everything else.
+    const cheats = radioGroup<'yes' | 'no'>(S.cheats, [
+      ['yes', S.yes],
+      ['no', S.no],
+    ], (v) => set({ cheats: v === 'yes' }), 'settings-cheats');
 
     const row = (label: string, ...controls: (Node | string)[]) =>
       h('div', { class: 'row' }, [h('span', { class: 'row-label' }, label), h('div', { class: 'row-controls' }, controls)]);
@@ -310,6 +339,8 @@ export class Menus {
           row(S.extraInfo, extra.el),
           h('p', { class: 'hint' }, S.extraInfoHint),
           row(S.showFps, fps.el),
+          row(S.cheats, cheats.el),
+          h('p', { class: 'hint' }, S.cheatsHint),
         ]),
         h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
       ]),
@@ -328,12 +359,93 @@ export class Menus {
         quality.set(s.quality);
         fps.set(s.showFps);
         extra.set(s.extraInfo);
+        cheats.set(s.cheats ? 'yes' : 'no');
       },
     };
     this.settingsView = view;
     this.back = back;
     this.redrawOpen = () => this.showSettings(back);
     view.sync(store.get());
+  }
+
+  /**
+   * The cheat panel (V3). Each numeric cheat has − and + buttons, one step a
+   * press, either way and below zero; the on/off cheats are switches. Every
+   * change goes to the run at once and the readouts are read back from it.
+   * Nothing opens it while the Cheats setting is off.
+   */
+  showCheats(run: CheatSource, back: () => void): void {
+    if (!this.deps.settings.get().cheats) return;
+    const t = this.t;
+    const C = t.cheats;
+    const S = t.stats;
+    const click = (fn: () => void) => () => {
+      this.deps.actions.sound?.();
+      fn();
+      sync();
+    };
+
+    const level = stepper(C.level, C, click(() => run.cheatLevel(-1)), click(() => run.cheatLevel(1)), 'level');
+    const pending = h('span', { class: 'cheat-pending' });
+    const statNames: Record<CheatStat, string> = {
+      damage: C.damage,
+      fireRate: C.fireRate,
+      moveSpeed: C.moveSpeed,
+      maxHp: C.maxHp,
+    };
+    const steppers = CHEAT_STATS.map(
+      (stat) => [stat, stepper(statNames[stat], C, click(() => run.cheatStep(stat, -1)), click(() => run.cheatStep(stat, 1)), stat)] as const,
+    );
+    const health = h('span', { class: 'cheat-health' });
+    const heal = this.button(C.heal, () => {
+      run.cheatHeal();
+      sync();
+    });
+    heal.classList.add('cheat-heal');
+    const god = toggle(t, C.godMode, click(() => run.setGodMode(!run.invulnerable)));
+    const ammo = toggle(t, C.infiniteAmmo, click(() => run.setInfiniteAmmo(!run.cheats.infiniteAmmo)));
+    const rifle = toggle(t, t.upgrades.rifle.name, click(() => run.cheatRifle(run.player.levels.rifle <= 0)));
+
+    const row = (label: string, key: string, ...controls: (Node | string)[]) =>
+      h('div', { class: 'row', 'data-cheat': key }, [h('span', { class: 'row-label' }, label), h('div', { class: 'row-controls' }, controls)]);
+
+    this.open('menu-cheats', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, C.title),
+        h('p', { class: 'hint' }, C.hint),
+        h('div', { class: 'settings cheats' }, [
+          row(C.level, 'level', pending, level.el),
+          h('p', { class: 'hint' }, C.levelHint),
+          ...steppers.map(([stat, st]) => row(statNames[stat], stat, st.el)),
+          row(C.godMode, 'godMode', god.el),
+          h('div', { class: 'row cheat-health-row', 'data-cheat': 'heal' }, [health, h('div', { class: 'row-controls' }, [heal])]),
+          row(C.infiniteAmmo, 'infiniteAmmo', ammo.el),
+          row(t.upgrades.rifle.name, 'rifle', rifle.el),
+        ]),
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
+      ]),
+    ]);
+
+    /** Reads every value back from the run. */
+    const sync = () => {
+      const lv = run.player.xp.level;
+      level.set(`${t.hud.levelShort} ${lv}`, lv > 1, true);
+      pending.textContent = run.pendingLevels > 0 ? C.pending(run.pendingLevels) : '';
+      for (const [stat, st] of steppers) {
+        const v = cheatAmount(run.cheats, stat);
+        const text = v === 0 ? (isPctCheat(stat) ? S.percent(0) : S.num(0, 0)) : isPctCheat(stat) ? S.pctBoost(v) : S.flatBoost(v);
+        const limit = cheatLimit(stat);
+        st.set(text, v > -limit + 1e-9, v < limit - 1e-9, v !== 0);
+      }
+      health.textContent = C.health(run.player.hp, run.player.maxHp);
+      heal.disabled = run.player.hp >= run.player.maxHp;
+      god.set(run.invulnerable);
+      ammo.set(run.cheats.infiniteAmmo);
+      rifle.set(run.player.levels.rifle > 0);
+    };
+    sync();
+    this.back = back;
+    this.redrawOpen = () => this.showCheats(run, back);
   }
 
   showResult(run: ResultSource): void {
@@ -423,6 +535,35 @@ function radioGroup<T extends string>(
     el,
     set(v: T) {
       for (const [value, b] of buttons) b.setAttribute('aria-checked', String(value === v));
+    },
+  };
+}
+
+/**
+ * A − value + control for one numeric cheat (V3). `set` writes the value and
+ * turns off a button that would change nothing (a floor or a limit); `changed`
+ * marks a cheat that is not at zero.
+ */
+function stepper(
+  name: string,
+  C: Strings['cheats'],
+  onDown: () => void,
+  onUp: () => void,
+  key: string,
+): { el: HTMLElement; set(value: string, canDown: boolean, canUp: boolean, changed?: boolean): void } {
+  const down = h('button', { type: 'button', class: 'step-btn down', 'aria-label': C.lower(name), 'data-key': `cheat:${key}:down` }, '\u2212');
+  const up = h('button', { type: 'button', class: 'step-btn up', 'aria-label': C.raise(name), 'data-key': `cheat:${key}:up` }, '+');
+  const value = h('output', { class: 'step-value', 'aria-live': 'polite' });
+  down.addEventListener('click', () => onDown());
+  up.addEventListener('click', () => onUp());
+  const el = h('div', { class: 'stepper', role: 'group', 'aria-label': name }, [down, value, up]);
+  return {
+    el,
+    set(text, canDown, canUp, changed = false) {
+      value.textContent = text;
+      down.disabled = !canDown;
+      up.disabled = !canUp;
+      el.classList.toggle('changed', changed);
     },
   };
 }
