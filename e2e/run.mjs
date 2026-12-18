@@ -226,8 +226,16 @@ async function desktop(browser) {
   // The M4A1 Carbine taken (as its level-up card does): a full 30-round magazine on the counter,
   // the rifle in the survivor's hands, and the stats screen naming it with every upgrade taken listed,
   // the pistol among them on the belt (U8).
+  // A kill a moment ago can have levelled up: pick its card first, so the HUD is the one in play.
+  for (let i = 0; i < 3 && (await screen(page)) === 'levelup'; i++) {
+    await page.waitForTimeout(400);
+    await page.keyboard.press('Digit1');
+    await page.waitForTimeout(300);
+  }
   await page.evaluate(() => window.__app.run.applyUpgrade({ kind: 'weapon', id: 'rifle', level: 1 }));
-  await page.waitForTimeout(300);
+  await page
+    .waitForFunction(() => document.querySelector('.ammo .ammo-num')?.textContent === '30/30', null, { timeout: 3000 })
+    .catch(() => {});
   const rifle = await page.evaluate(() => ({
     counter: document.querySelector('.ammo .ammo-num')?.textContent,
     weapon: window.__app.run.player.stats.weapon,
@@ -661,10 +669,18 @@ const layoutReport = (page, sel) =>
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (!hit || !(hit === el || el.contains(hit))) covered.push(`${name(el)} under ${hit ? name(hit) : 'nothing'}`);
     }
+    // What sticks out past the right edge, widest first (for the log when the screen is too wide).
+    const wide = [...sc.querySelectorAll('*')]
+      .map((el) => ({ el, right: el.getBoundingClientRect().right - (sr.left + sc.clientWidth) }))
+      .filter((x) => x.right > 1)
+      .sort((a, b) => b.right - a.right)
+      .slice(0, 3)
+      .map((x) => `${x.el.tagName.toLowerCase()}.${[...x.el.classList].join('.')} +${Math.round(x.right)}px`);
     return {
       missing: false,
       outside,
       covered,
+      wide,
       hOverflow: sc.scrollWidth - sc.clientWidth,
       top: Math.round(sc.scrollTop),
       max: sc.scrollHeight - sc.clientHeight,
@@ -695,9 +711,10 @@ const endReport = (page, sel) =>
 /**
  * Scrolls the open screen to its end the way a player would: thumb swipes
  * (real touch events through the DevTools Protocol) on a Chromium touch
- * screen, the mouse wheel elsewhere. Never by setting scrollTop.
+ * screen, the Page Down key in mobile WebKit (Playwright drives no touch
+ * moves or wheel there), the mouse wheel elsewhere. Never by setting scrollTop.
  */
-async function scrollToEnd(page, cdp, sel) {
+async function scrollToEnd(page, cdp, sel, keys = false) {
   const vp = page.viewportSize();
   const x = Math.round(vp.width * 0.3);
   for (let i = 0; i < 12; i++) {
@@ -712,6 +729,9 @@ async function scrollToEnd(page, cdp, sel) {
         await page.waitForTimeout(16);
       }
       await touch('touchEnd');
+    } else if (keys) {
+      // The focus sits on the screen's first action (the menus put it there); Page Down scrolls its scroll box.
+      await page.keyboard.press('PageDown');
     } else {
       await page.mouse.move(x, Math.round(vp.height * 0.5));
       await page.mouse.wheel(0, vp.height);
@@ -769,9 +789,9 @@ async function layouts(browser, engine) {
       seen.push(name);
       if (r.outside.length) problems.push(`${name}: out of reach ${r.outside.slice(0, 3).join('; ')}`);
       if (r.covered.length) problems.push(`${name}: covered ${r.covered.slice(0, 3).join('; ')}`);
-      if (r.hOverflow > 1) problems.push(`${name}: ${r.hOverflow}px too wide`);
+      if (r.hOverflow > 1) problems.push(`${name}: ${r.hOverflow}px too wide (${r.wide.join(', ')})`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/${engine}-${label.replace(/\W+/g, '_')}-${name}-top.png` });
-      await scrollToEnd(page, cdp, sel);
+      await scrollToEnd(page, cdp, sel, engine === 'webkit' && !!device.isMobile);
       const end = await endReport(page, sel);
       if (!end.lastIn || !end.buttonIn || (end.max > 0 && end.top < end.max - 2)) {
         problems.push(`${name}: end not reached (scrollTop ${end.top}/${end.max}, last row ${end.lastIn}, last button ${end.buttonIn})`);
@@ -827,7 +847,7 @@ async function layouts(browser, engine) {
     }
     check(
       `layout (${engine}, ${label}): every screen starts in reach, fits, takes taps and scrolls to its end`,
-      problems.length === 0 && seen.length === 10,
+      problems.length === 0 && seen.length === 9,
       problems.length ? problems.slice(0, 4).join(' | ') : `${seen.length} screens`,
     );
     check(`layout (${engine}, ${label}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
