@@ -32,7 +32,12 @@ export const PISTOL = {
   /** Shots per second at level 1 with no bonuses. */
   fireRate: 1.6,
   bulletSpeed: 34,
-  range: 18,
+  /**
+   * Metres a round flies before it fades out. The pistol is the short-range
+   * starter: weapons added later reach farther. 9 m keeps the round's end
+   * inside every screen shape (CAMERA.viewRadius is 10 m at the ground).
+   */
+  range: 9,
   bulletRadius: 0.15,
   /** Metres a hit pushes a (non-boss) zombie back. */
   knockback: 0.25,
@@ -154,11 +159,12 @@ export const SPITTER: SpitterDef = {
   cooldown: 3.0,
   knockbackResist: 0,
   scalesWithTime: true,
-  preferredMin: 7,
-  preferredMax: 10,
-  fireRange: 11,
+  preferredMin: 5.5,
+  preferredMax: 7,
+  /** Spits from this close: 1.5 m inside the pistol's reach, so the survivor can answer first. */
+  fireRange: 7.5,
   projectileSpeed: 10,
-  projectileRange: 13,
+  projectileRange: 9.5,
   projectileRadius: 0.35,
   retreatFactor: 0.6,
   mouthHeight: 1.45,

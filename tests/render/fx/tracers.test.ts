@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from 'three';
+import { Color, Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FX } from '../../../src/render/fx/fx-config';
 import { Tracers } from '../../../src/render/fx/tracers';
@@ -28,5 +28,46 @@ describe('Tracers', () => {
     t.mesh.getMatrixAt(0, m);
     const tail = new Vector3(0, 0, 0).applyMatrix4(m);
     expect(tail.x).toBeCloseTo(0, 5);
+  });
+
+  it('lets a round that ran out of range fade at its end point: the tail catches up and the streak dims', () => {
+    const t = new Tracers(8);
+    t.fade(9, 0, 1, 0);
+    const m = new Matrix4();
+    const c = new Color();
+    const lengthAndBrightness = (): [number, number] => {
+      t.mesh.getMatrixAt(0, m);
+      t.mesh.getColorAt(0, c);
+      const head = new Vector3(0, 0, 1).applyMatrix4(m);
+      const tail = new Vector3(0, 0, 0).applyMatrix4(m);
+      expect(head.x).toBeCloseTo(9, 5);
+      return [head.x - tail.x, c.r];
+    };
+    t.sync([], 1);
+    expect(t.mesh.count).toBe(1);
+    const [len0, lit0] = lengthAndBrightness();
+    expect(len0).toBeCloseTo(FX.tracer.length, 5);
+    expect(lit0).toBeCloseTo(1, 5);
+    t.update(FX.tracer.fadeSec / 2);
+    t.sync([], 1);
+    const [len1, lit1] = lengthAndBrightness();
+    expect(len1).toBeLessThan(len0);
+    expect(len1).toBeGreaterThan(0);
+    expect(lit1).toBeLessThan(1);
+    expect(lit1).toBeGreaterThan(0);
+    t.update(FX.tracer.fadeSec);
+    t.sync([], 1);
+    expect(t.mesh.count).toBe(0);
+  });
+
+  it('draws live rounds at full brightness next to fading ones', () => {
+    const t = new Tracers(8);
+    t.fade(9, 0, 1, 0);
+    t.update(FX.tracer.fadeSec / 2);
+    t.sync([bullet({})], 1);
+    expect(t.mesh.count).toBe(2);
+    const c = new Color();
+    t.mesh.getColorAt(0, c);
+    expect(c.r).toBeCloseTo(1, 5);
   });
 });

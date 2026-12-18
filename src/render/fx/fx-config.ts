@@ -8,7 +8,8 @@ import { PISTOL, SPITTER } from '../../config/balance';
 export const FX = {
   /** Muzzle height while aiming (the simulation's bullets fly at it). */
   gunHeight: PISTOL.shotHeight,
-  tracer: { length: 1.4, width: 0.045, max: 64 },
+  /** fadeSec: a round that runs out of range shrinks into its end point and dims out over this long. */
+  tracer: { length: 1.4, width: 0.045, max: 64, fadeSec: 0.14 },
   muzzle: {
     life: 0.06,
     size: 0.42,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RUN, SCALING, WALKER } from '../../src/config/balance';
+import { RUN, SCALING, SPITTER, WALKER } from '../../src/config/balance';
 import type { AimMode, InputState } from '../../src/sim/input';
 import type { RunEvent } from '../../src/sim/events';
 import { Run } from '../../src/sim/run';
@@ -128,13 +128,30 @@ describe('Run: walker', () => {
 describe('Run: spitter', () => {
   it('holds its range and spits acid for 12', () => {
     const run = quietRun();
-    expect(run.map.isWalkable(20, 28)).toBe(true);
-    const s = run.spawnEnemy('spitter', 20, 28);
+    // Inside the band it likes to stand in, so it stays put.
+    const z = run.player.z + (SPITTER.preferredMin + SPITTER.preferredMax) / 2;
+    expect(run.map.isWalkable(run.player.x, z)).toBe(true);
+    const s = run.spawnEnemy('spitter', run.player.x, z);
     const events = stepFor(run, 3);
     expect(count(events, 'spitCharge')).toBeGreaterThanOrEqual(1);
     expect(count(events, 'spitFired')).toBeGreaterThanOrEqual(1);
     expect(run.player.hp).toBe(88);
-    expect(Math.hypot(s.x - 20, s.z - 28)).toBeLessThan(0.2);
+    expect(Math.hypot(s.x - run.player.x, s.z - z)).toBeLessThan(0.2);
+  });
+
+  it('walks in from beyond its reach before it spits', () => {
+    const run = quietRun();
+    const z = run.player.z + SPITTER.fireRange + 1.5;
+    expect(run.map.isWalkable(run.player.x, z)).toBe(true);
+    const s = run.spawnEnemy('spitter', run.player.x, z);
+    const events: RunEvent[] = [];
+    let distAtCharge = Infinity;
+    for (let i = 0; i < 4 * 60 && distAtCharge === Infinity; i++) {
+      const evs = stepFor(run, DT);
+      events.push(...evs);
+      if (evs.some((e) => e.type === 'spitCharge')) distAtCharge = Math.hypot(s.x - run.player.x, s.z - run.player.z);
+    }
+    expect(distAtCharge).toBeLessThanOrEqual(SPITTER.fireRange);
   });
 });
 

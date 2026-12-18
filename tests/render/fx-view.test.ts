@@ -37,6 +37,15 @@ describe('FxView', () => {
     expect(view.muzzle.flash.visible).toBe(false);
   });
 
+  it('fades a round out where it ran out of range', () => {
+    const { view, ctx, step } = setup();
+    view.onEvents([{ type: 'bulletExpired', x: 9, z: 0, dirX: 1, dirZ: 0 }], ctx());
+    step(0);
+    expect(view.tracers.mesh.count).toBe(1);
+    for (let t = 0; t < FX.tracer.fadeSec * 1.5; t += 1 / 60) step(1 / 60);
+    expect(view.tracers.mesh.count).toBe(0);
+  });
+
   it('throws sparks off walls and dark green blood off zombies', () => {
     const { view, ctx, step } = setup();
     view.onEvents([{ type: 'bulletHit', x: 4, z: 0, dirX: 1, dirZ: 0, enemyId: null, killed: false }], ctx());

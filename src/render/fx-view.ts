@@ -151,6 +151,7 @@ export class FxView implements AppSystem {
     const pz = p.prevZ + (p.z - p.prevZ) * a;
 
     this.tracers.baseY = groundHeightAt(p.x, p.z);
+    this.tracers.update(dt);
     this.tracers.sync(run.bullets, a);
     this.muzzle.update(dt);
     this.orbs.sync(run.orbs, a, run.time);
@@ -206,6 +207,9 @@ export class FxView implements AppSystem {
         else this.bloodSpray(ev.x, y, ev.z, ev.dirX, ev.dirZ);
         break;
       }
+      case 'bulletExpired':
+        this.tracers.fade(ev.x, ev.z, ev.dirX, ev.dirZ);
+        break;
       case 'enemyDied':
         this.death(ev.kind, ev.x, ev.z, ev.dirX, ev.dirZ);
         break;

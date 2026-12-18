@@ -11,6 +11,8 @@ export type RunEvent =
   | { type: 'shot'; x: number; z: number; dirX: number; dirZ: number }
   /** enemyId is null when the bullet hit a wall or a car. */
   | { type: 'bulletHit'; x: number; z: number; dirX: number; dirZ: number; enemyId: number | null; killed: boolean }
+  /** A round reached the end of its range without hitting anything: it fades out here. */
+  | { type: 'bulletExpired'; x: number; z: number; dirX: number; dirZ: number }
   | { type: 'enemyDied'; id: number; kind: EnemyKind; x: number; z: number; dirX: number; dirZ: number }
   | { type: 'playerHurt'; amount: number; hp: number; fromX: number; fromZ: number; source: HurtSource }
   | { type: 'walkerWindup'; id: number }

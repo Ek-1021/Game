@@ -6,18 +6,25 @@
  * One seed's fate is chaotic: any change to the world (a collision shape, an
  * orb's path) makes runs drift apart after a few seconds and reshuffles which
  * ones end early. Measured early-death rates, bot as in this commit:
- * - exact collision, orbs bouncing (T3): 14 of 240 seeds (5.8%); here,
- *   seeds 1–24 and 101–124, 43 of 48 survive, at 3:00 on level 1–4
- *   (median 3) with 72–119 kills. Full runs, seeds 1–16: mean death 6:38.
+ * - pistol range 9 m, spitter 7.5 m (T4): 16 of 240 seeds (6.7%); here,
+ *   seeds 1–24 and 101–124, 45 of 48 survive, at 3:00 on level 1–4
+ *   (median 2) with 40–63 kills; over the 240, survivors have 32–72 kills.
+ *   Full runs, seeds 1–32: mean death 8:56 (it was 6:54 with the 18 m pistol).
+ * - exact collision, orbs bouncing (T3, pistol 18 m, spitter 11 m): 14 of
+ *   240 (5.8%); at 3:00 median level 3 with 72–119 kills.
  * - exact collision, orbs not yet colliding (T1): 12 of the same 240 (5.0%).
  * - cell-grid collision (before T1): 5 of 144 (3.5%).
  * (The 240: 1–24, 101–124, 201–296, 301–396.)
  *
  * So the bar is a rate over 48 seeds: at most 6 early deaths. At the measured
- * ~5% that fails about once in a hundred unrelated changes; if the first
- * minutes became three times as deadly (15%) it fails more often than not.
+ * ~6–7% that fails about once in twenty-five unrelated changes; if the first
+ * minutes became three times as deadly (20%) it fails nine times in ten.
  * The plan's first version (all of seeds 1–4 survive) failed about one change
  * in five at this rate and caught a tripled rate only half the time.
+ *
+ * The level and kill checks only make sure the bot really plays. The shorter
+ * pistol (T4) halves the time a zombie spends in reach, so a three-minute
+ * run now ends around level 2 with ~50 kills instead of level 3 with ~80.
  */
 import { describe, expect, it } from 'vitest';
 import { Run } from '../../src/sim/run';
@@ -36,7 +43,7 @@ describe('balance (slow)', () => {
     // The runs are real: the bot levels up and kills on the way.
     const alive = results.filter((r) => r.outcome !== 'defeat');
     const levels = alive.map((r) => r.level).sort((a, b) => a - b);
-    expect(levels[Math.floor(levels.length / 2)]).toBeGreaterThanOrEqual(3);
-    for (const r of alive) expect(r.kills, `seed ${r.seed}`).toBeGreaterThan(50);
+    expect(levels[Math.floor(levels.length / 2)]).toBeGreaterThanOrEqual(2);
+    for (const r of alive) expect(r.kills, `seed ${r.seed}`).toBeGreaterThan(25);
   }, 180_000);
 });

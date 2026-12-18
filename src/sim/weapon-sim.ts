@@ -104,7 +104,7 @@ export function updateBullets(run: Run, dt: number): void {
     let len = PISTOL.bulletSpeed * dt;
     if (b.traveled + len > PISTOL.range) len = PISTOL.range - b.traveled;
     if (len <= 0) {
-      b.alive = false;
+      expire(run, b);
       continue;
     }
     const ex = b.x + b.dirX * len;
@@ -150,9 +150,14 @@ export function updateBullets(run: Run, dt: number): void {
     b.x = ex;
     b.z = ez;
     b.traveled += len;
-    if (b.traveled >= PISTOL.range - 1e-9) b.alive = false;
+    if (b.traveled >= PISTOL.range - 1e-9) expire(run, b);
   }
   compact(run.bullets);
+}
+
+function expire(run: Run, b: Bullet): void {
+  b.alive = false;
+  run.emit({ type: 'bulletExpired', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ });
 }
 
 /**

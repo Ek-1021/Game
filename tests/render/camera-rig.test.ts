@@ -67,3 +67,51 @@ describe('CameraRig', () => {
     expect(g?.z).toBeCloseTo(-3, 4);
   });
 });
+
+describe('the end of a pistol round is on screen', () => {
+  const SHAPES: [string, number][] = [
+    ['phone portrait', 390 / 844],
+    ['tall phone portrait', 412 / 915],
+    ['tablet portrait', 834 / 1194],
+    ['square', 1],
+    ['tablet landscape', 1194 / 834],
+    ['desktop', 16 / 9],
+    ['phone landscape', 915 / 412],
+  ];
+
+  /** Largest |NDC| coordinate of the round's last point, over every direction (2° steps). */
+  async function worstNdc(aspect: number, runSpeed: number): Promise<number> {
+    const { CameraRig } = await import('../../src/render/camera-rig');
+    const { PISTOL } = await import('../../src/config/balance');
+    const { Vector3 } = await import('three');
+    const v = new Vector3();
+    let worst = 0;
+    for (let deg = 0; deg < 360; deg += 2) {
+      const dx = Math.cos((deg * Math.PI) / 180);
+      const dz = Math.sin((deg * Math.PI) / 180);
+      const rig = new CameraRig();
+      rig.resize(aspect);
+      rig.snap(0, 0);
+      // The survivor runs the way it shoots for 2 s; the camera trails behind.
+      let px = 0;
+      let pz = 0;
+      for (let i = 0; i < 120; i++) {
+        px += dx * runSpeed / 60;
+        pz += dz * runSpeed / 60;
+        rig.update(px, pz, 1 / 60);
+      }
+      v.set(px + dx * PISTOL.range, PISTOL.shotHeight, pz + dz * PISTOL.range).project(rig.camera);
+      worst = Math.max(worst, Math.abs(v.x), Math.abs(v.y));
+    }
+    return worst;
+  }
+
+  it.each(SHAPES)('%s: with the survivor standing still, inside 95% of the screen', async (_name, aspect) => {
+    expect(await worstNdc(aspect, 0)).toBeLessThan(0.95);
+  });
+
+  it.each(SHAPES)('%s: with the survivor running the way it shoots, still on screen', async (_name, aspect) => {
+    const { PLAYER } = await import('../../src/config/balance');
+    expect(await worstNdc(aspect, PLAYER.moveSpeed)).toBeLessThan(1);
+  });
+});
