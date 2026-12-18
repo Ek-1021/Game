@@ -146,12 +146,14 @@ describe('string tables', () => {
     expect(tr.levelUp.newWeapon).toBe('Yeni silah');
     expect(en.levelUp.weaponLevel(4)).toBe('LV 4');
     expect(tr.levelUp.weaponLevel(4)).toBe('SV 4');
-    expect(en.levelUp.replaces('Glock 17', 30)).toContain('Glock 17');
-    expect(en.levelUp.replaces('Glock 17', 30)).toContain('30');
-    expect(tr.levelUp.replaces('Glock 17', 30)).toContain('Glock 17');
-    expect(tr.levelUp.replaces('Glock 17', 30)).toContain('30');
-    expect(en.stats.replaced).toBe('Replaced');
-    expect(tr.stats.replaced).toBe('Değiştirildi');
+    expect(en.levelUp.joins('Glock 17', 30)).toBe(
+      "Comes at the Glock 17's level; the pistol goes on your belt. More damage, faster fire, longer range, 30-round magazine.",
+    );
+    expect(tr.levelUp.joins('Glock 17', 30)).toBe(
+      'Glock 17 seviyesiyle gelir, tabanca beline geçer. Daha çok hasar, daha hızlı atış, daha uzun menzil, 30 mermilik şarjör.',
+    );
+    expect(en.stats.slot).toEqual({ hands: 'In the hands', belt: 'On the belt', back: 'On the back' });
+    expect(tr.stats.slot).toEqual({ hands: 'Elde', belt: 'Belde', back: 'Sırtta' });
     expect(en.stats.weapon).toBe('Weapon');
     expect(tr.stats.weapon).toBe('Silah');
   });

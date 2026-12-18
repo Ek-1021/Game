@@ -15,6 +15,7 @@ function source(over: Partial<HudSource> = {}): HudSource {
       hp: 80,
       maxHp: 100,
       levels: initialLevels(),
+      weapon: 'pistol',
       xp: { level: 4, xp: 3 },
       ammo: 17,
       reloadLeft: 0,
@@ -156,11 +157,20 @@ describe('Hud', () => {
     const before = { ...initialLevels(), pistol: 4, hp: 2 };
     hud.update(source({ player: { ...source().player, levels: before } }), feet);
     const after = { ...before, rifle: 4 };
-    hud.update(source({ player: { ...source().player, levels: after } }), feet);
+    hud.update(source({ player: { ...source().player, levels: after, weapon: 'rifle' } }), feet);
     const shown = [...hud.el.querySelectorAll<HTMLElement>('.build .slot')].filter((s) => !s.hidden);
     expect(shown.map((s) => s.getAttribute('data-id'))).toEqual(['rifle', 'hp']);
     expect(shown[0]!.querySelector('b')?.textContent).toBe('4');
     expect(shown[0]!.getAttribute('aria-label')).toBe(`M4A1 Carbine ${STR.hud.levelShort} 4`);
+  });
+
+  it('shows the pistol slot again when the pistol is taken back out (U8)', () => {
+    const levels = { ...initialLevels(), pistol: 3, rifle: 5, hp: 2 };
+    hud.update(source({ player: { ...source().player, levels, weapon: 'rifle' } }), feet);
+    hud.update(source({ player: { ...source().player, levels, weapon: 'pistol' } }), feet);
+    const shown = [...hud.el.querySelectorAll<HTMLElement>('.build .slot')].filter((s) => !s.hidden);
+    expect(shown.map((s) => s.getAttribute('data-id'))).toEqual(['pistol', 'hp']);
+    expect(shown[0]!.querySelector('b')?.textContent).toBe('3');
   });
 
   it('shows the boss bar only while the boss lives', () => {
@@ -244,6 +254,7 @@ describe('Hud: supply crates', () => {
         hp: 80,
         maxHp: 100,
         levels: initialLevels(),
+        weapon: 'pistol',
         xp: { level: 2, xp: 1 },
         ammo: 17,
         reloadLeft: 0,

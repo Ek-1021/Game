@@ -77,8 +77,8 @@ export const en = {
     totalBoost: 'Total boost',
     current: 'Current',
     notTaken: 'Not taken',
-    /** A gun another gun took the place of. */
-    replaced: 'Replaced',
+    /** Where an owned gun is (U8). */
+    slot: { hands: 'In the hands', belt: 'On the belt', back: 'On the back' },
     /** The gun in the hands. */
     weapon: 'Weapon',
     noBoostYet: 'No boost yet',
@@ -150,8 +150,9 @@ export const en = {
     newWeapon: 'New weapon',
     /** The level a new gun starts at. */
     weaponLevel: (level: number): string => `LV ${level}`,
-    replaces: (gun: string, magazine: number): string =>
-      `Replaces the ${gun} and keeps its level. More damage, faster fire, longer range, ${magazine}-round magazine.`,
+    /** The new gun's card: it starts at the pistol's level and the pistol is kept (U8). */
+    joins: (gun: string, magazine: number): string =>
+      `Comes at the ${gun}'s level; the pistol goes on your belt. More damage, faster fire, longer range, ${magazine}-round magazine.`,
   },
 
   /** Card rarities (U7), most common first. */

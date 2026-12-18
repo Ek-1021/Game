@@ -31,13 +31,13 @@ describe('cardModel', () => {
     expect(m.desc).toBe(STR.upgrades.hp.desc(PASSIVES.hpPerLevel[0]!));
   });
 
-  it('presents the rifle as a new weapon that replaces the pistol at its level', () => {
+  it('presents the rifle as a new weapon at the pistol level that sends the pistol to the belt', () => {
     const m = cardModel(newRifle);
     expect(m.icon).toBe('rifle');
     expect(m.name).toBe('M4A1 Carbine');
     expect(m.kind).toBe(STR.levelUp.newWeapon);
     expect(m.level).toBe(STR.levelUp.weaponLevel(4));
-    expect(m.desc).toBe(STR.levelUp.replaces(STR.upgrades.pistol.name, RIFLE.magazine));
+    expect(m.desc).toBe(STR.levelUp.joins(STR.upgrades.pistol.name, RIFLE.magazine));
     expect([m.from, m.to]).toEqual([4, 4]);
   });
 
@@ -55,7 +55,7 @@ describe('cardModel', () => {
     const m = cardModel(newRifle, tr);
     expect(m.kind).toBe('Yeni silah');
     expect(m.level).toBe('SV 4');
-    expect(m.desc).toBe(tr.levelUp.replaces('Glock 17', RIFLE.magazine));
+    expect(m.desc).toBe(tr.levelUp.joins('Glock 17', RIFLE.magazine));
   });
 
   it('describes first aid with its heal share and no level', () => {

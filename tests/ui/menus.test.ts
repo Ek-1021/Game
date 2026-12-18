@@ -10,7 +10,7 @@ const STR = stringsFor('en');
 const RUN: StatsSource = {
   time: 192,
   kills: 54,
-  player: { levels: { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0 }, xp: { level: 9 } },
+  player: { levels: { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0 }, weapon: 'pistol', xp: { level: 9 } },
   tally: { damageDealt: 1234.4, damageTaken: 60, xpCollected: 130, shotsFired: 300, hits: 210, cratesOpened: 2 },
   boosts: { damage: 0, attackSpeed: 0 },
 };
@@ -327,7 +327,8 @@ describe('Menus', () => {
     });
 
     describe('with the M4A1 Carbine in the hands', () => {
-      const RIFLE_RUN: StatsSource = { ...RUN, player: { ...RUN.player, levels: { ...RUN.player.levels, rifle: 4 } } };
+      const RIFLE_RUN: StatsSource = { ...RUN, player: { ...RUN.player, weapon: 'rifle', levels: { ...RUN.player.levels, rifle: 4 } } };
+      const PISTOL_BACK_OUT: StatsSource = { ...RIFLE_RUN, player: { ...RIFLE_RUN.player, weapon: 'pistol' } };
 
       it('names the rifle as the weapon', () => {
         menus.showStats(RIFLE_RUN, () => {});
@@ -349,18 +350,41 @@ describe('Menus', () => {
         expect(statRows(menus.el, 'reloadTime')[0]).toEqual(['base', 'Base', '1.6 s']);
       });
 
-      it('lists the rifle after the replaced pistol', () => {
+      it('lists the rifle in the hands after the pistol on the belt', () => {
         menus.showStats(RIFLE_RUN, () => {});
         const items = [...menus.el.querySelectorAll<HTMLElement>('.upgrade')];
         expect(items.map((li) => li.dataset.upgrade)).toEqual(['pistol', 'rifle', 'damage', 'attackSpeed', 'hp', 'move']);
         const pistol = items[0]!;
-        expect(pistol.classList.contains('replaced')).toBe(true);
+        expect(pistol.classList.contains('stowed')).toBe(true);
+        expect(pistol.querySelector('.upgrade-slot')?.textContent).toBe('On the belt');
         expect(pistol.querySelector('.upgrade-level')?.textContent).toBe('LV 4/10');
-        expect(pistol.querySelector('.upgrade-effect')?.textContent).toBe(S.replaced);
+        expect(pistol.querySelector('.upgrade-effect')?.textContent).toBe('Damage +50%, Fire rate +26%');
         const rifle = items[1]!;
+        expect(rifle.classList.contains('stowed')).toBe(false);
+        expect(rifle.querySelector('.upgrade-slot')?.textContent).toBe('In the hands');
         expect(rifle.querySelector('.upgrade-name')?.textContent).toBe('M4A1 Carbine');
         expect(rifle.querySelector('.upgrade-kind')?.textContent).toBe('Rifle');
         expect(rifle.querySelector('.upgrade-effect')?.textContent).toBe('Damage +75%, Fire rate +39%');
+        expect(items[2]!.querySelector('.upgrade-slot')).toBeNull();
+      });
+
+      it('with the pistol taken back out, counts the pistol and shows the rifle on the back', () => {
+        menus.showStats(PISTOL_BACK_OUT, () => {});
+        expect(menus.el.querySelector('[data-tally="weapon"] dd')?.textContent).toBe('Glock 17');
+        expect(statRows(menus.el, 'damage')[0]).toEqual(['base', 'Base', '10']);
+        expect(statRows(menus.el, 'magazine')[0]).toEqual(['base', 'Base', '17 rounds']);
+        const rifle = menus.el.querySelector<HTMLElement>('[data-upgrade="rifle"]')!;
+        expect(rifle.classList.contains('stowed')).toBe(true);
+        expect(rifle.querySelector('.upgrade-slot')?.textContent).toBe('On the back');
+      });
+
+      it('names the places in Turkish too', () => {
+        settings.update({ lang: 'tr' });
+        menus.showStats(RIFLE_RUN, () => {});
+        expect(menus.el.querySelector('[data-upgrade="pistol"] .upgrade-slot')?.textContent).toBe('Belde');
+        expect(menus.el.querySelector('[data-upgrade="rifle"] .upgrade-slot')?.textContent).toBe('Elde');
+        menus.showStats(PISTOL_BACK_OUT, () => {});
+        expect(menus.el.querySelector('[data-upgrade="rifle"] .upgrade-slot')?.textContent).toBe('Sırtta');
       });
     });
 

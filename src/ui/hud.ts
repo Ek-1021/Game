@@ -10,10 +10,10 @@
  * `update` costs next to nothing. `relabel` rewrites its fixed texts after a
  * language change.
  */
-import { CRATE, SUPPLY_BOOSTS, UPGRADE_IDS, type SupplyBoost, type UpgradeId } from '../config/balance';
+import { CRATE, SUPPLY_BOOSTS, UPGRADE_IDS, type SupplyBoost, type UpgradeId, type WeaponId } from '../config/balance';
 import { DEFAULT_LANG, formatTime, stringsFor, type Strings } from '../config/strings';
 import { xpToNext } from '../sim/leveling';
-import { activeWeapon, type UpgradeLevels } from '../sim/stats';
+import type { UpgradeLevels } from '../sim/stats';
 import { h } from './dom';
 import { placeMarker, type Inset } from './edge-marker';
 import { icon } from './icons';
@@ -29,6 +29,8 @@ export interface HudSource {
     hp: number;
     maxHp: number;
     levels: UpgradeLevels;
+    /** The gun in the hands (U8). */
+    weapon: WeaponId;
     xp: { level: number; xp: number };
     ammo: number;
     reloadLeft: number;
@@ -315,7 +317,7 @@ export class Hud {
       s.kills = run.kills;
       this.killsEl.textContent = String(run.kills);
     }
-    this.updateBuild(p.levels);
+    this.updateBuild(p.levels, p.weapon);
 
     const hp = p.maxHp > 0 ? Math.max(0, Math.min(1, p.hp / p.maxHp)) : 0;
     if (hp !== s.hp) {
@@ -501,13 +503,12 @@ export class Hud {
     }
   }
 
-  private updateBuild(levels: UpgradeLevels): void {
-    const key = UPGRADE_IDS.map((id) => levels[id]).join(',');
+  private updateBuild(levels: UpgradeLevels, gun: WeaponId): void {
+    const key = `${gun}:${UPGRADE_IDS.map((id) => levels[id]).join(',')}`;
     if (key === this.shown.buildKey) return;
     this.shown.buildKey = key;
-    const gun = activeWeapon(levels);
     for (const id of UPGRADE_IDS) {
-      // A gun the other one replaced is not in the hands any more.
+      // Only the gun in the hands has a slot; the weapon buttons show both.
       const lv = (id === 'pistol' || id === 'rifle') && id !== gun ? 0 : levels[id];
       let slot = this.slots.get(id);
       if (lv <= 0) {

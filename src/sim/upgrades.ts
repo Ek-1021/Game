@@ -9,7 +9,7 @@ import {
   type Rarity,
   type UpgradeId,
 } from '../config/balance';
-import { activeWeapon, clampLevel, type UpgradeLevels } from './stats';
+import { clampLevel, type UpgradeLevels } from './stats';
 
 export type UpgradeChoice =
   | { kind: 'upgrade'; id: UpgradeId; from: number; to: number }
@@ -18,14 +18,12 @@ export type UpgradeChoice =
   | { kind: 'heal' };
 
 /**
- * Upgrades that can still be raised. Of the two weapons only the one in the
- * hands is upgraded: the pistol until the rifle replaces it, then the rifle.
+ * Upgrades that can still be raised. A gun is upgraded once it is owned,
+ * whichever is in the hands (U8: the pistol is kept when the rifle comes).
  */
 export function availableUpgrades(levels: UpgradeLevels): UpgradeId[] {
-  const weapon = activeWeapon(levels);
   return UPGRADE_IDS.filter((id) => {
-    if (id === 'pistol' && weapon !== 'pistol') return false;
-    if (id === 'rifle' && weapon !== 'rifle') return false;
+    if (id === 'rifle' && levels.rifle <= 0) return false;
     return levels[id] < MAX_UPGRADE_LEVEL;
   });
 }
@@ -58,7 +56,7 @@ export function cardWeight(choice: UpgradeChoice | Entry): number {
 export function rollChoices(levels: UpgradeLevels, rng: Rng, opts: RollOptions = {}): UpgradeChoice[] {
   const count = opts.count ?? 3;
   const pool: Entry[] = availableUpgrades(levels).map((id) => ({ kind: 'upgrade', id }));
-  if (activeWeapon(levels) === 'pistol' && (opts.playerLevel ?? 1) >= RIFLE_UNLOCK.minPlayerLevel) {
+  if (levels.rifle <= 0 && (opts.playerLevel ?? 1) >= RIFLE_UNLOCK.minPlayerLevel) {
     pool.push({ kind: 'weapon', id: 'rifle' });
   }
   const out: UpgradeChoice[] = [];

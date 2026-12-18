@@ -6,11 +6,13 @@ import {
   SCALING,
   SIM,
   SPAWN,
+  WEAPONS,
   XP_VALUE,
   type EnemyKind,
   type LootKind,
   type SupplyBoost,
   type ViewBox,
+  type WeaponId,
 } from '../config/balance';
 import { Rng } from '../core/rng';
 import { PLAYER_START } from './city-layout';
@@ -146,6 +148,8 @@ export class Run {
       fireCooldown: 0,
       ammo: stats.magazine,
       reloadLeft: 0,
+      weapon: stats.weapon,
+      rounds: { pistol: WEAPONS.pistol.magazine, rifle: WEAPONS.rifle.magazine },
       animPhase: 0,
       levels,
       stats,
@@ -215,16 +219,37 @@ export class Run {
     }
     const before = hpBonus(p.levels.hp);
     p.levels = applyChoice(p.levels, choice);
-    p.stats = computeStats(p.levels, this.supplyBonus());
+    if (choice.kind === 'weapon') {
+      // The new gun comes loaded into the hands; the old one is put away with
+      // its rounds (a reload of it is dropped and starts again when it is back).
+      p.rounds[p.weapon] = p.ammo;
+      p.weapon = choice.id;
+      p.ammo = WEAPONS[choice.id].magazine;
+      p.reloadLeft = 0;
+    }
+    p.stats = computeStats(p.levels, this.supplyBonus(), p.weapon);
     const gained = hpBonus(p.levels.hp) - before;
     p.maxHp = p.stats.maxHp;
     if (gained > 0) p.hp = Math.min(p.maxHp, p.hp + gained);
-    if (choice.kind === 'weapon') {
-      // The new gun comes loaded; a reload of the old one is dropped.
-      p.ammo = p.stats.magazine;
-      p.reloadLeft = 0;
-      this.emit({ type: 'weaponChange', weapon: p.stats.weapon });
-    }
+    if (choice.kind === 'weapon') this.emit({ type: 'weaponChange', weapon: p.weapon });
+  }
+
+  /**
+   * Puts the gun in the hands away and takes out `id` (U8). Each gun keeps
+   * the rounds left in its magazine; a reload cut short starts again from the
+   * beginning when that gun comes back. False (and nothing changes) for a gun
+   * not owned or the one already in the hands.
+   */
+  switchWeapon(id: WeaponId): boolean {
+    const p = this.player;
+    if (id === p.weapon || p.levels[id] <= 0) return false;
+    p.rounds[p.weapon] = p.ammo;
+    p.weapon = id;
+    p.stats = computeStats(p.levels, this.supplyBonus(), id);
+    p.ammo = Math.min(p.rounds[id], p.stats.magazine);
+    p.reloadLeft = p.ammo <= 0 ? p.stats.reloadSec : 0;
+    this.emit({ type: 'weaponChange', weapon: id });
+    return true;
   }
 
   /** The supply boosts in force, as stat percentages. */
@@ -234,7 +259,7 @@ export class Run {
 
   /** Recomputes the player's values after a boost starts or ends. */
   refreshStats(): void {
-    this.player.stats = computeStats(this.player.levels, this.supplyBonus());
+    this.player.stats = computeStats(this.player.levels, this.supplyBonus(), this.player.weapon);
   }
 
   /** Puts a supply crate at (x, z), replacing any standing one (tests and debug). */

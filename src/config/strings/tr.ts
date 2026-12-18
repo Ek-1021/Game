@@ -69,7 +69,7 @@ export const tr = {
     totalBoost: 'Toplam artış',
     current: 'Şu an',
     notTaken: 'Alınmadı',
-    replaced: 'Değiştirildi',
+    slot: { hands: 'Elde', belt: 'Belde', back: 'Sırtta' },
     weapon: 'Silah',
     noBoostYet: 'Henüz artış yok',
     levelOf: (level: number, max: number): string => `SV ${level}/${max}`,
@@ -136,8 +136,8 @@ export const tr = {
     keyHint: (n: number): string => `${n}`,
     newWeapon: 'Yeni silah',
     weaponLevel: (level: number): string => `SV ${level}`,
-    replaces: (gun: string, magazine: number): string =>
-      `${gun} yerine geçer, seviyesini korur. Daha çok hasar, daha hızlı atış, daha uzun menzil, ${magazine} mermilik şarjör.`,
+    joins: (gun: string, magazine: number): string =>
+      `${gun} seviyesiyle gelir, tabanca beline geçer. Daha çok hasar, daha hızlı atış, daha uzun menzil, ${magazine} mermilik şarjör.`,
   },
 
   /** Kart nadirlikleri (U7), en sık görülenden başlayarak. */

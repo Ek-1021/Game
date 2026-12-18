@@ -9,10 +9,10 @@
 import { formatTime, LANG_CODES, LANG_NAMES, LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
 import type { Quality, Settings } from '../settings/settings';
 import type { AimMode } from '../sim/input';
-import type { SupplyBoost } from '../config/balance';
+import type { SupplyBoost, WeaponId } from '../config/balance';
 import type { RunTally } from '../sim/run';
 import { STAT_KEYS, statBreakdown, upgradeSummary, type BoostKind, type StatKey } from '../sim/stat-breakdown';
-import { activeWeapon, supplyBonus, type UpgradeLevels } from '../sim/stats';
+import { supplyBonus, type UpgradeLevels } from '../sim/stats';
 import { clear, h } from './dom';
 
 export interface MenuActions {
@@ -34,7 +34,7 @@ export interface MenuSettings {
 export interface StatsSource {
   time: number;
   kills: number;
-  player: { levels: UpgradeLevels; xp: { level: number } };
+  player: { levels: UpgradeLevels; weapon: WeaponId; xp: { level: number } };
   tally: Readonly<RunTally>;
   /** Seconds left of each supply boost (0 = not in force). */
   boosts: Readonly<Record<SupplyBoost, number>>;
@@ -181,7 +181,7 @@ export class Menus {
 
     const { tally } = run;
     const totals: (readonly [string, string, string])[] = [
-      ['weapon', S.weapon, t.upgrades[activeWeapon(run.player.levels)].name],
+      ['weapon', S.weapon, t.upgrades[run.player.weapon].name],
       ['time', S.time, formatTime(run.time)],
       ['kills', S.kills, count(run.kills)],
       ['level', S.level, count(run.player.xp.level)],
@@ -197,7 +197,7 @@ export class Menus {
     const row = (kind: string, label: (Node | string)[], value: string) =>
       h('div', { class: `stat-row ${kind}`, 'data-row': kind }, [h('dt', {}, label), h('dd', {}, value)]);
     const lv = (level: number) => h('span', { class: 'stat-lv' }, `${t.hud.levelShort} ${level}`);
-    const breakdown = statBreakdown(run.player.levels, supplyBonus(run.boosts));
+    const breakdown = statBreakdown(run.player.levels, supplyBonus(run.boosts), run.player.weapon);
     /** Which boost a value's supply source is: damage, or fire rate for the fire rate. */
     const supplyLeft = (key: StatKey) => (key === 'fireRate' ? run.boosts.attackSpeed : run.boosts.damage);
     const blocks = STAT_KEYS.map((key) => {
@@ -220,22 +220,22 @@ export class Menus {
       ]);
     });
 
-    const upgrades = upgradeSummary(run.player.levels).map((u) => {
+    const upgrades = upgradeSummary(run.player.levels, run.player.weapon).map((u) => {
       const U = t.upgrades[u.id];
       const taken = u.level > 0;
       const effect = !taken
         ? S.notTaken
-        : u.replaced
-          ? S.replaced
-          : u.effects.length === 0
+        : u.effects.length === 0
           ? S.noBoostYet
           : u.effects.map((e) => `${S.names[e.stat]} ${boost(e.kind, e.amount)}`).join(', ');
       const pips = Array.from({ length: u.max }, (_, i) => h('i', { class: i < u.level ? 'pip on' : 'pip' }));
-      return h('li', { class: `upgrade${taken ? '' : ' not-taken'}${u.replaced ? ' replaced' : ''}`, 'data-upgrade': u.id }, [
+      const stowed = u.slot !== null && u.slot !== 'hands';
+      return h('li', { class: `upgrade${taken ? '' : ' not-taken'}${stowed ? ' stowed' : ''}`, 'data-upgrade': u.id }, [
         h('span', { class: 'upgrade-name' }, U.name),
         h('span', { class: 'upgrade-kind' }, U.kind),
         h('span', { class: 'upgrade-level' }, S.levelOf(u.level, u.max)),
         h('span', { class: 'ladder', 'aria-hidden': 'true' }, pips),
+        ...(u.slot ? [h('span', { class: `upgrade-slot slot-${u.slot}` }, S.slot[u.slot])] : []),
         h('p', { class: 'upgrade-effect' }, effect),
       ]);
     });

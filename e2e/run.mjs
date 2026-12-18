@@ -220,7 +220,8 @@ async function desktop(browser) {
   );
 
   // The M4A1 Carbine taken (as its level-up card does): a full 30-round magazine on the counter,
-  // the rifle in the survivor's hands, and the stats screen naming it with six upgrades listed.
+  // the rifle in the survivor's hands, and the stats screen naming it with six upgrades listed,
+  // the pistol among them on the belt (U8).
   await page.evaluate(() => window.__app.run.applyUpgrade({ kind: 'weapon', id: 'rifle', level: 1 }));
   await page.waitForTimeout(300);
   const rifle = await page.evaluate(() => ({
@@ -234,7 +235,8 @@ async function desktop(browser) {
   const rifleStats = await page.evaluate(() => ({
     weapon: document.querySelector('[data-tally="weapon"] dd')?.textContent,
     upgrades: document.querySelectorAll('.upgrade').length,
-    replaced: document.querySelectorAll('.upgrade.replaced').length,
+    stowed: document.querySelectorAll('.upgrade.stowed').length,
+    pistolSlot: document.querySelector('[data-upgrade="pistol"] .upgrade-slot')?.textContent,
   }));
   await page.keyboard.press('Escape');
   await page.waitForTimeout(150);
@@ -246,9 +248,10 @@ async function desktop(browser) {
       rifle.counter === '30/30' &&
       rifleStats.weapon === 'M4A1 Carbine' &&
       rifleStats.upgrades === 6 &&
-      rifleStats.replaced === 1 &&
+      rifleStats.stowed === 1 &&
+      rifleStats.pistolSlot === 'On the belt' &&
       (await screen(page)) === 'playing',
-    `counter "${rifle.counter}", weapon "${rifleStats.weapon}", ${rifleStats.upgrades} upgrades (${rifleStats.replaced} replaced)`,
+    `counter "${rifle.counter}", weapon "${rifleStats.weapon}", ${rifleStats.upgrades} upgrades (${rifleStats.stowed} put away, pistol "${rifleStats.pistolSlot}")`,
   );
 
   // A supply crate (debug key P, a few metres away): the banner and the marker show, auto aim breaks it,

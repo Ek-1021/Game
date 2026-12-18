@@ -19,7 +19,7 @@ export interface CardModel {
   desc: string;
   from: number;
   to: number;
-  /** A card that brings a new gun (it replaces the one in the hands). */
+  /** A card that brings a new gun (it goes into the hands; the old one is put away). */
   weapon: boolean;
   /** How rare the card is (U7): its label and colour. */
   rarity: Rarity;
@@ -50,7 +50,7 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       name: t.upgrades[choice.id].name,
       kind: t.levelUp.newWeapon,
       level: t.levelUp.weaponLevel(lv),
-      desc: t.levelUp.replaces(t.upgrades.pistol.name, RIFLE.magazine),
+      desc: t.levelUp.joins(t.upgrades.pistol.name, RIFLE.magazine),
       from: lv,
       to: lv,
       weapon: true,

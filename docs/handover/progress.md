@@ -166,3 +166,4 @@ Post-release: live site verified after deploy run 50087574906 (build + deploy su
 - 2026-12-18 U2 (4/4, kısmi): debug tuşu P (yakına sandık) ve e2e sandık adımı; e2e 40/40. Sandıklı denge ölçümü sürüyor.
 - 2026-12-18 U2 bitti: sandıklı denge ölçümü (ilk 3 dk değişmedi: erken ölüm 13/240 – 12/240; bot sandık aramıyor).
 - 2026-12-18 U7 + U6: kart nadirlikleri (sıradan … efsanevi, ağırlık nadirlikten; yeni tüfek efsanevi 3), kartta nadirlik etiketi ve şeridi; tüfek kartlarında Abdullah satırı; kısa ekranlarda kart ekranı sığar ya da başlıktan kaydırılır. Denge: tüfek teklifi 20/32 → 5/32 oyun. npm test 734/734, tsc temiz.
+- 2026-12-18 U8a: silah envanteri simülasyonu (eldeki silah, silah başına mermi, `switchWeapon`, yarıda kalan şarjör değiştirme baştan başlar), iki silahın kartları (U8-1), istatistik ekranında Elde/Belde/Sırtta, tüfek kartı metni. npm test 746/746, tsc temiz.

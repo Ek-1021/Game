@@ -1,4 +1,4 @@
-import type { EnemyKind, LootKind } from '../config/balance';
+import type { EnemyKind, LootKind, WeaponId } from '../config/balance';
 import type { Collider } from './colliders';
 import type { XpState } from './leveling';
 import type { PlayerStats, UpgradeLevels } from './stats';
@@ -30,10 +30,17 @@ export interface Player {
   aiming: boolean;
   /** Seconds until the pistol can fire again. */
   fireCooldown: number;
-  /** Rounds left in the magazine. */
+  /** Rounds left in the magazine of the gun in the hands. */
   ammo: number;
   /** Seconds of reload left (0 = not reloading). The weapon does not fire meanwhile. */
   reloadLeft: number;
+  /** The gun in the hands (U8). A gun is owned when its upgrade level is above 0. */
+  weapon: WeaponId;
+  /**
+   * Rounds left in each gun's magazine while it is put away (U8). The one in
+   * the hands counts in `ammo`; its entry here is stale until it is put away.
+   */
+  rounds: Record<WeaponId, number>;
   /** Walk cycle phase in strides. */
   animPhase: number;
   levels: UpgradeLevels;

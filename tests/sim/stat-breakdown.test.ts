@@ -110,13 +110,14 @@ describe('upgradeSummary', () => {
       id: 'pistol',
       level: 4,
       max: MAX_UPGRADE_LEVEL,
-      replaced: false,
+      slot: 'hands',
       effects: [
         { stat: 'damage', kind: 'pct', amount: pistolBonus(4).damagePct },
         { stat: 'fireRate', kind: 'pct', amount: pistolBonus(4).attackSpeedPct },
       ],
     });
     expect(byId.hp!.effects).toEqual([{ stat: 'maxHp', kind: 'flat', amount: hpBonus(3) }]);
+    expect(byId.hp!.slot).toBeNull();
     expect(byId.move!.effects).toEqual([{ stat: 'moveSpeed', kind: 'pct', amount: PASSIVES.movePct * 2 }]);
   });
 
@@ -148,21 +149,42 @@ describe('with the M4A1 Carbine in the hands', () => {
     expect(b.damage.value).toBeCloseTo(computeStats(RIFLED).damage, 10);
   });
 
-  it('lists the rifle after the pistol, and marks the pistol replaced with nothing added', () => {
+  it('lists the rifle in the hands after the pistol on the belt, which still shows what it adds', () => {
     const rows = upgradeSummary(RIFLED);
     expect(rows.map((u) => u.id)).toEqual(UPGRADE_IDS);
     const byId = Object.fromEntries(rows.map((u) => [u.id, u]));
-    expect(byId.pistol).toEqual({ id: 'pistol', level: 4, max: MAX_UPGRADE_LEVEL, replaced: true, effects: [] });
+    expect(byId.pistol).toEqual({
+      id: 'pistol',
+      level: 4,
+      max: MAX_UPGRADE_LEVEL,
+      slot: 'belt',
+      effects: [
+        { stat: 'damage', kind: 'pct', amount: pistolBonus(4).damagePct },
+        { stat: 'fireRate', kind: 'pct', amount: pistolBonus(4).attackSpeedPct },
+      ],
+    });
     expect(byId.rifle).toEqual({
       id: 'rifle',
       level: 4,
       max: MAX_UPGRADE_LEVEL,
-      replaced: false,
+      slot: 'hands',
       effects: [
         { stat: 'damage', kind: 'pct', amount: weaponBonus('rifle', 4).damagePct },
         { stat: 'fireRate', kind: 'pct', amount: weaponBonus('rifle', 4).attackSpeedPct },
       ],
     });
+  });
+
+  it('with the pistol taken back out, counts the pistol and puts the rifle on the back (U8)', () => {
+    const b = statBreakdown(RIFLED, undefined, 'pistol');
+    expect(b.damage.base).toBe(PISTOL.damage);
+    expect(b.damage.sources[0]).toEqual({ id: 'pistol', level: 4, amount: pistolBonus(4).damagePct });
+    expect(b.magazine.base).toBe(PISTOL.magazine);
+    expect(b.damage.value).toBeCloseTo(computeStats(RIFLED, undefined, 'pistol').damage, 10);
+    const byId = Object.fromEntries(upgradeSummary(RIFLED, 'pistol').map((u) => [u.id, u]));
+    expect(byId.pistol!.slot).toBe('hands');
+    expect(byId.rifle!.slot).toBe('back');
+    expect(byId.rifle!.effects[0]).toEqual({ stat: 'damage', kind: 'pct', amount: weaponBonus('rifle', 4).damagePct });
   });
 
   it('does not list the rifle before it is taken', () => {

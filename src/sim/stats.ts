@@ -43,7 +43,7 @@ export function initialLevels(): UpgradeLevels {
   return { pistol: 1, rifle: 0, hp: 0, move: 0, attackSpeed: 0, damage: 0 };
 }
 
-/** The rifle replaces the pistol once taken; only one weapon fires. */
+/** The best gun owned: the rifle once taken, else the pistol. Only the gun in the hands fires (U8). */
 export function activeWeapon(levels: UpgradeLevels): WeaponId {
   return levels.rifle > 0 ? 'rifle' : 'pistol';
 }
@@ -104,9 +104,17 @@ export function supplyBonus(boosts: Readonly<Record<SupplyBoost, number>>): Supp
   };
 }
 
-/** The player's values from the upgrade levels and any supply boost in force. */
-export function computeStats(levels: UpgradeLevels, supply: Readonly<SupplyBonus> = NO_SUPPLY): PlayerStats {
-  const id = activeWeapon(levels);
+/**
+ * The player's values from the upgrade levels, any supply boost in force and
+ * the gun in the hands (by default the best one owned; a gun not owned counts
+ * as that one too).
+ */
+export function computeStats(
+  levels: UpgradeLevels,
+  supply: Readonly<SupplyBonus> = NO_SUPPLY,
+  held: WeaponId = activeWeapon(levels),
+): PlayerStats {
+  const id = levels[held] > 0 ? held : activeWeapon(levels);
   const def = WEAPONS[id];
   const weapon = weaponBonus(id, levels[id]);
   // A supply boost is one more percentage in the same sum (the user rule above).

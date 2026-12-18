@@ -5,7 +5,7 @@
  * The values match computeStats exactly (they are read from it), so the
  * screen can never disagree with the game.
  */
-import { MAX_UPGRADE_LEVEL, PASSIVES, PLAYER, UPGRADE_IDS, WEAPONS, type UpgradeId } from '../config/balance';
+import { MAX_UPGRADE_LEVEL, PASSIVES, PLAYER, UPGRADE_IDS, WEAPONS, type UpgradeId, type WeaponId } from '../config/balance';
 import {
   activeWeapon,
   clampLevel,
@@ -68,10 +68,14 @@ function line(kind: BoostKind, base: number, value: number, sources: StatSource[
   return { kind, base, sources: kept, total, value };
 }
 
-export function statBreakdown(levels: UpgradeLevels, supply: Readonly<SupplyBonus> = NO_SUPPLY): StatBreakdown {
-  const stats = computeStats(levels, supply);
+export function statBreakdown(
+  levels: UpgradeLevels,
+  supply: Readonly<SupplyBonus> = NO_SUPPLY,
+  held: WeaponId = activeWeapon(levels),
+): StatBreakdown {
+  const stats = computeStats(levels, supply, held);
   // Only the gun in the hands counts: its base values and its level bonuses.
-  const gun = activeWeapon(levels);
+  const gun = stats.weapon;
   const def = WEAPONS[gun];
   const weapon = weaponBonus(gun, levels[gun]);
   const lv = (id: UpgradeId) => clampLevel(levels[id]);
@@ -104,31 +108,50 @@ export interface UpgradeEffect {
   amount: number;
 }
 
+/** Where an owned gun is (U8): in the hands, the pistol on the belt, the rifle on the back. */
+export type GunSlot = 'hands' | 'belt' | 'back';
+
 export interface UpgradeSummary {
   id: UpgradeId;
   level: number;
   max: number;
-  /** A gun another gun has replaced: its level is kept on record, it adds nothing. */
-  replaced: boolean;
-  /** Everything this upgrade has added so far (empty when not taken). */
+  /** Where the gun is, for a gun that is owned; null for anything else. */
+  slot: GunSlot | null;
+  /**
+   * Everything this upgrade has added so far (empty when not taken). A gun
+   * put away lists what it adds once it is back in the hands.
+   */
   effects: UpgradeEffect[];
+}
+
+const STOWED: Record<WeaponId, GunSlot> = { pistol: 'belt', rifle: 'back' };
+
+function isGun(id: UpgradeId): id is WeaponId {
+  return id === 'pistol' || id === 'rifle';
 }
 
 /**
  * Each upgrade with its level and what it adds, in card order. The rifle is
- * listed once it is taken (ruling U3-4); the pistol it replaced stays listed.
+ * listed once it is taken (ruling U3-4), after the pistol.
  */
-export function upgradeSummary(levels: UpgradeLevels): UpgradeSummary[] {
-  const b = statBreakdown(levels);
-  const gun = activeWeapon(levels);
-  const ids = UPGRADE_IDS.filter((id) => id !== 'rifle' || gun === 'rifle');
+export function upgradeSummary(levels: UpgradeLevels, held: WeaponId = activeWeapon(levels)): UpgradeSummary[] {
+  const b = statBreakdown(levels, NO_SUPPLY, held);
+  const inHands = computeStats(levels, NO_SUPPLY, held).weapon;
+  const ids = UPGRADE_IDS.filter((id) => id !== 'rifle' || levels.rifle > 0);
   return ids.map((id) => {
+    const level = clampLevel(levels[id]);
     const effects: UpgradeEffect[] = [];
-    for (const stat of STAT_KEYS) {
-      const src = b[stat].sources.find((s) => s.id === id);
-      if (src) effects.push({ stat, kind: b[stat].kind, amount: src.amount });
+    if (isGun(id)) {
+      const bonus = weaponBonus(id, level);
+      if (bonus.damagePct > 0) effects.push({ stat: 'damage', kind: 'pct', amount: bonus.damagePct });
+      if (bonus.attackSpeedPct > 0) effects.push({ stat: 'fireRate', kind: 'pct', amount: bonus.attackSpeedPct });
+    } else {
+      for (const stat of STAT_KEYS) {
+        const src = b[stat].sources.find((s) => s.id === id);
+        if (src) effects.push({ stat, kind: b[stat].kind, amount: src.amount });
+      }
     }
-    const replaced = id === 'pistol' && gun !== 'pistol';
-    return { id, level: clampLevel(levels[id]), max: MAX_UPGRADE_LEVEL, replaced, effects };
+    const slot = !isGun(id) || level <= 0 ? null : id === inHands ? 'hands' : STOWED[id];
+    return { id, level, max: MAX_UPGRADE_LEVEL, slot, effects };
   });
 }
