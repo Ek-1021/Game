@@ -674,9 +674,11 @@ const layoutReport = (page, sel) =>
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (!hit || !(hit === el || el.contains(hit))) covered.push(`${name(el)} under ${hit ? name(hit) : 'nothing'}`);
     }
-    // What sticks out past the right edge, widest first (for the log when the screen is too wide).
+    // What sticks out past the right, widest first (for the log when the screen is too wide).
+    // Past the content edge, where the screen's own end padding then adds the scroll.
+    const contentRight = sr.left + sc.clientWidth - parseFloat(getComputedStyle(sc).paddingRight);
     const wide = [...sc.querySelectorAll('*')]
-      .map((el) => ({ el, right: el.getBoundingClientRect().right - (sr.left + sc.clientWidth) }))
+      .map((el) => ({ el, right: el.getBoundingClientRect().right - contentRight }))
       .filter((x) => x.right > 1)
       .sort((a, b) => b.right - a.right)
       .slice(0, 3)
