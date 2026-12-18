@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_UPGRADE_LEVEL, PASSIVES, PISTOL, PLAYER, RIFLE, UPGRADE_IDS } from '../../src/config/balance';
+import { CRATE, MAX_UPGRADE_LEVEL, PASSIVES, PISTOL, PLAYER, RIFLE, UPGRADE_IDS } from '../../src/config/balance';
 import { STAT_KEYS, statBreakdown, upgradeSummary } from '../../src/sim/stat-breakdown';
 import { computeStats, hpBonus, initialLevels, pistolBonus, weaponBonus, type UpgradeLevels } from '../../src/sim/stats';
 
@@ -167,5 +167,33 @@ describe('with the M4A1 Carbine in the hands', () => {
 
   it('does not list the rifle before it is taken', () => {
     expect(upgradeSummary(initialLevels()).some((u) => u.id === 'rifle')).toBe(false);
+  });
+});
+
+describe('supply boosts on the stats screen', () => {
+  const BOOSTED = { damagePct: CRATE.boostPct, attackSpeedPct: CRATE.boostPct };
+
+  it('lists a boost in force as its own source, after the upgrades', () => {
+    const b = statBreakdown(SAMPLE, BOOSTED);
+    expect(b.damage.sources.at(-1)).toEqual({ id: 'supply', level: 0, amount: CRATE.boostPct });
+    expect(b.fireRate.sources.at(-1)).toEqual({ id: 'supply', level: 0, amount: CRATE.boostPct });
+    expect(b.damage.total).toBeCloseTo(statBreakdown(SAMPLE).damage.total + CRATE.boostPct, 9);
+  });
+
+  it('gives the value in play with the boost, as the game does', () => {
+    const b = statBreakdown(SAMPLE, BOOSTED);
+    const s = computeStats(SAMPLE, BOOSTED);
+    expect(b.damage.value).toBe(s.damage);
+    expect(b.fireRate.value).toBe(s.fireRate);
+  });
+
+  it('shows no supply source when no boost is in force', () => {
+    for (const key of STAT_KEYS) {
+      expect(statBreakdown(SAMPLE).damage.sources.some((s) => s.id === 'supply'), key).toBe(false);
+    }
+  });
+
+  it('keeps the boost out of the upgrade list', () => {
+    expect(upgradeSummary(SAMPLE).map((u) => u.id)).toEqual(PISTOL_ROWS);
   });
 });

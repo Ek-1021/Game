@@ -1,9 +1,11 @@
 import {
+  CRATE,
   MAX_UPGRADE_LEVEL,
   PASSIVES,
   PLAYER,
   WEAPON_LEVELS,
   WEAPONS,
+  type SupplyBoost,
   type UpgradeId,
   type WeaponId,
 } from '../config/balance';
@@ -86,13 +88,31 @@ export function hpBonus(level: number): number {
   return sum;
 }
 
-export function computeStats(levels: UpgradeLevels): PlayerStats {
+/** Timed boosts from supply crates, as fractions of the base (0.5 = +50%). */
+export interface SupplyBonus {
+  damagePct: number;
+  attackSpeedPct: number;
+}
+
+export const NO_SUPPLY: Readonly<SupplyBonus> = { damagePct: 0, attackSpeedPct: 0 };
+
+/** The percentages of the boosts in force, from the seconds each has left. */
+export function supplyBonus(boosts: Readonly<Record<SupplyBoost, number>>): SupplyBonus {
+  return {
+    damagePct: boosts.damage > 0 ? CRATE.boostPct : 0,
+    attackSpeedPct: boosts.attackSpeed > 0 ? CRATE.boostPct : 0,
+  };
+}
+
+/** The player's values from the upgrade levels and any supply boost in force. */
+export function computeStats(levels: UpgradeLevels, supply: Readonly<SupplyBonus> = NO_SUPPLY): PlayerStats {
   const id = activeWeapon(levels);
   const def = WEAPONS[id];
   const weapon = weaponBonus(id, levels[id]);
-  const damageBonus = weapon.damagePct + PASSIVES.damagePct * clampLevel(levels.damage);
+  // A supply boost is one more percentage in the same sum (the user rule above).
+  const damageBonus = weapon.damagePct + PASSIVES.damagePct * clampLevel(levels.damage) + supply.damagePct;
   const attackSpeedBonus =
-    weapon.attackSpeedPct + PASSIVES.attackSpeedPct * clampLevel(levels.attackSpeed);
+    weapon.attackSpeedPct + PASSIVES.attackSpeedPct * clampLevel(levels.attackSpeed) + supply.attackSpeedPct;
   const damage = def.damage * (1 + damageBonus);
   const fireRate = def.fireRate * (1 + attackSpeedBonus);
   return {

@@ -1,5 +1,7 @@
 import { BOSS, ENEMIES, PLAYER, SIM, SPITTER } from '../config/balance';
 import { headingOf } from '../core/vec2';
+import { blockAlong } from './colliders';
+import { pushOutOfCrate } from './crate-sim';
 import type { Enemy } from './entities';
 import { Spit } from './entities';
 import { hurtPlayer } from './player-sim';
@@ -80,7 +82,9 @@ export function updateEnemies(run: Run, dt: number): void {
       e.x -= nx * overlap * (1 - playerShare);
       e.z -= nz * overlap * (1 - playerShare);
     }
-    run.map.resolveCircle(e, e.kind === 'boss' ? SIM.bossMapRadius : e.radius);
+    const mapRadius = e.kind === 'boss' ? SIM.bossMapRadius : e.radius;
+    pushOutOfCrate(run, e, mapRadius);
+    run.map.resolveCircle(e, mapRadius);
     const moved = Math.hypot(e.x - e.prevX, e.z - e.prevZ);
     const stride = e.kind === 'boss' ? SIM.bossStride : SIM.walkerStride;
     e.animPhase += moved / stride;
@@ -92,6 +96,7 @@ export function updateEnemies(run: Run, dt: number): void {
       }
     }
   }
+  pushOutOfCrate(run, p, PLAYER.radius);
   run.map.resolveCircle(p, PLAYER.radius);
 }
 
@@ -205,7 +210,11 @@ export function updateSpits(run: Run, dt: number): void {
     const cz = s.z + s.dirZ * along;
     const hitR = PLAYER.radius + s.radius;
     // Spit follows its arc: it clears what stays under it and splashes on what does not.
-    const wallT = run.map.shotBlockedAt(s.x, s.z, ex, ez, spitFlight(s.traveled / s.maxDist, len / s.maxDist));
+    const flight = spitFlight(s.traveled / s.maxDist, len / s.maxDist);
+    let wallT = run.map.shotBlockedAt(s.x, s.z, ex, ez, flight);
+    // A supply crate stops spit coming down onto it, like any low prop.
+    const crate = run.crate;
+    if (crate && crate.alive) wallT = Math.min(wallT, blockAlong(crate.collider, s.x, s.z, ex, ez, flight));
     const wallDist = wallT === Infinity ? Infinity : wallT * len;
 
     if ((cx - p.x) ** 2 + (cz - p.z) ** 2 <= hitR * hitR && along <= wallDist) {

@@ -6,7 +6,16 @@
  * screen can never disagree with the game.
  */
 import { MAX_UPGRADE_LEVEL, PASSIVES, PLAYER, UPGRADE_IDS, WEAPONS, type UpgradeId } from '../config/balance';
-import { activeWeapon, clampLevel, computeStats, hpBonus, weaponBonus, type UpgradeLevels } from './stats';
+import {
+  activeWeapon,
+  clampLevel,
+  computeStats,
+  hpBonus,
+  NO_SUPPLY,
+  weaponBonus,
+  type SupplyBonus,
+  type UpgradeLevels,
+} from './stats';
 
 export type StatKey = 'damage' | 'fireRate' | 'moveSpeed' | 'maxHp' | 'range' | 'magazine' | 'reloadTime' | 'pickupRadius';
 
@@ -28,8 +37,12 @@ export const STAT_KEYS: readonly StatKey[] = [
  */
 export type BoostKind = 'pct' | 'flat';
 
+/** Where a boost comes from: an upgrade, or a supply crate's timed boost. */
+export type SourceId = UpgradeId | 'supply';
+
 export interface StatSource {
-  id: UpgradeId;
+  id: SourceId;
+  /** The upgrade's level (0 for a supply boost). */
   level: number;
   /** A fraction of the base (0.5 = +50%) for 'pct', units for 'flat'. */
   amount: number;
@@ -38,7 +51,7 @@ export interface StatSource {
 export interface StatLine {
   kind: BoostKind;
   base: number;
-  /** Upgrades that add something to this value, in card order. */
+  /** Upgrades that add something to this value, in card order, then a supply boost in force. */
   sources: StatSource[];
   /** Sum of the sources' amounts. */
   total: number;
@@ -55,8 +68,8 @@ function line(kind: BoostKind, base: number, value: number, sources: StatSource[
   return { kind, base, sources: kept, total, value };
 }
 
-export function statBreakdown(levels: UpgradeLevels): StatBreakdown {
-  const stats = computeStats(levels);
+export function statBreakdown(levels: UpgradeLevels, supply: Readonly<SupplyBonus> = NO_SUPPLY): StatBreakdown {
+  const stats = computeStats(levels, supply);
   // Only the gun in the hands counts: its base values and its level bonuses.
   const gun = activeWeapon(levels);
   const def = WEAPONS[gun];
@@ -66,10 +79,12 @@ export function statBreakdown(levels: UpgradeLevels): StatBreakdown {
     damage: line('pct', def.damage, stats.damage, [
       { id: gun, level: lv(gun), amount: weapon.damagePct },
       { id: 'damage', level: lv('damage'), amount: PASSIVES.damagePct * lv('damage') },
+      { id: 'supply', level: 0, amount: supply.damagePct },
     ]),
     fireRate: line('pct', def.fireRate, stats.fireRate, [
       { id: gun, level: lv(gun), amount: weapon.attackSpeedPct },
       { id: 'attackSpeed', level: lv('attackSpeed'), amount: PASSIVES.attackSpeedPct * lv('attackSpeed') },
+      { id: 'supply', level: 0, amount: supply.attackSpeedPct },
     ]),
     moveSpeed: line('pct', PLAYER.moveSpeed, stats.moveSpeed, [
       { id: 'move', level: lv('move'), amount: PASSIVES.movePct * lv('move') },

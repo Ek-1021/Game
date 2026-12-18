@@ -1,5 +1,6 @@
 import { PLAYER, SIM } from '../config/balance';
 import { headingOf } from '../core/vec2';
+import { pushOutOfCrate } from './crate-sim';
 import type { InputState } from './input';
 import type { Run } from './run';
 
@@ -20,6 +21,8 @@ export function updatePlayer(run: Run, dt: number, input: InputState): void {
   const speed = p.stats.moveSpeed;
   p.x += mx * speed * dt;
   p.z += mz * speed * dt;
+  // The crate first: the city has the last word, so nothing is ever pushed into a wall.
+  pushOutOfCrate(run, p, PLAYER.radius);
   run.map.resolveCircle(p, PLAYER.radius);
   p.vx = (p.x - p.prevX) / dt;
   p.vz = (p.z - p.prevZ) / dt;

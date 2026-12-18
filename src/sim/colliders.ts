@@ -34,7 +34,8 @@ export const BUILDING_TOP = 4.5;
 /** Building walls stand out of their footprint by this much (cornices, sills; measured on the art). */
 export const BUILDING_OVERHANG = 0.1;
 
-function box(x: number, z: number, hx: number, hz: number, rot: number, top: number): Collider {
+/** An oriented box; also used for the supply crate, which moves in and out of the world. */
+export function box(x: number, z: number, hx: number, hz: number, rot: number, top: number): Collider {
   return { round: false, x, z, hx, hz, r: Math.hypot(hx, hz), cos: Math.cos(rot), sin: Math.sin(rot), top, stamp: 0 };
 }
 

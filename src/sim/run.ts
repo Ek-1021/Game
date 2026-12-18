@@ -8,12 +8,15 @@ import {
   SPAWN,
   XP_VALUE,
   type EnemyKind,
+  type LootKind,
+  type SupplyBoost,
   type ViewBox,
 } from '../config/balance';
 import { Rng } from '../core/rng';
 import { PLAYER_START } from './city-layout';
+import { CrateDirector } from './crate-sim';
 import { removeCorpses, updateEnemies, updateSpits } from './enemy-sim';
-import type { Bullet, Enemy, Orb, Player, Spit } from './entities';
+import type { Bullet, Crate, Enemy, Loot, Orb, Player, Spit } from './entities';
 import type { RunEvent } from './events';
 import { FlowField } from './flowfield';
 import type { AimMode, InputState } from './input';
@@ -22,7 +25,7 @@ import { dropOrb, updateOrbs } from './pickup-sim';
 import { updatePlayer } from './player-sim';
 import { SpatialHash } from './spatial-hash';
 import { SpawnDirector } from './spawner';
-import { computeStats, hpBonus, initialLevels } from './stats';
+import { computeStats, hpBonus, initialLevels, supplyBonus, type SupplyBonus } from './stats';
 import { applyChoice, rollChoices, type UpgradeChoice } from './upgrades';
 import { updateBullets, updateWeapon } from './weapon-sim';
 import { WorldMap, type ChunkGenerator } from './world-map';
@@ -36,6 +39,8 @@ export interface RunOptions {
   spawning?: boolean;
   /** Builds the city's chunks; tests pass hand-made ones. */
   chunks?: ChunkGenerator;
+  /** False: no supply crates drop by themselves (default: as `spawning`). */
+  crates?: boolean;
 }
 
 /** Running totals of a play-through, for the stats screen. */
@@ -49,6 +54,8 @@ export interface RunTally {
   shotsFired: number;
   /** Rounds that struck a zombie. */
   hits: number;
+  /** Supply crates broken open. */
+  cratesOpened: number;
 }
 
 export interface SpawnOptions {
@@ -68,13 +75,20 @@ export class Run {
   readonly bullets: Bullet[] = [];
   readonly spits: Spit[] = [];
   readonly orbs: Orb[] = [];
+  /** The supply crate standing in the city, if any (one at a time). */
+  crate: Crate | null = null;
+  /** Loot left by broken crates, waiting to be taken. */
+  readonly loot: Loot[] = [];
+  /** Seconds left of each supply boost (0 = not in force). */
+  readonly boosts: Record<SupplyBoost, number> = { damage: 0, attackSpeed: 0 };
   readonly spawner: SpawnDirector;
+  readonly crates: CrateDirector;
   readonly flow = new FlowField(SIM.flowRadiusCells);
   readonly hash = new SpatialHash(SIM.hashCell);
 
   time = 0;
   kills = 0;
-  readonly tally: RunTally = { damageDealt: 0, damageTaken: 0, xpCollected: 0, shotsFired: 0, hits: 0 };
+  readonly tally: RunTally = { damageDealt: 0, damageTaken: 0, xpCollected: 0, shotsFired: 0, hits: 0, cratesOpened: 0 };
   state: RunState = 'playing';
   choices: UpgradeChoice[] = [];
   boss: Enemy | null = null;
@@ -83,6 +97,8 @@ export class Run {
   aimMode: AimMode;
   invulnerable = false;
   readonly spawning: boolean;
+  /** Supply crates drop by themselves. */
+  readonly dropping: boolean;
   /** Visible ground around the player; the renderer keeps this current. */
   view: ViewBox = { ...SPAWN.defaultView };
   /** Seconds since victory or defeat (for the outro). */
@@ -107,8 +123,10 @@ export class Run {
     this.spawner = new SpawnDirector(root.fork(1));
     this.cardRng = root.fork(2);
     this.lootRng = root.fork(3);
+    this.crates = new CrateDirector(root.fork(4));
     this.aimMode = opts.aimMode;
     this.spawning = opts.spawning ?? true;
+    this.dropping = opts.crates ?? this.spawning;
     const levels = initialLevels();
     const stats = computeStats(levels);
     this.player = {
@@ -160,6 +178,7 @@ export class Run {
     updateEnemies(this, dt);
     updateSpits(this, dt);
     updateOrbs(this, dt);
+    this.crates.update(this, dt, this.dropping);
     this.spawner.update(this, dt);
     removeCorpses(this);
 
@@ -196,7 +215,7 @@ export class Run {
     }
     const before = hpBonus(p.levels.hp);
     p.levels = applyChoice(p.levels, choice);
-    p.stats = computeStats(p.levels);
+    p.stats = computeStats(p.levels, this.supplyBonus());
     const gained = hpBonus(p.levels.hp) - before;
     p.maxHp = p.stats.maxHp;
     if (gained > 0) p.hp = Math.min(p.maxHp, p.hp + gained);
@@ -206,6 +225,31 @@ export class Run {
       p.reloadLeft = 0;
       this.emit({ type: 'weaponChange', weapon: p.stats.weapon });
     }
+  }
+
+  /** The supply boosts in force, as stat percentages. */
+  supplyBonus(): SupplyBonus {
+    return supplyBonus(this.boosts);
+  }
+
+  /** Recomputes the player's values after a boost starts or ends. */
+  refreshStats(): void {
+    this.player.stats = computeStats(this.player.levels, this.supplyBonus());
+  }
+
+  /** Puts a supply crate at (x, z), replacing any standing one (tests and debug). */
+  placeCrate(x: number, z: number, rot = 0): Crate {
+    return this.crates.place(this, x, z, rot);
+  }
+
+  /** Damages a crate as a round from (dirX, dirZ) would at its centre; true if it broke. */
+  damageCrate(crate: Crate, amount: number, dirX: number, dirZ: number): boolean {
+    return this.crates.damage(this, crate, amount, crate.x, crate.z, dirX, dirZ);
+  }
+
+  /** Leaves loot of a kind on the ground (tests and debug). */
+  dropLoot(kind: LootKind, x: number, z: number): Loot {
+    return this.crates.drop(this, kind, x, z);
   }
 
   setAimMode(mode: AimMode): void {

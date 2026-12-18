@@ -1,4 +1,5 @@
-import type { EnemyKind } from '../config/balance';
+import type { EnemyKind, LootKind } from '../config/balance';
+import type { Collider } from './colliders';
 import type { XpState } from './leveling';
 import type { PlayerStats, UpgradeLevels } from './stats';
 
@@ -139,4 +140,33 @@ export interface Orb {
   magnet: boolean;
   alive: boolean;
   age: number;
+}
+
+/** A military supply crate. What it gives is not stored: it is rolled when it breaks. */
+export interface Crate {
+  id: number;
+  x: number;
+  z: number;
+  /** Rotation about Y (radians), as the model turns. */
+  rot: number;
+  hp: number;
+  maxHp: number;
+  /** 1 on hit, fades to 0. */
+  flash: number;
+  /** Seconds since it dropped. */
+  age: number;
+  alive: boolean;
+  /** The crate's box, against bodies, rounds, spit and orbs. */
+  readonly collider: Collider;
+}
+
+/** What a broken crate left on the ground, taken by walking over it. */
+export interface Loot {
+  id: number;
+  kind: LootKind;
+  x: number;
+  z: number;
+  /** Seconds since it appeared. */
+  age: number;
+  alive: boolean;
 }

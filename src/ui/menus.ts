@@ -9,9 +9,10 @@
 import { formatTime, LANG_CODES, LANG_NAMES, LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
 import type { Quality, Settings } from '../settings/settings';
 import type { AimMode } from '../sim/input';
+import type { SupplyBoost } from '../config/balance';
 import type { RunTally } from '../sim/run';
-import { STAT_KEYS, statBreakdown, upgradeSummary, type BoostKind } from '../sim/stat-breakdown';
-import { activeWeapon, type UpgradeLevels } from '../sim/stats';
+import { STAT_KEYS, statBreakdown, upgradeSummary, type BoostKind, type StatKey } from '../sim/stat-breakdown';
+import { activeWeapon, supplyBonus, type UpgradeLevels } from '../sim/stats';
 import { clear, h } from './dom';
 
 export interface MenuActions {
@@ -35,6 +36,8 @@ export interface StatsSource {
   kills: number;
   player: { levels: UpgradeLevels; xp: { level: number } };
   tally: Readonly<RunTally>;
+  /** Seconds left of each supply boost (0 = not in force). */
+  boosts: Readonly<Record<SupplyBoost, number>>;
 }
 
 /** What the result screen reads from a finished run (a Run satisfies it). */
@@ -188,19 +191,26 @@ export class Menus {
       ['shotsFired', S.shotsFired, count(tally.shotsFired)],
       ['hits', S.hits, count(tally.hits)],
       ['accuracy', S.accuracy, S.percent(tally.shotsFired > 0 ? tally.hits / tally.shotsFired : 0)],
+      ['cratesOpened', S.cratesOpened, count(tally.cratesOpened)],
     ];
 
     const row = (kind: string, label: (Node | string)[], value: string) =>
       h('div', { class: `stat-row ${kind}`, 'data-row': kind }, [h('dt', {}, label), h('dd', {}, value)]);
     const lv = (level: number) => h('span', { class: 'stat-lv' }, `${t.hud.levelShort} ${level}`);
-    const breakdown = statBreakdown(run.player.levels);
+    const breakdown = statBreakdown(run.player.levels, supplyBonus(run.boosts));
+    /** Which boost a value's supply source is: damage, or fire rate for the fire rate. */
+    const supplyLeft = (key: StatKey) => (key === 'fireRate' ? run.boosts.attackSpeed : run.boosts.damage);
     const blocks = STAT_KEYS.map((key) => {
       const line = breakdown[key];
       const fmt = S.values[key];
       const rows = [row('base', [S.base], fmt(line.base))];
       if (line.sources.length === 0) rows.push(row('none', [S.boost], S.none));
       for (const src of line.sources) {
-        rows.push(row('source', [t.upgrades[src.id].name, ' ', lv(src.level)], boost(line.kind, src.amount)));
+        const label =
+          src.id === 'supply'
+            ? [t.supply.source, ' ', h('span', { class: 'stat-lv' }, t.supply.secondsLeft(supplyLeft(key)))]
+            : [t.upgrades[src.id].name, ' ', lv(src.level)];
+        rows.push(row('source', label, boost(line.kind, src.amount)));
       }
       if (line.sources.length > 0) rows.push(row('total', [S.totalBoost], boost(line.kind, line.total)));
       rows.push(row('current', [S.current], fmt(line.value)));

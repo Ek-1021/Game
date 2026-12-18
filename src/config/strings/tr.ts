@@ -42,6 +42,7 @@ export const tr = {
     shotsFired: 'Atılan mermi',
     hits: 'İsabet',
     accuracy: 'İsabet oranı',
+    cratesOpened: 'Açılan sandık',
     names: {
       damage: 'Hasar',
       fireRate: 'Atış hızı',
@@ -183,6 +184,30 @@ export const tr = {
   boss: {
     name: 'DEV',
     incoming: 'DEV GELİYOR',
+  },
+
+  supply: {
+    dropped: 'İKMAL SANDIĞI',
+    distance: (m: number): string => `${num(m, 0)} m`,
+    indicator: (m: number): string => `İkmal sandığı, ${num(m, 0)} m uzakta`,
+    loot: {
+      heal: 'Sağlık çantası',
+      xp: 'XP paketi',
+      damage: 'Hasar artışı',
+      attackSpeed: 'Atış hızı artışı',
+    },
+    got: {
+      heal: (hp: number): string => `+${num(hp, 0)} can`,
+      xp: (xp: number): string => `+${num(xp, 0)} XP`,
+      damage: (p: number): string => `Hasar +${pct(p)}`,
+      attackSpeed: (p: number): string => `Atış hızı +${pct(p)}`,
+    },
+    boost: {
+      damage: 'Hasar',
+      attackSpeed: 'Atış hızı',
+    },
+    secondsLeft: (s: number): string => `${Math.ceil(s - 1e-6)} sn`,
+    source: 'İkmal güçlendirmesi',
   },
 
   result: {

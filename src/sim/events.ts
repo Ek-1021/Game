@@ -1,4 +1,4 @@
-import type { EnemyKind, WeaponId } from '../config/balance';
+import type { EnemyKind, LootKind, SupplyBoost, WeaponId } from '../config/balance';
 
 export type HurtSource = 'melee' | 'boss' | 'spit';
 
@@ -33,6 +33,16 @@ export type RunEvent =
   | { type: 'xpCollected'; value: number; x: number; z: number }
   | { type: 'levelUp'; level: number }
   | { type: 'surge'; count: number }
+  /** A supply crate dropped here. */
+  | { type: 'crateDropped'; x: number; z: number }
+  /** A round struck the crate at (x, z); `broken` when this blow broke it. */
+  | { type: 'crateHit'; x: number; z: number; dirX: number; dirZ: number; damage: number; broken: boolean }
+  /** The crate broke at (x, z) and left loot of the kind rolled just now. */
+  | { type: 'crateBroken'; x: number; z: number; kind: LootKind }
+  /** The survivor took loot: health healed, XP given, or the boost's share. */
+  | { type: 'lootCollected'; kind: LootKind; amount: number; x: number; z: number }
+  /** A timed boost ran out. */
+  | { type: 'boostEnded'; kind: SupplyBoost }
   | { type: 'victory' }
   | { type: 'defeat' };
 

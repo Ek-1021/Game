@@ -85,9 +85,35 @@ describe('string tables', () => {
       '.gameTitle',
       '.heroName',
       '.levelUp.keyHint',
+      '.supply.distance',
+      '.supply.got.xp',
       '.upgrades.pistol.name',
       '.upgrades.rifle.name',
     ]);
+  });
+
+  it('names the supply crate, its loot and its boosts in both languages', () => {
+    const en = stringsFor('en');
+    const tr = stringsFor('tr');
+    expect(en.supply.dropped).toBe('SUPPLY DROP');
+    expect(tr.supply.dropped).toBe('İKMAL SANDIĞI');
+    expect(en.supply.distance(23)).toBe('23 m');
+    expect(tr.supply.distance(23)).toBe('23 m');
+    expect(en.supply.indicator(23)).toContain('23 m');
+    expect(tr.supply.indicator(23)).toContain('23 m');
+    expect(en.supply.got.heal(40)).toBe('+40 health');
+    expect(tr.supply.got.heal(40)).toBe('+40 can');
+    expect(en.supply.got.xp(45)).toBe('+45 XP');
+    expect(en.supply.got.damage(0.5)).toBe('Damage +50%');
+    expect(tr.supply.got.damage(0.5)).toBe('Hasar +%50');
+    expect(en.supply.got.attackSpeed(0.5)).toBe('Fire rate +50%');
+    expect(tr.supply.got.attackSpeed(0.5)).toBe('Atış hızı +%50');
+    expect(en.supply.secondsLeft(12.2)).toBe('13 s');
+    expect(tr.supply.secondsLeft(12.2)).toBe('13 sn');
+    expect(en.supply.source).toBe('Supply boost');
+    expect(tr.supply.source).toBe('İkmal güçlendirmesi');
+    expect(en.stats.cratesOpened).toBe('Crates opened');
+    expect(tr.stats.cratesOpened).toBe('Açılan sandık');
   });
 
   it('names the rifle by its model in both languages and explains the swap in each', () => {

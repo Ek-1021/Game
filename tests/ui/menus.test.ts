@@ -11,7 +11,8 @@ const RUN: StatsSource = {
   time: 192,
   kills: 54,
   player: { levels: { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0 }, xp: { level: 9 } },
-  tally: { damageDealt: 1234.4, damageTaken: 60, xpCollected: 130, shotsFired: 300, hits: 210 },
+  tally: { damageDealt: 1234.4, damageTaken: 60, xpCollected: 130, shotsFired: 300, hits: 210, cratesOpened: 2 },
+  boosts: { damage: 0, attackSpeed: 0 },
 };
 
 function result(state: string, time: number, kills: number, level: number): ResultSource {
@@ -389,7 +390,21 @@ describe('Menus', () => {
         shotsFired: [S.shotsFired, '300'],
         hits: [S.hits, '210'],
         accuracy: [S.accuracy, '70%'],
+        cratesOpened: [S.cratesOpened, '2'],
       });
+    });
+
+    it('lists a supply boost in force with the seconds it has left', () => {
+      menus.showStats({ ...RUN, boosts: { damage: 11.4, attackSpeed: 0 } }, () => {});
+      expect(statRows(menus.el, 'damage')).toEqual([
+        ['base', 'Base', '10'],
+        ['source', 'Glock 17 LV 4', '+50%'],
+        ['source', 'Damage LV 2', '+20%'],
+        ['source', 'Supply boost 12 s', '+50%'],
+        ['total', 'Total boost', '+120%'],
+        ['current', 'Current', '22'],
+      ]);
+      expect(statRows(menus.el, 'fireRate').some(([, label]) => label?.startsWith('Supply'))).toBe(false);
     });
 
     it('shows no accuracy before the first shot', () => {

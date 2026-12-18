@@ -1,6 +1,6 @@
 import { PISTOL } from '../config/balance';
 import { headingOf } from '../core/vec2';
-import { level } from './colliders';
+import { level, segmentSpan } from './colliders';
 import type { Bullet } from './entities';
 import type { InputState } from './input';
 import type { Run } from './run';
@@ -37,7 +37,17 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
   if (run.aimMode === 'auto') {
     const t = findTarget(p.x, p.z, p.stats.range, run.enemies, run.hash, run.map);
     run.target = t;
-    if (t) {
+    const crate = crateInSight(run, t);
+    if (crate) {
+      // A crate stands still: no lead.
+      run.target = null;
+      const l = Math.hypot(crate.x - p.x, crate.z - p.z);
+      if (l > 1e-6) {
+        dirX = (crate.x - p.x) / l;
+        dirZ = (crate.z - p.z) / l;
+        wantsFire = true;
+      }
+    } else if (t) {
       // Lead the target by its current velocity over the bullet's flight time.
       const dx = t.x - p.x;
       const dz = t.z - p.z;
@@ -118,6 +128,20 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
   }
 }
 
+/**
+ * The supply crate, if auto aim should shoot it: in range, in view and nearer
+ * than the zombie it would otherwise aim at.
+ */
+function crateInSight(run: Run, zombie: { x: number; z: number } | null): { x: number; z: number } | null {
+  const c = run.crate;
+  if (!c || !c.alive) return null;
+  const p = run.player;
+  const d2 = (c.x - p.x) ** 2 + (c.z - p.z) ** 2;
+  if (d2 > p.stats.range * p.stats.range) return null;
+  if (zombie && (zombie.x - p.x) ** 2 + (zombie.z - p.z) ** 2 <= d2) return null;
+  return run.map.lineOfSight(p.x, p.z, c.x, c.z, PISTOL.shotHeight) ? c : null;
+}
+
 const BULLET_FLIGHT = level(PISTOL.shotHeight);
 
 /** Moves bullets with a swept test against zombies and the props and buildings standing in their way. */
@@ -151,6 +175,21 @@ export function updateBullets(run: Run, dt: number): void {
         hitDist = d;
         hitIndex = i;
       }
+    }
+
+    // The crate is struck whatever the height the round flies at (ruling U2-4).
+    const crate = run.crate;
+    let crateDist = Infinity;
+    if (crate && crate.alive) {
+      const span = segmentSpan(crate.collider, b.x, b.z, ex, ez);
+      if (span) crateDist = span[0] * len;
+    }
+    if (crateDist < hitDist && crateDist <= wallDist && crate) {
+      b.x += b.dirX * crateDist;
+      b.z += b.dirZ * crateDist;
+      b.alive = false;
+      run.crates.damage(run, crate, b.damage, b.x, b.z, b.dirX, b.dirZ);
+      continue;
     }
 
     if (hitIndex >= 0 && hitDist <= wallDist) {

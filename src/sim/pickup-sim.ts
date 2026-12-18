@@ -1,6 +1,7 @@
 import { ORBS, PLAYER } from '../config/balance';
 import { addXp } from './leveling';
 import type { Rng } from '../core/rng';
+import { pushOutOfCrate } from './crate-sim';
 import type { Orb } from './entities';
 import type { Run } from './run';
 import { compact } from './weapon-sim';
@@ -125,7 +126,9 @@ function moveOrb(run: Run, o: Orb, dt: number): void {
     const bz = o.z + o.vz * h;
     _at.x = bx;
     _at.z = bz;
-    if (run.map.resolveCircle(_at, ORBS.radius)) {
+    // The crate, then the city (which has the last word), like the bodies.
+    const onCrate = pushOutOfCrate(run, _at, ORBS.radius);
+    if (run.map.resolveCircle(_at, ORBS.radius) || onCrate) {
       const nx = _at.x - bx;
       const nz = _at.z - bz;
       const l = Math.hypot(nx, nz);

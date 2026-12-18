@@ -359,6 +359,43 @@ export const ORBS = {
   bounce: 0.5,
 } as const;
 
+/** What a broken supply crate gives (U2). The kind is rolled only when it breaks. */
+export type LootKind = 'heal' | 'xp' | 'damage' | 'attackSpeed';
+export const LOOT_KINDS: readonly LootKind[] = ['heal', 'xp', 'damage', 'attackSpeed'];
+/** The loot kinds that are a timed boost. */
+export type SupplyBoost = 'damage' | 'attackSpeed';
+export const SUPPLY_BOOSTS: readonly SupplyBoost[] = ['damage', 'attackSpeed'];
+
+/** Military supply crates (U2): one at a time, broken by rounds, loot taken by walking over it. */
+export const CRATE = {
+  /** The first crate drops at a random time in this window (s). */
+  firstMinSec: 60,
+  firstMaxSec: 90,
+  /** The next one drops this long after the last one broke (s). */
+  nextMinSec: 60,
+  nextMaxSec: 90,
+  /** When no spot was found, try again after this long (s). */
+  retrySec: 1,
+  /** Distance from the survivor a crate drops at (m). */
+  minDist: 15,
+  maxDist: 25,
+  /** Free ground kept around the crate's box when it drops (m). */
+  clearance: 0.6,
+  hp: 40,
+  /** Half length and half width of the crate's footprint, and its height (m): the model's. */
+  halfLength: 0.6,
+  halfWidth: 0.4,
+  height: 0.7,
+  /** The survivor takes loot within this distance (m). */
+  pickupRadius: 0.9,
+  /** Share of max health a heal gives back. */
+  healFraction: 0.4,
+  /** A damage or fire rate boost adds this share of the base (summed with the upgrades). */
+  boostPct: 0.5,
+  /** Seconds a boost lasts; the same boost again restarts it. */
+  boostSec: 15,
+} as const;
+
 /** Timings and steering constants for the simulation (not spec values). */
 export const SIM = {
   /** How long a dead zombie stays for its fall animation. */

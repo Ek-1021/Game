@@ -7,7 +7,7 @@
  * every other language, nowhere else.
  */
 import type { StatKey } from '../../sim/stat-breakdown';
-import type { UpgradeId } from '../balance';
+import type { LootKind, SupplyBoost, UpgradeId } from '../balance';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
 /** A number with at most `digits` decimals, grouped the English way (1,234.5). */
@@ -49,6 +49,7 @@ export const en = {
     shotsFired: 'Shots fired',
     hits: 'Hits',
     accuracy: 'Accuracy',
+    cratesOpened: 'Crates opened',
     names: {
       damage: 'Damage',
       fireRate: 'Fire rate',
@@ -199,6 +200,39 @@ export const en = {
   boss: {
     name: 'GIANT',
     incoming: 'THE GIANT IS COMING',
+  },
+
+  /** Military supply crates and what they give. */
+  supply: {
+    /** The banner when a crate drops. */
+    dropped: 'SUPPLY DROP',
+    /** Distance to the crate on its marker. */
+    distance: (m: number): string => `${num(m, 0)} m`,
+    /** What a screen reader says for the marker. */
+    indicator: (m: number): string => `Supply crate, ${num(m, 0)} m away`,
+    /** What each kind of loot is. */
+    loot: {
+      heal: 'Medkit',
+      xp: 'XP bundle',
+      damage: 'Damage boost',
+      attackSpeed: 'Fire rate boost',
+    } satisfies Record<LootKind, string>,
+    /** What the survivor just took, shown for a moment. */
+    got: {
+      heal: (hp: number): string => `+${num(hp, 0)} health`,
+      xp: (xp: number): string => `+${num(xp, 0)} XP`,
+      damage: (p: number): string => `Damage +${pct(p)}`,
+      attackSpeed: (p: number): string => `Fire rate +${pct(p)}`,
+    } satisfies Record<LootKind, (v: number) => string>,
+    /** A boost in force, beside the seconds it has left. */
+    boost: {
+      damage: 'Damage',
+      attackSpeed: 'Fire rate',
+    } satisfies Record<SupplyBoost, string>,
+    /** Whole seconds left, rounded up. */
+    secondsLeft: (s: number): string => `${Math.ceil(s - 1e-6)} s`,
+    /** The stats screen's name for a boost from a crate. */
+    source: 'Supply boost',
   },
 
   result: {
