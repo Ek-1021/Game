@@ -62,6 +62,8 @@ export const en = {
       reloadTime: 'Reload time',
       pickupRadius: 'Pickup radius',
       pierce: 'Piercing',
+      xpGain: 'XP gain',
+      regen: 'Regeneration',
     } satisfies Record<StatKey, string>,
     /** Each value with its unit. */
     values: {
@@ -74,6 +76,9 @@ export const en = {
       reloadTime: (v: number): string => `${num(v, 2)} s`,
       pickupRadius: (v: number): string => `${num(v, 1)} m`,
       pierce: (v: number): string => `${num(v, 0)} ${v === 1 ? 'zombie' : 'zombies'}`,
+      /** What an orb's XP counts for: 100% as dropped. */
+      xpGain: (v: number): string => pct(v),
+      regen: (v: number): string => `${num(v, 2)} HP/s`,
     } satisfies Record<StatKey, (v: number) => string>,
     base: 'Base',
     boost: 'Boost',
@@ -153,6 +158,9 @@ export const en = {
     fireRate: 'Fire rate',
     moveSpeed: 'Move speed',
     maxHp: 'Max health',
+    pickup: 'Pickup range',
+    xpGain: 'XP gain',
+    regen: 'Regeneration',
     health: (hp: number, max: number): string => `Health ${num(Math.ceil(hp), 0)}/${num(Math.round(max), 0)}`,
     heal: 'FILL HEALTH',
     godMode: 'God mode',
@@ -265,6 +273,23 @@ export const en = {
       /** `n` = zombies a round passes through at this level. */
       desc: (n: number): string =>
         `Rifle rounds and heavier pass through ${n} ${n === 1 ? 'zombie' : 'zombies'}. Not the pistol.`,
+    },
+    pickup: {
+      name: 'Pickup Range',
+      kind: 'Passive',
+      desc: (p: number): string => `XP orbs are pulled in from ${pct(p)} farther.`,
+    },
+    xpGain: {
+      name: 'XP Gain',
+      kind: 'Passive',
+      desc: (p: number): string => `XP orbs give ${pct(p)} more XP.`,
+    },
+    regen: {
+      name: 'Regeneration',
+      kind: 'Passive',
+      /** `perSec` = health a second at this level; `pauseSec` = the pause after a hit. */
+      desc: (perSec: number, pauseSec: number): string =>
+        `Heals ${num(perSec, 2)} health a second. Stops for ${num(pauseSec, 0)} s after a hit.`,
     },
   } satisfies Record<UpgradeId, { name: string; kind: string; desc: (...a: number[]) => string; flavor?: string }>,
 

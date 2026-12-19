@@ -42,6 +42,23 @@ describe('cardModel', () => {
     );
   });
 
+  it('describes the passives of 0.9v with their own icons and rarities (Y2)', () => {
+    const pickup = cardModel({ kind: 'upgrade', id: 'pickup', from: 0, to: 1 });
+    expect(pickup).toMatchObject({ name: 'Pickup Range', icon: 'pickup', rarity: 'common', level: STR.levelUp.fresh });
+    expect(pickup.desc).toBe('XP orbs are pulled in from 12% farther.');
+    const xp = cardModel({ kind: 'upgrade', id: 'xpGain', from: 2, to: 3 });
+    expect(xp).toMatchObject({ name: 'XP Gain', icon: 'xpGain', rarity: 'uncommon', level: STR.levelUp.levelLabel(2, 3) });
+    expect(xp.desc).toBe('XP orbs give 6% more XP.');
+    // Regeneration's card names the rate of the level it reaches.
+    const regen = cardModel({ kind: 'upgrade', id: 'regen', from: 9, to: 10 });
+    expect(regen).toMatchObject({ name: 'Regeneration', icon: 'regen', rarity: 'rare' });
+    expect(regen.desc).toBe('Heals 2 health a second. Stops for 3 s after a hit.');
+    const tr = stringsFor('tr');
+    expect(cardModel({ kind: 'upgrade', id: 'pickup', from: 0, to: 1 }, tr).desc).toBe('XP küreleri %12 daha uzaktan çekilir.');
+    expect(cardModel({ kind: 'upgrade', id: 'xpGain', from: 0, to: 1 }, tr).desc).toBe('XP küreleri %6 daha çok XP verir.');
+    expect(cardModel({ kind: 'upgrade', id: 'regen', from: 0, to: 1 }, tr).desc).toBe('Saniyede 0,1 can yeniler. Hasar alınca 3 sn durur.');
+  });
+
   it('marks a passive the survivor does not have yet as new', () => {
     const m = cardModel(hpNew);
     expect(m.level).toBe(STR.levelUp.fresh);

@@ -4,24 +4,36 @@ import { shownStatKeys, STAT_KEYS, statBreakdown, upgradeSummary } from '../../s
 import { computeStats, hpBonus, initialLevels, pistolBonus, weaponBonus, type UpgradeLevels } from '../../src/sim/stats';
 
 /** A run four picks in: Glock 4, two damage passives, one of each other. */
-const SAMPLE: UpgradeLevels = { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 2, piercing: 0 };
+const SAMPLE: UpgradeLevels = { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 2, piercing: 0, pickup: 0, xpGain: 0, regen: 0 };
 
 const SHAPES: UpgradeLevels[] = [
   initialLevels(),
   SAMPLE,
-  { pistol: 10, rifle: 0, damage: 10, attackSpeed: 10, hp: 10, move: 10, piercing: 0 },
-  { pistol: 1, rifle: 0, damage: 0, attackSpeed: 5, hp: 0, move: 7, piercing: 0 },
-  { pistol: 4, rifle: 6, damage: 2, attackSpeed: 1, hp: 3, move: 2, piercing: 0 },
+  { pistol: 10, rifle: 0, damage: 10, attackSpeed: 10, hp: 10, move: 10, piercing: 0, pickup: 0, xpGain: 0, regen: 0 },
+  { pistol: 1, rifle: 0, damage: 0, attackSpeed: 5, hp: 0, move: 7, piercing: 0, pickup: 0, xpGain: 0, regen: 0 },
+  { pistol: 4, rifle: 6, damage: 2, attackSpeed: 1, hp: 3, move: 2, piercing: 0, pickup: 0, xpGain: 0, regen: 0 },
 ];
 
 /** The same run after taking the M4A1 Carbine at Glock level 4. */
 const RIFLED: UpgradeLevels = { ...SAMPLE, rifle: 4 };
-/** Upgrades the screen lists for SAMPLE: the ones taken (the rifle and Piercing are not). */
-const PISTOL_ROWS = UPGRADE_IDS.filter((id) => id !== 'rifle' && id !== 'piercing');
+/** Upgrades the screen lists for SAMPLE: the ones taken (not the rifle, Piercing or the passives of 0.9v). */
+const PISTOL_ROWS = UPGRADE_IDS.filter((id) => SAMPLE[id] > 0);
 
 describe('statBreakdown', () => {
   it('lists every value the stats screen shows, in its order', () => {
-    expect(STAT_KEYS).toEqual(['damage', 'fireRate', 'moveSpeed', 'maxHp', 'range', 'magazine', 'reloadTime', 'pickupRadius', 'pierce']);
+    expect(STAT_KEYS).toEqual([
+      'damage',
+      'fireRate',
+      'moveSpeed',
+      'maxHp',
+      'range',
+      'magazine',
+      'reloadTime',
+      'pickupRadius',
+      'xpGain',
+      'regen',
+      'pierce',
+    ]);
     expect(Object.keys(statBreakdown(SAMPLE)).sort()).toEqual([...STAT_KEYS].sort());
   });
 
@@ -128,7 +140,7 @@ describe('upgradeSummary', () => {
 
   it('lists only the upgrades taken: one never picked does not give the card away (V2)', () => {
     expect(upgradeSummary(initialLevels()).map((u) => u.id)).toEqual(['pistol']);
-    const some: UpgradeLevels = { pistol: 2, rifle: 0, damage: 0, attackSpeed: 3, hp: 0, move: 0, piercing: 0 };
+    const some: UpgradeLevels = { pistol: 2, rifle: 0, damage: 0, attackSpeed: 3, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 };
     expect(upgradeSummary(some).map((u) => u.id)).toEqual(['pistol', 'attackSpeed']);
     for (const u of upgradeSummary(some)) expect(u.level).toBeGreaterThan(0);
   });
@@ -157,7 +169,7 @@ describe('with the M4A1 Carbine in the hands', () => {
 
   it('lists the rifle in the hands after the pistol on the belt, which still shows what it adds', () => {
     const rows = upgradeSummary(RIFLED);
-    expect(rows.map((u) => u.id)).toEqual(UPGRADE_IDS.filter((id) => id !== 'piercing'));
+    expect(rows.map((u) => u.id)).toEqual(UPGRADE_IDS.filter((id) => RIFLED[id] > 0));
     const byId = Object.fromEntries(rows.map((u) => [u.id, u]));
     expect(byId.pistol).toEqual({
       id: 'pistol',
@@ -233,7 +245,8 @@ describe('Piercing on the stats screen (X3)', () => {
     expect(shownStatKeys(SAMPLE, 'pistol')).not.toContain('pierce');
     expect(shownStatKeys(RIFLED, 'rifle')).not.toContain('pierce');
     expect(shownStatKeys(PIERCED, 'pistol')).not.toContain('pierce');
-    expect(shownStatKeys(PIERCED, 'rifle')).toEqual(STAT_KEYS);
+    // XP gain and regeneration wait for their own cards (Y2).
+    expect(shownStatKeys(PIERCED, 'rifle')).toEqual(STAT_KEYS.filter((k) => k !== 'xpGain' && k !== 'regen'));
   });
 
   it('counts the zombies a round passes through from the card, for a high-calibre gun only', () => {

@@ -18,7 +18,7 @@ const RUN: CheatSource = {
   time: 192,
   kills: 54,
   player: {
-    levels: { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0, piercing: 0 },
+    levels: { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 },
     weapon: 'pistol',
     xp: { level: 9 },
     hp: 100,
@@ -356,7 +356,7 @@ describe('Menus', () => {
     });
 
     it('at the start of a run lists only the Glock', () => {
-      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0 } } }, () => {});
+      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 } } }, () => {});
       expect([...menus.el.querySelectorAll<HTMLElement>('.upgrade')].map((li) => li.dataset.upgrade)).toEqual(['pistol']);
     });
 
@@ -494,7 +494,7 @@ describe('Menus', () => {
     });
 
     it('notes that the starting Glock has added nothing yet', () => {
-      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0 } } }, () => {});
+      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 } } }, () => {});
       const pistol = menus.el.querySelector('[data-upgrade="pistol"]')!;
       expect(pistol.querySelector('.upgrade-effect')?.textContent).toBe(S.noBoostYet);
     });
@@ -636,7 +636,20 @@ describe('Menus', () => {
       settings.update({ cheats: true });
       menus.showCheats(openRun(), () => {});
       const keys = [...menus.el.querySelectorAll<HTMLElement>('[data-cheat]')].map((r) => r.dataset.cheat);
-      expect(keys).toEqual(['level', 'damage', 'fireRate', 'moveSpeed', 'maxHp', 'godMode', 'heal', 'infiniteAmmo', 'guns']);
+      expect(keys).toEqual([
+        'level',
+        'damage',
+        'fireRate',
+        'moveSpeed',
+        'maxHp',
+        'pickup',
+        'xpGain',
+        'regen',
+        'godMode',
+        'heal',
+        'infiniteAmmo',
+        'guns',
+      ]);
       // No switch for any one gun (W2): one Guns row with a button.
       expect(cheatRow('guns').querySelector('[role="switch"]')).toBeNull();
       expect(cheatRow('guns').querySelector('button')?.textContent).toBe(STR.cheats.gunsOpen);

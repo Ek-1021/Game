@@ -241,7 +241,7 @@ export class Menus {
     const breakdown = statBreakdown(run.player.levels, supplyBonus(run.boosts), shown, cheatBonus(run.cheats));
     /** Which boost a value's supply source is: damage, or fire rate for the fire rate. */
     const supplyLeft = (key: StatKey) => (key === 'fireRate' ? run.boosts.attackSpeed : run.boosts.damage);
-    const blocks = shownStatKeys(run.player.levels, shown).map((key) => {
+    const blocks = shownStatKeys(run.player.levels, shown, breakdown).map((key) => {
       const line = breakdown[key];
       const fmt = S.values[key];
       const rows = [row('base', [S.base], fmt(line.base))];
@@ -439,6 +439,9 @@ export class Menus {
       fireRate: C.fireRate,
       moveSpeed: C.moveSpeed,
       maxHp: C.maxHp,
+      pickup: C.pickup,
+      xpGain: C.xpGain,
+      regen: C.regen,
     };
     const steppers = CHEAT_STATS.map(
       (stat) => [stat, stepper(statNames[stat], C, click(() => run.cheatStep(stat, -1)), click(() => run.cheatStep(stat, 1)), stat)] as const,

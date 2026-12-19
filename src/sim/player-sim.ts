@@ -1,7 +1,8 @@
-import { PLAYER, SIM } from '../config/balance';
+import { PASSIVES, PLAYER, SIM } from '../config/balance';
 import { headingOf } from '../core/vec2';
 import { pushOutOfCrate } from './crate-sim';
 import type { HurtSource } from './events';
+import type { Player } from './entities';
 import type { InputState } from './input';
 import type { Run } from './run';
 
@@ -11,6 +12,7 @@ export function updatePlayer(run: Run, dt: number, input: InputState): void {
   p.prevX = p.x;
   p.prevZ = p.z;
   if (p.iframes > 0) p.iframes = Math.max(0, p.iframes - dt);
+  regenerate(p, dt);
 
   let mx = input.move.x;
   let mz = input.move.z;
@@ -33,6 +35,22 @@ export function updatePlayer(run: Run, dt: number, input: InputState): void {
 }
 
 /**
+ * Regeneration (Y2): heals the survivor at the rate of their stats, never past
+ * max health and never back from death, and waits after every hit first. A
+ * step that ends the wait heals only for the time left after it.
+ */
+export function regenerate(p: Player, dt: number): void {
+  let left = dt;
+  if (p.regenWait > 0) {
+    const waited = Math.min(p.regenWait, left);
+    p.regenWait -= waited;
+    left -= waited;
+  }
+  if (left <= 0 || p.stats.regen <= 0 || p.hp <= 0 || p.hp >= p.maxHp) return;
+  p.hp = Math.min(p.maxHp, p.hp + p.stats.regen * left);
+}
+
+/**
  * Applies damage unless the player is inside the post-hit grace window.
  * Returns true if the hit landed.
  */
@@ -49,6 +67,7 @@ export function hurtPlayer(
   p.hp = Math.max(0, p.hp - amount);
   run.tally.damageTaken += before - p.hp;
   p.iframes = PLAYER.iframesSec;
+  p.regenWait = PASSIVES.regenPauseSec;
   run.emit({ type: 'playerHurt', amount, hp: p.hp, fromX, fromZ, source });
   return true;
 }

@@ -6,14 +6,35 @@
 export type WeaponId = 'pistol' | 'rifle';
 /** Every gun in the game, in the order lists show them (the stats screen, the cheat panel). */
 export const WEAPON_IDS: readonly WeaponId[] = ['pistol', 'rifle'];
-export type UpgradeId = WeaponId | 'hp' | 'move' | 'attackSpeed' | 'damage' | 'piercing';
+export type UpgradeId =
+  | WeaponId
+  | 'hp'
+  | 'move'
+  | 'attackSpeed'
+  | 'damage'
+  | 'piercing'
+  | 'pickup'
+  | 'xpGain'
+  | 'regen';
 export type EnemyKind = 'walker' | 'spitter' | 'runner' | 'tank' | 'exploder' | 'boss';
 
 /**
  * Card order. The rifle is offered only once it has replaced the pistol (see
- * RIFLE_UNLOCK); piercing only once a high-calibre gun is owned (X3).
+ * RIFLE_UNLOCK); piercing only once a high-calibre gun is owned (X3). The
+ * three passives of 0.9v (Y2) come last.
  */
-export const UPGRADE_IDS: readonly UpgradeId[] = ['pistol', 'rifle', 'damage', 'attackSpeed', 'hp', 'move', 'piercing'];
+export const UPGRADE_IDS: readonly UpgradeId[] = [
+  'pistol',
+  'rifle',
+  'damage',
+  'attackSpeed',
+  'hp',
+  'move',
+  'piercing',
+  'pickup',
+  'xpGain',
+  'regen',
+];
 
 export const RUN = {
   /** Seconds until the boss appears. */
@@ -183,6 +204,21 @@ export const PASSIVES = {
   damagePct: 0.1,
   /** Zombies a high-calibre round passes through per Piercing level (X3; Eren: level 1 = 1 … level 10 = 10). */
   piercePerLevel: 1,
+  /**
+   * Pickup Range (Y2): the radius XP orbs are pulled in from grows by this
+   * share per level (2.2 m, 4.84 m at level 10). Crate loot is not pulled.
+   */
+  pickupPct: 0.12,
+  /** XP Gain (Y2): each orb gives this share more XP per level (+60% at level 10). */
+  xpGainPct: 0.06,
+  /**
+   * Regeneration (Y2): health per second at each level 1..10 (index 0 =
+   * level 1). Eren: weak early, decent late, never overpowered: 6 health a
+   * minute at level 1, 120 at level 10.
+   */
+  regenPerLevel: [0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.3, 1.6, 2.0] as readonly number[],
+  /** Regeneration stops for this long after a hit, so it never outheals a zombie in melee. */
+  regenPauseSec: 3,
 } as const;
 
 export const MAX_UPGRADE_LEVEL = 10;
@@ -216,6 +252,10 @@ export const CARD_RARITY: Readonly<Record<UpgradeId, Rarity>> = {
   move: 'rare',
   /** Eren: "Bunu epic nadirlikte pasif upgrade olarak sayabiliriz" (X3). */
   piercing: 'epic',
+  /** Eren (Y2): "pickup range common, XP upgrade uncommon, regeneration'ı rare yapabilirsin". */
+  pickup: 'common',
+  xpGain: 'uncommon',
+  regen: 'rare',
 };
 
 /** The rarity of the card that brings a new gun the first time (ruling U7-1). */
@@ -637,6 +677,12 @@ export const CHEATS = {
   moveStepPct: 0.25,
   /** One step of the max health cheat (flat). */
   hpStep: 25,
+  /** Y3: one step of the pickup range and XP gain cheats (shares of the base), and of the regeneration cheat (health per second). */
+  pickupStepPct: 0.25,
+  xpGainStepPct: 0.25,
+  regenStep: 0.5,
+  /** The regeneration cheat stays within ± this (health per second). */
+  maxRegenFlat: 50,
   /** A percentage cheat stays within ± this (10 = ±1000%). */
   maxPct: 10,
   /** The max health cheat stays within ± this. */
@@ -647,6 +693,10 @@ export const CHEATS = {
   /** Share of the gun's base fire rate the rate never drops under (a gun that never fires would hang its cooldown). */
   minFireRateFactor: 0.1,
   minMaxHp: 1,
+  /** Y2/Y3: an orb is still collected by touch at radius 0; XP and healing never turn negative. */
+  minPickupRadius: 0,
+  minXpGain: 0,
+  minRegen: 0,
 } as const;
 
 /**

@@ -40,8 +40,8 @@ describe('pistol magazine values', () => {
   });
 
   it('are part of the stats, and attack speed upgrades leave the reload time alone', () => {
-    const base = computeStats({ pistol: 1, rifle: 0, hp: 0, move: 0, attackSpeed: 0, damage: 0, piercing: 0 });
-    const fast = computeStats({ pistol: 10, rifle: 0, hp: 0, move: 0, attackSpeed: 10, damage: 0, piercing: 0 });
+    const base = computeStats({ pistol: 1, rifle: 0, hp: 0, move: 0, attackSpeed: 0, damage: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 });
+    const fast = computeStats({ pistol: 10, rifle: 0, hp: 0, move: 0, attackSpeed: 10, damage: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 });
     expect(base.magazine).toBe(PISTOL.magazine);
     expect(base.reloadSec).toBe(PISTOL.reloadSec);
     expect(fast.reloadSec).toBe(PISTOL.reloadSec);

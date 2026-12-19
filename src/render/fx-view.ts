@@ -319,7 +319,7 @@ export class FxView implements AppSystem {
           x: ev.x,
           y: groundHeightAt(ev.x, ev.z) + FX.orb.height,
           z: ev.z,
-          count: P.count + Math.min(6, ev.value),
+          count: P.count + Math.min(6, Math.round(ev.value)),
           dir: [0, 1, 0],
           spread: 0.9,
           speed: P.speed,

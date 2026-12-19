@@ -12,6 +12,9 @@ export const ICON_NAMES = [
   'hp',
   'move',
   'piercing',
+  'pickup',
+  'xpGain',
+  'regen',
   'dualPistols',
   'reroll',
   'heal',
@@ -129,6 +132,18 @@ const PATHS: Readonly<Record<IconName, string>> = {
   piercing:
     'M7 3.5 H9.6 V10.2 H7 Z M7 13.8 H9.6 V20.5 H7 Z M13.4 3.5 H16 V10.2 H13.4 Z M13.4 13.8 H16 V20.5 H13.4 Z ' +
     'M1.5 11 H18.4 V8.6 L22.8 12 L18.4 15.4 V13 H1.5 Z',
+  // A faceted horseshoe magnet, poles up, the caps split off: orbs pulled from farther (Y2).
+  pickup:
+    'M4 7 H9 V12 L12 15 L15 12 V7 H20 V13 L12 21 L4 13 Z ' + 'M4 2.5 H9 V5.8 H4 Z M15 2.5 H20 V5.8 H15 Z',
+  // A faceted orb with a rising chevron cut out: more XP from each orb (Y2).
+  xpGain:
+    'M12 2 L20.7 7 V17 L12 22 L3.3 17 V7 Z ' +
+    'M12 6.6 L17.4 12 L15.4 14 L12 10.6 L8.6 14 L6.6 12 Z ' +
+    'M8.6 15.2 H15.4 V17.4 H8.6 Z',
+  // The health heart with a cross cut out: health coming back (Y2).
+  regen:
+    'M12 20.6 L2.8 11.2 V6.8 L6 3.6 H9.2 L12 6.4 L14.8 3.6 H18 L21.2 6.8 V11.2 Z ' +
+    'M10.8 7.6 H13.2 V10.3 H15.9 V12.7 H13.2 V15.4 H10.8 V12.7 H8.1 V10.3 H10.8 Z',
   // Two Glocks, one in each hand: the left one mirrored and lower (X7).
   dualPistols: `${transformPath(PISTOL_PATH, 0.6, 0.6, 0.2, 1.2)} ${transformPath(PISTOL_PATH, -0.6, 0.6, 23.8, 9.6)}`,
   // Two arrows chasing each other round: deal the cards again (X2).

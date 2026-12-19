@@ -156,6 +156,7 @@ export class Run {
       hp: stats.maxHp,
       maxHp: stats.maxHp,
       iframes: 0,
+      regenWait: 0,
       facing: Math.PI,
       aimX: 0,
       aimZ: -1,

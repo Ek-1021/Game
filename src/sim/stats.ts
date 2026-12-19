@@ -40,10 +40,16 @@ export interface PlayerStats {
   muzzleSide: number;
   /** Zombies a round passes through before it stops (X3): Piercing, for a high-calibre gun only. */
   pierce: number;
+  /** Metres from which XP orbs are pulled in (Y2: Pickup Range). */
+  pickupRadius: number;
+  /** What one point of orb XP is worth (1 = as dropped; Y2: XP Gain). */
+  xpGain: number;
+  /** Health healed per second while no hit has landed for a while (Y2: Regeneration). */
+  regen: number;
 }
 
 export function initialLevels(): UpgradeLevels {
-  return { pistol: 1, rifle: 0, hp: 0, move: 0, attackSpeed: 0, damage: 0, piercing: 0 };
+  return { pistol: 1, rifle: 0, hp: 0, move: 0, attackSpeed: 0, damage: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 };
 }
 
 /** The best gun owned: the rifle once taken, else the pistol. Only the gun in the hands fires (U8). */
@@ -91,6 +97,12 @@ export function hpBonus(level: number): number {
   return sum;
 }
 
+/** Health per second the regen passive heals at a level (0 at level 0). */
+export function regenAt(level: number): number {
+  const lv = clampLevel(level);
+  return lv > 0 ? (PASSIVES.regenPerLevel[lv - 1] ?? 0) : 0;
+}
+
 /** Timed boosts from supply crates, as fractions of the base (0.5 = +50%). */
 export interface SupplyBonus {
   damagePct: number;
@@ -116,9 +128,21 @@ export interface CheatBonus {
   attackSpeedPct: number;
   movePct: number;
   maxHp: number;
+  /** Y3: shares of the base pickup radius and of orb XP, and flat health per second. */
+  pickupPct: number;
+  xpGainPct: number;
+  regen: number;
 }
 
-export const NO_CHEAT: Readonly<CheatBonus> = { damagePct: 0, attackSpeedPct: 0, movePct: 0, maxHp: 0 };
+export const NO_CHEAT: Readonly<CheatBonus> = {
+  damagePct: 0,
+  attackSpeedPct: 0,
+  movePct: 0,
+  maxHp: 0,
+  pickupPct: 0,
+  xpGainPct: 0,
+  regen: 0,
+};
 
 /**
  * The player's values from the upgrade levels, any supply boost in force,
@@ -161,5 +185,11 @@ export function computeStats(
     muzzleForward: def.muzzleForward,
     muzzleSide: def.muzzleSide,
     pierce: def.highCaliber ? PASSIVES.piercePerLevel * clampLevel(levels.piercing) : 0,
+    pickupRadius: Math.max(
+      CHEATS.minPickupRadius,
+      PLAYER.pickupRadius * (1 + PASSIVES.pickupPct * clampLevel(levels.pickup) + cheat.pickupPct),
+    ),
+    xpGain: Math.max(CHEATS.minXpGain, 1 + PASSIVES.xpGainPct * clampLevel(levels.xpGain) + cheat.xpGainPct),
+    regen: Math.max(CHEATS.minRegen, regenAt(levels.regen) + cheat.regen),
   };
 }

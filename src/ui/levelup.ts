@@ -7,6 +7,7 @@
 import { HEAL_FRACTION, MAX_UPGRADE_LEVEL, PASSIVES, WEAPON_LEVELS, WEAPONS, type Rarity, type WeaponId } from '../config/balance';
 import { DEFAULT_LANG, stringsFor, type Strings } from '../config/strings';
 import { cardRarity, type UpgradeChoice } from '../sim/upgrades';
+import { regenAt } from '../sim/stats';
 import { clear, h } from './dom';
 import { icon, type IconName } from './icons';
 
@@ -136,6 +137,16 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       break;
     case 'piercing':
       desc = t.upgrades.piercing.desc(PASSIVES.piercePerLevel * to);
+      break;
+    case 'pickup':
+      desc = t.upgrades.pickup.desc(PASSIVES.pickupPct);
+      break;
+    case 'xpGain':
+      desc = t.upgrades.xpGain.desc(PASSIVES.xpGainPct);
+      break;
+    case 'regen':
+      // The table is the rate at each level, so the card says what the new level heals.
+      desc = t.upgrades.regen.desc(regenAt(to), PASSIVES.regenPauseSec);
       break;
   }
   return {

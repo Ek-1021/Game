@@ -38,6 +38,14 @@ export function dropOrb(run: Run, x: number, z: number, value: number, rng: Rng)
   return orb;
 }
 
+/**
+ * The XP an orb of `value` gives when collected (Y2: XP Gain). Fractions are
+ * kept: the XP bar holds them, so nothing is rounded away over a run.
+ */
+export function orbXp(run: Run, value: number): number {
+  return value * run.player.stats.xpGain;
+}
+
 /** Below this travel per step (m) an orb is at rest and skips the collision test. */
 const REST_TRAVEL = 1e-5;
 const _at = { x: 0, z: 0 };
@@ -51,7 +59,7 @@ const _steer = { x: 0, z: 0 };
  */
 export function updateOrbs(run: Run, dt: number): void {
   const p = run.player;
-  const pickup2 = PLAYER.pickupRadius * PLAYER.pickupRadius;
+  const pickup2 = p.stats.pickupRadius * p.stats.pickupRadius;
   const friction = Math.exp(-ORBS.friction * dt);
   const turn = Math.exp(-ORBS.magnetTurn * dt);
   for (const o of run.orbs) {
@@ -94,9 +102,10 @@ export function updateOrbs(run: Run, dt: number): void {
     // Collect if this step's path passed through the collect radius.
     if (segmentNear(o.prevX, o.prevZ, o.x, o.z, p.x, p.z, PLAYER.collectRadius)) {
       o.alive = false;
-      run.tally.xpCollected += o.value;
-      run.emit({ type: 'xpCollected', value: o.value, x: p.x, z: p.z });
-      const gained = addXp(p.xp, o.value);
+      const xp = orbXp(run, o.value);
+      run.tally.xpCollected += xp;
+      run.emit({ type: 'xpCollected', value: xp, x: p.x, z: p.z });
+      const gained = addXp(p.xp, xp);
       for (let i = 0; i < gained; i++) {
         run.pendingLevels++;
         run.emit({ type: 'levelUp', level: p.xp.level - gained + 1 + i });

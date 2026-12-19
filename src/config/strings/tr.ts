@@ -54,6 +54,8 @@ export const tr = {
       reloadTime: 'Şarjör değiştirme',
       pickupRadius: 'Toplama yarıçapı',
       pierce: 'Delme',
+      xpGain: 'XP kazancı',
+      regen: 'Yenilenme',
     },
     values: {
       damage: (v: number): string => num(v, 1),
@@ -65,6 +67,8 @@ export const tr = {
       reloadTime: (v: number): string => `${num(v, 2)} sn`,
       pickupRadius: (v: number): string => `${num(v, 1)} m`,
       pierce: (v: number): string => `${num(v, 0)} zombi`,
+      xpGain: (v: number): string => pct(v),
+      regen: (v: number): string => `${num(v, 2)} can/sn`,
     },
     base: 'Temel',
     boost: 'Artış',
@@ -137,6 +141,9 @@ export const tr = {
     fireRate: 'Atış hızı',
     moveSpeed: 'Hareket hızı',
     maxHp: 'Maksimum can',
+    pickup: 'Toplama menzili',
+    xpGain: 'XP kazancı',
+    regen: 'Yenilenme',
     health: (hp: number, max: number): string => `Can ${num(Math.ceil(hp), 0)}/${num(Math.round(max), 0)}`,
     heal: 'CANI DOLDUR',
     godMode: 'Ölümsüzlük',
@@ -230,6 +237,22 @@ export const tr = {
       name: 'Delme',
       kind: 'Pasif',
       desc: (n: number): string => `Tüfek ve daha ağır silahların mermisi ${n} zombinin içinden geçer. Tabancada işlemez.`,
+    },
+    pickup: {
+      name: 'Toplama Menzili',
+      kind: 'Pasif',
+      desc: (p: number): string => `XP küreleri ${pct(p)} daha uzaktan çekilir.`,
+    },
+    xpGain: {
+      name: 'XP Kazancı',
+      kind: 'Pasif',
+      desc: (p: number): string => `XP küreleri ${pct(p)} daha çok XP verir.`,
+    },
+    regen: {
+      name: 'Yenilenme',
+      kind: 'Pasif',
+      desc: (perSec: number, pauseSec: number): string =>
+        `Saniyede ${num(perSec, 2)} can yeniler. Hasar alınca ${num(pauseSec, 0)} sn durur.`,
     },
   },
 

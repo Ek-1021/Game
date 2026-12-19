@@ -34,19 +34,23 @@ describe('rollChoices', () => {
   });
 
   it('fills missing slots with a single first-aid card', () => {
-    const levels = { pistol: 10, rifle: 0, damage: 10, attackSpeed: 10, hp: 3, move: 2, piercing: 0 };
+    const levels = { pistol: 10, rifle: 0, damage: 10, attackSpeed: 10, hp: 3, move: 2, piercing: 0, pickup: 10, xpGain: 10, regen: 10 };
     const c = rollChoices(levels, new Rng(9));
     expect(c).toHaveLength(3);
     expect(c.filter((x) => x.kind === 'heal')).toHaveLength(1);
   });
 
   it('offers only first aid when everything is maxed', () => {
-    const levels = { pistol: 10, rifle: 0, damage: 10, attackSpeed: 10, hp: 10, move: 10, piercing: 0 };
+    const levels = { pistol: 10, rifle: 0, damage: 10, attackSpeed: 10, hp: 10, move: 10, piercing: 0, pickup: 10, xpGain: 10, regen: 10 };
     expect(availableUpgrades(levels)).toEqual([]);
     expect(rollChoices(levels, new Rng(2))).toEqual([{ kind: 'heal' }]);
   });
 
-  it('respects the weights (pistol ≈ 30% of first cards)', () => {
+  it('respects the weights (the pistol takes its weight\'s share of first cards)', () => {
+    // A card's chance is its rarity's weight over the weights of every card that can come.
+    const pool = availableUpgrades(initialLevels());
+    const total = pool.reduce((sum, id) => sum + RARITY_WEIGHT[CARD_RARITY[id]], 0);
+    const share = RARITY_WEIGHT[CARD_RARITY.pistol] / total;
     const rng = new Rng(77);
     let pistol = 0;
     const n = 20_000;
@@ -54,7 +58,7 @@ describe('rollChoices', () => {
       const first = rollChoices(initialLevels(), rng)[0];
       if (first?.kind === 'upgrade' && first.id === 'pistol') pistol++;
     }
-    expect(Math.abs(pistol / n - 0.3)).toBeLessThan(0.02);
+    expect(Math.abs(pistol / n - share)).toBeLessThan(0.01);
   });
 });
 

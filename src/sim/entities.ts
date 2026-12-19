@@ -21,6 +21,8 @@ export interface Player {
   maxHp: number;
   /** Seconds of invulnerability left after a hit. */
   iframes: number;
+  /** Seconds until regeneration (Y2) heals again after the last hit. */
+  regenWait: number;
   /** Body heading (radians, 0 = +Z). */
   facing: number;
   /** Last direction the pistol pointed (unit). */
