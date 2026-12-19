@@ -1271,11 +1271,16 @@ async function night(browser, engine) {
   const hint = await page.textContent('[data-hint="time"]');
   check(`night (${engine}): the map's options pick the night and say what it does`, (await page.getAttribute('[data-key="map-time:night"]', 'aria-checked')) === 'true' && !!hint && hint.includes('30'), `"${hint}"`);
   // back to the maps, then the card starts the run
-  await page.click('.menus .actions .btn');
+  await page.click('.menus button:has-text("BACK")');
   await page.waitForSelector('.menus .map-card');
   await page.click('.menus .map-card');
   const started = await until(page, () => window.__app.screen === 'playing' && window.__app.run.timeOfDay === 'night', null, 10000);
-  check(`night (${engine}): the run is played at night`, started);
+  const startState = await page.evaluate(() => ({
+    screen: window.__app.screen,
+    time: window.__app.run.timeOfDay,
+    stored: JSON.parse(localStorage.getItem('son-nobet.settings.v1') ?? '{}').timeOfDay,
+  }));
+  check(`night (${engine}): the run is played at night`, started, JSON.stringify(startState));
   // Let a few frames draw, then hold still: pause freezes the run and its drawn heading.
   await page.waitForTimeout(1500);
   await page.keyboard.press('Escape');
