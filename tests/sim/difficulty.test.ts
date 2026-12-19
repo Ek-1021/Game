@@ -7,7 +7,18 @@ import { describe, expect, it } from 'vitest';
 import { BOSS, DIFFICULTY, ENEMIES, RUN, type DifficultyRow } from '../../src/config/balance';
 import { difficultyAt } from '../../src/sim/difficulty';
 
-const KEYS: (keyof DifficultyRow)[] = ['hpMul', 'damageMul', 'speedMul', 'targetAlive', 'perSec', 'spitterShare', 'surge'];
+const KEYS: (keyof DifficultyRow)[] = [
+  'hpMul',
+  'damageMul',
+  'speedMul',
+  'targetAlive',
+  'perSec',
+  'spitterShare',
+  'runnerShare',
+  'exploderShare',
+  'tankShare',
+  'surge',
+];
 const COUNT_KEYS: (keyof DifficultyRow)[] = ['targetAlive', 'perSec', 'spitterShare', 'surge'];
 const row = (m: number) => DIFFICULTY[m]!;
 const grows = (m: number, k: keyof DifficultyRow) => row(m + 1)[k] > row(m)[k];
@@ -42,21 +53,42 @@ describe('the difficulty table', () => {
     }
   });
 
-  it('keeps every zombie slower than the survivor, so it can still be outrun', async () => {
+  it('keeps every zombie but the Runner slower than the survivor, so it can still be outrun', async () => {
     const { PLAYER } = await import('../../src/config/balance');
-    for (const def of Object.values(ENEMIES)) {
-      if (!def.scalesWithTime) continue;
-      expect(def.speed * row(DIFFICULTY.length - 1).speedMul * (1 + def.speedJitter)).toBeLessThan(PLAYER.moveSpeed);
+    for (const [kind, def] of Object.entries(ENEMIES)) {
+      if (kind === 'runner') continue;
+      const mul = def.scalesWithTime && def.speedScales ? row(DIFFICULTY.length - 1).speedMul : 1;
+      expect(def.speed * mul * (1 + def.speedJitter), kind).toBeLessThan(PLAYER.moveSpeed);
     }
   });
 
-  it('leaves the boss the strongest zombie in health and damage at 10:00', () => {
+  it('makes the Runner faster than the survivor can ever run, even with move speed at its top level (X4)', async () => {
+    const { PLAYER, PASSIVES, MAX_UPGRADE_LEVEL, RUNNER } = await import('../../src/config/balance');
+    const fastestSurvivor = PLAYER.moveSpeed * (1 + PASSIVES.movePct * MAX_UPGRADE_LEVEL);
+    expect(RUNNER.speed * (1 - RUNNER.speedJitter)).toBeGreaterThan(fastestSurvivor);
+    // At its top already: its speed does not follow the curve (ruling X-5).
+    expect(RUNNER.speedScales).toBe(false);
+  });
+
+  it('leaves the boss the strongest zombie in health and in blows at 10:00', () => {
     const end = row(DIFFICULTY.length - 1);
-    for (const def of Object.values(ENEMIES)) {
-      if (!def.scalesWithTime) continue;
-      expect(def.hp * end.hpMul).toBeLessThan(BOSS.hp);
-      expect(def.damage * end.damageMul).toBeLessThan(BOSS.damage);
+    for (const [kind, def] of Object.entries(ENEMIES)) {
+      if (kind === 'boss') continue;
+      const hpMul = def.scalesWithTime ? end.hpMul : 1;
+      const damageMul = def.scalesWithTime ? end.damageMul : 1;
+      expect(def.hp * hpMul, kind).toBeLessThan(BOSS.hp);
+      // The Exploder's damage is its one blast, not a blow (tests/sim/exploder.test.ts).
+      if (kind !== 'exploder') expect(def.damage * damageMul, kind).toBeLessThan(BOSS.damage);
     }
+  });
+
+  it('brings the new zombies in one at a time: Runners in minute 3, Exploders in minute 4, Tanks in minute 5', () => {
+    const first = (k: 'runnerShare' | 'exploderShare' | 'tankShare') => DIFFICULTY.findIndex((r) => r[k] > 0);
+    // The share is 0 at the start of the minute before and rises through it.
+    expect(first('runnerShare')).toBe(4);
+    expect(first('exploderShare')).toBe(5);
+    expect(first('tankShare')).toBe(6);
+    for (const r of DIFFICULTY) expect(r.spitterShare + r.runnerShare + r.exploderShare + r.tankShare).toBeLessThan(1);
   });
 });
 

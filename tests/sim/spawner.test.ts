@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { RUN, SURGE } from '../../src/config/balance';
+import { BOSS_PHASE_SPAWN, DIFFICULTY, RUN, SURGE, type EnemyKind, type SpawnRow } from '../../src/config/balance';
+import { Rng } from '../../src/core/rng';
+import { SpawnDirector } from '../../src/sim/spawner';
 import { difficultyAt } from '../../src/sim/difficulty';
 import type { InputState } from '../../src/sim/input';
 import { Run } from '../../src/sim/run';
@@ -85,5 +87,56 @@ describe('SpawnDirector', () => {
     }
     expect(a.enemies.map((e) => [e.kind, e.x, e.z, e.hp])).toEqual(b.enemies.map((e) => [e.kind, e.x, e.z, e.hp]));
     expect(a.player.hp).toBe(b.player.hp);
+  });
+});
+
+describe('SpawnDirector: which zombie (0.8v)', () => {
+  /** Kinds drawn from a row, many times over. */
+  function draw(row: SpawnRow, n = 20000): Record<EnemyKind, number> {
+    const run = new Run({ seed: 1, aimMode: 'manual', spawning: false });
+    const director = new SpawnDirector(new Rng(11));
+    const out: Record<EnemyKind, number> = { walker: 0, spitter: 0, runner: 0, tank: 0, exploder: 0, boss: 0 };
+    for (let i = 0; i < n; i++) out[director.pickKind(run, row)]++;
+    return out;
+  }
+
+  it('draws each kind by its share of the row, walkers making up the rest', () => {
+    const row = DIFFICULTY[9]!;
+    const n = 20000;
+    const got = draw(row, n);
+    expect(got.spitter / n).toBeCloseTo(row.spitterShare, 1);
+    expect(got.runner / n).toBeCloseTo(row.runnerShare, 1);
+    expect(got.exploder / n).toBeCloseTo(row.exploderShare, 1);
+    // No Tank is alive in this run, so every Tank drawn comes.
+    expect(got.tank / n).toBeCloseTo(row.tankShare, 1);
+    expect(got.tank).toBeGreaterThan(0);
+    expect(got.boss).toBe(0);
+    expect(got.walker).toBe(n - got.spitter - got.runner - got.exploder - got.tank);
+  });
+
+  it('sends no new zombie before its minute', () => {
+    expect(draw(DIFFICULTY[3]!)).toMatchObject({ runner: 0, exploder: 0, tank: 0 });
+    expect(draw(DIFFICULTY[4]!)).toMatchObject({ exploder: 0, tank: 0 });
+    expect(draw(DIFFICULTY[5]!).tank).toBe(0);
+  });
+
+  it('sends no Tank while the Giant lives', () => {
+    expect(draw(BOSS_PHASE_SPAWN).tank).toBe(0);
+  });
+
+  it('keeps the surges to walkers and spitters', () => {
+    const run = new Run({ seed: 4, aimMode: 'manual' });
+    run.invulnerable = true;
+    run.debugSkipTo(8 * 60 + 29);
+    const before = run.nextEnemyId;
+    let surged = false;
+    while (run.time < 8 * 60 + 31 && !surged) {
+      run.step(DT, IDLE);
+      surged = run.drainEvents().some((e) => e.type === 'surge');
+    }
+    expect(surged).toBe(true);
+    const risen = run.enemies.filter((e) => e.id >= before && e.emerge > 0);
+    expect(risen.length).toBeGreaterThan(0);
+    for (const e of risen) expect(['walker', 'spitter']).toContain(e.kind);
   });
 });

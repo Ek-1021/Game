@@ -1,6 +1,6 @@
 import type { EnemyKind, LootKind, SupplyBoost, WeaponId } from '../config/balance';
 
-export type HurtSource = 'melee' | 'boss' | 'spit';
+export type HurtSource = 'melee' | 'boss' | 'spit' | 'slam' | 'blast';
 
 /**
  * Everything the view and audio need to react to, produced during a step and
@@ -22,6 +22,19 @@ export type RunEvent =
   | { type: 'enemyDied'; id: number; kind: EnemyKind; x: number; z: number; dirX: number; dirZ: number }
   | { type: 'playerHurt'; amount: number; hp: number; fromX: number; fromZ: number; source: HurtSource }
   | { type: 'walkerWindup'; id: number }
+  /** A Runner springs at the survivor (X4). */
+  | { type: 'runnerPounce'; id: number }
+  /** A Tank raises its fists (X5); they will land at (x, z) whatever the survivor does. */
+  | { type: 'tankWindup'; id: number; x: number; z: number }
+  /** A Tank's fists hit the ground at (x, z), cracking it; `hit` when the survivor was caught. */
+  | { type: 'tankSlam'; id: number; x: number; z: number; hit: boolean }
+  /** A Tank's heavy footstep. */
+  | { type: 'tankStep'; x: number; z: number }
+  /**
+   * An Exploder burst at (x, z) (X6): `shot` when a round killed it, false when
+   * it went off beside the survivor; `hitPlayer` when the blast caught them.
+   */
+  | { type: 'explosion'; id: number; x: number; z: number; shot: boolean; hitPlayer: boolean }
   /** A melee attack resolved (whoosh / ground slam), hit or miss. */
   | { type: 'enemySwing'; id: number; kind: EnemyKind; x: number; z: number; hit: boolean }
   | { type: 'spitCharge'; id: number }

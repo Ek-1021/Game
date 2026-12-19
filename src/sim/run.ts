@@ -20,7 +20,7 @@ import { cheatBonus, noCheats, stepCheat, type CheatStat, type CheatState } from
 import { difficultyAt } from './difficulty';
 import { PLAYER_START } from './city-layout';
 import { CrateDirector } from './crate-sim';
-import { removeCorpses, updateEnemies, updateSpits } from './enemy-sim';
+import { burst, removeCorpses, updateEnemies, updateSpits } from './enemy-sim';
 import type { Bullet, Crate, Enemy, Loot, Orb, Player, Spit } from './entities';
 import type { RunEvent } from './events';
 import { FlowField } from './flowfield';
@@ -347,7 +347,9 @@ export class Run {
     const d = def.scalesWithTime ? difficultyAt(this.minutes()) : null;
     const maxHp = def.hp * (d?.hpMul ?? 1);
     const damage = def.damage * (d?.damageMul ?? 1);
-    const speed = def.speed * (d?.speedMul ?? 1) * (1 + this.lootRng.range(-def.speedJitter, def.speedJitter));
+    // The Runner is at its top speed already (ruling X-5): the curve leaves its speed alone.
+    const speedMul = d && def.speedScales ? d.speedMul : 1;
+    const speed = def.speed * speedMul * (1 + this.lootRng.range(-def.speedJitter, def.speedJitter));
     const p = this.player;
     const e: Enemy = {
       id: this.nextEnemyId++,
@@ -377,6 +379,9 @@ export class Run {
       deathDirX: 0,
       deathDirZ: 0,
       strideAcc: 0,
+      aimX: x,
+      aimZ: z,
+      burst: false,
     };
     this.enemies.push(e);
     if (kind === 'boss') this.boss = e;
@@ -416,6 +421,8 @@ export class Run {
     this.emit({ type: 'enemyDied', id: e.id, kind: e.kind, x: e.x, z: e.z, dirX, dirZ });
     dropOrb(this, e.x, e.z, XP_VALUE[e.kind], this.lootRng);
     if (e.kind === 'boss') this.bossDefeated = true;
+    // An Exploder shot dead bursts all the same (X6, Eren: "canı bitip öldüğünde patlayacak").
+    if (e.kind === 'exploder') burst(this, e, true);
   }
 
   dropOrb(x: number, z: number, value: number): Orb | null {

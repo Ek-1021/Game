@@ -140,7 +140,7 @@ export const wikiEn = {
 
   enemies: {
     title: 'Enemies',
-    name: { walker: 'Walker', spitter: 'Spitter', boss: 'Giant' },
+    name: { walker: 'Walker', spitter: 'Spitter', runner: 'Runner', tank: 'Tank', exploder: 'Exploder', boss: 'Giant' },
     head: ['Enemy', 'Health', 'Speed', 'Damage', 'Between attacks', 'XP'],
     walker: 'Walks up to Kerem and strikes from close by.',
     spitter: (min: number, max: number, fire: number, speed: number, reach: number): string =>
@@ -342,7 +342,7 @@ export const wikiTr: WikiText = {
 
   enemies: {
     title: 'Düşmanlar',
-    name: { walker: 'Yürüyen', spitter: 'Tükürgen', boss: 'Dev' },
+    name: { walker: 'Yürüyen', spitter: 'Tükürgen', runner: 'Koşucu', tank: 'Tank', exploder: 'Patlayan', boss: 'Dev' },
     head: ['Düşman', 'Can', 'Hız', 'Hasar', 'Saldırı arası', 'XP'],
     walker: 'Kerem’e yürüyerek yaklaşır ve yakından vurur.',
     spitter: (min: number, max: number, fire: number, speed: number, reach: number): string =>

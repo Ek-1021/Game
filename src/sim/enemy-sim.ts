@@ -1,4 +1,4 @@
-import { BOSS, ENEMIES, PLAYER, SIM, SPITTER } from '../config/balance';
+import { BOSS, ENEMIES, EXPLODER_BLAST, PLAYER, SIM, SPITTER, TANK_SLAM, type EnemyKind } from '../config/balance';
 import { headingOf } from '../core/vec2';
 import { blockAlong } from './colliders';
 import { pushOutOfCrate } from './crate-sim';
@@ -39,15 +39,18 @@ export function updateEnemies(run: Run, dt: number): void {
     let vx = 0;
     let vz = 0;
 
-    if (e.kind === 'spitter') {
-      const v = spitterBrain(run, e, dt, dist, dx, dz);
-      vx = v.x;
-      vz = v.z;
-    } else {
-      const v = meleeBrain(run, e, dt, dist, dx, dz);
-      vx = v.x;
-      vz = v.z;
-    }
+    const v =
+      e.kind === 'spitter'
+        ? spitterBrain(run, e, dt, dist, dx, dz)
+        : e.kind === 'tank'
+          ? tankBrain(run, e, dt, dist, dx, dz)
+          : e.kind === 'exploder'
+            ? exploderBrain(run, e, dist, dx, dz)
+            : meleeBrain(run, e, dt, dist, dx, dz);
+    // An Exploder that went off beside the survivor is gone: it neither moves nor is pushed.
+    if (!e.alive) continue;
+    vx = v.x;
+    vz = v.z;
 
     // Knockback rides on top of the steering velocity and decays away.
     vx += e.knockX;
@@ -66,7 +69,7 @@ export function updateEnemies(run: Run, dt: number): void {
 
   for (const e of run.enemies) {
     if (!e.alive) continue;
-    // Player and zombies shove each other; the boss does not budge.
+    // Player and zombies shove each other; the boss and the Tank do not budge.
     const dx = p.x - e.x;
     const dz = p.z - e.z;
     const min = PLAYER.radius + e.radius;
@@ -76,7 +79,7 @@ export function updateEnemies(run: Run, dt: number): void {
       const overlap = min - d;
       const nx = dx / d;
       const nz = dz / d;
-      const playerShare = e.kind === 'boss' ? 1 : 0.5;
+      const playerShare = e.kind === 'boss' || e.kind === 'tank' ? 1 : 0.5;
       p.x += nx * overlap * playerShare;
       p.z += nz * overlap * playerShare;
       e.x -= nx * overlap * (1 - playerShare);
@@ -86,13 +89,13 @@ export function updateEnemies(run: Run, dt: number): void {
     pushOutOfCrate(run, e, mapRadius);
     run.map.resolveCircle(e, mapRadius);
     const moved = Math.hypot(e.x - e.prevX, e.z - e.prevZ);
-    const stride = e.kind === 'boss' ? SIM.bossStride : SIM.walkerStride;
+    const stride = strideOf(e.kind);
     e.animPhase += moved / stride;
-    if (e.kind === 'boss') {
+    if (e.kind === 'boss' || e.kind === 'tank') {
       e.strideAcc += moved;
-      if (e.strideAcc >= SIM.bossStride * 0.5) {
-        e.strideAcc -= SIM.bossStride * 0.5;
-        run.emit({ type: 'bossStep', x: e.x, z: e.z });
+      if (e.strideAcc >= stride * 0.5) {
+        e.strideAcc -= stride * 0.5;
+        run.emit(e.kind === 'boss' ? { type: 'bossStep', x: e.x, z: e.z } : { type: 'tankStep', x: e.x, z: e.z });
       }
     }
   }
@@ -107,7 +110,13 @@ function meleeBrain(run: Run, e: Enemy, dt: number, dist: number, dx: number, dz
       if (dist <= def.attackRange && e.cooldown <= 0) {
         setState(e, 'windup');
         faceToward(e, run.player.x, run.player.z);
-        run.emit(e.kind === 'boss' ? { type: 'bossWindup', id: e.id } : { type: 'walkerWindup', id: e.id });
+        run.emit(
+          e.kind === 'boss'
+            ? { type: 'bossWindup', id: e.id }
+            : e.kind === 'runner'
+              ? { type: 'runnerPounce', id: e.id }
+              : { type: 'walkerWindup', id: e.id },
+        );
         return still;
       }
       return chaseVelocity(run, e, dist, dx, dz, e.speed);
@@ -115,13 +124,15 @@ function meleeBrain(run: Run, e: Enemy, dt: number, dist: number, dx: number, dz
     case 'windup': {
       e.stateTime += dt;
       faceToward(e, run.player.x, run.player.z);
+      // The Runner springs as it strikes: it keeps closing in, so a survivor running away is still caught.
+      const lunge = e.kind === 'runner' && dist > 1e-6 ? { x: (dx / dist) * e.speed, z: (dz / dist) * e.speed } : still;
       if (e.stateTime >= def.windup) {
         const hit = dist <= def.hitReach && hurtPlayer(run, e.damage, e.x, e.z, e.kind === 'boss' ? 'boss' : 'melee');
         run.emit({ type: 'enemySwing', id: e.id, kind: e.kind, x: e.x, z: e.z, hit });
         setState(e, 'recover');
         e.cooldown = def.cooldown;
       }
-      return still;
+      return lunge;
     }
     case 'recover': {
       e.stateTime += dt;
@@ -130,6 +141,98 @@ function meleeBrain(run: Run, e: Enemy, dt: number, dist: number, dx: number, dz
     }
     default:
       return still;
+  }
+}
+
+/**
+ * The Tank (X5): it walks up, and once the survivor is within attackRange it
+ * raises both fists. Where they will land is fixed then, in front of it along
+ * its heading; the swing goes on to the end however the survivor moves, and
+ * everything within TANK_SLAM.radius of that point is hit.
+ */
+function tankBrain(run: Run, e: Enemy, dt: number, dist: number, dx: number, dz: number): { x: number; z: number } {
+  const def = ENEMIES.tank;
+  const p = run.player;
+  switch (e.state) {
+    case 'chase': {
+      if (dist <= def.attackRange && e.cooldown <= 0) {
+        setState(e, 'windup');
+        faceToward(e, p.x, p.z);
+        e.aimX = e.x + Math.sin(e.facing) * TANK_SLAM.forward;
+        e.aimZ = e.z + Math.cos(e.facing) * TANK_SLAM.forward;
+        run.emit({ type: 'tankWindup', id: e.id, x: e.aimX, z: e.aimZ });
+        return still;
+      }
+      return chaseVelocity(run, e, dist, dx, dz, e.speed);
+    }
+    case 'windup': {
+      // No turning: the fists come down where they were aimed.
+      e.stateTime += dt;
+      if (e.stateTime >= def.windup) {
+        const caught = Math.hypot(p.x - e.aimX, p.z - e.aimZ) <= TANK_SLAM.radius;
+        const hit = caught && hurtPlayer(run, e.damage, e.aimX, e.aimZ, 'slam');
+        run.emit({ type: 'tankSlam', id: e.id, x: e.aimX, z: e.aimZ, hit });
+        setState(e, 'recover');
+        e.cooldown = def.cooldown;
+      }
+      return still;
+    }
+    case 'recover': {
+      e.stateTime += dt;
+      if (e.stateTime >= SIM.tankRecoverSec) setState(e, 'chase');
+      return still;
+    }
+    default:
+      return still;
+  }
+}
+
+/** The Exploder (X6): it shambles at the survivor and bursts the moment they are within attackRange. */
+function exploderBrain(run: Run, e: Enemy, dist: number, dx: number, dz: number): { x: number; z: number } {
+  if (dist <= ENEMIES.exploder.attackRange) {
+    burst(run, e, false);
+    return still;
+  }
+  return chaseVelocity(run, e, dist, dx, dz, e.speed);
+}
+
+/**
+ * An Exploder bursts: the survivor within EXPLODER_BLAST.radius, with no
+ * building between them, takes its damage, never more than the share of
+ * their max health that keeps one blast from killing from full health. Other
+ * zombies are not hurt. `shot` when a round killed it (its kill and XP were
+ * counted by Run.killEnemy); one that went off by itself is removed here,
+ * with no kill and no XP (ruling X-6). Either way it leaves no body.
+ */
+export function burst(run: Run, e: Enemy, shot: boolean): void {
+  const p = run.player;
+  if (!shot) {
+    e.alive = false;
+    e.state = 'dying';
+    e.stateTime = 0;
+    if (run.target === e) run.target = null;
+  }
+  e.burst = true;
+  // No fall to wait for: the corpse pass removes it straight away.
+  e.deathTime = SIM.corpseSec;
+  const inReach = Math.hypot(p.x - e.x, p.z - e.z) <= EXPLODER_BLAST.radius;
+  const damage = Math.min(e.damage, p.stats.maxHp * EXPLODER_BLAST.maxShareOfMaxHp);
+  const hitPlayer = inReach && run.map.lineOfSight(e.x, e.z, p.x, p.z) && hurtPlayer(run, damage, e.x, e.z, 'blast');
+  run.emit({ type: 'explosion', id: e.id, x: e.x, z: e.z, shot, hitPlayer });
+}
+
+function strideOf(kind: EnemyKind): number {
+  switch (kind) {
+    case 'boss':
+      return SIM.bossStride;
+    case 'runner':
+      return SIM.runnerStride;
+    case 'tank':
+      return SIM.tankStride;
+    case 'exploder':
+      return SIM.exploderStride;
+    default:
+      return SIM.walkerStride;
   }
 }
 
@@ -263,7 +366,8 @@ function faceToward(e: Enemy, x: number, z: number): void {
 function chaseVelocity(run: Run, e: Enemy, dist: number, dx: number, dz: number, speed: number): { x: number; z: number } {
   if (dist < 1e-6) return still;
   let ok = false;
-  if (dist <= SIM.directChaseRange && run.map.lineOfSight(e.x, e.z, run.player.x, run.player.z)) {
+  const direct = e.kind === 'runner' ? SIM.runnerDirectChaseRange : SIM.directChaseRange;
+  if (dist <= direct && run.map.lineOfSight(e.x, e.z, run.player.x, run.player.z)) {
     dir.x = dx / dist;
     dir.z = dz / dist;
     ok = true;

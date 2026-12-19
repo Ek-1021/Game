@@ -87,8 +87,16 @@ export interface Enemy {
   /** Direction of the killing blow, for the fall animation. */
   deathDirX: number;
   deathDirZ: number;
-  /** Distance walked since the last boss footstep. */
+  /** Distance walked since the last heavy footstep (the Giant's and the Tank's). */
   strideAcc: number;
+  /**
+   * Where an attack is aimed, fixed when it starts: the point a Tank's fists
+   * land on (X5), which stays put however the survivor moves meanwhile.
+   */
+  aimX: number;
+  aimZ: number;
+  /** An Exploder that burst (X6): it leaves no body to fall. */
+  burst: boolean;
 }
 
 export interface Bullet {

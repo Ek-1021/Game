@@ -4,6 +4,8 @@ import {
   SIM,
   SPAWN,
   SURGE,
+  TANK_SLAM,
+  type EnemyKind,
   type SpawnRow,
   type ViewBox,
 } from '../config/balance';
@@ -17,8 +19,9 @@ const SURGE_MINUTES = Math.floor(RUN.bossTimeSec / 60);
 
 /**
  * Decides when, where and what zombies appear: a steady trickle that tracks
- * the difficulty curve (DIFFICULTY, smooth through each minute), a ring-shaped
- * surge every minute at :30, the boss at
+ * the difficulty curve (DIFFICULTY, smooth through each minute, Runners,
+ * Exploders and Tanks among it in time), a ring-shaped surge of walkers and
+ * spitters every minute at :30, the boss at
  * 10:00, and relocation of zombies the player has left far behind.
  */
 export class SpawnDirector {
@@ -48,7 +51,28 @@ export class SpawnDirector {
   row(run: Run): SpawnRow {
     if (run.boss && run.boss.alive) return BOSS_PHASE_SPAWN;
     const d = difficultyAt(run.minutes());
-    return { targetAlive: Math.round(d.targetAlive), perSec: d.perSec, spitterShare: d.spitterShare };
+    return {
+      targetAlive: Math.round(d.targetAlive),
+      perSec: d.perSec,
+      spitterShare: d.spitterShare,
+      runnerShare: d.runnerShare,
+      exploderShare: d.exploderShare,
+      tankShare: d.tankShare,
+    };
+  }
+
+  /**
+   * The kind of the next trickle zombie, by the row's shares (one draw):
+   * spitter, Runner, Exploder, Tank, otherwise a walker. A Tank drawn while
+   * TANK_SLAM.maxAlive already live comes as a walker instead.
+   */
+  pickKind(run: Run, row: SpawnRow): EnemyKind {
+    let r = this.rng.next();
+    if ((r -= row.spitterShare) < 0) return 'spitter';
+    if ((r -= row.runnerShare) < 0) return 'runner';
+    if ((r -= row.exploderShare) < 0) return 'exploder';
+    if ((r -= row.tankShare) < 0) return countAlive(run, 'tank') < TANK_SLAM.maxAlive ? 'tank' : 'walker';
+    return 'walker';
   }
 
   update(run: Run, dt: number): void {
@@ -83,7 +107,7 @@ export class SpawnDirector {
     while (this.budget >= 1 && alive < row.targetAlive && alive < SPAWN.maxAlive) {
       const spot = this.pickSpawnPoint(run);
       if (!spot) break;
-      run.spawnEnemy(this.rng.chance(row.spitterShare) ? 'spitter' : 'walker', spot.x, spot.z);
+      run.spawnEnemy(this.pickKind(run, row), spot.x, spot.z);
       alive++;
       this.budget -= 1;
     }
@@ -160,6 +184,12 @@ export class SpawnDirector {
     }
     return null;
   }
+}
+
+function countAlive(run: Run, kind: EnemyKind): number {
+  let n = 0;
+  for (const e of run.enemies) if (e.alive && e.kind === kind) n++;
+  return n;
 }
 
 /** Distance from the origin along (dx, dz) to the edge of a box containing the origin. */

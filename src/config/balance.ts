@@ -7,7 +7,7 @@ export type WeaponId = 'pistol' | 'rifle';
 /** Every gun in the game, in the order lists show them (the stats screen, the cheat panel). */
 export const WEAPON_IDS: readonly WeaponId[] = ['pistol', 'rifle'];
 export type UpgradeId = WeaponId | 'hp' | 'move' | 'attackSpeed' | 'damage' | 'piercing';
-export type EnemyKind = 'walker' | 'spitter' | 'boss';
+export type EnemyKind = 'walker' | 'spitter' | 'runner' | 'tank' | 'exploder' | 'boss';
 
 /**
  * Card order. The rifle is offered only once it has replaced the pistol (see
@@ -230,6 +230,10 @@ export const HEAL_FRACTION = 0.3;
 export const XP_VALUE: Readonly<Record<EnemyKind, number>> = {
   walker: 1,
   spitter: 3,
+  runner: 2,
+  tank: 15,
+  /** Only when shot dead: one that bursts on its own leaves nothing (ruling X-6). */
+  exploder: 2,
   boss: 0,
 };
 
@@ -254,7 +258,10 @@ export interface EnemyDef {
   cooldown: number;
   /** 0 = full knockback, 1 = immune. */
   knockbackResist: number;
+  /** Health and damage follow the difficulty curve (W4); the Tank and the Giant stay as defined. */
   scalesWithTime: boolean;
+  /** Speed follows the curve too (when scalesWithTime); the Runner is at its top already (ruling X-5). */
+  speedScales: boolean;
   /** A round stops in it even with piercing left (X3): the Tank's hide and the Giant's bulk. */
   stopsRounds: boolean;
 }
@@ -288,6 +295,7 @@ export const WALKER: EnemyDef = {
   cooldown: 1.0,
   knockbackResist: 0,
   scalesWithTime: true,
+  speedScales: true,
   stopsRounds: false,
 };
 
@@ -304,6 +312,7 @@ export const SPITTER: SpitterDef = {
   cooldown: 3.0,
   knockbackResist: 0,
   scalesWithTime: true,
+  speedScales: true,
   stopsRounds: false,
   preferredMin: 5.5,
   preferredMax: 7,
@@ -330,12 +339,109 @@ export const BOSS: EnemyDef = {
   cooldown: 1.4,
   knockbackResist: 1,
   scalesWithTime: false,
+  speedScales: false,
   stopsRounds: true,
 };
+
+/**
+ * The Runner (X4): little health and damage, but it gallops on all fours
+ * faster than the survivor can ever run (7.5 m/s with move speed at level 10;
+ * the slowest Runner does 8.5 × 0.96 = 8.16, so it closes in even then), and
+ * strikes fast, springing at the survivor as it strikes. Eren: "hiçbir türlü
+ * oyuncu normal şartlarda movement upgrade'i olsa bile outrun edemesin".
+ */
+export const RUNNER: EnemyDef = {
+  hp: 12,
+  speed: 8.5,
+  speedJitter: 0.04,
+  radius: 0.34,
+  scale: 1,
+  attackRange: 1.0,
+  hitReach: 1.4,
+  windup: 0.16,
+  damage: 6,
+  cooldown: 0.5,
+  knockbackResist: 0,
+  scalesWithTime: true,
+  speedScales: false,
+  stopsRounds: false,
+};
+
+/**
+ * The Tank (X5): the slowest walk and attack, health and damage second only
+ * to the Giant, and as fixed as the Giant's (ruling X-4). Rounds stop in it
+ * and nothing pushes it. Its attack is a ground slam (TANK_SLAM) that goes
+ * on even when the survivor steps away: hitReach is unused.
+ */
+export const TANK: EnemyDef = {
+  hp: 900,
+  speed: 1.5,
+  speedJitter: 0,
+  radius: 0.38 * 1.4,
+  scale: 1.4,
+  attackRange: 2.4,
+  hitReach: 0,
+  windup: 1.0,
+  damage: 24,
+  cooldown: 2.6,
+  knockbackResist: 1,
+  scalesWithTime: false,
+  speedScales: false,
+  stopsRounds: true,
+};
+
+/** The Tank's two-fisted ground slam. */
+export const TANK_SLAM = {
+  /** The fists land this far in front of the Tank, along the heading it had when it raised them. */
+  forward: 1.1,
+  /** Everything within this of the landing point is hit. */
+  radius: 3.2,
+  /** Seconds the crack stays on the ground before it fades. */
+  crackSec: 2.5,
+  /** Tanks alive at once at most. */
+  maxAlive: 2,
+} as const;
+
+/**
+ * The Exploder (X6): a bloated zombie with no melee. It bursts the moment the
+ * survivor comes within attackRange, and when shot dead. The blast hurts only
+ * the survivor (Eren: "Patlama hasarı diğer zombilere zarar vermesin").
+ */
+export const EXPLODER: EnemyDef = {
+  hp: 24,
+  speed: 2.2,
+  speedJitter: 0.1,
+  radius: 0.42,
+  scale: 1,
+  attackRange: 1.6,
+  hitReach: 0,
+  windup: 0,
+  damage: 34,
+  cooldown: 0,
+  knockbackResist: 0.3,
+  scalesWithTime: true,
+  speedScales: true,
+  stopsRounds: false,
+};
+
+/** The Exploder's blast. */
+export const EXPLODER_BLAST = {
+  /** The survivor within this of the Exploder is hit. */
+  radius: 2.8,
+  /**
+   * A blast never takes more than this share of the survivor's max health,
+   * so one blast from full health never kills (Eren: "tek atmasın"), however
+   * late in the run.
+   */
+  maxShareOfMaxHp: 0.8,
+} as const;
 
 export const ENEMIES: Readonly<Record<EnemyKind, EnemyDef>> = {
   walker: WALKER,
   spitter: SPITTER,
+  runner: RUNNER,
+  tank: TANK,
+  exploder: EXPLODER,
   boss: BOSS,
 };
 
@@ -349,7 +455,9 @@ export const ENEMIES: Readonly<Record<EnemyKind, EnemyDef>> = {
  * - minute 1–2: their numbers too (more alive at once, faster arrivals, the
  *   minute's surge, the first spitters);
  * - minute 2–3: their speed too;
- * - minute 3–4 on: their damage too; from there everything keeps rising.
+ * - minute 3–4 on: their damage too, and the first Runners (X4); from there
+ *   everything keeps rising, Exploders joining in minute 4–5 and Tanks in
+ *   minute 5–6.
  * Multipliers apply to zombies that scale with time (not the boss) when they
  * appear. Row 10 is where the curve ends at 10:00 (zombies after that, and
  * the end point of the last minute's slope).
@@ -367,32 +475,43 @@ export interface DifficultyRow {
   perSec: number;
   /** Share of spawns that are spitters. */
   spitterShare: number;
+  /** Share of spawns that are Runners (X4). */
+  runnerShare: number;
+  /** Share of spawns that are Exploders (X6). */
+  exploderShare: number;
+  /** Share of spawns that are Tanks (X5), while fewer than TANK_SLAM.maxAlive live; the rest are walkers. */
+  tankShare: number;
   /** Zombies in the ring at second 30 of the minute. */
   surge: number;
 }
 
 /** Index = elapsed minutes (0..10); see DifficultyRow. */
 export const DIFFICULTY: readonly DifficultyRow[] = [
-  { hpMul: 1.0, damageMul: 1.0, speedMul: 1.0, targetAlive: 6, perSec: 0.8, spitterShare: 0, surge: 12 },
-  { hpMul: 1.25, damageMul: 1.0, speedMul: 1.0, targetAlive: 6, perSec: 0.8, spitterShare: 0, surge: 12 },
-  { hpMul: 1.5, damageMul: 1.0, speedMul: 1.0, targetAlive: 16, perSec: 1.4, spitterShare: 0.08, surge: 16 },
-  { hpMul: 1.8, damageMul: 1.0, speedMul: 1.05, targetAlive: 26, perSec: 1.9, spitterShare: 0.12, surge: 20 },
-  { hpMul: 2.1, damageMul: 1.25, speedMul: 1.1, targetAlive: 36, perSec: 2.3, spitterShare: 0.15, surge: 24 },
-  { hpMul: 2.45, damageMul: 1.4, speedMul: 1.14, targetAlive: 46, perSec: 2.7, spitterShare: 0.18, surge: 28 },
-  { hpMul: 2.85, damageMul: 1.55, speedMul: 1.18, targetAlive: 56, perSec: 3.1, spitterShare: 0.2, surge: 32 },
-  { hpMul: 3.3, damageMul: 1.7, speedMul: 1.22, targetAlive: 66, perSec: 3.5, spitterShare: 0.22, surge: 36 },
-  { hpMul: 3.75, damageMul: 1.85, speedMul: 1.26, targetAlive: 78, perSec: 3.9, spitterShare: 0.24, surge: 40 },
-  { hpMul: 4.25, damageMul: 2.0, speedMul: 1.3, targetAlive: 90, perSec: 4.4, spitterShare: 0.25, surge: 44 },
-  { hpMul: 4.75, damageMul: 2.15, speedMul: 1.34, targetAlive: 100, perSec: 4.8, spitterShare: 0.25, surge: 48 },
+  { hpMul: 1.0, damageMul: 1.0, speedMul: 1.0, targetAlive: 6, perSec: 0.8, spitterShare: 0, runnerShare: 0, exploderShare: 0, tankShare: 0, surge: 12 },
+  { hpMul: 1.25, damageMul: 1.0, speedMul: 1.0, targetAlive: 6, perSec: 0.8, spitterShare: 0, runnerShare: 0, exploderShare: 0, tankShare: 0, surge: 12 },
+  { hpMul: 1.5, damageMul: 1.0, speedMul: 1.0, targetAlive: 16, perSec: 1.4, spitterShare: 0.08, runnerShare: 0, exploderShare: 0, tankShare: 0, surge: 16 },
+  { hpMul: 1.8, damageMul: 1.0, speedMul: 1.05, targetAlive: 26, perSec: 1.9, spitterShare: 0.12, runnerShare: 0, exploderShare: 0, tankShare: 0, surge: 20 },
+  { hpMul: 2.1, damageMul: 1.25, speedMul: 1.1, targetAlive: 36, perSec: 2.3, spitterShare: 0.15, runnerShare: 0.06, exploderShare: 0, tankShare: 0, surge: 24 },
+  { hpMul: 2.45, damageMul: 1.4, speedMul: 1.14, targetAlive: 46, perSec: 2.7, spitterShare: 0.18, runnerShare: 0.08, exploderShare: 0.05, tankShare: 0, surge: 28 },
+  { hpMul: 2.85, damageMul: 1.55, speedMul: 1.18, targetAlive: 56, perSec: 3.1, spitterShare: 0.2, runnerShare: 0.1, exploderShare: 0.06, tankShare: 0.012, surge: 32 },
+  { hpMul: 3.3, damageMul: 1.7, speedMul: 1.22, targetAlive: 66, perSec: 3.5, spitterShare: 0.22, runnerShare: 0.11, exploderShare: 0.07, tankShare: 0.014, surge: 36 },
+  { hpMul: 3.75, damageMul: 1.85, speedMul: 1.26, targetAlive: 78, perSec: 3.9, spitterShare: 0.24, runnerShare: 0.12, exploderShare: 0.08, tankShare: 0.016, surge: 40 },
+  { hpMul: 4.25, damageMul: 2.0, speedMul: 1.3, targetAlive: 90, perSec: 4.4, spitterShare: 0.25, runnerShare: 0.13, exploderShare: 0.09, tankShare: 0.018, surge: 44 },
+  { hpMul: 4.75, damageMul: 2.15, speedMul: 1.34, targetAlive: 100, perSec: 4.8, spitterShare: 0.25, runnerShare: 0.14, exploderShare: 0.1, tankShare: 0.02, surge: 48 },
 ];
 
-export interface SpawnRow {
-  targetAlive: number;
-  perSec: number;
-  spitterShare: number;
-}
+/** What the trickle spawns now: how many to keep alive, how fast, and the share of each kind (walkers make up the rest). */
+export type SpawnRow = Pick<DifficultyRow, 'targetAlive' | 'perSec' | 'spitterShare' | 'runnerShare' | 'exploderShare' | 'tankShare'>;
 
-export const BOSS_PHASE_SPAWN: SpawnRow = { targetAlive: 30, perSec: 1.0, spitterShare: 0.15 };
+/** While the Giant lives no Tank comes: the Giant is the heavy one then. */
+export const BOSS_PHASE_SPAWN: SpawnRow = {
+  targetAlive: 30,
+  perSec: 1.0,
+  spitterShare: 0.15,
+  runnerShare: 0.1,
+  exploderShare: 0.08,
+  tankShare: 0,
+};
 
 /** A ring of zombies at second 30 of every minute (how many: DIFFICULTY's surge). */
 export const SURGE = {
@@ -531,6 +650,11 @@ export const SIM = {
   spitMouthForward: 0.4,
   /** Inside this distance with line of sight, zombies steer straight at the player. */
   directChaseRange: 5,
+  /**
+   * The Runner steers straight at the survivor from farther: the path field's
+   * coarse turns would cost it the edge in speed it is built on (X4).
+   */
+  runnerDirectChaseRange: 12,
   /** Flow field refresh interval while the player changes cell. */
   flowIntervalSec: 0.15,
   /** Flow field window radius in cells. */
@@ -546,6 +670,14 @@ export const SIM = {
   bossStride: 3.4,
   /** Distance a zombie walks per animation cycle. */
   walkerStride: 1.3,
+  /** Distance a Runner gallops per bound (one cycle of all four limbs). */
+  runnerStride: 2.4,
+  /** Distance a Tank walks per animation cycle (= walkerStride × TANK.scale); a heavy footstep every half cycle. */
+  tankStride: 1.82,
+  /** Distance an Exploder waddles per animation cycle. */
+  exploderStride: 1.1,
+  /** Pause after a Tank's slam while it hauls its fists out of the ground. */
+  tankRecoverSec: 0.7,
   /** Distance the survivor runs per animation cycle. */
   playerStride: 2.6,
   /** Hit flash fade rate (per second). */

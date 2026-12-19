@@ -1,6 +1,7 @@
 import { PLAYER, SIM } from '../config/balance';
 import { headingOf } from '../core/vec2';
 import { pushOutOfCrate } from './crate-sim';
+import type { HurtSource } from './events';
 import type { InputState } from './input';
 import type { Run } from './run';
 
@@ -40,7 +41,7 @@ export function hurtPlayer(
   amount: number,
   fromX: number,
   fromZ: number,
-  source: 'melee' | 'boss' | 'spit',
+  source: HurtSource,
 ): boolean {
   const p = run.player;
   if (run.invulnerable || p.iframes > 0 || p.hp <= 0) return false;

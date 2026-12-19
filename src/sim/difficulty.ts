@@ -6,7 +6,18 @@
  */
 import { DIFFICULTY, type DifficultyRow } from '../config/balance';
 
-const KEYS: readonly (keyof DifficultyRow)[] = ['hpMul', 'damageMul', 'speedMul', 'targetAlive', 'perSec', 'spitterShare', 'surge'];
+const KEYS: readonly (keyof DifficultyRow)[] = [
+  'hpMul',
+  'damageMul',
+  'speedMul',
+  'targetAlive',
+  'perSec',
+  'spitterShare',
+  'runnerShare',
+  'exploderShare',
+  'tankShare',
+  'surge',
+];
 
 /** The difficulty `minutes` into the run (fractional); counts are left fractional for the caller to round. */
 export function difficultyAt(minutes: number): DifficultyRow {
