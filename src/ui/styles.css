@@ -1740,6 +1740,10 @@
 
 .step-btn {
   --cut: 6px;
+  /* Held for the repeat (Y3): no text selection or long-press menu on a touch screen. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   width: 46px;
   min-height: 42px;
   background: var(--c-panel-solid);

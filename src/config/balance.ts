@@ -700,6 +700,14 @@ export const CHEATS = {
 } as const;
 
 /**
+ * Holding a cheat's + or − button (Y3): one step at the press, then after
+ * `delaySec` a step every 1/`rate` s, and after `fastAfterSec` from the press
+ * every 1/`fastRate` s. Eren: "Ne çok hızlı olsun ne de çok yavaş olsun."
+ * From level 1 a held + reaches level 10 in about 1.3 s and level 50 in about 4 s.
+ */
+export const HOLD_REPEAT = { delaySec: 0.4, rate: 8, fastAfterSec: 1.5, fastRate: 16 } as const;
+
+/**
  * The playable city (W3): a square of chunks around the start plaza, held by
  * invisible walls. The city goes on beyond them to look at, but nothing walks
  * or appears there. Radius 4 gives 9 × 9 chunks of 40 m, 360 m a side (about

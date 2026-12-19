@@ -16,6 +16,7 @@ import { cheatAmount, cheatBonus, cheatLimit, isPctCheat, CHEAT_STATS, type Chea
 import { shownStatKeys, statBreakdown, upgradeSummary, type BoostKind, type StatKey } from '../sim/stat-breakdown';
 import { supplyBonus, type UpgradeLevels } from '../sim/stats';
 import { clear, h } from './dom';
+import { holdRepeat, type StepFn } from './hold-repeat';
 import { icon } from './icons';
 
 export interface MenuActions {
@@ -431,8 +432,16 @@ export class Menus {
       fn();
       sync();
     };
+    /** One step of a +/− button: a sound and a redraw when it moved, and whether it did (a held button stops when not). */
+    const step = (fn: () => boolean | number) => (): boolean => {
+      const result = fn();
+      const moved = typeof result === 'number' ? result !== 0 : result;
+      if (moved) this.deps.actions.sound?.();
+      sync();
+      return moved;
+    };
 
-    const level = stepper(C.level, C, click(() => run.cheatLevel(-1)), click(() => run.cheatLevel(1)), 'level');
+    const level = stepper(C.level, C, step(() => run.cheatLevel(-1)), step(() => run.cheatLevel(1)), 'level');
     const pending = h('span', { class: 'cheat-pending' });
     const statNames: Record<CheatStat, string> = {
       damage: C.damage,
@@ -444,7 +453,7 @@ export class Menus {
       regen: C.regen,
     };
     const steppers = CHEAT_STATS.map(
-      (stat) => [stat, stepper(statNames[stat], C, click(() => run.cheatStep(stat, -1)), click(() => run.cheatStep(stat, 1)), stat)] as const,
+      (stat) => [stat, stepper(statNames[stat], C, step(() => run.cheatStep(stat, -1)), step(() => run.cheatStep(stat, 1)), stat)] as const,
     );
     const health = h('span', { class: 'cheat-health' });
     const heal = this.button(C.heal, () => {
@@ -647,15 +656,16 @@ function radioGroup<T extends string>(
 function stepper(
   name: string,
   C: Strings['cheats'],
-  onDown: () => void,
-  onUp: () => void,
+  onDown: StepFn,
+  onUp: StepFn,
   key: string,
 ): { el: HTMLElement; set(value: string, canDown: boolean, canUp: boolean, changed?: boolean): void } {
   const down = h('button', { type: 'button', class: 'step-btn down', 'aria-label': C.lower(name), 'data-key': `cheat:${key}:down` }, '\u2212');
   const up = h('button', { type: 'button', class: 'step-btn up', 'aria-label': C.raise(name), 'data-key': `cheat:${key}:up` }, '+');
   const value = h('output', { class: 'step-value', 'aria-live': 'polite' });
-  down.addEventListener('click', () => onDown());
-  up.addEventListener('click', () => onUp());
+  // Held down, a button steps again and again, faster the longer it is held (Y3).
+  holdRepeat(down, onDown);
+  holdRepeat(up, onUp);
   const el = h('div', { class: 'stepper', role: 'group', 'aria-label': name }, [down, value, up]);
   return {
     el,

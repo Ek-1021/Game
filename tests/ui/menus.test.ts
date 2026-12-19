@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { stringsFor } from '../../src/config/strings';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings/settings';
 import { CHEATS, PLAYER, RIFLE } from '../../src/config/balance';
@@ -669,6 +669,36 @@ describe('Menus', () => {
       expect(run.cheats.damagePct).toBe(-CHEATS.damageStepPct);
       expect(value('damage')).toBe('\u221250%');
       expect(calls.filter((c) => c === 'sound').length).toBe(3);
+    });
+
+    it('a held + or − keeps stepping, faster the longer it is held, and stops at the limit (Y3)', () => {
+      vi.useFakeTimers();
+      try {
+        settings.update({ cheats: true });
+        const run = openRun();
+        menus.showCheats(run, () => {});
+        const up = cheatRow('damage').querySelector<HTMLButtonElement>('.step-btn.up')!;
+        up.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+        vi.advanceTimersByTime(1000);
+        up.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
+        up.click();
+        // The press, the step at 0.4 s and four more an eighth of a second apart.
+        expect(run.cheats.damagePct).toBeCloseTo(6 * CHEATS.damageStepPct, 10);
+        expect(value('damage')).toBe('+300%');
+        // Held long enough, it reaches the limit and the button goes grey.
+        up.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+        vi.advanceTimersByTime(10_000);
+        expect(run.cheats.damagePct).toBeCloseTo(CHEATS.maxPct, 10);
+        expect(up.disabled).toBe(true);
+        // The level cheat holds the same way: one level a step.
+        const lvUp = cheatRow('level').querySelector<HTMLButtonElement>('.step-btn.up')!;
+        lvUp.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', button: 0 }));
+        vi.advanceTimersByTime(1000);
+        lvUp.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse', button: 0 }));
+        expect(run.player.xp.level).toBe(7);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('max health shows the health beside it, and fill health tops it up', () => {
