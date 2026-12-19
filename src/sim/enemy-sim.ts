@@ -1,5 +1,6 @@
 import { BOSS, ENEMIES, EXPLODER_BLAST, PLAYER, SIM, SPITTER, TANK_SLAM, type EnemyKind } from '../config/balance';
 import { headingOf } from '../core/vec2';
+import { enemyFactor, specialFactor } from './cheats';
 import { blockAlong } from './colliders';
 import { pushOutOfCrate } from './crate-sim';
 import type { Enemy } from './entities';
@@ -14,6 +15,26 @@ const near: number[] = [];
 /** Shared zero velocity for zombies standing still (never mutated). */
 const still: { readonly x: number; readonly z: number } = { x: 0, z: 0 };
 
+/** A zombie's move speed now: its own, times the cheat on its kind (Y4). */
+export function enemySpeed(run: Run, e: Enemy): number {
+  return e.speed * enemyFactor(run.cheats, e.kind, 'speed');
+}
+
+/** The damage a zombie's attack deals now: its own, times the cheat on its kind (Y4). */
+export function enemyDamage(run: Run, e: Enemy): number {
+  return e.damage * enemyFactor(run.cheats, e.kind, 'damage');
+}
+
+/** How many times as fast a zombie's attacks run now (1 = as defined; Y4). */
+export function enemyAttackRate(run: Run, e: Enemy): number {
+  return e.attackRate * enemyFactor(run.cheats, e.kind, 'attackSpeed');
+}
+
+/** Metres around where a Tank's fists land that the slam reaches now (Y4: the cheat on its area). */
+export function tankSlamRadius(run: Run): number {
+  return TANK_SLAM.radius * specialFactor(run.cheats, 'tankSlam');
+}
+
 /** AI, movement and collisions for every zombie, then their spit projectiles. */
 export function updateEnemies(run: Run, dt: number): void {
   const p = run.player;
@@ -26,7 +47,9 @@ export function updateEnemies(run: Run, dt: number): void {
       continue;
     }
     e.age += dt;
-    if (e.cooldown > 0) e.cooldown -= dt;
+    // A zombie's attack clock: its windup, recovery and cooldown all run at its attack rate.
+    const adt = dt * enemyAttackRate(run, e);
+    if (e.cooldown > 0) e.cooldown -= adt;
     if (e.emerge > 0) {
       e.emerge = Math.max(0, e.emerge - dt);
       faceToward(e, p.x, p.z);
@@ -41,12 +64,12 @@ export function updateEnemies(run: Run, dt: number): void {
 
     const v =
       e.kind === 'spitter'
-        ? spitterBrain(run, e, dt, dist, dx, dz)
+        ? spitterBrain(run, e, adt, dist, dx, dz)
         : e.kind === 'tank'
-          ? tankBrain(run, e, dt, dist, dx, dz)
+          ? tankBrain(run, e, adt, dist, dx, dz)
           : e.kind === 'exploder'
             ? exploderBrain(run, e, dist, dx, dz)
-            : meleeBrain(run, e, dt, dist, dx, dz);
+            : meleeBrain(run, e, adt, dist, dx, dz);
     // An Exploder that went off beside the survivor is gone: it neither moves nor is pushed.
     if (!e.alive) continue;
     vx = v.x;
@@ -103,6 +126,7 @@ export function updateEnemies(run: Run, dt: number): void {
   run.map.resolveCircle(p, PLAYER.radius);
 }
 
+/** `dt` in the brains is the attack clock's step: real time times the zombie's attack rate. */
 function meleeBrain(run: Run, e: Enemy, dt: number, dist: number, dx: number, dz: number): { x: number; z: number } {
   const def = ENEMIES[e.kind];
   switch (e.state) {
@@ -119,15 +143,16 @@ function meleeBrain(run: Run, e: Enemy, dt: number, dist: number, dx: number, dz
         );
         return still;
       }
-      return chaseVelocity(run, e, dist, dx, dz, e.speed);
+      return chaseVelocity(run, e, dist, dx, dz, enemySpeed(run, e));
     }
     case 'windup': {
       e.stateTime += dt;
       faceToward(e, run.player.x, run.player.z);
       // The Runner springs as it strikes: it keeps closing in, so a survivor running away is still caught.
-      const lunge = e.kind === 'runner' && dist > 1e-6 ? { x: (dx / dist) * e.speed, z: (dz / dist) * e.speed } : still;
+      const sp = enemySpeed(run, e);
+      const lunge = e.kind === 'runner' && dist > 1e-6 ? { x: (dx / dist) * sp, z: (dz / dist) * sp } : still;
       if (e.stateTime >= def.windup) {
-        const hit = dist <= def.hitReach && hurtPlayer(run, e.damage, e.x, e.z, e.kind === 'boss' ? 'boss' : 'melee');
+        const hit = dist <= def.hitReach && hurtPlayer(run, enemyDamage(run, e), e.x, e.z, e.kind === 'boss' ? 'boss' : 'melee');
         run.emit({ type: 'enemySwing', id: e.id, kind: e.kind, x: e.x, z: e.z, hit });
         setState(e, 'recover');
         e.cooldown = def.cooldown;
@@ -160,18 +185,26 @@ function tankBrain(run: Run, e: Enemy, dt: number, dist: number, dx: number, dz:
         faceToward(e, p.x, p.z);
         e.aimX = e.x + Math.sin(e.facing) * TANK_SLAM.forward;
         e.aimZ = e.z + Math.cos(e.facing) * TANK_SLAM.forward;
-        run.emit({ type: 'tankWindup', id: e.id, x: e.aimX, z: e.aimZ });
+        run.emit({
+          type: 'tankWindup',
+          id: e.id,
+          x: e.aimX,
+          z: e.aimZ,
+          radius: tankSlamRadius(run),
+          sec: def.windup / enemyAttackRate(run, e),
+        });
         return still;
       }
-      return chaseVelocity(run, e, dist, dx, dz, e.speed);
+      return chaseVelocity(run, e, dist, dx, dz, enemySpeed(run, e));
     }
     case 'windup': {
       // No turning: the fists come down where they were aimed.
       e.stateTime += dt;
       if (e.stateTime >= def.windup) {
-        const caught = Math.hypot(p.x - e.aimX, p.z - e.aimZ) <= TANK_SLAM.radius;
-        const hit = caught && hurtPlayer(run, e.damage, e.aimX, e.aimZ, 'slam');
-        run.emit({ type: 'tankSlam', id: e.id, x: e.aimX, z: e.aimZ, hit });
+        const radius = tankSlamRadius(run);
+        const caught = Math.hypot(p.x - e.aimX, p.z - e.aimZ) <= radius;
+        const hit = caught && hurtPlayer(run, enemyDamage(run, e), e.aimX, e.aimZ, 'slam');
+        run.emit({ type: 'tankSlam', id: e.id, x: e.aimX, z: e.aimZ, radius, hit });
         setState(e, 'recover');
         e.cooldown = def.cooldown;
       }
@@ -193,7 +226,7 @@ function exploderBrain(run: Run, e: Enemy, dist: number, dx: number, dz: number)
     burst(run, e, false);
     return still;
   }
-  return chaseVelocity(run, e, dist, dx, dz, e.speed);
+  return chaseVelocity(run, e, dist, dx, dz, enemySpeed(run, e));
 }
 
 /**
@@ -216,7 +249,10 @@ export function burst(run: Run, e: Enemy, shot: boolean): void {
   // No fall to wait for: the corpse pass removes it straight away.
   e.deathTime = SIM.corpseSec;
   const inReach = Math.hypot(p.x - e.x, p.z - e.z) <= EXPLODER_BLAST.radius;
-  const damage = Math.min(e.damage, p.stats.maxHp * EXPLODER_BLAST.maxShareOfMaxHp);
+  // The one-shot cheat (Y4) takes all the health left, whatever it is; god mode still holds.
+  const damage = run.cheats.exploderOneShot
+    ? p.hp
+    : Math.min(enemyDamage(run, e), p.stats.maxHp * EXPLODER_BLAST.maxShareOfMaxHp);
   const hitPlayer = inReach && run.map.lineOfSight(e.x, e.z, p.x, p.z) && hurtPlayer(run, damage, e.x, e.z, 'blast');
   run.emit({ type: 'explosion', id: e.id, x: e.x, z: e.z, shot, hitPlayer });
 }
@@ -249,11 +285,11 @@ function spitterBrain(run: Run, e: Enemy, dt: number, dist: number, dx: number, 
         run.emit({ type: 'spitCharge', id: e.id });
         return still;
       }
-      if (!sees || dist > SPITTER.preferredMax) return chaseVelocity(run, e, dist, dx, dz, e.speed);
+      if (!sees || dist > SPITTER.preferredMax) return chaseVelocity(run, e, dist, dx, dz, enemySpeed(run, e));
       faceToward(e, p.x, p.z);
       if (dist < SPITTER.preferredMin && dist > 1e-6) {
         // Back away, but keep facing the player.
-        const s = e.speed * SPITTER.retreatFactor;
+        const s = enemySpeed(run, e) * SPITTER.retreatFactor;
         return { x: (-dx / dist) * s, z: (-dz / dist) * s };
       }
       return still;
@@ -289,7 +325,8 @@ function fireSpit(run: Run, e: Enemy): void {
   const sx = e.x + nx * SIM.spitMouthForward;
   const sz = e.z + nz * SIM.spitMouthForward;
   const maxDist = Math.min(SPITTER.projectileRange, d - SIM.spitMouthForward + SIM.spitOvershoot);
-  run.spits.push(new Spit(sx, sz, nx, nz, maxDist, SPITTER.projectileSpeed, e.damage, SPITTER.projectileRadius));
+  const speed = SPITTER.projectileSpeed * specialFactor(run.cheats, 'spitSpeed');
+  run.spits.push(new Spit(sx, sz, nx, nz, maxDist, speed, enemyDamage(run, e), SPITTER.projectileRadius));
   run.emit({ type: 'spitFired', id: e.id, x: sx, z: sz });
 }
 

@@ -30,9 +30,13 @@ export type RunEvent =
   /** A Runner at (x, z) springs at the survivor (X4). */
   | { type: 'runnerPounce'; id: number; x: number; z: number }
   /** A Tank raises its fists (X5); they will land at (x, z) whatever the survivor does. */
-  | { type: 'tankWindup'; id: number; x: number; z: number }
+  /**
+   * `radius`: metres the slam will reach around (x, z); `sec`: seconds until
+   * the fists come down. Both are the Tank's own unless a cheat changes them (Y4).
+   */
+  | { type: 'tankWindup'; id: number; x: number; z: number; radius: number; sec: number }
   /** A Tank's fists hit the ground at (x, z), cracking it; `hit` when the survivor was caught. */
-  | { type: 'tankSlam'; id: number; x: number; z: number; hit: boolean }
+  | { type: 'tankSlam'; id: number; x: number; z: number; radius: number; hit: boolean }
   /** A Tank's heavy footstep. */
   | { type: 'tankStep'; x: number; z: number }
   /**

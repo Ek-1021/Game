@@ -212,6 +212,8 @@ export const PAL = {
   playerLight: 0xffc58a,
   /** Emissive colour a zombie blinks when hit. */
   hitFlash: 0xfff2e6,
+  /** The faint outline of a Runner gone stealthy (the cheat, Y4): cold, like the night air. */
+  ghostRim: 0x9fb4c8,
   /** Contact shadow under characters. */
   blobShadow: 0x05070c,
 

@@ -233,7 +233,8 @@ export class App {
     const run = this.run;
 
     if (this.screen === 'playing') {
-      const steps = this.loop.advance(dt);
+      // The game speed cheat (Y4) runs more fixed steps per frame, never longer ones.
+      const steps = this.loop.advance(dt, run.cheats.gameSpeed);
       const input = this.input.read();
       for (let i = 0; i < steps && run.state === 'playing'; i++) run.step(RUN.fixedDt, input);
     } else if (this.screen === 'result') {

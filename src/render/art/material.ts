@@ -113,6 +113,58 @@ export function flashPatch(color: Color): ShaderPatch {
   };
 }
 
+/** How a ghostly body is drawn (`ghostPatch`). */
+export interface GhostLook {
+  /** Alpha of a surface facing the camera. */
+  opacity: number;
+  /** Alpha added where a surface turns edge-on to the camera (its outline). */
+  rimOpacity: number;
+  /** Higher = a thinner outline. */
+  rimPower: number;
+  /** How far the outline takes on the rim colour (0..1). */
+  rimMix: number;
+  /** Alpha added by a full hit flash: a ghost struck shows for a moment. Needs `flashPatch` before it. */
+  hitOpacity: number;
+}
+
+/**
+ * A ghost (Y4, the Runners' stealth cheat): the body is all but clear, the
+ * ground seen through it, and only its outline shows faintly, tinted
+ * `rimColor`. Needs a transparent material with depthWrite off, and
+ * `flashPatch` in front of it (it reads the flash for the hit reveal).
+ */
+export function ghostPatch(rimColor: Color, look: GhostLook): ShaderPatch {
+  const uniforms = {
+    uGhostRimColor: { value: rimColor },
+    uGhostOpacity: { value: look.opacity },
+    uGhostRimOpacity: { value: look.rimOpacity },
+    uGhostRimPower: { value: look.rimPower },
+    uGhostRimMix: { value: look.rimMix },
+    uGhostHitOpacity: { value: look.hitOpacity },
+  };
+  return {
+    key: 'ghost',
+    apply(shader) {
+      Object.assign(shader.uniforms, uniforms);
+      shader.fragmentShader = insertAfter(
+        shader.fragmentShader,
+        '#include <common>',
+        'uniform vec3 uGhostRimColor;\nuniform float uGhostOpacity, uGhostRimOpacity, uGhostRimPower, uGhostRimMix, uGhostHitOpacity;',
+      );
+      shader.fragmentShader = insertBefore(
+        shader.fragmentShader,
+        '#include <opaque_fragment>',
+        [
+          'float ghostFacing = abs(dot(normalize(vViewPosition), normal));',
+          'float ghostRim = pow(1.0 - ghostFacing, uGhostRimPower);',
+          'outgoingLight = mix(outgoingLight, uGhostRimColor, ghostRim * uGhostRimMix);',
+          'diffuseColor.a = min(1.0, uGhostOpacity + ghostRim * uGhostRimOpacity + vFlash * uGhostHitOpacity);',
+        ].join('\n'),
+      );
+    },
+  };
+}
+
 export function createFlatMaterial(opts: FlatMaterialOptions = {}): FlatMaterial {
   const common = {
     vertexColors: true,

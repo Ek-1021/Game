@@ -2,6 +2,7 @@ import { Scene } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { FrameContext } from '../../src/app/app';
 import { LAMP_HEADS } from '../../src/render/art/props';
+import { TANK, TANK_SLAM } from '../../src/config/balance';
 import { FX } from '../../src/render/fx/fx-config';
 import { FxView, litSpotsOf } from '../../src/render/fx-view';
 import { QUALITY } from '../../src/render/quality';
@@ -103,15 +104,14 @@ describe('FxView', () => {
     const { view, run, ctx, step, shakes } = setup();
     const x = run.player.x + 2;
     const z = run.player.z;
-    view.onEvents([{ type: 'tankWindup', id: 7, x, z }], ctx());
+    view.onEvents([{ type: 'tankWindup', id: 7, x, z, radius: TANK_SLAM.radius, sec: TANK.windup }], ctx());
     step();
     expect(view.warnings.mesh.count).toBe(1);
-    view.onEvents([{ type: 'tankSlam', id: 7, x, z, hit: true }], ctx());
+    view.onEvents([{ type: 'tankSlam', id: 7, x, z, radius: TANK_SLAM.radius, hit: true }], ctx());
     step();
     expect(view.cracks.mesh.count).toBe(1);
     expect(shakes.at(-1)!).toBeGreaterThan(FX.slam.shake * 0.8);
-    // the warning was for the wind-up alone
-    for (let t = 0; t < FX.slam.warnSec; t += 1 / 60) step();
+    // the warning was for the wind-up alone: it goes when the fists come down
     expect(view.warnings.mesh.count).toBe(0);
     // the crack lasts its seconds, then is gone
     for (let t = 0; t < FX.slam.crackSec; t += 1 / 60) step();
@@ -120,7 +120,7 @@ describe('FxView', () => {
 
   it('takes the warning ring away when the Tank is shot down with its fists up', () => {
     const { view, ctx, step } = setup();
-    view.onEvents([{ type: 'tankWindup', id: 9, x: 3, z: 3 }], ctx());
+    view.onEvents([{ type: 'tankWindup', id: 9, x: 3, z: 3, radius: TANK_SLAM.radius, sec: TANK.windup }], ctx());
     step();
     view.onEvents([{ type: 'enemyDied', id: 9, kind: 'tank', x: 3, z: 3, dirX: 1, dirZ: 0 }], ctx());
     step();

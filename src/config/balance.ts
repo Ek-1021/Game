@@ -17,6 +17,8 @@ export type UpgradeId =
   | 'xpGain'
   | 'regen';
 export type EnemyKind = 'walker' | 'spitter' | 'runner' | 'tank' | 'exploder' | 'boss';
+/** Every kind of zombie, in the order they first come in a run (the cheat panel lists them so). */
+export const ENEMY_KINDS: readonly EnemyKind[] = ['walker', 'spitter', 'runner', 'exploder', 'tank', 'boss'];
 
 /**
  * Card order. The rifle is offered only once it has replaced the pistol (see
@@ -683,6 +685,25 @@ export const CHEATS = {
   regenStep: 0.5,
   /** The regeneration cheat stays within ± this (health per second). */
   maxRegenFlat: 50,
+  /** Y4: the game speed choices (simulation steps per real second, × 60). */
+  gameSpeeds: [1, 1.5, 2, 3] as readonly number[],
+  /**
+   * Y4: one step of a zombie's health, damage, move speed or attack speed
+   * (a share of what it would have). Up to +1000%; down only as far as the
+   * value's floor, so no press is ever wasted: health and attack speed stop
+   * at −75% (×0.25, three steps: a zombie must still die and still strike),
+   * damage and speed at −100% (×0: harmless, or standing still).
+   */
+  enemyStepPct: 0.25,
+  enemyMaxPct: 10,
+  enemyMinPct: { hp: -0.75, damage: -1, speed: -1, attackSpeed: -0.75 },
+  /**
+   * Y4: one step of the crate frequency, the Tank's slam area and the spit's
+   * speed (shares of the base), each between ×0.25 and ×4.
+   */
+  specialStepPct: 0.25,
+  specialMinPct: -0.75,
+  specialMaxPct: 3,
   /** A percentage cheat stays within ± this (10 = ±1000%). */
   maxPct: 10,
   /** The max health cheat stays within ± this. */

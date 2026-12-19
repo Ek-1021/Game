@@ -1,5 +1,7 @@
 import {
+  CHEATS,
   ENEMIES,
+  ENEMY_KINDS,
   HEAL_FRACTION,
   NEW_GUN_LEVEL,
   PISTOL,
@@ -17,7 +19,18 @@ import {
   type WeaponId,
 } from '../config/balance';
 import { Rng } from '../core/rng';
-import { cheatBonus, noCheats, stepCheat, type CheatStat, type CheatState } from './cheats';
+import {
+  cheatBonus,
+  enemyFactor,
+  noCheats,
+  stepCheat,
+  stepEnemyCheat,
+  stepSpecial,
+  type CheatStat,
+  type CheatState,
+  type EnemyCheatStat,
+  type SpecialCheat,
+} from './cheats';
 import { difficultyAt } from './difficulty';
 import { PLAYER_START } from './city-layout';
 import { CrateDirector } from './crate-sim';
@@ -390,7 +403,8 @@ export class Run {
     const def = ENEMIES[kind];
     // The difficulty curve (W4) for zombies that scale with time; the boss is as defined.
     const d = def.scalesWithTime ? difficultyAt(this.minutes()) : null;
-    const maxHp = def.hp * (d?.hpMul ?? 1);
+    // A health cheat on its kind (Y4) counts from birth, as it does for the ones already out.
+    const maxHp = def.hp * (d?.hpMul ?? 1) * enemyFactor(this.cheats, kind, 'hp');
     const damage = def.damage * (d?.damageMul ?? 1);
     // The Runner is at its top speed already (ruling X-5): the curve leaves its speed alone.
     const speedMul = d && def.speedScales ? d.speedMul : 1;
@@ -407,6 +421,7 @@ export class Run {
       maxHp,
       speed,
       damage,
+      attackRate: 1,
       radius: def.radius,
       scale: def.scale,
       state: 'chase',
@@ -572,9 +587,57 @@ export class Run {
     return true;
   }
 
+  /**
+   * Moves one kind of zombie's cheat one step (Y4). Speed, damage and attack
+   * speed are read as they are used, so the zombies already out change at
+   * once; a health step scales their health and max health by the same share,
+   * so a wounded zombie stays as wounded. Returns how much the cheat moved.
+   */
+  cheatEnemyStep(kind: EnemyKind, stat: EnemyCheatStat, dir: 1 | -1): number {
+    const before = enemyFactor(this.cheats, kind, 'hp');
+    const moved = stepEnemyCheat(this.cheats, kind, stat, dir);
+    if (moved !== 0 && stat === 'hp') this.rescaleEnemyHp(kind, before);
+    return moved;
+  }
+
+  /** Moves a step cheat of the Game group (crate frequency, slam area, spit speed) one step (Y4). */
+  cheatSpecialStep(cheat: SpecialCheat, dir: 1 | -1): number {
+    return stepSpecial(this.cheats, cheat, dir);
+  }
+
+  /** Sets the game speed (Y4): one of CHEATS.gameSpeeds; anything else changes nothing. */
+  setGameSpeed(speed: number): boolean {
+    if (!CHEATS.gameSpeeds.includes(speed) || this.cheats.gameSpeed === speed) return false;
+    this.cheats.gameSpeed = speed;
+    return true;
+  }
+
+  /** Turns the Exploder's one-shot blast on or off (Y4). */
+  setExploderOneShot(on: boolean): void {
+    this.cheats.exploderOneShot = on;
+  }
+
+  /** Turns the Runners' stealth on or off (Y4); the view reads it. */
+  setRunnerStealth(on: boolean): void {
+    this.cheats.runnerStealth = on;
+  }
+
+  /** Scales the living zombies of a kind from the health factor they had to the one now. */
+  private rescaleEnemyHp(kind: EnemyKind, before: number): void {
+    const k = enemyFactor(this.cheats, kind, 'hp') / before;
+    if (k === 1) return;
+    for (const e of this.enemies) {
+      if (!e.alive || e.kind !== kind) continue;
+      e.maxHp *= k;
+      e.hp *= k;
+    }
+  }
+
   /** Takes every cheat out of force (the Cheats setting was turned off). Levels and guns stay. */
   resetCheats(): void {
+    const hpBefore = ENEMY_KINDS.map((k) => enemyFactor(this.cheats, k, 'hp'));
     Object.assign(this.cheats, noCheats());
+    ENEMY_KINDS.forEach((k, i) => this.rescaleEnemyHp(k, hpBefore[i]!));
     this.invulnerable = false;
     const p = this.player;
     this.refreshStats();

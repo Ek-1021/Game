@@ -81,8 +81,8 @@ describe('SoundDirector', () => {
     const r = recorder();
     const d = new SoundDirector(r);
     d.handle([{ type: 'runnerPounce', id: 1, x: -6, z: 0 }], 0);
-    d.handle([{ type: 'tankWindup', id: 2, x: 3, z: 0 }], 1);
-    d.handle([{ type: 'tankSlam', id: 2, x: 3, z: 0, hit: false }], 2);
+    d.handle([{ type: 'tankWindup', id: 2, x: 3, z: 0, radius: 3.2, sec: 1 }], 1);
+    d.handle([{ type: 'tankSlam', id: 2, x: 3, z: 0, radius: 3.2, hit: false }], 2);
     d.handle([{ type: 'explosion', id: 3, x: 0, z: 4, shot: true, hitPlayer: false }], 3);
     expect(r.calls.map((c) => c.name)).toEqual(['runnerShriek', 'tankGrowl', 'tankSlam', 'explosion']);
     expect(r.calls[0]?.opts.pan).toBeLessThan(0);

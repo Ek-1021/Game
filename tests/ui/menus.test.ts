@@ -35,6 +35,11 @@ const RUN: CheatSource = {
   setInfiniteAmmo: () => {},
   cheatGun: () => false,
   cheatHeal: () => {},
+  cheatEnemyStep: () => 0,
+  cheatSpecialStep: () => 0,
+  setGameSpeed: () => false,
+  setExploderOneShot: () => {},
+  setRunnerStealth: () => {},
 };
 
 function result(state: string, time: number, kills: number, level: number): ResultSource & CheatSource {
@@ -637,6 +642,7 @@ describe('Menus', () => {
       menus.showCheats(openRun(), () => {});
       const keys = [...menus.el.querySelectorAll<HTMLElement>('[data-cheat]')].map((r) => r.dataset.cheat);
       expect(keys).toEqual([
+        // Character
         'level',
         'damage',
         'fireRate',
@@ -649,6 +655,37 @@ describe('Menus', () => {
         'heal',
         'infiniteAmmo',
         'guns',
+        // Game
+        'gameSpeed',
+        'crateRate',
+        // Zombies, each kind with its values and its own cheat
+        'walker:hp',
+        'walker:damage',
+        'walker:speed',
+        'walker:attackSpeed',
+        'spitter:hp',
+        'spitter:damage',
+        'spitter:speed',
+        'spitter:attackSpeed',
+        'spitter:spitSpeed',
+        'runner:hp',
+        'runner:damage',
+        'runner:speed',
+        'runner:attackSpeed',
+        'runner:stealth',
+        'exploder:hp',
+        'exploder:damage',
+        'exploder:speed',
+        'exploder:oneShot',
+        'tank:hp',
+        'tank:damage',
+        'tank:speed',
+        'tank:attackSpeed',
+        'tank:slam',
+        'boss:hp',
+        'boss:damage',
+        'boss:speed',
+        'boss:attackSpeed',
       ]);
       // No switch for any one gun (W2): one Guns row with a button.
       expect(cheatRow('guns').querySelector('[role="switch"]')).toBeNull();
@@ -699,6 +736,124 @@ describe('Menus', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    describe('groups (Y4)', () => {
+      const group = (id: string) => menus.el.querySelector<HTMLElement>(`[data-group="${id}"]`)!;
+      const head = (id: string) => group(id).querySelector<HTMLButtonElement>(':scope > .cheat-group-head')!;
+      const body = (id: string) => group(id).querySelector<HTMLElement>(':scope > .cheat-group-body')!;
+
+      it('puts the cheats in Character, Game and Zombies, the zombies each in a group of their own', () => {
+        settings.update({ cheats: true });
+        menus.showCheats(openRun(), () => {});
+        const top = [...menus.el.querySelectorAll<HTMLElement>('.cheats > .cheat-group')].map((g) => g.dataset.group);
+        expect(top).toEqual(['character', 'game', 'zombies']);
+        expect(head('character').textContent).toBe(STR.cheats.groups.character);
+        const kinds = [...body('zombies').querySelectorAll<HTMLElement>(':scope > .cheat-group')].map((g) => g.dataset.group);
+        expect(kinds).toEqual(['zombie:walker', 'zombie:spitter', 'zombie:runner', 'zombie:exploder', 'zombie:tank', 'zombie:boss']);
+        expect(head('zombie:boss').textContent).toBe(STR.cheats.zombieNames.boss);
+        expect(group('character').contains(cheatRow('damage'))).toBe(true);
+        expect(group('game').contains(cheatRow('crateRate'))).toBe(true);
+        expect(group('zombie:runner').contains(cheatRow('runner:stealth'))).toBe(true);
+      });
+
+      it('opens Character at first and keeps the rest closed; a tap opens or closes a group, its arrow turning', () => {
+        settings.update({ cheats: true });
+        menus.showCheats(openRun(), () => {});
+        expect(head('character').getAttribute('aria-expanded')).toBe('true');
+        expect(body('character').hidden).toBe(false);
+        for (const id of ['game', 'zombies', 'zombie:tank']) {
+          expect(head(id).getAttribute('aria-expanded'), id).toBe('false');
+          expect(body(id).hidden, id).toBe(true);
+        }
+        head('game').click();
+        expect(head('game').getAttribute('aria-expanded')).toBe('true');
+        expect(body('game').hidden).toBe(false);
+        head('character').click();
+        expect(body('character').hidden).toBe(true);
+        expect(head('character').getAttribute('aria-controls')).toBe(body('character').id);
+      });
+
+      it('remembers which groups are open for the rest of the run, and starts over for a new one', () => {
+        settings.update({ cheats: true });
+        const run = openRun();
+        menus.showCheats(run, () => {});
+        head('zombies').click();
+        head('zombie:tank').click();
+        head('character').click();
+        menus.showPause(run);
+        menus.showCheats(run, () => {});
+        expect(body('zombies').hidden).toBe(false);
+        expect(body('zombie:tank').hidden).toBe(false);
+        expect(body('character').hidden).toBe(true);
+        menus.showCheats(openRun(), () => {});
+        expect(body('zombies').hidden).toBe(true);
+        expect(body('character').hidden).toBe(false);
+      });
+
+      it('game speed picks one of 1×, 1.5×, 2× and 3×', () => {
+        settings.update({ cheats: true });
+        const run = openRun();
+        menus.showCheats(run, () => {});
+        const options = [...cheatRow('gameSpeed').querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+        expect(options.map((o) => o.textContent)).toEqual(['1×', '1.5×', '2×', '3×']);
+        expect(options[0]!.getAttribute('aria-checked')).toBe('true');
+        options[3]!.click();
+        expect(run.cheats.gameSpeed).toBe(3);
+        expect(options[3]!.getAttribute('aria-checked')).toBe('true');
+        expect(options[0]!.getAttribute('aria-checked')).toBe('false');
+      });
+
+      it('crate frequency moves by a quarter, from ×0.25 to ×4', () => {
+        settings.update({ cheats: true });
+        const run = openRun();
+        menus.showCheats(run, () => {});
+        press('crateRate', 'up');
+        expect(run.cheats.crateRatePct).toBeCloseTo(0.25, 10);
+        expect(value('crateRate')).toBe('+25%');
+        for (let i = 0; i < 10; i++) press('crateRate', 'down');
+        expect(run.cheats.crateRatePct).toBeCloseTo(-0.75, 10);
+        expect(cheatRow('crateRate').querySelector<HTMLButtonElement>('.step-btn.down')!.disabled).toBe(true);
+      });
+
+      it('each zombie value moves its own kind alone, down only to its floor', () => {
+        settings.update({ cheats: true });
+        const run = openRun();
+        menus.showCheats(run, () => {});
+        press('tank:damage', 'up');
+        expect(run.cheats.enemies.tank.damage).toBeCloseTo(0.25, 10);
+        expect(run.cheats.enemies.walker.damage).toBe(0);
+        expect(value('tank:damage')).toBe('+25%');
+        for (let i = 0; i < 10; i++) press('walker:hp', 'down');
+        expect(run.cheats.enemies.walker.hp).toBeCloseTo(-0.75, 10);
+        expect(value('walker:hp')).toBe('\u221275%');
+        // Health stops at −75% (×0.25): a zombie must still be killable.
+        expect(cheatRow('walker:hp').querySelector<HTMLButtonElement>('.step-btn.down')!.disabled).toBe(true);
+        flip('runner:stealth');
+        expect(run.cheats.runnerStealth).toBe(true);
+        flip('exploder:oneShot');
+        expect(run.cheats.exploderOneShot).toBe(true);
+        press('tank:slam', 'up');
+        expect(run.cheats.tankSlamPct).toBeCloseTo(0.25, 10);
+        press('spitter:spitSpeed', 'down');
+        expect(run.cheats.spitSpeedPct).toBeCloseTo(-0.25, 10);
+      });
+
+      it('has no attack speed for the Exploder: it has no attack to speed up', () => {
+        settings.update({ cheats: true });
+        menus.showCheats(openRun(), () => {});
+        expect(menus.el.querySelector('[data-cheat="exploder:attackSpeed"]')).toBeNull();
+      });
+
+      it('names every group and value in Turkish too', () => {
+        settings.update({ cheats: true, lang: 'tr' });
+        menus.showCheats(openRun(), () => {});
+        const TR = stringsFor('tr');
+        expect(head('game').textContent).toBe('Oyun');
+        expect(head('zombie:spitter').textContent).toBe('Tükürgen');
+        expect(cheatRow('tank:slam').querySelector('.row-label')?.textContent).toBe(TR.cheats.slamArea);
+        expect(cheatRow('boss:attackSpeed').querySelector('.row-label')?.textContent).toBe('Saldırı hızı');
+      });
     });
 
     it('max health shows the health beside it, and fill health tops it up', () => {

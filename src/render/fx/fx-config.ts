@@ -3,7 +3,7 @@
  * sizes in metres, times in seconds, light intensities in candela. Tuned
  * from screenshots; colours come from PAL.
  */
-import { EXPLODER_BLAST, PISTOL, SPITTER, TANK, TANK_SLAM } from '../../config/balance';
+import { EXPLODER_BLAST, PISTOL, SPITTER, TANK_SLAM } from '../../config/balance';
 
 export const FX = {
   /** Muzzle height while aiming (the simulation's bullets fly at it). */
@@ -88,10 +88,10 @@ export const FX = {
    * and dust burst out over the blast, and the camera shakes, less farther off.
    */
   slam: {
-    warnSize: 2 * TANK_SLAM.radius,
-    warnSec: TANK.windup,
+    /** Ring and crack sizes are multiples of the slam's radius, which the event carries (a cheat can change it). */
+    warnPerRadius: 2,
     warnStrength: 0.55,
-    crackSize: 1.7 * TANK_SLAM.radius,
+    crackPerRadius: 1.7,
     crackSec: TANK_SLAM.crackSec,
     crackFade: 0.9,
     dust: { count: 34, speed: [2, 5.5], life: [0.5, 1.1], size: [0.09, 0.2] },

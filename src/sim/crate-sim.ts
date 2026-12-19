@@ -9,6 +9,7 @@
  */
 import { CRATE, LOOT_KINDS, SUPPLY_BOOSTS, type LootKind } from '../config/balance';
 import type { Rng } from '../core/rng';
+import { specialFactor } from './cheats';
 import { box, pushOut } from './colliders';
 import type { Crate, Loot } from './entities';
 import { addXp, xpToNext } from './leveling';
@@ -36,7 +37,8 @@ export class CrateDirector {
 
   update(run: Run, dt: number, dropping: boolean): void {
     if (dropping && !run.crate) {
-      this.timer -= dt;
+      // The crate frequency cheat (Y4) runs the wait faster or slower.
+      this.timer -= dt * specialFactor(run.cheats, 'crateRate');
       if (this.timer <= 0) {
         const spot = this.pickSpot(run);
         if (spot) this.place(run, spot.x, spot.z, spot.rot);

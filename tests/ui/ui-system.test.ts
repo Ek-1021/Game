@@ -34,6 +34,11 @@ function fakeRun(): UiRun {
     setInfiniteAmmo: () => {},
     cheatGun: () => false,
     cheatHeal: () => {},
+    cheatEnemyStep: () => 0,
+    cheatSpecialStep: () => 0,
+    setGameSpeed: () => false,
+    setExploderOneShot: () => {},
+    setRunnerStealth: () => {},
     choices: [
       { kind: 'upgrade', id: 'damage', from: 0, to: 1 },
       { kind: 'upgrade', id: 'move', from: 0, to: 1 },

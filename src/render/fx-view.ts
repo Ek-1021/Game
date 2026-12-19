@@ -268,13 +268,18 @@ export class FxView implements AppSystem {
       }
       case 'tankWindup': {
         const S = FX.slam;
-        this.warningOf.set(ev.id, this.warnings.add(ev.x, ev.z, S.warnSize, PAL.slamWarn, S.warnSec, 0.12));
+        // The ring lasts as long as the fists take to come down, whatever speeds them up or slows them.
+        this.warningOf.set(ev.id, this.warnings.add(ev.x, ev.z, S.warnPerRadius * ev.radius, PAL.slamWarn, ev.sec, 0.12));
         break;
       }
-      case 'tankSlam':
+      case 'tankSlam': {
+        // The fists are down: the ring goes now, even if it had time left.
+        const slot = this.warningOf.get(ev.id);
+        if (slot !== undefined) this.warnings.remove(slot);
         this.warningOf.delete(ev.id);
-        this.slam(ev.x, ev.z, ctx);
+        this.slam(ev.x, ev.z, ev.radius, ctx);
         break;
+      }
       case 'tankStep': {
         const S = FX.slam;
         const d = Math.hypot(ev.x - run.player.x, ev.z - run.player.z);
@@ -359,10 +364,10 @@ export class FxView implements AppSystem {
   }
 
   /** A Tank's fists hit the ground: the street cracks, grit and dust burst out, the camera shakes. */
-  private slam(x: number, z: number, ctx: FrameContext): void {
+  private slam(x: number, z: number, radius: number, ctx: FrameContext): void {
     const S = FX.slam;
     const gy = groundHeightAt(x, z);
-    this.cracks.add(x, z, S.crackSize, PAL.slamCrack, S.crackSec, S.crackFade);
+    this.cracks.add(x, z, S.crackPerRadius * radius, PAL.slamCrack, S.crackSec, S.crackFade);
     this.solid.emit({
       x,
       y: gy + 0.06,

@@ -10,9 +10,32 @@
 import { formatTime, LANG_CODES, LANG_NAMES, LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
 import type { Quality, Settings } from '../settings/settings';
 import type { AimMode } from '../sim/input';
-import { ATTACHMENT_IDS, WEAPON_IDS, type AttachmentId, type SupplyBoost, type WeaponId } from '../config/balance';
+import {
+  ATTACHMENT_IDS,
+  CHEATS,
+  ENEMY_KINDS,
+  WEAPON_IDS,
+  type AttachmentId,
+  type EnemyKind,
+  type SupplyBoost,
+  type WeaponId,
+} from '../config/balance';
 import type { RunTally } from '../sim/run';
-import { cheatAmount, cheatBonus, cheatLimit, isPctCheat, CHEAT_STATS, type CheatStat, type CheatState } from '../sim/cheats';
+import {
+  cheatAmount,
+  cheatBonus,
+  cheatLimit,
+  enemyCheatRange,
+  enemyCheatStats,
+  isPctCheat,
+  specialAmount,
+  specialRange,
+  CHEAT_STATS,
+  type CheatStat,
+  type CheatState,
+  type EnemyCheatStat,
+  type SpecialCheat,
+} from '../sim/cheats';
 import { shownStatKeys, statBreakdown, upgradeSummary, type BoostKind, type StatKey } from '../sim/stat-breakdown';
 import { supplyBonus, type UpgradeLevels } from '../sim/stats';
 import { clear, h } from './dom';
@@ -68,7 +91,19 @@ export interface CheatSource extends StatsSource {
   setInfiniteAmmo(on: boolean): void;
   cheatGun(id: WeaponId): boolean;
   cheatHeal(): void;
+  /** Y4: the Game and Zombies groups. */
+  cheatEnemyStep(kind: EnemyKind, stat: EnemyCheatStat, dir: 1 | -1): number;
+  cheatSpecialStep(cheat: SpecialCheat, dir: 1 | -1): number;
+  setGameSpeed(speed: number): boolean;
+  setExploderOneShot(on: boolean): void;
+  setRunnerStealth(on: boolean): void;
 }
+
+/** The cheat panel's groups (Y4), each a toggle that opens and closes. */
+export type CheatGroup = 'character' | 'game' | 'zombies' | `zombie:${EnemyKind}`;
+
+/** Groups open the first time the panel opens in a run: the survivor's own cheats. */
+const OPEN_AT_FIRST: readonly CheatGroup[] = ['character'];
 
 /** What the result screen reads from a finished run (a Run satisfies it). */
 export interface ResultSource extends StatsSource {
@@ -99,6 +134,8 @@ export class Menus {
   /** Control to focus after the next redraw (the language option just picked). */
   private focusKey: string | null = null;
   private lang: Lang;
+  /** Which cheat groups are open, for each run (Y4): kept while the run lasts, fresh for the next one. */
+  private readonly cheatGroupsOpen = new WeakMap<object, Set<CheatGroup>>();
 
   constructor(
     parent: HTMLElement,
@@ -417,10 +454,14 @@ export class Menus {
   }
 
   /**
-   * The cheat panel (V3). Each numeric cheat has − and + buttons, one step a
-   * press, either way and below zero; the on/off cheats are switches. Every
-   * change goes to the run at once and the readouts are read back from it.
-   * Nothing opens it while the Cheats setting is off.
+   * The cheat panel (V3), in three groups that open and close like Notion's
+   * toggles (Y4): Character (the survivor's values and switches), Game (its
+   * speed and how often crates drop) and Zombies (each kind's values and its
+   * own special cheat, a toggle of its own inside). Each numeric cheat has −
+   * and + buttons, one step a press or faster held down, either way; the
+   * on/off cheats are switches. Every change goes to the run at once and the
+   * readouts are read back from it. Nothing opens it while the Cheats setting
+   * is off. Which groups are open is kept for the rest of the run.
    */
   showCheats(run: CheatSource, back: () => void): void {
     if (!this.deps.settings.get().cheats) return;
@@ -440,7 +481,13 @@ export class Menus {
       sync();
       return moved;
     };
+    const row = (label: string, key: string, ...controls: (Node | string)[]) =>
+      h('div', { class: 'row', 'data-cheat': key }, [h('span', { class: 'row-label' }, label), h('div', { class: 'row-controls' }, controls)]);
+    /** A share as the panel shows it: 0%, +25% or −25%. */
+    const pctText = (v: number) => (v === 0 ? S.percent(0) : S.pctBoost(v));
+    const readouts: (() => void)[] = [];
 
+    // ── Character ─────────────────────────────────────────
     const level = stepper(C.level, C, step(() => run.cheatLevel(-1)), step(() => run.cheatLevel(1)), 'level');
     const pending = h('span', { class: 'cheat-pending' });
     const statNames: Record<CheatStat, string> = {
@@ -455,40 +502,7 @@ export class Menus {
     const steppers = CHEAT_STATS.map(
       (stat) => [stat, stepper(statNames[stat], C, step(() => run.cheatStep(stat, -1)), step(() => run.cheatStep(stat, 1)), stat)] as const,
     );
-    const health = h('span', { class: 'cheat-health' });
-    const heal = this.button(C.heal, () => {
-      run.cheatHeal();
-      sync();
-    });
-    heal.classList.add('cheat-heal');
-    const god = toggle(t, C.godMode, click(() => run.setGodMode(!run.invulnerable)));
-    const ammo = toggle(t, C.infiniteAmmo, click(() => run.setInfiniteAmmo(!run.cheats.infiniteAmmo)));
-    // One row for every gun (W2): it opens the list of guns to get.
-    const guns = this.button(C.gunsOpen, () => this.showCheatGuns(run, () => this.showCheats(run, back)));
-    guns.classList.add('cheat-guns-open');
-
-    const row = (label: string, key: string, ...controls: (Node | string)[]) =>
-      h('div', { class: 'row', 'data-cheat': key }, [h('span', { class: 'row-label' }, label), h('div', { class: 'row-controls' }, controls)]);
-
-    this.open('menu-cheats', [
-      h('div', { class: 'menu-panel' }, [
-        h('h2', { class: 'heading' }, C.title),
-        h('p', { class: 'hint' }, C.hint),
-        h('div', { class: 'settings cheats' }, [
-          row(C.level, 'level', pending, level.el),
-          h('p', { class: 'hint' }, C.levelHint),
-          ...steppers.map(([stat, st]) => row(statNames[stat], stat, st.el)),
-          row(C.godMode, 'godMode', god.el),
-          h('div', { class: 'row cheat-health-row', 'data-cheat': 'heal' }, [health, h('div', { class: 'row-controls' }, [heal])]),
-          row(C.infiniteAmmo, 'infiniteAmmo', ammo.el),
-          row(C.guns, 'guns', guns),
-        ]),
-        h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
-      ]),
-    ]);
-
-    /** Reads every value back from the run. */
-    const sync = () => {
+    readouts.push(() => {
       const lv = run.player.xp.level;
       level.set(`${t.hud.levelShort} ${lv}`, lv > 1, true);
       pending.textContent = run.pendingLevels > 0 ? C.pending(run.pendingLevels) : '';
@@ -498,14 +512,144 @@ export class Menus {
         const limit = cheatLimit(stat);
         st.set(text, v > -limit + 1e-9, v < limit - 1e-9, v !== 0);
       }
+    });
+    const health = h('span', { class: 'cheat-health' });
+    const heal = this.button(C.heal, () => {
+      run.cheatHeal();
+      sync();
+    });
+    heal.classList.add('cheat-heal');
+    const god = toggle(t, C.godMode, click(() => run.setGodMode(!run.invulnerable)));
+    const ammo = toggle(t, C.infiniteAmmo, click(() => run.setInfiniteAmmo(!run.cheats.infiniteAmmo)));
+    readouts.push(() => {
       health.textContent = C.health(run.player.hp, run.player.maxHp);
       heal.disabled = run.player.hp >= run.player.maxHp;
       god.set(run.invulnerable);
       ammo.set(run.cheats.infiniteAmmo);
+    });
+    // One row for every gun (W2): it opens the list of guns to get.
+    const guns = this.button(C.gunsOpen, () => this.showCheatGuns(run, () => this.showCheats(run, back)));
+    guns.classList.add('cheat-guns-open');
+
+    // ── Game ──────────────────────────────────────────────
+    const speeds = CHEATS.gameSpeeds.map((v) => [String(v), C.gameSpeedValue(v)] as const);
+    const gameSpeed = radioGroup<string>(C.gameSpeed, speeds, (v) => {
+      if (run.setGameSpeed(Number(v))) this.deps.actions.sound?.();
+      sync();
+    }, 'cheat-speed');
+    readouts.push(() => gameSpeed.set(String(run.cheats.gameSpeed)));
+    /** A − value + row for a step cheat of the Game group or a zombie's special one. */
+    const special = (cheat: SpecialCheat, name: string) => {
+      const st = stepper(name, C, step(() => run.cheatSpecialStep(cheat, -1)), step(() => run.cheatSpecialStep(cheat, 1)), cheat);
+      const [min, max] = specialRange();
+      readouts.push(() => {
+        const v = specialAmount(run.cheats, cheat);
+        st.set(pctText(v), v > min + 1e-9, v < max - 1e-9, v !== 0);
+      });
+      return st;
+    };
+    const crates = special('crateRate', C.crateRate);
+
+    // ── Zombies ───────────────────────────────────────────
+    const zombieGroups = ENEMY_KINDS.map((kind) => {
+      const rows = enemyCheatStats(kind).map((stat) => {
+        const name = C.enemyStats[stat];
+        const st = stepper(
+          `${C.zombieNames[kind]}: ${name}`,
+          C,
+          step(() => run.cheatEnemyStep(kind, stat, -1)),
+          step(() => run.cheatEnemyStep(kind, stat, 1)),
+          `${kind}:${stat}`,
+        );
+        const [min, max] = enemyCheatRange(stat);
+        readouts.push(() => {
+          const v = run.cheats.enemies[kind][stat];
+          st.set(pctText(v), v > min + 1e-9, v < max - 1e-9, v !== 0);
+        });
+        return row(name, `${kind}:${stat}`, st.el);
+      });
+      // Each kind's own cheat, if it has one.
+      if (kind === 'runner') {
+        const stealth = toggle(t, C.stealth, click(() => run.setRunnerStealth(!run.cheats.runnerStealth)));
+        readouts.push(() => stealth.set(run.cheats.runnerStealth));
+        rows.push(row(C.stealth, 'runner:stealth', stealth.el), h('p', { class: 'hint' }, C.stealthHint));
+      } else if (kind === 'exploder') {
+        const oneShot = toggle(t, C.oneShot, click(() => run.setExploderOneShot(!run.cheats.exploderOneShot)));
+        readouts.push(() => oneShot.set(run.cheats.exploderOneShot));
+        rows.push(row(C.oneShot, 'exploder:oneShot', oneShot.el), h('p', { class: 'hint' }, C.oneShotHint));
+      } else if (kind === 'tank') {
+        rows.push(row(C.slamArea, 'tank:slam', special('tankSlam', `${C.zombieNames.tank}: ${C.slamArea}`).el));
+      } else if (kind === 'spitter') {
+        rows.push(row(C.spitSpeed, 'spitter:spitSpeed', special('spitSpeed', `${C.zombieNames.spitter}: ${C.spitSpeed}`).el));
+      }
+      return this.cheatGroup(run, `zombie:${kind}`, C.zombieNames[kind], rows, 'sub');
+    });
+
+    this.open('menu-cheats', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, C.title),
+        h('p', { class: 'hint' }, C.hint),
+        h('div', { class: 'settings cheats' }, [
+          this.cheatGroup(run, 'character', C.groups.character, [
+            row(C.level, 'level', pending, level.el),
+            h('p', { class: 'hint' }, C.levelHint),
+            ...steppers.map(([stat, st]) => row(statNames[stat], stat, st.el)),
+            row(C.godMode, 'godMode', god.el),
+            h('div', { class: 'row cheat-health-row', 'data-cheat': 'heal' }, [health, h('div', { class: 'row-controls' }, [heal])]),
+            row(C.infiniteAmmo, 'infiniteAmmo', ammo.el),
+            row(C.guns, 'guns', guns),
+          ]),
+          this.cheatGroup(run, 'game', C.groups.game, [
+            row(C.gameSpeed, 'gameSpeed', gameSpeed.el),
+            row(C.crateRate, 'crateRate', crates.el),
+          ]),
+          this.cheatGroup(run, 'zombies', C.groups.zombies, zombieGroups),
+        ]),
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
+      ]),
+    ]);
+
+    /** Reads every value back from the run. */
+    const sync = () => {
+      for (const r of readouts) r();
     };
     sync();
     this.back = back;
     this.redrawOpen = () => this.showCheats(run, back);
+  }
+
+  /**
+   * One group of the cheat panel (Y4): a header button with a turning arrow
+   * that opens and closes the rows under it, like a Notion toggle. `sub`
+   * draws a group inside another one (each kind of zombie).
+   */
+  private cheatGroup(run: CheatSource, id: CheatGroup, label: string, body: Node[], variant: '' | 'sub' = ''): HTMLElement {
+    let open = this.cheatGroupsOpen.get(run);
+    if (!open) {
+      open = new Set(OPEN_AT_FIRST);
+      this.cheatGroupsOpen.set(run, open);
+    }
+    const openSet = open;
+    const bodyId = `cheat-group-${id.replace(':', '-')}`;
+    const content = h('div', { class: 'cheat-group-body', id: bodyId }, body);
+    const head = h(
+      'button',
+      { type: 'button', class: 'cheat-group-head', 'aria-controls': bodyId, 'data-key': `cheat-group:${id}` },
+      [h('span', { class: 'cheat-group-arrow', 'aria-hidden': 'true' }), h('span', { class: 'cheat-group-label' }, label)],
+    );
+    const set = (isOpen: boolean) => {
+      head.setAttribute('aria-expanded', String(isOpen));
+      content.hidden = !isOpen;
+    };
+    set(openSet.has(id));
+    head.addEventListener('click', () => {
+      this.deps.actions.sound?.();
+      const isOpen = !openSet.has(id);
+      if (isOpen) openSet.add(id);
+      else openSet.delete(id);
+      set(isOpen);
+    });
+    return h('section', { class: `cheat-group${variant ? ` ${variant}` : ''}`, 'data-group': id }, [head, content]);
   }
 
   /**

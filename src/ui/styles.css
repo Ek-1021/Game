@@ -1089,6 +1089,73 @@
   border-bottom: 1px solid var(--c-line);
 }
 
+/* The cheat panel's groups (Y4): a header that opens and closes its rows,
+   with an arrow that turns, like a Notion toggle. A zombie's group sits
+   inside the Zombies group, smaller and set in. */
+.cheat-group {
+  display: grid;
+}
+
+.cheat-group-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 4px;
+  background: none;
+  border-bottom: 1px solid var(--c-line-strong);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--c-text);
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cheat-group.sub > .cheat-group-head {
+  min-height: 46px;
+  padding-left: 8px;
+  border-bottom-color: var(--c-line);
+  font-size: 18px;
+  color: var(--c-text-dim);
+}
+
+.cheat-group-head:focus-visible {
+  outline: none;
+  background: var(--c-warm-dim);
+}
+
+.cheat-group-head[aria-expanded='true'] {
+  color: var(--c-text);
+}
+
+.cheat-group-arrow {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-left: 8px solid currentColor;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  transition: transform 0.15s ease;
+}
+
+.cheat-group-head[aria-expanded='true'] > .cheat-group-arrow {
+  transform: rotate(90deg);
+}
+
+.cheat-group-body {
+  display: grid;
+  gap: 4px;
+  padding-left: 14px;
+}
+
+.cheat-group-body[hidden] {
+  display: none;
+}
+
 .row-label {
   font-weight: 500;
   font-size: 16px;
@@ -2545,6 +2612,12 @@
 
   .ladder {
     padding-top: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cheat-group-arrow {
+    transition: none;
   }
 }
 

@@ -83,6 +83,12 @@ export interface Enemy {
   speed: number;
   /** Damage this zombie deals (scaled at spawn time). */
   damage: number;
+  /**
+   * How fast its attacks come, 1 as defined (set at spawn time). Its windup,
+   * recovery and cooldown run this many times as fast; the cheats' factor
+   * for its kind joins it while they last (Y4).
+   */
+  attackRate: number;
   radius: number;
   scale: number;
   state: EnemyState;

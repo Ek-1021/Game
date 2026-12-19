@@ -1,8 +1,9 @@
-import { Matrix4, Scene } from 'three';
+import { Color, Matrix4, type MeshStandardMaterial, Scene, ShaderLib } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { FrameContext } from '../../src/app/app';
 import { RUN } from '../../src/config/balance';
-import { GameView } from '../../src/render/game-view';
+import { CHARACTER_VIEW, GameView, runnerHidden } from '../../src/render/game-view';
+import { flashPatch, ghostPatch } from '../../src/render/art/material';
 import { SIDEWALK_Y } from '../../src/render/art/ground';
 import { QUALITY } from '../../src/render/quality';
 import { Run } from '../../src/sim/run';
@@ -128,5 +129,56 @@ describe('GameView', () => {
     run.player.x = run.player.prevX = 2;
     view.frame(ctx(run));
     expect(view.survivor.position.y).toBeCloseTo(0, 6);
+  });
+});
+
+describe('the Runners’ stealth cheat (Y4)', () => {
+  const scene = new Scene();
+  const view = new GameView(scene, QUALITY.high);
+
+  it('draws a running Runner as a ghost with no contact shadow, and shows it from its pounce and in its fall', () => {
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    view.onRunStart(run);
+    const running = run.spawnEnemy('runner', 20, 0);
+    const pouncing = run.spawnEnemy('runner', -20, 0);
+    pouncing.state = 'windup';
+    const dead = run.spawnEnemy('runner', 0, 20);
+    run.killEnemy(dead, 0, 1);
+    view.frame(ctx(run));
+    expect(view.runners.count).toBe(3);
+    expect(view.ghostRunners.count).toBe(0);
+    run.setRunnerStealth(true);
+    expect(runnerHidden(run, running)).toBe(true);
+    expect(runnerHidden(run, pouncing)).toBe(false);
+    expect(runnerHidden(run, dead)).toBe(false);
+    view.frame(ctx(run));
+    expect(view.ghostRunners.count).toBe(1);
+    expect(view.runners.count).toBe(2);
+    // the survivor and the two Runners that show: none under the ghost
+    expect(view.blobs.mesh.count).toBe(3);
+  });
+
+  it('draws the ghosts see-through, last of the crowds, and casting no shadow', () => {
+    const m = view.ghostRunners.meshes[0]!.material as MeshStandardMaterial;
+    expect(m.transparent).toBe(true);
+    expect(m.depthWrite).toBe(false);
+    expect(view.crowds().at(-1)).toBe(view.ghostRunners);
+    expect(view.ghostRunners.meshes.every((mesh) => !mesh.castShadow)).toBe(true);
+  });
+});
+
+describe('ghostPatch', () => {
+  it('fits the real shader: a faint body, its outline brighter, a hit showing it for a moment', () => {
+    const shader = {
+      uniforms: {} as Record<string, unknown>,
+      vertexShader: ShaderLib.physical.vertexShader,
+      fragmentShader: ShaderLib.physical.fragmentShader,
+    };
+    flashPatch(new Color(1, 1, 1)).apply(shader as never);
+    ghostPatch(new Color(0.5, 0.6, 0.7), CHARACTER_VIEW.stealth).apply(shader as never);
+    expect(shader.fragmentShader).toContain('float ghostRim');
+    expect(shader.fragmentShader.indexOf('diffuseColor.a = min(1.0')).toBeLessThan(shader.fragmentShader.indexOf('#include <opaque_fragment>'));
+    expect(shader.uniforms.uGhostOpacity).toEqual({ value: CHARACTER_VIEW.stealth.opacity });
+    expect(CHARACTER_VIEW.stealth.opacity).toBeLessThan(0.1);
   });
 });

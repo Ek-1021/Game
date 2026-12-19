@@ -14,11 +14,12 @@ import { RUN } from '../config/balance';
 import { PAL } from '../config/palette';
 import { headingOf } from '../core/vec2';
 import { dualPistolsInHands } from '../sim/attachments';
+import { enemySpeed } from '../sim/enemy-sim';
 import type { Enemy } from '../sim/entities';
 import type { RunEvent } from '../sim/events';
 import type { Run } from '../sim/run';
 import { groundHeightAt } from './art/ground';
-import { createFlatMaterial, flashPatch } from './art/material';
+import { createFlatMaterial, flashPatch, ghostPatch } from './art/material';
 import { buildExploderRig } from './art/models/exploder';
 import { buildRunnerRig } from './art/models/runner';
 import { buildSpitterRig } from './art/models/spitter';
@@ -74,6 +75,11 @@ export const CHARACTER_VIEW = {
   playerBlobRadius: 0.5,
   /** Warm light around the survivor (night readability). */
   playerLight: { intensity: 9, distance: 12, decay: 1.5, height: 3.2 },
+  /**
+   * A Runner under the stealth cheat (Y4) while it runs: Eren, "Böyle
+   * şeffaf olsun. Sınırları çok böyle hafif belirgin, çok hafif."
+   */
+  stealth: { opacity: 0.05, rimOpacity: 0.3, rimPower: 3, rimMix: 0.65, hitOpacity: 0.7 },
 } as const;
 
 interface EnemyVisual {
@@ -100,6 +106,8 @@ export class GameView implements AppSystem {
   readonly walkers: CrowdRenderer;
   readonly spitters: CrowdRenderer;
   readonly runners: CrowdRenderer;
+  /** Runners under the stealth cheat while they run (Y4): the same rig, drawn as ghosts. */
+  readonly ghostRunners: CrowdRenderer;
   readonly tanks: CrowdRenderer;
   readonly exploders: CrowdRenderer;
   readonly bosses: CrowdRenderer;
@@ -146,6 +154,12 @@ export class GameView implements AppSystem {
     const tankRig = buildTankRig();
     const exploderRig = buildExploderRig();
     this.runners = new CrowdRenderer(runnerRig, CHARACTER_VIEW.maxRunners, crowdMaterial);
+    const ghostMaterial = createFlatMaterial({
+      transparent: true,
+      depthWrite: false,
+      patches: [flashPatch(flash), ghostPatch(new Color(PAL.ghostRim), CHARACTER_VIEW.stealth)],
+    });
+    this.ghostRunners = new CrowdRenderer(runnerRig, CHARACTER_VIEW.maxRunners, ghostMaterial);
     this.tanks = new CrowdRenderer(tankRig, CHARACTER_VIEW.maxTanks, crowdMaterial);
     this.exploders = new CrowdRenderer(exploderRig, CHARACTER_VIEW.maxExploders, crowdMaterial);
     this.bosses = new CrowdRenderer(buildWalkerRig(), CHARACTER_VIEW.maxBosses, crowdMaterial);
@@ -235,7 +249,7 @@ export class GameView implements AppSystem {
     for (const c of crowds) c.begin();
     const turnK = 1 - Math.exp(-CHARACTER_VIEW.enemyTurnRate * dt);
     const moveK = 1 - Math.exp(-CHARACTER_VIEW.movingRate * dt);
-    for (const e of run.enemies) this.drawEnemy(e, a, t, turnK, moveK);
+    for (const e of run.enemies) this.drawEnemy(run, e, a, t, turnK, moveK);
     for (const c of crowds) c.end();
     this.blobs.end();
 
@@ -244,7 +258,8 @@ export class GameView implements AppSystem {
 
   /** Every zombie crowd, in drawing order. */
   crowds(): CrowdRenderer[] {
-    return [this.walkers, this.spitters, this.runners, this.tanks, this.exploders, this.bosses];
+    // The ghosts last: see-through bodies are drawn over what stands behind them.
+    return [this.walkers, this.spitters, this.runners, this.tanks, this.exploders, this.bosses, this.ghostRunners];
   }
 
   /** Zombies with a remembered heading/walk blend (for tests and debugging). */
@@ -296,7 +311,7 @@ export class GameView implements AppSystem {
     this.blobs.add(x, z, V.playerBlobRadius, gy);
   }
 
-  private drawEnemy(e: Enemy, a: number, t: number, turnK: number, moveK: number): void {
+  private drawEnemy(run: Run, e: Enemy, a: number, t: number, turnK: number, moveK: number): void {
     // An Exploder that burst is gone: the blast is all that is left of it.
     if (e.burst) return;
     let v = this.visuals.get(e.id);
@@ -307,7 +322,7 @@ export class GameView implements AppSystem {
     v.seen = this.stamp;
     v.facing = approachAngle(v.facing, e.facing, turnK);
     // Walk blend from the last step's displacement relative to the zombie's own speed.
-    const stepSpeed = Math.hypot(e.x - e.prevX, e.z - e.prevZ) / (RUN.fixedDt * Math.max(0.1, e.speed));
+    const stepSpeed = Math.hypot(e.x - e.prevX, e.z - e.prevZ) / (RUN.fixedDt * Math.max(0.1, enemySpeed(run, e)));
     v.moving += (clamp(e.alive ? stepSpeed : 0, 0, 1) - v.moving) * moveK;
 
     const x = e.prevX + (e.x - e.prevX) * a;
@@ -338,6 +353,11 @@ export class GameView implements AppSystem {
       runnerIn.dying = dying;
       runnerIn.seed = seed;
       poseRunner(this.runnerPose, t, runnerIn);
+      if (runnerHidden(run, e)) {
+        // A ghost: no contact shadow either, nothing on the ground gives it away.
+        this.ghostRunners.add(_root, this.runnerPose, e.flash);
+        return;
+      }
       this.runners.add(_root, this.runnerPose, e.flash);
     } else if (e.kind === 'tank') {
       tankIn.phase = e.animPhase;
@@ -373,6 +393,15 @@ export class GameView implements AppSystem {
   }
 }
 
+
+/**
+ * True while a Runner is all but invisible: the stealth cheat is on (Y4) and
+ * it is alive and on the run. Eren: "Koşarken saldırana kadar görünmez
+ * olsun." From its pounce until it runs again it shows, and so does its fall.
+ */
+export function runnerHidden(run: Run, e: Enemy): boolean {
+  return run.cheats.runnerStealth && e.kind === 'runner' && e.alive && e.state === 'chase';
+}
 
 /** Which survivor rig is drawn: the gun in the hands, and what else he owns (U8, X7). */
 export type SurvivorLook = 'pistol' | 'pistolRifleOnBack' | 'rifle' | 'dual' | 'dualRifleOnBack' | 'rifleDual';
