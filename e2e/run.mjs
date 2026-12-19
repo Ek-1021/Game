@@ -128,8 +128,16 @@ async function desktop(browser) {
   check('desktop: the version label sits small in the bottom-left corner (0.8v)', version.text === '0.8v' && version.bottomLeft, `"${version.text}"`);
 
   await page.click('.menus .btn.primary');
+  await page.waitForSelector('.menus .map-card');
+  const maps = await page.evaluate(() => {
+    const card = document.querySelector('.map-card');
+    const art = card?.querySelector('svg.map-preview')?.getBoundingClientRect();
+    return { cards: document.querySelectorAll('.map-card').length, art: !!art && art.width > 100 && art.height > 80, name: card?.querySelector('.map-card-name')?.textContent };
+  });
+  check('desktop: PLAY opens the maps, the city card with its picture (0.9v)', maps.cards === 1 && maps.art && maps.name === 'Demirkent', JSON.stringify(maps));
+  await page.click('.menus .map-card');
   await page.waitForFunction(() => window.__app.screen === 'playing');
-  check('desktop: start button begins a run', (await screen(page)) === 'playing');
+  check('desktop: the map card begins a run', (await screen(page)) === 'playing');
   console.log(`info desktop: one frame every ${(await frameInterval(page)).toFixed(0)} ms on this machine`);
 
   const a = await player(page);
@@ -586,8 +594,10 @@ async function phone(browser) {
   await page.goto(`${BASE}?debug&seed=5`);
   await page.waitForSelector('#app[data-ready="1"]');
   await page.tap('.menus .btn.primary');
+  await page.waitForSelector('.menus .map-card');
+  await page.tap('.menus .map-card');
   await page.waitForFunction(() => window.__app.screen === 'playing');
-  check('phone: tapping start begins a run', (await screen(page)) === 'playing');
+  check('phone: tapping start, then the map, begins a run', (await screen(page)) === 'playing');
 
   // Drag the left half of the screen upward like a thumb, with real touch events.
   const cdp = await ctx.newCDPSession(page);
@@ -744,6 +754,8 @@ async function offline(browser) {
   let t1 = 0;
   if (opened) {
     await page.tap('.menus .btn.primary');
+    await page.waitForSelector('.menus .map-card');
+    await page.tap('.menus .map-card');
     await page.waitForTimeout(500);
     t0 = await page.evaluate(() => window.__app.run.time);
     await page.waitForTimeout(2500);
@@ -1049,6 +1061,7 @@ async function cheats(browser) {
   const run = (fn) => page.evaluate(fn);
 
   await page.click('.menus .btn.primary');
+  await page.click('.menus .map-card');
   await page.waitForFunction(() => window.__app.screen === 'playing');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);

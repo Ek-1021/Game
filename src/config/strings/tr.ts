@@ -5,6 +5,7 @@
 import type { Strings } from './types';
 
 const pct = (v: number): string => `%${Math.round(v * 100)}`;
+const signed = (v: number): string => `${v < 0 ? '\u2212' : '+'}${pct(Math.abs(v))}`;
 /** A number with at most `digits` decimals, grouped the Turkish way (1.234,5). */
 const num = (v: number, digits: number): string => v.toLocaleString('tr-TR', { maximumFractionDigits: digits });
 
@@ -27,6 +28,28 @@ export const tr = {
     paused: 'DURAKLATILDI',
     stats: 'İSTATİSTİKLER',
     cheats: 'HİLELER',
+  },
+
+  maps: {
+    title: 'HARİTALAR',
+    hint: 'Başlamak için bir haritaya dokun.',
+    names: { demirkent: 'Demirkent' },
+    descs: { demirkent: 'Yıkık bir şehir: caddeler, parklar, çeşmeli meydanlar, otoparklar.' },
+    playOn: (name: string): string => `${name} haritasında oyna`,
+    picture: (name: string): string => `${name}, yukarıdan`,
+    options: 'ZORLUK',
+    picked: (time: string, difficulty: string): string => `${time} · ${difficulty}`,
+    time: 'Zaman',
+    times: { day: 'Gündüz', night: 'Gece' },
+    dayHint: 'Şehir bildiğin gibi.',
+    nightHint: (xpPct: number): string =>
+      `Küreler ${pct(xpPct)} daha çok XP verir ama Kerem yalnızca önündeki bir koniyi görür: yanları ve arkası karanlıktır.`,
+    difficulty: 'Zorluk',
+    difficulties: { easy: 'Kolay', normal: 'Normal', hard: 'Zor', nightmare: 'Kâbus' },
+    normalHint: 'Zombiler oldukları gibi.',
+    effect: (hp: number, damage: number, attackSpeed: number, speed: number, count: number): string =>
+      `Zombi canı ${signed(hp)}, hasarı ${signed(damage)}, saldırı hızı ${signed(attackSpeed)}, hareket hızı ${signed(speed)}, sayısı ${signed(count)}.`,
+    hint2: 'Bir kez seçilir, sen değiştirene kadar her oyunda kalır. Oyun boyunca zaman değişmez.',
   },
 
   stats: {

@@ -7,9 +7,11 @@
  * every other language, nowhere else.
  */
 import type { StatKey } from '../../sim/stat-breakdown';
-import type { AttachmentId, LootKind, SupplyBoost, UpgradeId } from '../balance';
+import type { AttachmentId, DifficultyId, LootKind, MapId, SupplyBoost, TimeOfDay, UpgradeId } from '../balance';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
+/** A share with its sign: +25%, −10%. */
+const signed = (v: number): string => `${v < 0 ? '\u2212' : '+'}${pct(Math.abs(v))}`;
 /** A number with at most `digits` decimals, grouped the English way (1,234.5). */
 const num = (v: number, digits: number): string => v.toLocaleString('en-US', { maximumFractionDigits: digits });
 
@@ -35,6 +37,33 @@ export const en = {
     stats: 'STATS',
     /** The pause menu's way to the cheat panel (only with the Cheats setting on). */
     cheats: 'CHEATS',
+  },
+
+  /** The maps screen after PLAY, and each map's options (Y6). */
+  maps: {
+    title: 'MAPS',
+    hint: 'Tap a map to start.',
+    names: { demirkent: 'Demirkent' } satisfies Record<MapId, string>,
+    descs: { demirkent: 'A ruined city: streets, parks, plazas with fountains, parking lots.' } satisfies Record<MapId, string>,
+    /** Spoken name of a map's card. */
+    playOn: (name: string): string => `Play on ${name}`,
+    /** Spoken name of a map's picture. */
+    picture: (name: string): string => `${name} from above`,
+    options: 'DIFFICULTY',
+    /** The options picked, under the map's name. */
+    picked: (time: string, difficulty: string): string => `${time} · ${difficulty}`,
+    time: 'Time',
+    times: { day: 'Day', night: 'Night' } satisfies Record<TimeOfDay, string>,
+    dayHint: 'The city as you know it.',
+    nightHint: (xpPct: number): string =>
+      `Orbs give ${pct(xpPct)} more XP, but Kerem sees only a cone ahead: the sides and the back are dark.`,
+    difficulty: 'Difficulty',
+    difficulties: { easy: 'Easy', normal: 'Normal', hard: 'Hard', nightmare: 'Nightmare' } satisfies Record<DifficultyId, string>,
+    normalHint: 'The zombies as they are.',
+    /** What a difficulty changes, as shares more or less (0.25 = +25%). */
+    effect: (hp: number, damage: number, attackSpeed: number, speed: number, count: number): string =>
+      `Zombie health ${signed(hp)}, damage ${signed(damage)}, attack speed ${signed(attackSpeed)}, move speed ${signed(speed)}, numbers ${signed(count)}.`,
+    hint2: 'Picked once, kept for every run until you change it. The time over a run stays the same.',
   },
 
   stats: {

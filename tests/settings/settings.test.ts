@@ -24,6 +24,9 @@ describe('SettingsStore', () => {
       extraInfo: true,
       lang: 'en',
       cheats: false,
+      map: 'demirkent',
+      difficulty: 'normal',
+      timeOfDay: 'day',
     });
     expect(DEFAULT_SETTINGS.aimMode).toBe('auto');
   });
@@ -88,6 +91,16 @@ describe('SettingsStore', () => {
     expect(new SettingsStore(old).get()).toMatchObject({ aimMode: 'manual', lang: 'en' });
     const odd = memory({ 'son-nobet.settings.v1': JSON.stringify({ lang: 'de' }) });
     expect(new SettingsStore(odd).get().lang).toBe('en');
+  });
+
+  it('keeps the map’s options for the next run, and reads an older or broken save as the city, Normal, by day (Y6)', () => {
+    const store = memory();
+    new SettingsStore(store).update({ difficulty: 'nightmare', timeOfDay: 'night' });
+    expect(new SettingsStore(store).get()).toMatchObject({ map: 'demirkent', difficulty: 'nightmare', timeOfDay: 'night' });
+    const old = memory({ 'son-nobet.settings.v1': JSON.stringify({ aimMode: 'manual' }) });
+    expect(new SettingsStore(old).get()).toMatchObject({ map: 'demirkent', difficulty: 'normal', timeOfDay: 'day' });
+    const odd = memory({ 'son-nobet.settings.v1': JSON.stringify({ map: 'moon', difficulty: 'insane', timeOfDay: 7 }) });
+    expect(new SettingsStore(odd).get()).toMatchObject({ map: 'demirkent', difficulty: 'normal', timeOfDay: 'day' });
   });
 
   it('keeps cheats off unless turned on, and keeps the choice (V3)', () => {

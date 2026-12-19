@@ -79,7 +79,8 @@ describe('string tables', () => {
     const en = texts(stringsFor('en'));
     const tr = new Map(texts(stringsFor('tr')).map((t) => [t.path, t.text]));
     const same = en.filter((t) => tr.get(t.path) === t.text).map((t) => t.path);
-    // Brand, hero, gun model, the Tank (Eren's name for it in both), the frame-rate unit and key numbers read the same in both.
+    // Brand, hero, gun model, the Tank (Eren's name for it in both), the city's name, "Normal" (a Turkish word too),
+    // the options line (it only joins translated words), the frame-rate unit and key numbers read the same in both.
     expect(same.sort()).toEqual([
       '.cheats.zombieNames.tank',
       '.debug.fps',
@@ -87,6 +88,9 @@ describe('string tables', () => {
       '.heroName',
       '.levelUp.keyHint',
       '.levelUp.rerollKey',
+      '.maps.difficulties.normal',
+      '.maps.names.demirkent',
+      '.maps.picked',
       '.supply.distance',
       '.supply.got.xp',
       '.upgrades.pistol.name',

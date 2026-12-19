@@ -133,8 +133,11 @@ describe('UiSystem', () => {
     expect(visible('.menus')).toBe(true);
     expect(visible('.hud')).toBe(false);
     [...root.querySelectorAll<HTMLButtonElement>('.menus button')].find((b) => b.textContent === STR.menu.play)!.click();
+    expect(host.calls).toEqual([]);
+    // The maps come first (Y6): a tap on the map starts the run.
+    root.querySelector<HTMLButtonElement>('.map-card')!.click();
     expect(host.calls).toEqual(['newRun']);
-    expect(sounds).toEqual(['menu']);
+    expect(sounds).toEqual(['menu', 'menu']);
   });
 
   it('shows the game version in the corner on every screen (X1)', () => {

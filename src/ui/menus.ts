@@ -13,8 +13,16 @@ import type { AimMode } from '../sim/input';
 import {
   ATTACHMENT_IDS,
   CHEATS,
+  DIFFICULTY_IDS,
+  DIFFICULTY_MODES,
   ENEMY_KINDS,
+  MAP_IDS,
+  NIGHT,
+  TIMES_OF_DAY,
   WEAPON_IDS,
+  type DifficultyId,
+  type MapId,
+  type TimeOfDay,
   type AttachmentId,
   type EnemyKind,
   type SupplyBoost,
@@ -41,6 +49,7 @@ import { supplyBonus, type UpgradeLevels } from '../sim/stats';
 import { clear, h } from './dom';
 import { holdRepeat, type StepFn } from './hold-repeat';
 import { icon } from './icons';
+import { mapPreview } from './map-preview';
 
 export interface MenuActions {
   play(): void;
@@ -179,7 +188,6 @@ export class Menus {
   }
 
   showMain(): void {
-    const a = this.deps.actions;
     const t = this.t;
     const langs = radioGroup<Lang>(
       t.settings.language,
@@ -197,13 +205,112 @@ export class Menus {
         h('p', { class: 'tagline' }, t.tagline),
         h('p', { class: 'story' }, t.story),
         h('nav', { class: 'actions' }, [
-          this.button(t.menu.play, () => a.play(), 'primary'),
+          this.button(t.menu.play, () => this.showMaps(() => this.showMain()), 'primary'),
           this.button(t.menu.howTo, () => this.showHowTo(() => this.showMain())),
           this.button(t.menu.settings, () => this.showSettings(() => this.showMain())),
         ]),
       ]),
     ]);
     this.redrawOpen = () => this.showMain();
+  }
+
+  /**
+   * The maps screen (Y6), after PLAY: each map a card with its picture and
+   * name, the options picked for it under the name. A tap on the card starts
+   * the run; the DIFFICULTY button under it opens the map's options.
+   */
+  showMaps(back: () => void): void {
+    const a = this.deps.actions;
+    const t = this.t;
+    const M = t.maps;
+    const s = this.deps.settings.get();
+    const cards = MAP_IDS.map((id) => {
+      const name = M.names[id];
+      const card = h(
+        'button',
+        { type: 'button', class: 'map-card cut', 'data-map': id, 'data-key': `map:${id}`, 'aria-label': M.playOn(name) },
+        [
+          h('span', { class: 'map-card-art' }, mapPreview(M.picture(name))),
+          h('span', { class: 'map-card-name' }, name),
+          h('span', { class: 'map-card-desc' }, M.descs[id]),
+          h('span', { class: 'map-card-picked' }, M.picked(M.times[s.timeOfDay], M.difficulties[s.difficulty])),
+        ],
+      );
+      card.addEventListener('click', () => {
+        this.deps.actions.sound?.();
+        this.deps.settings.update({ map: id });
+        a.play();
+      });
+      const options = this.button(M.options, () => this.showMapOptions(id, () => this.showMaps(back)));
+      options.classList.add('map-options-open');
+      options.dataset.key = `map-options:${id}`;
+      return h('div', { class: 'map-entry' }, [card, options]);
+    });
+    this.open('menu-maps', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, M.title),
+        h('p', { class: 'hint' }, M.hint),
+        h('div', { class: 'map-list' }, cards),
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back)]),
+      ]),
+    ]);
+    // The map is the thing to pick here, so it takes the focus rather than BACK.
+    this.el.querySelector<HTMLButtonElement>('.map-card')?.focus({ preventScroll: true });
+    this.back = back;
+    this.redrawOpen = () => this.showMaps(back);
+  }
+
+  /**
+   * A map's options (Y6): day or night, and the difficulty, each with what it
+   * changes. Picked once and kept for every run until changed.
+   */
+  showMapOptions(map: MapId, back: () => void): void {
+    const t = this.t;
+    const M = t.maps;
+    const set = (patch: Partial<Settings>) => {
+      this.deps.actions.sound?.();
+      this.deps.settings.update(patch);
+      sync();
+    };
+    const time = radioGroup<TimeOfDay>(
+      M.time,
+      TIMES_OF_DAY.map((id) => [id, M.times[id]] as const),
+      (v) => set({ timeOfDay: v }),
+      'map-time',
+    );
+    const timeHint = h('p', { class: 'hint', 'data-hint': 'time' });
+    const difficulty = radioGroup<DifficultyId>(
+      M.difficulty,
+      DIFFICULTY_IDS.map((id) => [id, M.difficulties[id]] as const),
+      (v) => set({ difficulty: v }),
+      'map-difficulty',
+    );
+    const difficultyHint = h('p', { class: 'hint', 'data-hint': 'difficulty' });
+    const row = (label: string, key: string, control: Node) =>
+      h('div', { class: 'row', 'data-option': key }, [h('span', { class: 'row-label' }, label), h('div', { class: 'row-controls' }, [control])]);
+    this.open('menu-map-options', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, M.names[map]),
+        h('p', { class: 'hint' }, M.hint2),
+        h('div', { class: 'settings map-options' }, [
+          row(M.time, 'time', time.el),
+          timeHint,
+          row(M.difficulty, 'difficulty', difficulty.el),
+          difficultyHint,
+        ]),
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
+      ]),
+    ]);
+    const sync = () => {
+      const s = this.deps.settings.get();
+      time.set(s.timeOfDay);
+      difficulty.set(s.difficulty);
+      timeHint.textContent = s.timeOfDay === 'night' ? M.nightHint(NIGHT.xpBonusPct) : M.dayHint;
+      difficultyHint.textContent = difficultyEffect(M, s.difficulty);
+    };
+    sync();
+    this.back = back;
+    this.redrawOpen = () => this.showMapOptions(map, back);
   }
 
   showHowTo(back: () => void): void {
@@ -764,6 +871,13 @@ export class Menus {
     });
     return b;
   }
+}
+
+/** What a difficulty changes, in words: Normal changes nothing. */
+function difficultyEffect(M: Strings['maps'], id: DifficultyId): string {
+  const m = DIFFICULTY_MODES[id];
+  if (id === 'normal') return M.normalHint;
+  return M.effect(m.hp - 1, m.damage - 1, m.attackSpeed - 1, m.speed - 1, m.count - 1);
 }
 
 /**

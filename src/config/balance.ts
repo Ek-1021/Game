@@ -573,6 +573,68 @@ export const DIFFICULTY: readonly DifficultyRow[] = [
   { hpMul: 4.75, damageMul: 2.15, speedMul: 1.34, targetAlive: 100, perSec: 4.8, spitterShare: 0.25, runnerShare: 0.14, exploderShare: 0.1, tankShare: 0.02, surge: 48 },
 ];
 
+/**
+ * The run's difficulty, picked on the map's options screen (Y6). Unlike the
+ * curve above it does not change over time: it is in force from the start
+ * to the end. Eren: "oyunun süresiyle artan o zorluktan bağımsız olarak ta
+ * başlangıçtan beri arttırılmış zorluklar". Health, damage and attack speed
+ * apply to every zombie, the Tank and the Giant too, so their order holds;
+ * move speed only to those whose speed follows the curve (the Runner, the
+ * Tank and the Giant keep theirs: whether one can be outrun stays as it is);
+ * `count` scales how many are kept alive, how fast they come and the waves.
+ */
+export type DifficultyId = 'easy' | 'normal' | 'hard' | 'nightmare';
+export const DIFFICULTY_IDS: readonly DifficultyId[] = ['easy', 'normal', 'hard', 'nightmare'];
+
+export interface DifficultyMode {
+  hp: number;
+  damage: number;
+  attackSpeed: number;
+  speed: number;
+  count: number;
+}
+
+export const DIFFICULTY_MODES: Readonly<Record<DifficultyId, DifficultyMode>> = {
+  easy: { hp: 0.75, damage: 0.7, attackSpeed: 0.9, speed: 0.92, count: 0.85 },
+  normal: { hp: 1, damage: 1, attackSpeed: 1, speed: 1, count: 1 },
+  hard: { hp: 1.35, damage: 1.3, attackSpeed: 1.15, speed: 1.08, count: 1.2 },
+  nightmare: { hp: 1.8, damage: 1.7, attackSpeed: 1.3, speed: 1.15, count: 1.45 },
+};
+
+/** Day or night (Y6/Y7), picked on the map's options screen. Day is the game as it always was. */
+export type TimeOfDay = 'day' | 'night';
+export const TIMES_OF_DAY: readonly TimeOfDay[] = ['day', 'night'];
+
+/**
+ * The night (Y7). Eren: "belli bir yüzdelik XP bonus alacak her orb için ...
+ * karakterin bir koni şeklinde görüş alanı çiz ... arkasını veya yanlarını
+ * tam göremesin." Kerem sees a cone ahead; outside it the city is dark and
+ * zombies cannot be seen (one that comes within `senseRadius` is felt and
+ * shows). With auto aim the gun only fires at what is seen; with no zombie in
+ * the cone Kerem slowly scans left and right, and turns at once (but not in
+ * a blink) toward whatever hit him from out of sight.
+ */
+export const NIGHT = {
+  /** Each orb gives this share more XP (summed with XP Gain). */
+  xpBonusPct: 0.3,
+  /** Full width of the cone of sight (degrees), and how far it reaches (m). */
+  coneDeg: 100,
+  coneRange: 16,
+  /** A zombie this close is seen wherever it stands (m). */
+  senseRadius: 2.5,
+  /** The scan with auto aim: radians a second, and how far either side of the walking direction (degrees). */
+  scanRate: 1.1,
+  scanHalfDeg: 60,
+  /** Radians a second Kerem turns toward a hit from out of sight. */
+  hurtTurnRate: 7,
+  /** Seconds the turn toward a hit holds before the scan takes over again. */
+  hurtLookSec: 2,
+} as const;
+
+/** The maps to play on (Y6). One city for now; each run builds its streets anew from the same rules. */
+export type MapId = 'demirkent';
+export const MAP_IDS: readonly MapId[] = ['demirkent'];
+
 /** What the trickle spawns now: how many to keep alive, how fast, and the share of each kind (walkers make up the rest). */
 export type SpawnRow = Pick<DifficultyRow, 'targetAlive' | 'perSec' | 'spitterShare' | 'runnerShare' | 'exploderShare' | 'tankShare'>;
 

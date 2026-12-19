@@ -11,8 +11,12 @@ import {
   SPAWN,
   WEAPONS,
   XP_VALUE,
+  DIFFICULTY_MODES,
   type AttachmentId,
+  type DifficultyId,
+  type DifficultyMode,
   type EnemyKind,
+  type TimeOfDay,
   type LootKind,
   type SupplyBoost,
   type ViewBox,
@@ -60,6 +64,10 @@ export interface RunOptions {
   chunks?: ChunkGenerator;
   /** False: no supply crates drop by themselves (default: as `spawning`). */
   crates?: boolean;
+  /** The run's difficulty (Y6), in force from start to end; Normal by default. */
+  difficulty?: DifficultyId;
+  /** Day or night (Y6/Y7); day by default. */
+  timeOfDay?: TimeOfDay;
 }
 
 /** Running totals of a play-through, for the stats screen. */
@@ -118,6 +126,10 @@ export class Run {
   invulnerable = false;
   /** Cheats in force (V3); all off unless the player turns them on from the pause menu. */
   readonly cheats: CheatState = noCheats();
+  /** The run's difficulty (Y6): picked before the run, the same to its end. */
+  readonly difficulty: DifficultyId;
+  /** Day or night (Y6/Y7). */
+  readonly timeOfDay: TimeOfDay;
   readonly spawning: boolean;
   /** Supply crates drop by themselves. */
   readonly dropping: boolean;
@@ -155,6 +167,8 @@ export class Run {
     this.lootRng = root.fork(3);
     this.crates = new CrateDirector(root.fork(4));
     this.aimMode = opts.aimMode;
+    this.difficulty = opts.difficulty ?? 'normal';
+    this.timeOfDay = opts.timeOfDay ?? 'day';
     this.spawning = opts.spawning ?? true;
     this.dropping = opts.crates ?? this.spawning;
     const levels = initialLevels();
@@ -393,6 +407,11 @@ export class Run {
     return n;
   }
 
+  /** What the run's difficulty multiplies (Y6). */
+  get mode(): DifficultyMode {
+    return DIFFICULTY_MODES[this.difficulty];
+  }
+
   /** Elapsed minutes (fractional), used for enemy scaling. */
   minutes(): number {
     return this.time / 60;
@@ -404,10 +423,13 @@ export class Run {
     // The difficulty curve (W4) for zombies that scale with time; the boss is as defined.
     const d = def.scalesWithTime ? difficultyAt(this.minutes()) : null;
     // A health cheat on its kind (Y4) counts from birth, as it does for the ones already out.
-    const maxHp = def.hp * (d?.hpMul ?? 1) * enemyFactor(this.cheats, kind, 'hp');
-    const damage = def.damage * (d?.damageMul ?? 1);
+    // The run's difficulty (Y6) on top, the same all run long: health, damage
+    // and attack speed for every kind, move speed only where the curve moves it.
+    const mode = this.mode;
+    const maxHp = def.hp * (d?.hpMul ?? 1) * mode.hp * enemyFactor(this.cheats, kind, 'hp');
+    const damage = def.damage * (d?.damageMul ?? 1) * mode.damage;
     // The Runner is at its top speed already (ruling X-5): the curve leaves its speed alone.
-    const speedMul = d && def.speedScales ? d.speedMul : 1;
+    const speedMul = def.speedScales ? (d?.speedMul ?? 1) * mode.speed : 1;
     const speed = def.speed * speedMul * (1 + this.lootRng.range(-def.speedJitter, def.speedJitter));
     const p = this.player;
     const e: Enemy = {
@@ -421,7 +443,7 @@ export class Run {
       maxHp,
       speed,
       damage,
-      attackRate: 1,
+      attackRate: mode.attackSpeed,
       radius: def.radius,
       scale: def.scale,
       state: 'chase',

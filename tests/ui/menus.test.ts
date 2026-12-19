@@ -112,9 +112,76 @@ describe('Menus', () => {
     expect(menus.el.textContent).toContain(STR.story);
     const actions = [...menus.el.querySelectorAll('nav.actions button')].map((b) => b.textContent);
     expect(actions).toEqual([STR.menu.play, STR.menu.howTo, STR.menu.settings]);
-    byText(menus.el, STR.menu.play).click();
-    expect(calls).toEqual(['sound', 'play']);
     expect(document.activeElement).toBe(byText(menus.el, STR.menu.play));
+    // PLAY leads to the maps (Y6); the run starts from a map.
+    byText(menus.el, STR.menu.play).click();
+    expect(calls).toEqual(['sound']);
+    expect(menus.el.querySelector('h2')?.textContent).toBe(STR.maps.title);
+  });
+
+  describe('maps (Y6)', () => {
+    it('PLAY opens the maps: one card with its picture, name and the options picked, and DIFFICULTY under it', () => {
+      menus.showMain();
+      byText(menus.el, STR.menu.play).click();
+      const cards = [...menus.el.querySelectorAll<HTMLButtonElement>('.map-card')];
+      expect(cards.map((c) => c.dataset.map)).toEqual(['demirkent']);
+      const card = cards[0]!;
+      expect(card.querySelector('svg.map-preview')).not.toBeNull();
+      expect(card.querySelector('.map-card-name')?.textContent).toBe('Demirkent');
+      expect(card.querySelector('.map-card-picked')?.textContent).toBe(STR.maps.picked(STR.maps.times.day, STR.maps.difficulties.normal));
+      expect(card.getAttribute('aria-label')).toBe(STR.maps.playOn('Demirkent'));
+      expect(menus.el.querySelector('.map-options-open')?.textContent).toBe(STR.maps.options);
+      expect(document.activeElement).toBe(card);
+    });
+
+    it('a tap on the map starts the run with the menu sound', () => {
+      menus.showMaps(() => {});
+      menus.el.querySelector<HTMLButtonElement>('.map-card')!.click();
+      expect(calls).toEqual(['sound', 'play']);
+      expect(settings.get().map).toBe('demirkent');
+    });
+
+    it('BACK goes to the main menu', () => {
+      menus.showMain();
+      byText(menus.el, STR.menu.play).click();
+      byText(menus.el, STR.menu.back).click();
+      expect(menus.el.querySelector('h1')?.textContent).toBe(STR.gameTitle);
+    });
+
+    it('DIFFICULTY opens the map’s options: day or night and four difficulties, each saying what it changes', () => {
+      menus.showMaps(() => {});
+      menus.el.querySelector<HTMLButtonElement>('.map-options-open')!.click();
+      expect(menus.el.querySelector('h2')?.textContent).toBe('Demirkent');
+      const options = (key: string) => [...menus.el.querySelectorAll<HTMLButtonElement>(`[data-option="${key}"] [role="radio"]`)];
+      expect(options('time').map((b) => b.textContent)).toEqual(['Day', 'Night']);
+      expect(options('difficulty').map((b) => b.textContent)).toEqual(['Easy', 'Normal', 'Hard', 'Nightmare']);
+      const hint = (k: string) => menus.el.querySelector(`[data-hint="${k}"]`)?.textContent;
+      expect(hint('time')).toBe(STR.maps.dayHint);
+      expect(hint('difficulty')).toBe(STR.maps.normalHint);
+      options('time')[1]!.click();
+      expect(settings.get().timeOfDay).toBe('night');
+      expect(hint('time')).toBe('Orbs give 30% more XP, but Kerem sees only a cone ahead: the sides and the back are dark.');
+      options('difficulty')[3]!.click();
+      expect(settings.get().difficulty).toBe('nightmare');
+      expect(hint('difficulty')).toBe('Zombie health +80%, damage +70%, attack speed +30%, move speed +15%, numbers +45%.');
+      options('difficulty')[0]!.click();
+      expect(hint('difficulty')).toBe('Zombie health \u221225%, damage \u221230%, attack speed \u221210%, move speed \u22128%, numbers \u221215%.');
+      expect(options('difficulty')[0]!.getAttribute('aria-checked')).toBe('true');
+      // Back on the maps, the card shows what was picked.
+      byText(menus.el, STR.menu.back).click();
+      expect(menus.el.querySelector('.map-card-picked')?.textContent).toBe(STR.maps.picked('Night', 'Easy'));
+    });
+
+    it('says it all in Turkish too', () => {
+      settings.update({ lang: 'tr', difficulty: 'hard', timeOfDay: 'night' });
+      menus.showMaps(() => {});
+      expect(menus.el.querySelector('h2')?.textContent).toBe('HARİTALAR');
+      expect(menus.el.querySelector('.map-card-picked')?.textContent).toBe('Gece · Zor');
+      menus.el.querySelector<HTMLButtonElement>('.map-options-open')!.click();
+      expect(menus.el.querySelector('[data-hint="difficulty"]')?.textContent).toBe(
+        'Zombi canı +%35, hasarı +%30, saldırı hızı +%15, hareket hızı +%8, sayısı +%20.',
+      );
+    });
   });
 
   it('goes to the settings and back to where it came from', () => {

@@ -1724,6 +1724,76 @@
 /* ── cheats (V3) ─────────────────────────────────────────── */
 
 /* The Guns cheat's list (W2): a tile per gun, its picture over its name. */
+/* The maps screen (Y6): each map a card, its picture from above on top,
+   the options picked for it under the name, DIFFICULTY under the card. */
+.map-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.map-entry {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.map-card {
+  --cut: 14px;
+  --fill: var(--c-panel-solid);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 10px 10px 14px;
+  text-align: left;
+}
+
+.map-card:hover,
+.map-card:focus-visible {
+  --edge: var(--c-warm);
+}
+
+.map-card-art {
+  display: block;
+  /* A short landscape phone keeps the picture small enough to see the button under it. */
+  height: min(42vh, 15rem);
+  overflow: hidden;
+}
+
+.map-card-art .map-preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.map-card-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 26px;
+  letter-spacing: 0.02em;
+}
+
+.map-card-desc {
+  font-size: 15px;
+  color: var(--c-text-dim);
+}
+
+.map-card-picked {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-warm);
+}
+
+.map-options .hint {
+  margin: 0 0 6px;
+}
+
 .gun-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));

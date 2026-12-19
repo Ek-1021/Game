@@ -47,13 +47,20 @@ export class SpawnDirector {
     this.nextSurgeMinute = Math.max(0, Math.ceil((time - SURGE.atSecond) / 60));
   }
 
-  /** The spawn row in effect now: the curve's, or the boss phase's while the boss lives. */
+  /**
+   * The spawn row in effect now: the curve's, or the boss phase's while the
+   * boss lives, with as many zombies kept alive, and coming as fast, as the
+   * run's difficulty asks (Y6).
+   */
   row(run: Run): SpawnRow {
-    if (run.boss && run.boss.alive) return BOSS_PHASE_SPAWN;
+    const count = run.mode.count;
+    if (run.boss && run.boss.alive) {
+      return { ...BOSS_PHASE_SPAWN, targetAlive: Math.round(BOSS_PHASE_SPAWN.targetAlive * count), perSec: BOSS_PHASE_SPAWN.perSec * count };
+    }
     const d = difficultyAt(run.minutes());
     return {
-      targetAlive: Math.round(d.targetAlive),
-      perSec: d.perSec,
+      targetAlive: Math.round(d.targetAlive * count),
+      perSec: d.perSec * count,
       spitterShare: d.spitterShare,
       runnerShare: d.runnerShare,
       exploderShare: d.exploderShare,
@@ -115,7 +122,7 @@ export class SpawnDirector {
 
   private surge(run: Run, minute: number): void {
     const d = difficultyAt(minute + SURGE.atSecond / 60);
-    const wanted = Math.min(Math.round(d.surge), SPAWN.maxAlive - run.aliveCount());
+    const wanted = Math.min(Math.round(d.surge * run.mode.count), SPAWN.maxAlive - run.aliveCount());
     const p = run.player;
     const offset = this.rng.range(0, Math.PI * 2);
     let spawned = 0;
