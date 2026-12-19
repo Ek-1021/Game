@@ -14,14 +14,18 @@ import {
   CHEATS,
   CRATE,
   DIFFICULTY,
+  DIFFICULTY_IDS,
+  DIFFICULTY_MODES,
   DUAL_PISTOLS,
   ENEMIES,
   EXPLODER_BLAST,
   HEAL_FRACTION,
   LOOT_KINDS,
   MAP,
+  MAP_IDS,
   MAX_UPGRADE_LEVEL,
   NEW_GUN_LEVEL,
+  NIGHT,
   NEW_WEAPON_RARITY,
   PASSIVES,
   PLAYER,
@@ -39,9 +43,12 @@ import {
   XP_VALUE,
   type AttachmentDef,
   type AttachmentId,
+  type DifficultyId,
+  type DifficultyMode,
   type DifficultyRow,
   type EnemyKind,
   type LootKind,
+  type MapId,
   type Rarity,
   type UpgradeId,
   type WeaponId,
@@ -249,8 +256,8 @@ export function weaponInfo(id: WeaponId): WeaponInfo {
   };
 }
 
-export type PassiveId = 'damage' | 'attackSpeed' | 'hp' | 'move';
-export const PASSIVE_IDS: readonly PassiveId[] = ['damage', 'attackSpeed', 'hp', 'move'];
+export type PassiveId = 'damage' | 'attackSpeed' | 'hp' | 'move' | 'pickup' | 'xpGain' | 'regen';
+export const PASSIVE_IDS: readonly PassiveId[] = ['damage', 'attackSpeed', 'hp', 'move', 'pickup', 'xpGain', 'regen'];
 
 export interface PierceRow {
   level: number;
@@ -275,11 +282,18 @@ export function pierceLevels(): PierceRow[] {
 
 export interface PassiveLevelRow {
   level: number;
-  /** What this level adds: a share for damage, fire rate and move speed, health for hp. */
+  /**
+   * What this level adds: a share for damage, fire rate, move speed, pickup
+   * range and XP gain; health for hp; health a second for regeneration.
+   */
   step: number;
   /** What all levels so far add up to, in the same unit. */
   total: number;
-  /** The value in play with only this upgrade raised (pistol damage, pistol fire rate, max health, move speed). */
+  /**
+   * The value in play with only this upgrade raised: pistol damage, pistol fire
+   * rate, max health, move speed, the range orbs are pulled in from (m), the XP
+   * an orb gives as a multiple, health a second.
+   */
   value: number;
 }
 
@@ -311,6 +325,20 @@ export function passiveLevels(id: PassiveId): PassiveLevelRow[] {
           total: s.moveSpeed / base.moveSpeed - 1,
           value: s.moveSpeed,
         });
+        break;
+      case 'pickup':
+        rows.push({
+          level,
+          step: s.pickupRadius / base.pickupRadius - prev.pickupRadius / base.pickupRadius,
+          total: s.pickupRadius / base.pickupRadius - 1,
+          value: s.pickupRadius,
+        });
+        break;
+      case 'xpGain':
+        rows.push({ level, step: s.xpGain - prev.xpGain, total: s.xpGain - base.xpGain, value: s.xpGain });
+        break;
+      case 'regen':
+        rows.push({ level, step: s.regen - prev.regen, total: s.regen - base.regen, value: s.regen });
         break;
     }
     prev = s;
@@ -389,6 +417,7 @@ export interface DifficultyMinute extends DifficultyRow {
   spitter: ScaledEnemy;
   runner: ScaledEnemy;
   exploder: ScaledEnemy;
+  tank: ScaledEnemy;
 }
 
 /** A zombie's values on a row of the curve, the way the game spawns it (Run.spawnEnemy). */
@@ -410,7 +439,17 @@ export function difficultyMinutes(): DifficultyMinute[] {
     spitter: scaledEnemy('spitter', row),
     runner: scaledEnemy('runner', row),
     exploder: scaledEnemy('exploder', row),
+    tank: scaledEnemy('tank', row),
   }));
+}
+
+export interface DifficultyModeRow extends DifficultyMode {
+  id: DifficultyId;
+}
+
+/** The four difficulties of the map's options (Y6): what each multiplies, from the start of a run to its end. */
+export function difficultyModes(): DifficultyModeRow[] {
+  return DIFFICULTY_IDS.map((id) => ({ id, ...DIFFICULTY_MODES[id] }));
 }
 
 export interface LootRow {
@@ -496,6 +535,11 @@ export interface WikiData {
   crate: typeof CRATE;
   loot: LootRow[];
   map: MapInfo;
+  maps: readonly MapId[];
+  modes: DifficultyModeRow[];
+  /** Zombies whose move speed the difficulty leaves alone (Y6). */
+  modeSpeedExempt: EnemyKind[];
+  night: typeof NIGHT;
   cheats: typeof CHEATS;
 }
 
@@ -535,6 +579,10 @@ export function wikiData(): WikiData {
     crate: CRATE,
     loot: lootRows(),
     map: mapInfo(),
+    maps: MAP_IDS,
+    modes: difficultyModes(),
+    modeSpeedExempt: ENEMY_IDS.filter((id) => !ENEMIES[id].speedScales),
+    night: NIGHT,
     cheats: CHEATS,
   };
 }

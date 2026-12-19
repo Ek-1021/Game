@@ -265,27 +265,31 @@ function passives(d: WikiData, w: WikiText): Section {
   const blocks: Block[] = [{ type: 'p', text: w.passives.intro }];
   for (const id of PASSIVE_IDS) {
     const rows = d.passives[id];
-    const flat = id === 'hp';
+    // Health and regeneration add flat amounts (health; health a second); the rest add shares.
+    const added = (v: number): string => {
+      if (id === 'hp') return `+${u.count(v)}`;
+      if (id === 'regen') return `+${u.perSec(v)}`;
+      return w.signedPct(v);
+    };
     const value = (v: number): string => {
       if (id === 'damage') return w.num(v, 1);
-      if (id === 'attackSpeed') return u.perSec(v);
+      if (id === 'attackSpeed' || id === 'regen') return u.perSec(v);
       if (id === 'move') return u.metresPerSec(v);
+      if (id === 'pickup') return u.metres(v);
+      if (id === 'xpGain') return u.times(v);
       return u.count(v);
     };
     blocks.push({ type: 'h3', text: w.passives.name[id] });
     blocks.push({
       type: 'table',
       head: w.passives.head(w.passives.valueHead[id]),
-      rows: rows.map((r) => [
-        u.count(r.level),
-        flat ? `+${u.count(r.step)}` : w.signedPct(r.step),
-        flat ? `+${u.count(r.total)}` : w.signedPct(r.total),
-        value(r.value),
-      ]),
+      rows: rows.map((r) => [u.count(r.level), added(r.step), added(r.total), value(r.value)]),
       widths: [1, 1.5, 1.5, 2],
       align: ['c', 'r', 'r', 'r'],
     });
     if (id === 'hp') blocks.push({ type: 'note', text: w.passives.hpNote });
+    if (id === 'xpGain') blocks.push({ type: 'note', text: w.passives.xpGainNote(d.night.xpBonusPct) });
+    if (id === 'regen') blocks.push({ type: 'note', text: w.passives.regenNote(d.passiveStep.regenPauseSec) });
   }
   blocks.push({ type: 'h3', text: w.passives.pierceTitle });
   blocks.push({
@@ -426,9 +430,10 @@ function difficulty(d: WikiData, w: WikiText): Section {
           w.pct(r.exploderShare),
           w.num(r.exploder.damage, 1),
           w.pct(r.tankShare),
+          u.count(r.tank.hp),
         ]),
-        widths: [1, 1.1, 1.4, 1.2, 1.1, 1],
-        align: ['c', 'r', 'r', 'r', 'r', 'r'],
+        widths: [1, 1.1, 1.4, 1.2, 1.1, 1, 1.2],
+        align: ['c', 'r', 'r', 'r', 'r', 'r', 'r'],
       },
       { type: 'note', text: w.difficulty.newNote(d.tankSlam.maxAlive) },
       {
@@ -440,6 +445,49 @@ function difficulty(d: WikiData, w: WikiText): Section {
           d.bossPhase.spitterShare,
         ),
       },
+      { type: 'note', text: w.difficulty.normalNote },
+    ],
+  };
+}
+
+function modes(d: WikiData, t: Strings, w: WikiText): Section {
+  const u = w.units;
+  const n = d.night;
+  const names = w.list(d.modeSpeedExempt.map((id) => w.enemies.name[id]));
+  return {
+    id: 'modes',
+    title: w.modes.title,
+    blocks: [
+      { type: 'p', text: w.modes.intro },
+      {
+        type: 'table',
+        head: w.modes.head,
+        rows: d.modes.map((m) => [
+          { text: t.maps.difficulties[m.id], bold: true },
+          u.times(m.hp),
+          u.times(m.damage),
+          u.times(m.attackSpeed),
+          u.times(m.speed),
+          u.times(m.count),
+        ]),
+        widths: [1.6, 1, 1, 1.3, 1.3, 1],
+        align: ['l', 'r', 'r', 'r', 'r', 'r'],
+      },
+      { type: 'note', text: w.modes.speedNote(names) },
+      { type: 'note', text: w.modes.bossNote },
+      { type: 'h3', text: w.modes.nightTitle },
+      { type: 'p', text: w.modes.nightIntro },
+      {
+        type: 'facts',
+        rows: [
+          [w.modes.xpBonus, w.signedPct(n.xpBonusPct)],
+          [w.modes.cone, w.modes.coneValue(n.coneDeg, n.coneRange)],
+          [w.modes.sense, u.metres(n.senseRadius)],
+          [w.modes.scan, w.modes.scanValue(n.scanHalfDeg, n.scanRate)],
+          [w.modes.hurtTurn, w.modes.hurtTurnValue(n.hurtTurnRate, n.hurtLookSec)],
+        ],
+      },
+      { type: 'note', text: w.modes.aimNote },
     ],
   };
 }
@@ -486,7 +534,7 @@ function crates(d: WikiData, t: Strings, w: WikiText): Section {
   };
 }
 
-function map(d: WikiData, w: WikiText): Section {
+function map(d: WikiData, t: Strings, w: WikiText): Section {
   const u = w.units;
   const m = d.map;
   return {
@@ -494,6 +542,7 @@ function map(d: WikiData, w: WikiText): Section {
     title: w.map.title,
     blocks: [
       { type: 'p', text: w.map.intro },
+      { type: 'p', text: w.map.name(t.maps.names[d.maps[0] ?? 'demirkent']) },
       {
         type: 'facts',
         rows: [
@@ -522,6 +571,7 @@ function cheats(d: WikiData, t: Strings, w: WikiText): Section {
     title: w.cheats.title,
     blocks: [
       { type: 'p', text: w.cheats.intro },
+      { type: 'h3', text: w.cheats.characterTitle },
       {
         type: 'table',
         head: w.cheats.head,
@@ -531,6 +581,9 @@ function cheats(d: WikiData, t: Strings, w: WikiText): Section {
           [{ text: C.fireRate, bold: true }, `±${w.pct(c.attackSpeedStepPct)}`, w.cheats.pctLimit(c.maxPct)],
           [{ text: C.moveSpeed, bold: true }, `±${w.pct(c.moveStepPct)}`, w.cheats.pctLimit(c.maxPct)],
           [{ text: C.maxHp, bold: true }, `±${w.units.count(c.hpStep)}`, w.cheats.flatLimit(c.maxHpFlat)],
+          [{ text: C.pickup, bold: true }, `±${w.pct(c.pickupStepPct)}`, w.cheats.pctLimit(c.maxPct)],
+          [{ text: C.xpGain, bold: true }, `±${w.pct(c.xpGainStepPct)}`, w.cheats.pctLimit(c.maxPct)],
+          [{ text: C.regen, bold: true }, w.cheats.regenStep(c.regenStep), w.cheats.flatLimit(c.maxRegenFlat)],
         ],
         widths: [1.6, 4, 1.4],
         align: ['l', 'l', 'r'],
@@ -538,6 +591,12 @@ function cheats(d: WikiData, t: Strings, w: WikiText): Section {
       { type: 'p', text: w.cheats.toggles },
       { type: 'p', text: w.cheats.guns },
       { type: 'note', text: w.cheats.floorNote(c.minFireRateFactor, c.minMaxHp) },
+      { type: 'h3', text: w.cheats.gameTitle },
+      { type: 'p', text: w.cheats.gameSpeed(w.list(c.gameSpeeds.map((v) => t.cheats.gameSpeedValue(v)))) },
+      { type: 'p', text: w.cheats.crateRate(c.specialStepPct, 1 + c.specialMinPct, 1 + c.specialMaxPct) },
+      { type: 'h3', text: w.cheats.zombiesTitle },
+      { type: 'p', text: w.cheats.zombies(c.enemyStepPct, c.enemyMaxPct, c.enemyMinPct.hp, c.enemyMinPct.damage) },
+      { type: 'p', text: w.cheats.specials(c.specialStepPct, 1 + c.specialMinPct, 1 + c.specialMaxPct) },
       { type: 'note', text: w.cheats.offNote },
     ],
   };
@@ -567,7 +626,8 @@ export function wikiDocument(lang: Lang, meta: WikiMeta, data: WikiData = wikiDa
       enemies(data, w),
       difficulty(data, w),
       crates(data, t, w),
-      map(data, w),
+      modes(data, t, w),
+      map(data, t, w),
       cheats(data, t, w),
     ],
   };

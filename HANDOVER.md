@@ -2,15 +2,15 @@
 
 > Sohbet geçmişi olmayan yeni bir Claude Code oturumu bu belgeyle işi kaldığı yerden
 > sürdürebilsin diye yazıldı. Her kilometre taşında güncellenir.
-> Son güncelleme: 2026-12-19 — U1–U8, V1–V3, W1–W5 ve 0.8v (X1–X8) bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
-> Oyunun sürümü: **0.8v** (`src/config/version.ts`; her ekranın sol alt köşesinde). Yeni bir sürümde Eren'e sor, burayı da güncelle.
+> Son güncelleme: 2026-12-19 — U1–U8, V1–V3, W1–W5, 0.8v (X1–X8) ve 0.9v (Y1–Y8) bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
+> Oyunun sürümü: **0.9v** (`src/config/version.ts`; her ekranın sol alt köşesinde). Yeni bir sürümde Eren'e sor, burayı da güncelle.
 > Oyun wikisi (PDF, koddan üretilir): https://ek-1021.github.io/Game/wiki/son-nobet-wiki-tr.pdf
 
 ---
 
 ## 0. İlk 10 dakika: başlangıç kontrol listesi (sırayla yap)
 
-1. **Dalı al.** Güncel iş `main`'de (V1–V3, W1–W5 ve 0.8v `claude/project-thread-hlx19q` dalında yapılıp main'e alındı; ondan önce
+1. **Dalı al.** Güncel iş `main`'de (V1–V3, W1–W5, 0.8v ve 0.9v `claude/project-thread-hlx19q` dalında yapılıp main'e alındı; ondan önce
    U1–U8 `claude/bold-goldberg-222li8`, Task 1–11 `claude/determined-maxwell-3chxag` dalındaydı).
    ```bash
    git fetch origin main
@@ -21,7 +21,7 @@
    Aynı geçmişi sürdürürsün. `main`'e push yok, PR yok (Eren istemedikçe).
 2. **Kurulum ve doğrulama.** Hepsi temiz olmalı:
    - `npm ci`
-   - `npm test`: **973 test geçmeli** (denge testi ~30 sn sürer)
+   - `npm test`: **1069 test geçmeli** (denge testi ~30 sn sürer)
    - `npx tsc --noEmit`
    - `npx vite build`
 3. **Kayıt defterini geri koy.** `.superpowers/` git dışıdır; kopyası depoda:
@@ -163,6 +163,28 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 
 ## 4. Şu anki iş
 
+### 0.9v (2026-12-19): `docs/handover/tasks-2026-12-19b.md`
+
+- Y1: sahip olunan her silahın geliştirme kartı, elde olmasa da çekilişe girer (U8-1 kaldırıldı); kılıftaki silahın kartında
+  "Belde/Sırtta" etiketi. Kurallar aynı (Delme yine yüksek kalibreli silah alınmadan gelmez). · Y2: üç pasif: Toplama Menzili
+  (sıradan, +%12), XP Kazancı (sıra dışı, +%6), Yenilenme (nadir, 0,1 … 2,0 can/sn, darbeden sonra 3 sn durur) (`PASSIVES`,
+  `src/sim/player-sim.ts` `regenerate`, `src/sim/pickup-sim.ts` `orbXp`).
+- Y3: hile +/− düğmeleri basılı tutulunca tekrarlar (`src/ui/hold-repeat.ts`, `HOLD_REPEAT`). · Y4: hile paneli açılır gruplar:
+  Karakter, Oyun (oyun hızı 1–3×, sandık sıklığı), Zombiler (zombi başına can/hasar/hız/saldırı hızı; Koşucu Gizlilik, Patlayan Tek
+  atış, Tank Yumruk alanı, Tükürgen Tükürük hızı). Sim: `src/sim/cheats.ts`, `Run.cheatEnemyStep` vb.; oyun hızı
+  `FixedStepLoop.advance(dt, speed)`; gizlilik görünümü `ghostPatch` (`src/render/art/material.ts`).
+- Y5: Tank eğriyle büyür (taban 400/12), Dev 2600/34; hiçbir zorlukta Tank Dev'i geçmez (test). · Y6: BAŞLA → Haritalar ekranı
+  (Demirkent, `src/ui/map-preview.ts` kuşbakışı resim), ZORLUK → zaman ve dört zorluk (`DIFFICULTY_MODES`, `Run.mode`,
+  ayarlarda `map/difficulty/timeOfDay`).
+- Y7: Gece: küre XP'si +%30, Kerem yalnızca önündeki koniyi görür (100°, 16 m, her yönde 2,5 m). Sim: `src/sim/night.ts`
+  (`canSee`/`inSight`, tarama, darbeye dönüş; otomatik nişan yalnızca görüleni hedefler). Görüntü: bütün aydınlatılan yüzeylere
+  ortak gölgelendirici yaması `src/render/art/vision.ts` (`visionPatch`, düz malzemelerde varsayılan; düz olmayanlara
+  `withVision`), tekdüzeleri `src/render/night-view.ts` yazar; görülmeyen zombiler çizilmez; gökyüzü `SceneSetup.setNight`.
+  Kart resimleri `vision: false` ile çizilir. Gölgelendirici yardımcıları `src/render/art/shader-patch.ts`'e taşındı.
+- Y8: sürüm 0.9v; bot ölçümü (Kolay 413, Normal 345, Zor 258, Kâbus 198 sn ortalama ölüm; gece 346); wiki "Zorluklar ve gece"
+  bölümüyle; E2E'ye harita, gece (Chromium + WebKit), basılı tutma ve hile grupları denetimleri.
+- Kararlar Y-1 … Y-35 görev dosyasında (Eren'e son raporda listelendi; beğenmediğini sonra değiştirecek).
+
 ### 0.8v (2026-12-19 gecesi): `docs/handover/tasks-2026-12-19.md`
 
 - X1: sürüm etiketi "0.8v" sol altta, her ekranda (`GAME_VERSION`). · X2: oyun başına 3 kart yenileme (`REROLL`), kartların
@@ -256,6 +278,8 @@ src/sim/                      saf TS, three yok, 60 Hz
                               yöntemleri uygular (cheatStep, cheatLevel, setGodMode, setInfiniteAmmo, cheatGun (W2), cheatHeal, resetCheats)
   difficulty.ts               W4: difficultyAt(dakika) — DIFFICULTY satırları arasında yumuşak geçiş (spawner ve spawnEnemy kullanır)
   world-bounds.ts             W3: WORLD_MIN/MAX, chunkInWorld, inWorld, sealChunk (dışarıdaki parçalar geçilmez)
+  night.ts                    Y7: canSee/inSight (gece koni + yakın çevre; görüntü de aynısını kullanır), updateNightLook
+                              (otomatik nişanda tarama ve darbeye dönüş), onHurtAtNight
   stat-breakdown.ts           statBreakdown(levels): değer başına temel, kaynak başına artış, toplam, şu an (computeStats'tan);
                               upgradeSummary(levels): geliştirme başına seviye ve katkı — istatistik ekranı bunları çizer
   city-layout.ts, world-map.ts, flowfield.ts, spatial-hash.ts, input.ts
@@ -280,7 +304,9 @@ src/render/
   art/
     geo.ts                    low poly ilkel şekiller (chamferBox, hull, limb, ellipsoid, …)
     ao.ts                     BVH köşe AO
-    material.ts               createFlatMaterial, ShaderPatch, glow özelliği
+    material.ts               createFlatMaterial (glow, isteğe bağlı yamalar, varsayılan olarak gece yaması), flashPatch, ghostPatch
+    shader-patch.ts           ShaderPatch, insertAfter/insertBefore (gölgelendirici yamalarının ortak yardımcıları)
+    vision.ts                 Y7: VISION (sahneye ortak gece tekdüzeleri), visionPatch, withVision, NIGHT_VIEW
     catalog.ts                lab model listesi
     city-catalog.ts           lab galerileri: props (kategori), buildings (stil × yıkım), chunk (blok türü)
     tri-builder.ts            köşe renkli ham üçgenler (zemin, çıkartmalar)
@@ -296,6 +322,7 @@ src/render/
   occlusion.ts                occlusionPatch, occlusionAt (CPU aynası), capPatch, capPlanePoint, updateOcclusion
   debug-colliders.ts          ?debug + C: çarpışma şekillerinin çizgisi (ColliderOverlay, colliderOutline, collidersNear)
   game-view.ts, crowd.ts, enemy-anim.ts
+  night-view.ts               Y7: NightView (tekdüzeleri yazar, hangi zombinin çizileceğini söyler), dawnOf, nightStrength
   fx-view.ts                  FxView (AppSystem): olay → efekt; litSpotsOf(layout) (yanan lamba/ateş noktaları)
   fx/
     fx-config.ts              FX: tüm efekt boyut/süre/ışık değerleri (gunHeight 1,34 ölçüldü)
@@ -322,7 +349,9 @@ src/ui/
   damage-numbers.ts           DamageNumbers: vuruş üstünde yükselip sönen hasar sayısı; 40'lık DOM havuzu; koşu zamanıyla
   hud.ts                      Hud.update(run, project): yalnız değişeni yazar; can çubuğunda 80/100; showHealth(on); warn(text, time) 3 sn oyun zamanı
   levelup.ts                  LevelUpView.show(choices, onPick): 300 ms bekleme, gösterim başına tek seçim, 1/2/3
-  menus.ts                    Menus: showMain/showHowTo/showPause(run)/showStats(run, back)/showSettings/showCheats(run, back)/showResult(run), escape()
+  menus.ts                    Menus: showMain/showMaps/showMapOptions/showHowTo/showPause(run)/showStats(run, back)/showSettings/showCheats(run, back)/showResult(run), escape()
+  hold-repeat.ts              Y3: holdRepeat(button, step): basılı tutulan düğme hızlanarak tekrarlar
+  map-preview.ts              Y6: mapPreview(): harita kartının kuşbakışı SVG çizimi (şehir kurallarından, sabit tohum)
   joystick-view.ts            iki dokunmatik çubuğun görünümü
   icons.ts, dom.ts, fonts.ts  SVG ikonlar; h(), applyTheme() (UI paleti → --c-*); Barlow içe aktarımı
   styles.css                  tüm arayüz stili (renk sabiti yok; pah köşeler, dikey/yatay/kısa yatay kuralları)

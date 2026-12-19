@@ -35,16 +35,24 @@ silahın değerleri, geliştirmeleriyle birlikte görülür. Bütün menüler he
 
 **Ayarlar**'ın son satırı **Hileler: Evet | Hayır** (varsayılan Hayır). Evet seçilince duraklatma
 menüsüne **HİLELER** düğmesi gelir; Hayır'dayken hilelere hiçbir yoldan erişilmez ve açık
-hileler kapanır. Panelde:
+hileler kapanır. Panel, başlığına dokununca açılıp kapanan üç gruptur. Her + / − düğmesi basınca
+bir adım atar; basılı tutulunca kısa bir beklemeden sonra hızlanarak adım atmaya devam eder.
 
-- **Seviye** + / −: + bir seviye kazandırır, kartı oyuna dönünce gelir; − en son seviyeyi ve
-  o kartın geliştirmesini geri alır.
-- **Hasar** (±%50), **Atış hızı** (±%25), **Hareket hızı** (±%25), **Maksimum can** (±25):
-  her basış bir adım; eksi eklenenleri geri alır ve sıfırın altına da iner.
-- **Canı doldur**, **Ölümsüzlük**, **Sınırsız mermi** (şarjör hiç bitmez).
-- **Silahlar** satırındaki **+ EDİN** oyundaki bütün silahların listesini açar: birine dokununca
-  o silah 1. seviyeden doğrudan ele gelir. Zaten sahip olunan silah soluk görünür, "Sahipsin"
-  yazar ve seçilemez.
+- **Karakter**
+  - **Seviye** + / −: + bir seviye kazandırır, kartı oyuna dönünce gelir; − en son seviyeyi ve
+    o kartın geliştirmesini geri alır.
+  - **Hasar** (±%50), **Atış hızı** (±%25), **Hareket hızı** (±%25), **Maksimum can** (±25),
+    **Toplama menzili** (±%25), **XP kazancı** (±%25), **Yenilenme** (±0,5 can/sn): eksi eklenenleri
+    geri alır ve sıfırın altına da iner.
+  - **Canı doldur**, **Ölümsüzlük**, **Sınırsız mermi** (şarjör hiç bitmez).
+  - **Silahlar** satırındaki **+ EDİN** oyundaki bütün silahların listesini açar: birine dokununca
+    o silah 1. seviyeden doğrudan ele gelir. Zaten sahip olunan silah soluk görünür, "Sahipsin"
+    yazar ve seçilemez.
+- **Oyun**: **Oyun hızı** 1×, 1,5×, 2×, 3×; **Sandık sıklığı** (±%25).
+- **Zombiler**: her zombinin kendi grubu; can, hasar, hareket hızı, saldırı hızı (±%25, değişiklik
+  sahadaki zombilere de işler). Koşucu **Gizlilik** (koşarken saldırana kadar neredeyse şeffaf),
+  Patlayan **Tek atış** (patlaması canın ne olursa olsun öldürür), Tank **Yumruk alanı**, Tükürgen
+  **Tükürük hızı**.
 
 Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
 
@@ -65,6 +73,9 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   Tabancada işlemez; mermi menzilin sonunda biter, Tank ve Dev mermiyi durdurur.
 - **Çift Tabanca** (efsanevi tabanca eklentisi): 5. seviyeden sonra tabanca eldeyken çıkar, bir kez alınır. Sol eline
   ikinci bir Glock gelir: kendi şarjörü, dolumu ve hedefi olur; mermi sayacı ikiye ayrılır.
+- Pasif kartlar: hasar, atış hızı, can, hareket hızı, **Toplama menzili** (sıradan; XP kürelerinin
+  çekildiği mesafe), **XP kazancı** (sıra dışı; küre başına XP), **Yenilenme** (nadir; saniyede biraz
+  can, her darbeden sonra kısa bir süre durur).
 - Kartların nadirliği: sıradan, sıra dışı, nadir, çok nadir, epik, efsanevi. Nadir kart daha
   seyrek çıkar.
 - İlk askerî ikmal sandığı 1–1,5 dakikada, sonrakiler bir öncekinin kırılmasından 1–1,5 dakika
@@ -72,21 +83,30 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   vurularak kırılır; içinden can, XP ya da 15 saniyelik hasar veya atış hızı güçlendirmesi çıkar,
   üstünden yürüyünce alınır.
 
-**Şehir ve zorluk**
+**Haritalar, zorluk ve gece**
 
+- **BAŞLA** haritalar ekranını açar; harita kartına dokununca oyun başlar. Şimdilik tek harita var:
+  **Demirkent**. Kartın altındaki **ZORLUK** düğmesi haritanın seçeneklerini açar; seçimler saklanır:
+  - **Zaman:** Gündüz (oyun her zamanki gibi) ya da Gece. Gece her XP küresi %30 fazla XP verir,
+    ama Kerem yalnızca önündeki ışıklı koniyi görür; yanlar ve arka karanlıktır, oradaki zombiler
+    görünmez. Otomatik nişanda Kerem konide zombi yoksa yavaşça sağa sola bakar, görmediği yerden
+    vurulunca o yöne döner ve ateş eder.
+  - **Zorluk:** Kolay, Normal, Zor, Kâbus: oyunun başından sonuna zombilerin canını, hasarını,
+    saldırı ve hareket hızını ve sayısını değiştirir.
 - Şehir, görünmez duvarlarla çevrili 360 m × 360 m'lik bir karedir: binalar, sokaklar, parklar,
   otoparklar, çeşmeli meydanlar ve yıkıntılar. Duvarın ötesi görünür ama geçilmez.
 - Gece dakika dakika zorlaşır, hiçbir zaman birden değil: önce zombilerin canı, sonra sayıları,
   sonra hızları, sonra hasarları artar. 10. dakikada en güçlü düşman Dev gelir.
 - Yeni zombiler: **Koşucu** (3. dakikadan) dört ayak üstünde koşar, kaçılamaz; **Patlayan** (4. dakikadan)
   yanına girince ya da vurulunca patlar, diğer zombilere zarar vermez; **Tank** (5. dakikadan) yavaş ama çok
-  güçlüdür, yumruklarını yere vurup çevresine hasar verir; vuracağı yer kırmızı halkayla görünür.
-- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an 0.8v).
+  güçlüdür ve zamanla güçlenir, yumruklarını yere vurup çevresine hasar verir; vuracağı yer kırmızı halkayla
+  görünür. Dev her zaman Tank'tan güçlüdür.
+- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an 0.9v).
 
 **Oyun wikisi**
 
 Oyunun bütün sayıları (nadirlikler ve kartların çıkma olasılıkları, kartlar, silahlar, düşmanlar,
-zorluk eğrisi, sandıklar, harita, hileler) bir PDF wikide:
+zorluk eğrisi, zorluklar ve gece, sandıklar, harita, hileler) bir PDF wikide:
 [Türkçe](https://ek-1021.github.io/Game/wiki/son-nobet-wiki-tr.pdf) ·
 [English](https://ek-1021.github.io/Game/wiki/son-nobet-wiki-en.pdf).
 Wiki elle yazılmaz; oyunun kodundan üretilir ve her yayında yeniden kurulur.

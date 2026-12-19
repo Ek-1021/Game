@@ -7,7 +7,7 @@
  */
 import type { UpgradeId } from '../../src/config/balance';
 import { emptyInput, type InputState } from '../../src/sim/input';
-import type { Run } from '../../src/sim/run';
+import type { Run, RunOptions } from '../../src/sim/run';
 
 const DIRS = 16;
 /** How far ahead a direction is judged (m). */
@@ -163,9 +163,14 @@ export interface BotResult {
   kills: number;
 }
 
-/** Plays one run with the bot for at most `maxSec` seconds of game time. */
-export function playWithBot(seed: number, maxSec: number, RunCtor: typeof Run): BotResult {
-  const run = new RunCtor({ seed, aimMode: 'auto' });
+/** Plays one run with the bot for at most `maxSec` seconds of game time, with the map's options (difficulty, day or night) if given. */
+export function playWithBot(
+  seed: number,
+  maxSec: number,
+  RunCtor: typeof Run,
+  options: Pick<RunOptions, 'difficulty' | 'timeOfDay'> = {},
+): BotResult {
+  const run = new RunCtor({ seed, aimMode: 'auto', ...options });
   const bot = new KitingBot();
   const dt = 1 / 60;
   while (run.time < maxSec) {

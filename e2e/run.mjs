@@ -125,7 +125,7 @@ async function desktop(browser) {
     const r = el?.getBoundingClientRect();
     return { text: el?.textContent, bottomLeft: !!r && r.left < 80 && r.bottom > window.innerHeight - 60 && r.height > 0 };
   });
-  check('desktop: the version label sits small in the bottom-left corner (0.8v)', version.text === '0.8v' && version.bottomLeft, `"${version.text}"`);
+  check('desktop: the version label sits small in the bottom-left corner (0.9v)', version.text === '0.9v' && version.bottomLeft, `"${version.text}"`);
 
   await page.click('.menus .btn.primary');
   await page.waitForSelector('.menus .map-card');
@@ -140,12 +140,20 @@ async function desktop(browser) {
   check('desktop: the map card begins a run', (await screen(page)) === 'playing');
   console.log(`info desktop: one frame every ${(await frameInterval(page)).toFixed(0)} ms on this machine`);
 
+  // Held for 1.5 s of game time, not of the wall clock: in CI a frame can take long enough that a
+  // fixed pause covers less play than it seems (the loop runs only so many steps per frame).
   const a = await player(page);
+  const t0Move = await page.evaluate(() => window.__app.run.time);
   await page.keyboard.down('KeyD');
-  await page.waitForTimeout(1500);
+  await until(page, (t) => window.__app.run.time >= t + 1.5, t0Move, 15000);
   await page.keyboard.up('KeyD');
   const b = await player(page);
-  check('desktop: D key moves the survivor', Math.hypot(b.x - a.x, b.z - a.z) > 0.5, `moved ${Math.hypot(b.x - a.x, b.z - a.z).toFixed(2)} m`);
+  const heldFor = (await page.evaluate(() => window.__app.run.time)) - t0Move;
+  check(
+    'desktop: D key moves the survivor',
+    Math.hypot(b.x - a.x, b.z - a.z) > 0.5,
+    `moved ${Math.hypot(b.x - a.x, b.z - a.z).toFixed(2)} m in ${heldFor.toFixed(2)} s of play`,
+  );
 
   // G (debug) grants exactly one level: the cards open.
   const level0 = await page.evaluate(() => window.__app.run.player.xp.level);
@@ -1096,6 +1104,38 @@ async function cheats(browser) {
     'cheats: damage + adds 50% a press, − takes it back and below zero',
     up.pct === 1 && Math.abs(up.dmg - base * 2) < 1e-9 && upText === '+100%' && down === -0.5 && downText === '\u221250%',
     `+2: ${up.pct} ("${upText}"), damage ${base} → ${up.dmg}; −3: ${down} ("${downText}")`,
+  );
+
+  // Holding a + keeps adding (Y3): after the first step it repeats, a few a second.
+  const held0 = await run(() => window.__app.run.cheats.damagePct);
+  await page.hover('[data-cheat="damage"] .step-btn.up');
+  await page.mouse.down();
+  await page.waitForTimeout(1300);
+  await page.mouse.up();
+  const held = await run(() => window.__app.run.cheats.damagePct);
+  const steps = Math.round((held - held0) / 0.5);
+  check('cheats: holding + keeps adding, a step at a time (0.9v)', steps >= 5 && steps <= 20, `${steps} steps in 1.3 s`);
+
+  // The groups open and close (Y4): the Game group's speed, a zombie's stat, the Runners' stealth.
+  const gameHead = '[data-key="cheat-group:game"]';
+  const closed = await page.getAttribute(gameHead, 'aria-expanded');
+  await page.click(gameHead);
+  const opened = await page.getAttribute(gameHead, 'aria-expanded');
+  await page.click('[data-key="cheat-speed:2"]');
+  const speed = await run(() => window.__app.run.cheats.gameSpeed);
+  await page.click('[data-key="cheat-speed:1"]');
+  await page.click('[data-key="cheat-group:zombies"]');
+  await page.click('[data-key="cheat-group:zombie:walker"]');
+  await page.click('[data-cheat="walker:hp"] .step-btn.up');
+  await page.click('[data-key="cheat-group:zombie:runner"]');
+  await page.click('[data-cheat="runner:stealth"] [role="switch"]');
+  const zombies = await run(() => ({ hp: window.__app.run.cheats.enemies.walker.hp, stealth: window.__app.run.cheats.runnerStealth }));
+  await page.click('[data-cheat="runner:stealth"] [role="switch"]');
+  await page.click('[data-cheat="walker:hp"] .step-btn.down');
+  check(
+    'cheats: the Game and Zombies groups open; game speed 2×, a walker’s health and the Runners’ stealth take effect (0.9v)',
+    closed === 'false' && opened === 'true' && speed === 2 && Math.abs(zombies.hp - 0.25) < 1e-9 && zombies.stealth === true,
+    `game ${closed}→${opened}, speed ${speed}, walker health ${zombies.hp}, stealth ${zombies.stealth}`,
   );
 
   // The Guns row opens the list of guns (W2): the pistol is owned and faded, the M4A1 is got at level 1.

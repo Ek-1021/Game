@@ -16,8 +16,9 @@ const num = (v: number, digits: number, locale: string): string =>
 const n = (v: number, digits = 2): string => num(v, digits, 'en-US');
 const nTr = (v: number, digits = 2): string => num(v, digits, 'tr-TR');
 /** A signed share, for bonuses that may be zero. */
-const signedEn = (v: number): string => (v === 0 ? '0%' : `+${pctEn(v)}`);
-const signedTr = (v: number): string => (v === 0 ? '%0' : `+${pctTr(v)}`);
+/** A share with its sign: +25%, −75% (a true minus, as the game writes it), 0%. */
+const signedEn = (v: number): string => (v === 0 ? '0%' : v > 0 ? `+${pctEn(v)}` : `\u2212${pctEn(-v)}`);
+const signedTr = (v: number): string => (v === 0 ? '%0' : v > 0 ? `+${pctTr(v)}` : `\u2212${pctTr(-v)}`);
 const clock = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 
 export const wikiEn = {
@@ -136,15 +137,25 @@ export const wikiEn = {
       attackSpeed: 'Attack speed',
       hp: 'Health',
       move: 'Move speed',
+      pickup: 'Pickup range',
+      xpGain: 'XP gain',
+      regen: 'Regeneration',
     } satisfies Record<PassiveId, string>,
     valueHead: {
       damage: 'Pistol damage',
       attackSpeed: 'Pistol fire rate',
       hp: 'Max health',
       move: 'Move speed',
+      pickup: 'Orbs pulled in from',
+      xpGain: 'XP per orb',
+      regen: 'Health a second',
     } satisfies Record<PassiveId, string>,
     head: (value: string): string[] => ['Level', 'This level', 'Total', value],
     hpNote: 'A health card also heals by the amount it adds.',
+    xpGainNote: (night: number): string =>
+      `Every orb’s XP is multiplied by this. At night the night’s ${pctEn(night)} is added to it, as one sum.`,
+    regenNote: (pause: number): string =>
+      `Health comes back a little every moment, never above the max. It stops for ${n(pause, 0)} s after each hit, so it helps between fights, not in the middle of one.`,
     pierceTitle: 'Piercing',
     pierceHead: ['Level', 'Zombies passed through: rifle', 'Pistol'],
     pierceNote:
@@ -170,9 +181,9 @@ export const wikiEn = {
     exploder: (radius: number, cap: number): string =>
       `No melee: it bursts when Kerem comes within reach, and when it is shot dead. The blast hits Kerem within ${n(radius, 1)} m and never the other zombies; it never takes more than ${pctEn(cap)} of his max health, so one blast from full health never kills. Bursting by itself it leaves no XP.`,
     tank: (radius: number, crack: number, alive: number): string =>
-      `The slowest walk and attack. It raises both fists, then slams them into the ground in front of it even if Kerem steps away; everything within ${n(radius, 1)} m of the slam is hit, and the crack stays ${n(crack, 1)} s. It cannot be pushed back and does not grow stronger with time; at most ${n(alive, 0)} live at once.`,
+      `The slowest walk and attack. It raises both fists, then slams them into the ground in front of it even if Kerem steps away; everything within ${n(radius, 1)} m of the slam is hit, and the crack stays ${n(crack, 1)} s. It cannot be pushed back. The curve raises its health and damage like the others’, never its speed; at most ${n(alive, 0)} live at once.`,
     boss: (clock: string): string =>
-      `Comes at ${clock}. It cannot be pushed back and does not grow stronger with time; defeating it wins the night.`,
+      `Comes at ${clock}. It cannot be pushed back and does not grow with time, but it is made stronger than a Tank ever gets: no Tank reaches its health or its damage, on any difficulty. Defeating it wins the night.`,
     scalingNote: (names: string): string => `The values above are the values at the start for ${names}; they rise with the difficulty curve.`,
     roundsNote: (names: string): string => `Rounds stop in ${names}, Piercing or not.`,
   },
@@ -191,9 +202,33 @@ export const wikiEn = {
     speedNote: (player: number, runner: string): string =>
       `Kerem walks ${n(player, 1)} m/s: even at the top of the curve every zombie but the ${runner} stays slower than him.`,
     newTitle: 'The new zombies by minute',
-    newHead: ['Minute', 'Runners', 'Runner health', 'Exploders', 'Blast', 'Tanks'],
+    newHead: ['Minute', 'Runners', 'Runner health', 'Exploders', 'Blast', 'Tanks', 'Tank health'],
     newNote: (alive: number): string =>
-      `The shares are of the zombies that arrive; the rest are walkers. Tanks keep their values all night, and at most ${n(alive, 0)} live at once. The blast is before the cap on Kerem’s max health. The wave at second 30 is walkers and spitters only.`,
+      `The shares are of the zombies that arrive; the rest are walkers. At most ${n(alive, 0)} Tanks live at once. The blast is before the cap on Kerem’s max health. The wave at second 30 is walkers and spitters only.`,
+    normalNote: 'These tables are for Normal; the other difficulties multiply them (see Difficulties and the night).',
+  },
+
+  modes: {
+    title: 'Difficulties and the night',
+    intro:
+      'PLAY opens the maps. Under a map, DIFFICULTY opens its options: the time (day or night) and one of four difficulties. They are kept for every run until changed, and they hold from the start of a run to its end, on top of the difficulty curve.',
+    head: ['Difficulty', 'Health', 'Damage', 'Attack speed', 'Move speed', 'Numbers'],
+    speedNote: (names: string): string =>
+      `The move speed column leaves the ${names} alone: the Runner already outruns Kerem, and the slow ones stay slow, so everything but the Runner can still be outrun on Nightmare.`,
+    bossNote: 'The Giant is the strongest zombie on every difficulty.',
+    nightTitle: 'The night',
+    nightIntro:
+      'By day the city is as it always was. At night Kerem sees only a cone ahead, tinted like a torch; the sides and the back are dark, and the zombies there are not drawn at all. What shines by itself still shows in the dark: muzzle flashes, XP orbs, acid spit, street lamps, the crates’ beacons. Walls do not cut the sight.',
+    xpBonus: 'Extra XP per orb',
+    cone: 'Cone of sight',
+    coneValue: (deg: number, range: number): string => `${n(deg, 0)}°, ${n(range, 0)} m`,
+    sense: 'Seen all round within',
+    scan: 'Auto aim scan',
+    scanValue: (half: number, rate: number): string => `±${n(half, 0)}° of the walk, ${n(rate, 1)} rad/s`,
+    hurtTurn: 'Turn toward a hit from the dark',
+    hurtTurnValue: (rate: number, sec: number): string => `${n(rate, 0)} rad/s, held ${n(sec, 0)} s`,
+    aimNote:
+      'Auto aim fires only at zombies in sight. With none in the cone, Kerem sweeps slowly left and right of the way he walked; hit from out of sight, he turns toward the blow and fires. With manual aim the cone follows the aim, or the walk.',
   },
 
   crates: {
@@ -219,6 +254,7 @@ export const wikiEn = {
     title: 'The map',
     intro:
       'The city is a square held by invisible walls. The streets go on beyond them to look at, but nothing walks or appears there; zombies, XP orbs and Kerem stay inside, and bullets fly over the wall. Every run builds a new city from the same parts, around a plaza with a fountain at the start.',
+    name: (name: string): string => `Its name on the maps screen: ${name}.`,
     side: 'One side',
     area: 'Area',
     chunks: 'Parts',
@@ -238,7 +274,8 @@ export const wikiEn = {
   cheats: {
     title: 'Cheats',
     intro:
-      'Settings, at the very bottom: Cheats, Yes. The pause menu then gets a CHEATS button. Each + adds one step and each − takes one back; a value may go below zero.',
+      'Settings, at the very bottom: Cheats, Yes. The pause menu then gets a CHEATS button. The cheats come in three groups that open and close with a tap on their title: Character, Game, Zombies. Each + adds one step and each − takes one back; a value may go below zero. Held down, a + or − keeps stepping: after a short wait a few steps a second, then faster.',
+    characterTitle: 'Character',
     head: ['Cheat', 'One step', 'Limit'],
     level: 'Level',
     levelStep: '+ one level; − takes back the last level and its card',
@@ -249,6 +286,16 @@ export const wikiEn = {
       `Whatever the cheats, damage and move speed never go below zero, fire rate never below ${pctEn(fireFloor)} of the gun’s base and max health never below ${n(hpFloor, 0)}.`,
     toggles: 'Switches: God mode, Endless magazine. FILL HEALTH fills health at once.',
     guns: 'Guns: + GET opens every gun; a tap gives that gun at level 1, straight into the hands. A gun already owned is faded and cannot be picked.',
+    regenStep: (v: number): string => `±${n(v, 1)} health a second`,
+    gameTitle: 'Game',
+    gameSpeed: (values: string): string => `Game speed: ${values}. The game runs faster with the same rules.`,
+    crateRate: (step: number, min: number, max: number): string =>
+      `Crate frequency: ±${pctEn(step)} a step, from ×${n(min, 2)} to ×${n(max, 0)} of the usual.`,
+    zombiesTitle: 'Zombies',
+    zombies: (step: number, max: number, hpFloor: number, damageFloor: number): string =>
+      `Each zombie has its own group: health, damage, move speed and attack speed, ±${pctEn(step)} a step up to +${pctEn(max)}. Health and attack speed go down to ${signedEn(hpFloor)} (a zombie must still die and still strike), damage and speed down to ${signedEn(damageFloor)}. A change reaches the zombies already out there too. The Exploder has no attack speed: it does not strike, it bursts.`,
+    specials: (step: number, min: number, max: number): string =>
+      `Each kind’s own cheat. Runner, Stealth: while it runs it is all but see-through, only its outline faintly showing, until it attacks. Exploder, One-shot blast: its blast kills whatever the health (god mode still holds). Tank, Slam area, and Spitter, Spit speed: ±${pctEn(step)} a step, from ×${n(min, 2)} to ×${n(max, 0)}.`,
     offNote: 'With Cheats set back to No, the cheats stop working, but levels and guns taken with them stay.',
   },
 };
@@ -368,15 +415,25 @@ export const wikiTr: WikiText = {
       attackSpeed: 'Saldırı hızı',
       hp: 'Can',
       move: 'Hareket hızı',
+      pickup: 'Toplama menzili',
+      xpGain: 'XP kazancı',
+      regen: 'Yenilenme',
     },
     valueHead: {
       damage: 'Tabanca hasarı',
       attackSpeed: 'Tabanca atış hızı',
       hp: 'Maksimum can',
       move: 'Hareket hızı',
+      pickup: 'Kürelerin çekildiği mesafe',
+      xpGain: 'Küre başına XP',
+      regen: 'Saniyede can',
     },
     head: (value: string): string[] => ['Seviye', 'Bu seviye', 'Toplam', value],
     hpNote: 'Can kartı, eklediği kadar canı da doldurur.',
+    xpGainNote: (night: number): string =>
+      `Her kürenin XP’si bununla çarpılır. Gece, gecenin ${pctTr(night)} bonusu buna eklenir, ikisi tek bir toplam olur.`,
+    regenNote: (pause: number): string =>
+      `Can her an biraz geri gelir, maksimumu hiç geçmez. Her darbeden sonra ${nTr(pause, 0)} sn durur; yani çatışmanın ortasında değil, çatışmalar arasında işe yarar.`,
     pierceTitle: 'Delme',
     pierceHead: ['Seviye', 'İçinden geçilen zombi: tüfek', 'Tabanca'],
     pierceNote:
@@ -402,9 +459,9 @@ export const wikiTr: WikiText = {
     exploder: (radius: number, cap: number): string =>
       `Yakın saldırısı yoktur: Kerem yanına girince ya da vurulup ölünce patlar. Patlama Kerem’i ${nTr(radius, 1)} m içinde vurur, diğer zombilere dokunmaz; Kerem’in maksimum canının ${pctTr(cap)} kadarından fazlasını hiçbir zaman almaz, yani can doluyken tek patlama öldürmez. Kendiliğinden patlarsa XP bırakmaz.`,
     tank: (radius: number, crack: number, alive: number): string =>
-      `En yavaş yürüyen ve en yavaş saldıran zombidir. İki yumruğunu kaldırır, Kerem uzaklaşsa bile önüne vurur; vurduğu yerin ${nTr(radius, 1)} m çevresindeki her şey hasar alır, yerdeki çatlak ${nTr(crack, 1)} sn kalır. Geri itilemez ve zamanla güçlenmez; aynı anda en fazla ${nTr(alive, 0)} tane olur.`,
+      `En yavaş yürüyen ve en yavaş saldıran zombidir. İki yumruğunu kaldırır, Kerem uzaklaşsa bile önüne vurur; vurduğu yerin ${nTr(radius, 1)} m çevresindeki her şey hasar alır, yerdeki çatlak ${nTr(crack, 1)} sn kalır. Geri itilemez. Zorluk eğrisi canını ve hasarını diğerleri gibi artırır, hızını hiç artırmaz; aynı anda en fazla ${nTr(alive, 0)} tane olur.`,
     boss: (clock: string): string =>
-      `Saat ${clock} olunca gelir. Geri itilemez ve zamanla güçlenmez; onu yenmek geceyi kazandırır.`,
+      `Saat ${clock} olunca gelir. Geri itilemez ve zamanla güçlenmez, ama hiçbir Tank’ın ulaşamayacağı kadar güçlü yapılmıştır: hiçbir zorlukta hiçbir Tank onun canına ya da hasarına varmaz. Onu yenmek geceyi kazandırır.`,
     scalingNote: (names: string): string => `${names} için yukarıda yazılanlar başlangıç değerleridir; zorluk eğrisiyle artarlar.`,
     roundsNote: (names: string): string => `Mermi, Delme olsa da olmasa da ${names} içinde durur.`,
   },
@@ -423,9 +480,33 @@ export const wikiTr: WikiText = {
     speedNote: (player: number, runner: string): string =>
       `Kerem saniyede ${nTr(player, 1)} m yürür: eğrinin en üstünde bile ${runner} dışındaki bütün zombiler ondan yavaştır.`,
     newTitle: 'Yeni zombiler dakika dakika',
-    newHead: ['Dakika', 'Koşucu', 'Koşucu canı', 'Patlayan', 'Patlama', 'Tank'],
+    newHead: ['Dakika', 'Koşucu', 'Koşucu canı', 'Patlayan', 'Patlama', 'Tank', 'Tank canı'],
     newNote: (alive: number): string =>
-      `Paylar gelen zombilerin payıdır; geri kalanı Yürüyen’dir. Tank’ın değerleri gece boyunca değişmez ve aynı anda en fazla ${nTr(alive, 0)} tane olur. Patlama değeri, Kerem’in maksimum canına göre konan sınırdan öncedir. 30. saniyedeki dalga yalnızca Yürüyen ve Tükürgen’den oluşur.`,
+      `Paylar gelen zombilerin payıdır; geri kalanı Yürüyen’dir. Aynı anda en fazla ${nTr(alive, 0)} Tank olur. Patlama değeri, Kerem’in maksimum canına göre konan sınırdan öncedir. 30. saniyedeki dalga yalnızca Yürüyen ve Tükürgen’den oluşur.`,
+    normalNote: 'Bu tablolar Normal içindir; diğer zorluklar bunları çarpar (bkz. Zorluklar ve gece).',
+  },
+
+  modes: {
+    title: 'Zorluklar ve gece',
+    intro:
+      'BAŞLA haritaları açar. Haritanın altındaki ZORLUK, onun seçeneklerini açar: zaman (gündüz ya da gece) ve dört zorluktan biri. Değiştirilene kadar her oyunda kalırlar ve oyunun başından sonuna, zorluk eğrisinin üstüne geçerlidirler.',
+    head: ['Zorluk', 'Can', 'Hasar', 'Saldırı hızı', 'Hareket hızı', 'Sayı'],
+    speedNote: (names: string): string =>
+      `Hareket hızı sütunu ${names} için geçerli değildir: Koşucu zaten Kerem’den hızlıdır, yavaşlar da yavaş kalır; böylece Kâbus’ta bile Koşucu dışındaki her zombiden kaçılabilir.`,
+    bossNote: 'Dev, her zorlukta en güçlü zombidir.',
+    nightTitle: 'Gece',
+    nightIntro:
+      'Gündüz şehir her zamanki gibidir. Gece Kerem yalnızca önündeki, fener ışığı gibi renklenmiş bir koniyi görür; yanlar ve arka karanlıktır ve oradaki zombiler hiç çizilmez. Kendiliğinden parlayanlar karanlıkta da görünür: namlu ateşi, XP küreleri, asit tükürüğü, sokak lambaları, sandıkların işaret ışıkları. Duvarlar görüşü kesmez.',
+    xpBonus: 'Küre başına ek XP',
+    cone: 'Görüş konisi',
+    coneValue: (deg: number, range: number): string => `${nTr(deg, 0)}°, ${nTr(range, 0)} m`,
+    sense: 'Her yönde görülen mesafe',
+    scan: 'Otomatik nişanın taraması',
+    scanValue: (half: number, rate: number): string => `yürüyüşün ±${nTr(half, 0)}°’si, ${nTr(rate, 1)} rad/sn`,
+    hurtTurn: 'Karanlıktan gelen darbeye dönüş',
+    hurtTurnValue: (rate: number, sec: number): string => `${nTr(rate, 0)} rad/sn, ${nTr(sec, 0)} sn tutulur`,
+    aimNote:
+      'Otomatik nişan yalnızca görülen zombilere ateş eder. Konide zombi yoksa Kerem yürüdüğü yönün sağına soluna yavaşça bakarak tarar; görmediği yerden vurulursa darbeye döner ve ateş eder. Elle nişanda koni nişan alınan ya da yürünen yöne bakar.',
   },
 
   crates: {
@@ -451,6 +532,7 @@ export const wikiTr: WikiText = {
     title: 'Harita',
     intro:
       'Şehir, görünmez duvarlarla çevrili bir karedir. Sokaklar duvarın ötesinde de görünür ama orada hiçbir şey yürümez ya da ortaya çıkmaz; zombiler, XP küreleri ve Kerem içeride kalır, mermiler duvarın üstünden geçer. Her oyun aynı parçalardan yeni bir şehir kurar; başlangıç noktası çeşmeli bir meydandır.',
+    name: (name: string): string => `Harita ekranındaki adı: ${name}.`,
     side: 'Bir kenarı',
     area: 'Alanı',
     chunks: 'Parçalar',
@@ -470,7 +552,8 @@ export const wikiTr: WikiText = {
   cheats: {
     title: 'Hileler',
     intro:
-      'Ayarlar’ın en altında Hileler: Evet. Böylece duraklatma menüsüne HİLELER düğmesi gelir. Her + bir adım ekler, her − bir adım geri alır; bir değer sıfırın altına da inebilir.',
+      'Ayarlar’ın en altında Hileler: Evet. Böylece duraklatma menüsüne HİLELER düğmesi gelir. Hileler, başlığına dokununca açılıp kapanan üç grupta durur: Karakter, Oyun, Zombiler. Her + bir adım ekler, her − bir adım geri alır; bir değer sıfırın altına da inebilir. Basılı tutulan + ya da − adım atmaya devam eder: kısa bir beklemeden sonra saniyede birkaç adım, sonra daha hızlı.',
+    characterTitle: 'Karakter',
     head: ['Hile', 'Bir adım', 'Sınır'],
     level: 'Seviye',
     levelStep: '+ bir seviye; − son seviyeyi ve onun kartını geri alır',
@@ -481,6 +564,16 @@ export const wikiTr: WikiText = {
       `Hileler ne olursa olsun hasar ve hareket hızı sıfırın altına, atış hızı silahın taban değerinin ${pctTr(fireFloor)} kadarının altına, maksimum can ${nTr(hpFloor, 0)} değerinin altına inmez.`,
     toggles: 'Aç/kapa hileler: Ölümsüzlük, Sınırsız mermi. CANI DOLDUR canı hemen doldurur.',
     guns: 'Silahlar: + EDİN tüm silahları açar; birine dokununca o silah 1. seviyeden doğrudan ele gelir. Zaten sahip olunan silah soluktur ve seçilemez.',
+    regenStep: (v: number): string => `saniyede ±${nTr(v, 1)} can`,
+    gameTitle: 'Oyun',
+    gameSpeed: (values: string): string => `Oyun hızı: ${values}. Oyun aynı kurallarla daha hızlı akar.`,
+    crateRate: (step: number, min: number, max: number): string =>
+      `Sandık sıklığı: adım başına ±${pctTr(step)}, olağanın ×${nTr(min, 2)} katından ×${nTr(max, 0)} katına kadar.`,
+    zombiesTitle: 'Zombiler',
+    zombies: (step: number, max: number, hpFloor: number, damageFloor: number): string =>
+      `Her zombinin kendi grubu vardır: can, hasar, hareket hızı ve saldırı hızı; adım başına ±${pctTr(step)}, en çok +${pctTr(max)}. Can ve saldırı hızı en az ${signedTr(hpFloor)} değerine (zombi hâlâ ölebilmeli ve vurabilmeli), hasar ve hız ${signedTr(damageFloor)} değerine kadar iner. Değişiklik sahadaki zombilere de hemen işler. Patlayan’ın saldırı hızı yoktur: vurmaz, patlar.`,
+    specials: (step: number, min: number, max: number): string =>
+      `Her türün kendi hilesi. Koşucu, Gizlilik: koşarken saldırana kadar neredeyse şeffaftır, yalnızca dış çizgisi çok hafif seçilir. Patlayan, Tek atış: patlaması can ne olursa olsun öldürür (ölümsüzlük yine korur). Tank, Yumruk alanı ve Tükürgen, Tükürük hızı: adım başına ±${pctTr(step)}, ×${nTr(min, 2)} ile ×${nTr(max, 0)} arası.`,
     offNote: 'Hileler yeniden Hayır yapılınca hileler çalışmaz, ama onlarla alınan seviyeler ve silahlar kalır.',
   },
 };
