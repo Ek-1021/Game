@@ -115,7 +115,8 @@ describe('Hud', () => {
     hud.update(source({ player: { ...source().player, ammo: 9 } }), feet);
     const ammo = hud.el.querySelector<HTMLElement>('.ammo')!;
     expect(ammo.querySelector('.ammo-num')?.textContent).toBe('9/17');
-    expect(ammo.style.transform).toContain('translate3d(400px, 300px, 0px)');
+    expect(hud.el.querySelector<HTMLElement>('.ammo-row')!.style.transform).toContain('translate3d(400px, 300px, 0px)');
+    expect(hud.el.querySelector<HTMLElement>('.ammo-left')!.hidden).toBe(true);
     expect(ammo.getAttribute('aria-label')).toBe(`${STR.hud.ammo} 9/17`);
     expect(ammo.classList.contains('reloading')).toBe(false);
   });
@@ -137,6 +138,54 @@ describe('Hud', () => {
     hud.update(source({ player: { ...source().player, ammo: 17, reloadLeft: 0 } }), feet);
     expect(ammo().classList.contains('reloading')).toBe(false);
     expect(ammo().querySelector('.ammo-num')?.textContent).toBe('17/17');
+  });
+
+  describe('the dual pistols (X7)', () => {
+    const dual = (over: Partial<HudSource['player']> = {}): HudSource =>
+      source({
+        player: {
+          ...source().player,
+          attachments: { dualPistols: true },
+          offhand: { ammo: 11, reloadLeft: 0 },
+          ...over,
+        },
+      });
+    const right = () => hud.el.querySelector<HTMLElement>('.ammo:not(.ammo-left)')!;
+    const left = () => hud.el.querySelector<HTMLElement>('.ammo-left')!;
+
+    it('counts each pistol on its own, the left hand on the left', () => {
+      hud.update(dual({ ammo: 9 }), feet);
+      const row = hud.el.querySelector<HTMLElement>('.ammo-row')!;
+      expect(row.classList.contains('dual')).toBe(true);
+      expect(left().hidden).toBe(false);
+      expect(right().querySelector('.ammo-num')?.textContent).toBe('9/17');
+      expect(left().querySelector('.ammo-num')?.textContent).toBe('11/17');
+      expect(right().getAttribute('aria-label')).toBe(STR.hud.ammoHand('right', '9/17'));
+      expect(left().getAttribute('aria-label')).toBe(STR.hud.ammoHand('left', '11/17'));
+    });
+
+    it('shows each reload under its own pistol, with the short label', () => {
+      hud.update(dual({ ammo: 6, offhand: { ammo: 0, reloadLeft: 0.7 } }), feet);
+      expect(left().classList.contains('reloading')).toBe(true);
+      expect(left().querySelector('.ammo-num')?.textContent).toBe(STR.hud.reloadingShort);
+      expect(scaleX(left().querySelector('.ammo-fill'))).toBeCloseTo(0.5, 3);
+      expect(right().classList.contains('reloading')).toBe(false);
+      expect(right().querySelector('.ammo-num')?.textContent).toBe('6/17');
+    });
+
+    it('goes back to one count with the rifle in the hands', () => {
+      hud.update(dual(), feet);
+      hud.update(dual({ weapon: 'rifle', ammo: 30, stats: { magazine: 30, reloadSec: 2.2 } }), feet);
+      expect(hud.el.querySelector('.ammo-row')!.classList.contains('dual')).toBe(false);
+      expect(left().hidden).toBe(true);
+      expect(right().querySelector('.ammo-num')?.textContent).toBe('30/30');
+      expect(right().getAttribute('aria-label')).toBe(`${STR.hud.ammo} 30/30`);
+    });
+
+    it('shows one count without the attachment', () => {
+      hud.update(dual({ attachments: { dualPistols: false } }), feet);
+      expect(left().hidden).toBe(true);
+    });
   });
 
   it('keeps the round count when extra info hides the health bar', () => {

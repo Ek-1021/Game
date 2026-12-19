@@ -31,6 +31,7 @@ import {
   WEAPONS,
   WEAPON_IDS,
   XP_VALUE,
+  type AttachmentId,
   type DifficultyRow,
   type EnemyKind,
   type LootKind,
@@ -48,12 +49,13 @@ import { WORLD_MAX, WORLD_MIN } from '../../src/sim/world-bounds';
 /** Levels the XP table lists (the player's level, not an upgrade's). */
 export const XP_TABLE_LEVELS = 20;
 
-/** A card as the deal knows it: an upgrade, the card that brings a new gun, or first aid. */
-export type CardKey = `upgrade:${UpgradeId}` | `weapon:${WeaponId}` | 'heal';
+/** A card as the deal knows it: an upgrade, the card that brings a new gun, an attachment (X7), or first aid. */
+export type CardKey = `upgrade:${UpgradeId}` | `weapon:${WeaponId}` | `attachment:${AttachmentId}` | 'heal';
 
 export function cardKey(choice: UpgradeChoice): CardKey {
   if (choice.kind === 'heal') return 'heal';
   if (choice.kind === 'weapon') return `weapon:${choice.id}`;
+  if (choice.kind === 'attachment') return `attachment:${choice.id}`;
   return `upgrade:${choice.id}`;
 }
 
@@ -139,8 +141,9 @@ function scenarioInput(id: DealScenarioId): { levels: UpgradeLevels; opts: RollO
 /** A card's rarity, as the deal weighs it. */
 export function keyRarity(key: CardKey): Rarity {
   if (key === 'heal') return cardRarity({ kind: 'heal' });
-  const [kind, id] = key.split(':') as ['upgrade' | 'weapon', string];
+  const [kind, id] = key.split(':') as ['upgrade' | 'weapon' | 'attachment', string];
   if (kind === 'weapon') return cardRarity({ kind: 'weapon', id: id as 'rifle' });
+  if (kind === 'attachment') return cardRarity({ kind: 'attachment', id: id as AttachmentId });
   return cardRarity({ kind: 'upgrade', id: id as UpgradeId });
 }
 

@@ -7,7 +7,7 @@
  * every other language, nowhere else.
  */
 import type { StatKey } from '../../sim/stat-breakdown';
-import type { LootKind, SupplyBoost, UpgradeId } from '../balance';
+import type { AttachmentId, LootKind, SupplyBoost, UpgradeId } from '../balance';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
 /** A number with at most `digits` decimals, grouped the English way (1,234.5). */
@@ -180,6 +180,11 @@ export const en = {
     ammo: 'Ammo',
     /** Shown in place of the count while the magazine is changed. */
     reloading: 'RELOADING',
+    /** The same, under each of the two narrower counts of the dual pistols (X7). */
+    reloadingShort: 'RELOAD',
+    /** Spoken label of one dual pistol's count (X7). */
+    ammoHand: (hand: 'left' | 'right', count: string): string =>
+      `${hand === 'left' ? 'Left' : 'Right'} pistol, ammo ${count}`,
     /** Spoken name of the weapon buttons (U8). */
     weapons: 'Weapons',
     /** Spoken name of one weapon button: the gun and its key. */
@@ -203,6 +208,8 @@ export const en = {
     /** What a screen reader says for it. */
     rerollLabel: (left: number): string =>
       left > 0 ? `Deal three new cards, ${num(left, 0)} ${left === 1 ? 'reroll' : 'rerolls'} left` : 'No rerolls left',
+    /** The tag of an attachment's card (X7): it has no levels, it is taken once. */
+    once: 'ONCE',
   },
 
   /** Card rarities (U7), most common first. */
@@ -260,6 +267,15 @@ export const en = {
         `Rifle rounds and heavier pass through ${n} ${n === 1 ? 'zombie' : 'zombies'}. Not the pistol.`,
     },
   } satisfies Record<UpgradeId, { name: string; kind: string; desc: (...a: number[]) => string; flavor?: string }>,
+
+  /** Attachments (X7): no levels, each taken once, for one gun. */
+  attachments: {
+    dualPistols: {
+      name: 'Dual Wielding',
+      kind: 'Pistol attachment',
+      desc: 'A second Glock in the left hand, with its own magazine and reload. Each gun picks its own target.',
+    },
+  } satisfies Record<AttachmentId, { name: string; kind: string; desc: string }>,
 
   heal: {
     name: 'First Aid',

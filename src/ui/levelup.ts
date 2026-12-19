@@ -80,6 +80,22 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       ],
     };
   }
+  if (choice.kind === 'attachment') {
+    const a = t.attachments[choice.id];
+    return {
+      icon: choice.id,
+      name: a.name,
+      kind: a.kind,
+      level: t.levelUp.once,
+      desc: a.desc,
+      from: 0,
+      to: 0,
+      weapon: false,
+      rarity: cardRarity(choice),
+      flavor: '',
+      specs: [],
+    };
+  }
   const { id, from, to } = choice;
   const s = t.upgrades[id];
   let desc: string;

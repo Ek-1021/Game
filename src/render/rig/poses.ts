@@ -125,6 +125,13 @@ export interface SurvivorPoseInput {
   recoil: number;
   /** The gun in the hands (pistol if omitted). */
   weapon?: 'pistol' | 'rifle';
+  /**
+   * The second pistol in the left hand, while the dual pistols are out (X7).
+   * Each arm then aims its own pistol: the right one along `aimAngleRel`
+   * with `aim` and `recoil`, the left one along these; the upper body turns
+   * halfway between them.
+   */
+  offhand?: { aimAngleRel: number; aim: number; recoil: number };
 }
 
 const SV_COUNT = SURVIVOR_PARTS.length;
@@ -168,6 +175,51 @@ function armIK(
 function handTurn(out: Quaternion, yaw: number, pitch: number): Quaternion {
   _qd.setFromAxisAngle(_x.set(0, 1, 0), yaw);
   return out.setFromAxisAngle(_x.set(1, 0, 0), pitch).premultiply(_qd);
+}
+
+// ── dual pistols (X7) ───────────────────────────────────────────────────────
+// No hand supports the other: each arm points its own Glock from its own
+// shoulder, straight out and a little inward when aimed, at its side and
+// pitched down at the low ready. An arm swings out further than it can cross
+// the chest.
+
+/** From the right shoulder to the right wrist, aimed straight ahead (torso space). */
+const DUAL_REACH_R = new Vector3(0.025, -0.08, 0.5);
+const DUAL_REACH_L = new Vector3(-DUAL_REACH_R.x, DUAL_REACH_R.y, DUAL_REACH_R.z);
+/** Right wrist at the low ready, from the torso pivot. */
+const DUAL_LOW_R = new Vector3(-0.15, 0.05, 0.27);
+const DUAL_LOW_L = new Vector3(-DUAL_LOW_R.x, DUAL_LOW_R.y, DUAL_LOW_R.z);
+/** How far an aimed arm turns from the chest's heading: outward, and across the chest (rad). */
+export const DUAL_ARM_OUT = 1.0;
+export const DUAL_ARM_IN = 0.45;
+
+/**
+ * One arm of the dual pistols: the wrist from its shoulder along `yaw` (rad,
+ * + toward the survivor's left, from the chest's heading) when aimed, at its
+ * side at the low ready, kicked up and back by `recoil`; the hand level with
+ * the aim or pitched down.
+ */
+function dualArm(
+  out: Pose,
+  side: 'R' | 'L',
+  yaw: number,
+  aim: number,
+  recoil: number,
+  bob: number,
+): void {
+  const right = side === 'R';
+  const turn = right ? clamp(yaw, -DUAL_ARM_OUT, DUAL_ARM_IN) : clamp(yaw, -DUAL_ARM_IN, DUAL_ARM_OUT);
+  const a = clamp(aim, 0, 1);
+  const reach = _sup.copy(right ? DUAL_REACH_R : DUAL_REACH_L).applyAxisAngle(_x.set(0, 1, 0), turn);
+  const aimed = reach.add(right ? SHOULDER_R : SHOULDER_L);
+  const wrist = _gun.lerpVectors(right ? DUAL_LOW_R : DUAL_LOW_L, aimed, a);
+  wrist.y += bob + 0.022 * recoil;
+  // Back along the arm's own heading.
+  wrist.x -= Math.sin(turn * a) * 0.045 * recoil;
+  wrist.z -= Math.cos(turn * a) * 0.045 * recoil;
+  handTurn(_hand, turn * a, lerp(0.6, 0, a) - 0.45 * recoil);
+  if (right) armIK(out, SV.upperArmR, SV.forearmR, SV.handR, SHOULDER_R, wrist, POLE_R, _hand);
+  else armIK(out, SV.upperArmL, SV.forearmL, SV.handL, SHOULDER_L, wrist, POLE_L, _hand);
 }
 
 // ── rifle stance ────────────────────────────────────────────────────────────
@@ -223,14 +275,18 @@ export function poseSurvivor(out: Pose, t: number, input: SurvivorPoseInput): vo
   setPart(out, SV.shinR, k * (0.15 + 1.2 * pos2(c)) + 0.05 * aim, 0, 0);
   setPart(out, SV.shinL, k * (0.15 + 1.2 * pos2(-c)) + 0.05 * aim, 0, 0);
 
-  // upper body faces the aim; counter the hip turn. A rifle blades it right.
+  // upper body faces the aim (halfway between two aims with the dual
+  // pistols); counter the hip turn. A rifle blades it right.
   const rifle = input.weapon === 'rifle';
+  const off = rifle ? undefined : input.offhand;
   const blade = rifle ? RIFLE_BLADE : 0;
+  const chest = off ? (input.aimAngleRel + off.aimAngleRel) / 2 : input.aimAngleRel;
+  const kick = off ? Math.max(input.recoil, off.recoil) : input.recoil;
   setPart(
     out,
     SV.torso,
-    0.1 * k + 0.02 * breath - 0.03 * input.recoil,
-    -hipYaw + input.aimAngleRel - blade + 0.06 * k * s * calm,
+    0.1 * k + 0.02 * breath - 0.03 * kick,
+    -hipYaw + chest - blade + 0.06 * k * s * calm,
     -0.03 * k * s * calm,
   );
   setPart(out, SV.head, -0.1 * k - 0.04 * aim + 0.015 * breath, 0.05 * Math.sin(t * 0.4) * (1 - aim) + 0.85 * blade, 0);
@@ -238,6 +294,11 @@ export function poseSurvivor(out: Pose, t: number, input: SurvivorPoseInput): vo
   // arms: both hands on the gun, aimed or low ready
   const bob = 0.012 * k * Math.sin(2 * phi) * calm;
   const r = input.recoil;
+  if (off) {
+    dualArm(out, 'R', input.aimAngleRel - chest, aim, r, bob);
+    dualArm(out, 'L', off.aimAngleRel - chest, off.aim, off.recoil, bob);
+    return;
+  }
   if (rifle) {
     // Right hand on the grip; the left hand follows the handguard wherever it points.
     const gun = _gun.lerpVectors(RIFLE_GUN_LOW, RIFLE_GUN_AIM, aim);

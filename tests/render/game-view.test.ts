@@ -50,7 +50,7 @@ describe('GameView', () => {
   it('kicks the survivor recoil on a shot and casts crowd shadows only on high quality', () => {
     const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
     view.onRunStart(run);
-    view.onEvents([{ type: 'shot', x: 0, z: 0, dirX: 0, dirZ: 1, weapon: 'pistol' }]);
+    view.onEvents([{ type: 'shot', x: 0, z: 0, dirX: 0, dirZ: 1, weapon: 'pistol', hand: 'right' }]);
     expect(view.recoil).toBe(1);
     view.onQuality(QUALITY.medium);
     expect(view.walkers.meshes.every((m) => !m.castShadow)).toBe(true);

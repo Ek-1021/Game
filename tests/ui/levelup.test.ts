@@ -90,6 +90,20 @@ describe('cardModel', () => {
     ]);
   });
 
+  it('presents the dual pistols as a legendary pistol attachment, taken once, with no level ladder (X7)', () => {
+    const m = cardModel({ kind: 'attachment', id: 'dualPistols' });
+    expect(m.name).toBe(STR.attachments.dualPistols.name);
+    expect(m.kind).toBe(STR.attachments.dualPistols.kind);
+    expect(m.desc).toBe(STR.attachments.dualPistols.desc);
+    expect(m.level).toBe(STR.levelUp.once);
+    expect(m.rarity).toBe('legendary');
+    expect(m.icon).toBe('dualPistols');
+    expect(m.to).toBe(0);
+    const tr = cardModel({ kind: 'attachment', id: 'dualPistols' }, stringsFor('tr'));
+    expect(tr.name).toBe('Çift Tabanca');
+    expect(tr.level).toBe('TEK SEFER');
+  });
+
   it('describes first aid with its heal share and no level', () => {
     const m = cardModel(heal);
     expect(m.name).toBe(STR.heal.name);

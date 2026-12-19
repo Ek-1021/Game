@@ -1,10 +1,11 @@
-import { ENEMIES, PISTOL } from '../config/balance';
+import { DUAL_PISTOLS, ENEMIES, PISTOL } from '../config/balance';
 import { headingOf } from '../core/vec2';
+import { dualPistolsInHands } from './attachments';
 import { level, segmentSpan } from './colliders';
-import type { Bullet } from './entities';
+import type { Bullet, Enemy } from './entities';
 import type { InputState } from './input';
 import type { Run } from './run';
-import { findTarget } from './targeting';
+import { findTargets } from './targeting';
 
 /** The bullet starts inside the survivor so point-blank zombies still get hit. */
 const BULLET_START = 0.2;
@@ -13,90 +14,161 @@ const HIT_QUERY_PAD = 1.25;
 
 const near: number[] = [];
 
+/** The magazine, reload and fire timing of one gun: the survivor's own, or the second pistol (X7). */
+interface GunState {
+  ammo: number;
+  reloadLeft: number;
+  fireCooldown: number;
+}
+
+interface Aim {
+  x: number;
+  z: number;
+  fire: boolean;
+}
+
+const right: Aim = { x: 0, z: 0, fire: false };
+const left: Aim = { x: 0, z: 0, fire: false };
+const targets: Enemy[] = [];
+
 /**
  * Chooses the aim direction (nearest visible zombie in auto mode, the stick
  * or mouse in manual mode) and fires when the pistol is ready. Each shot uses
  * a round (none with the endless-magazine cheat); an empty magazine reloads by
  * itself, and the weapon keeps aiming but holds its fire until the reload ends.
+ *
+ * With the dual pistols (X7) and the pistol in the hands, the second pistol
+ * does the same on its own: in auto mode the right gun takes the nearest
+ * target and the left the next nearest (both the one if there is one), in
+ * manual mode both fire along the aim; the body turns between the two.
  */
 export function updateWeapon(run: Run, dt: number, input: InputState): void {
   const p = run.player;
+  const dual = dualPistolsInHands(p);
   p.fireCooldown -= dt;
-  if (p.reloadLeft > 0) {
-    p.reloadLeft -= dt;
-    if (p.reloadLeft <= 1e-9) {
-      p.reloadLeft = 0;
-      p.ammo = p.stats.magazine;
-      run.emit({ type: 'reloadEnd' });
+  if (tickReload(p, dt)) {
+    p.ammo = p.stats.magazine;
+    run.emit({ type: 'reloadEnd' });
+  }
+  const o = p.offhand;
+  if (dual) {
+    o.fireCooldown -= dt;
+    if (tickReload(o, dt)) {
+      o.ammo = p.stats.magazine;
+      run.emit({ type: 'offhandReloadEnd' });
     }
   }
-  let dirX = 0;
-  let dirZ = 0;
-  let wantsFire = false;
+  right.fire = false;
+  left.fire = false;
 
   if (run.aimMode === 'auto') {
-    const t = findTarget(p.x, p.z, p.stats.range, run.enemies, run.hash, run.map);
-    run.target = t;
-    const crate = crateInSight(run, t);
+    findTargets(p.x, p.z, p.stats.range, run.enemies, run.hash, run.map, dual ? 2 : 1, targets);
+    const near = targets[0] ?? null;
+    run.target = near;
+    const crate = crateInSight(run, near);
+    // A crate stands still: no lead. Otherwise lead the target by its velocity over the round's flight.
     if (crate) {
-      // A crate stands still: no lead.
       run.target = null;
-      const l = Math.hypot(crate.x - p.x, crate.z - p.z);
-      if (l > 1e-6) {
-        dirX = (crate.x - p.x) / l;
-        dirZ = (crate.z - p.z) / l;
-        wantsFire = true;
-      }
-    } else if (t) {
-      // Lead the target by its current velocity over the bullet's flight time.
-      const dx = t.x - p.x;
-      const dz = t.z - p.z;
-      const flight = Math.hypot(dx, dz) / p.stats.bulletSpeed;
-      const vx = (t.x - t.prevX) / dt;
-      const vz = (t.z - t.prevZ) / dt;
-      const ax = dx + vx * flight;
-      const az = dz + vz * flight;
-      const l = Math.hypot(ax, az);
-      if (l > 1e-6) {
-        dirX = ax / l;
-        dirZ = az / l;
-        wantsFire = true;
-      }
+      aimAt(p, crate, null, dt, right);
+    } else if (near) {
+      aimAt(p, near, near, dt, right);
     }
-    p.aiming = wantsFire;
+    if (dual) {
+      // The left gun: the next zombie in view, or with the right on the crate the nearest zombie; else the same target.
+      const other = crate ? near : (targets[1] ?? null);
+      if (other) aimAt(p, other, other, dt, left);
+      else if (crate) aimAt(p, crate, null, dt, left);
+      else if (near) aimAt(p, near, near, dt, left);
+    }
   } else {
     run.target = null;
     const a = input.aim;
     const l = a ? Math.hypot(a.x, a.z) : 0;
-    p.aiming = l > 1e-6;
-    if (a && p.aiming) {
-      dirX = a.x / l;
-      dirZ = a.z / l;
-      wantsFire = input.fire;
+    if (a && l > 1e-6) {
+      right.x = left.x = a.x / l;
+      right.z = left.z = a.z / l;
+      // Aiming without the trigger still turns the survivor; aiming is "has a direction".
+      right.fire = left.fire = input.fire;
+      p.aiming = true;
+    } else {
+      p.aiming = false;
     }
   }
+  if (run.aimMode === 'auto') p.aiming = right.fire;
 
   if (p.aiming) {
-    p.aimX = dirX;
-    p.aimZ = dirZ;
-    p.facing = headingOf(dirX, dirZ);
+    p.aimX = right.x;
+    p.aimZ = right.z;
+    // Two guns on two targets: the body turns between them (the arms do the rest).
+    let fx = right.x;
+    let fz = right.z;
+    if (dual && left.fire) {
+      const sx = right.x + left.x;
+      const sz = right.z + left.z;
+      if (Math.hypot(sx, sz) > 0.2) {
+        fx = sx;
+        fz = sz;
+      }
+    }
+    p.facing = headingOf(fx, fz);
+  }
+  o.aiming = dual && left.fire;
+  if (o.aiming) {
+    o.aimX = left.x;
+    o.aimZ = left.z;
   }
 
-  if (!wantsFire) {
+  const side = dual ? DUAL_PISTOLS.muzzleSide : p.stats.muzzleSide;
+  fireGun(run, p, right, side, 'right');
+  if (dual) fireGun(run, o, left, -side, 'left');
+}
+
+/** Counts a reload down; true on the step it ends. */
+function tickReload(g: GunState, dt: number): boolean {
+  if (g.reloadLeft <= 0) return false;
+  g.reloadLeft -= dt;
+  if (g.reloadLeft > 1e-9) return false;
+  g.reloadLeft = 0;
+  return true;
+}
+
+/** Points `out` at `to`, leading `moving` (a zombie) by its velocity over the round's flight time. */
+function aimAt(p: Run['player'], to: { x: number; z: number }, moving: Enemy | null, dt: number, out: Aim): void {
+  let ax = to.x - p.x;
+  let az = to.z - p.z;
+  if (moving) {
+    const flight = Math.hypot(ax, az) / p.stats.bulletSpeed;
+    ax += ((moving.x - moving.prevX) / dt) * flight;
+    az += ((moving.z - moving.prevZ) / dt) * flight;
+  }
+  const l = Math.hypot(ax, az);
+  if (l <= 1e-6) return;
+  out.x = ax / l;
+  out.z = az / l;
+  out.fire = true;
+}
+
+/**
+ * Fires one gun along its aim if it is ready: the round starts `side` metres
+ * to the survivor's right of the aim line (negative: left), inside the
+ * survivor's own collision circle, so never inside a wall.
+ */
+function fireGun(run: Run, g: GunState, aim: Aim, side: number, hand: 'right' | 'left'): void {
+  const p = run.player;
+  if (!aim.fire) {
     // Holding fire does not bank shots.
-    if (p.fireCooldown < 0) p.fireCooldown = 0;
+    if (g.fireCooldown < 0) g.fireCooldown = 0;
     return;
   }
-  if (p.reloadLeft > 0 || p.fireCooldown > 0) return;
-  p.fireCooldown += p.stats.fireInterval;
-  if (p.fireCooldown < 0) p.fireCooldown = 0;
+  if (g.reloadLeft > 0 || g.fireCooldown > 0) return;
+  g.fireCooldown += p.stats.fireInterval;
+  if (g.fireCooldown < 0) g.fireCooldown = 0;
 
   run.tally.shotsFired++;
-  // The survivor's right, aiming along (dirX, dirZ): a shouldered rifle fires
-  // from the right of the centre line. The round starts inside the player's
-  // own collision circle, so never inside a wall.
-  const sideX = -dirZ * p.stats.muzzleSide;
-  const sideZ = dirX * p.stats.muzzleSide;
+  const dirX = aim.x;
+  const dirZ = aim.z;
+  const sideX = -dirZ * side;
+  const sideZ = dirX * side;
   run.emit({
     type: 'shot',
     x: p.x + dirX * p.stats.muzzleForward + sideX,
@@ -104,6 +176,7 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
     dirX,
     dirZ,
     weapon: p.stats.weapon,
+    hand,
   });
   const bx = p.x + dirX * BULLET_START + sideX;
   const bz = p.z + dirZ * BULLET_START + sideZ;
@@ -124,11 +197,11 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
   });
   // The endless-magazine cheat (V3): the round is fired but the count stays.
   if (run.cheats.infiniteAmmo) return;
-  p.ammo--;
-  if (p.ammo <= 0) {
-    p.ammo = 0;
-    p.reloadLeft = p.stats.reloadSec;
-    run.emit({ type: 'reloadStart', sec: p.stats.reloadSec });
+  g.ammo--;
+  if (g.ammo <= 0) {
+    g.ammo = 0;
+    g.reloadLeft = p.stats.reloadSec;
+    run.emit(hand === 'right' ? { type: 'reloadStart', sec: p.stats.reloadSec } : { type: 'offhandReloadStart', sec: p.stats.reloadSec });
   }
 }
 

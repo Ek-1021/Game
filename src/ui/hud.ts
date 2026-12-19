@@ -3,15 +3,25 @@
  * under it, kills and the pause button on the right, the weapon and passives
  * on the left with the supply boosts in force under them, a health bar with
  * its number (80/100) under the survivor's feet and the rounds left under it
- * (a filling bar while reloading), the boss bar while the boss lives, a short
+ * (a filling bar while reloading; with the dual pistols out, one count per
+ * pistol, the left hand's on the left), the boss bar while the boss lives, a short
  * warning banner, the supply crate's marker (over the crate, or on the page
  * edge toward it, with its distance) and a short note of what loot gave. It
  * writes to the page only when a shown value changes, so the per-frame
  * `update` costs next to nothing. `relabel` rewrites its fixed texts after a
  * language change.
  */
-import { CRATE, SUPPLY_BOOSTS, UPGRADE_IDS, type SupplyBoost, type UpgradeId, type WeaponId } from '../config/balance';
+import {
+  CRATE,
+  SUPPLY_BOOSTS,
+  UPGRADE_IDS,
+  type AttachmentId,
+  type SupplyBoost,
+  type UpgradeId,
+  type WeaponId,
+} from '../config/balance';
 import { DEFAULT_LANG, formatTime, stringsFor, type Strings } from '../config/strings';
+import { dualPistolsInHands } from '../sim/attachments';
 import { xpToNext } from '../sim/leveling';
 import type { UpgradeLevels } from '../sim/stats';
 import { h } from './dom';
@@ -37,6 +47,10 @@ export interface HudSource {
     ammo: number;
     reloadLeft: number;
     stats: { magazine: number; reloadSec: number };
+    /** Attachments taken (X7); absent counts as none. */
+    attachments?: Readonly<Record<AttachmentId, boolean>>;
+    /** The second pistol's magazine (X7), counted while the dual pistols are out. */
+    offhand?: { ammo: number; reloadLeft: number };
   };
   boss: { hp: number; maxHp: number; alive: boolean } | null;
   /** The supply crate standing in the city, if any. */
@@ -98,10 +112,10 @@ export class Hud {
   private readonly hpFill: HTMLElement;
   /** The "80/100" inside the health bar; its text node is rewritten in place. */
   private readonly hpNum = document.createTextNode('');
-  private readonly ammo: HTMLElement;
-  private readonly ammoFill: HTMLElement;
-  /** "9/17", or the reloading label; its text node is rewritten in place. */
-  private readonly ammoNum = document.createTextNode('');
+  /** The round counts under the health bar: the gun in the hands, and the left pistol's (X7). */
+  private readonly ammoRow: HTMLElement;
+  private readonly ammo: AmmoCounter;
+  private readonly ammoLeft: AmmoCounter;
   private readonly bossBar: HTMLElement;
   private readonly bossFill: HTMLElement;
   private readonly banner: HTMLElement;
@@ -143,11 +157,7 @@ export class Hud {
     y: NaN,
     boss: -1,
     buildKey: '',
-    ammoText: '',
-    ammoLabel: '',
-    ammoLow: false,
-    reloading: false,
-    reloadFill: -1,
+    dual: false,
     marker: false,
     markerX: NaN,
     markerY: NaN,
@@ -178,12 +188,10 @@ export class Hud {
       this.hpFill,
       h('span', { class: 'hpnum' }, this.hpNum),
     ]);
-    this.ammoFill = h('i', { class: 'ammo-fill' });
-    this.ammo = h('div', { class: 'ammo', role: 'status' }, [
-      icon('ammo'),
-      h('span', { class: 'ammo-num' }, this.ammoNum),
-      this.ammoFill,
-    ]);
+    this.ammo = new AmmoCounter('ammo');
+    this.ammoLeft = new AmmoCounter('ammo ammo-left');
+    this.ammoLeft.el.hidden = true;
+    this.ammoRow = h('div', { class: 'ammo-row' }, [this.ammo.el, this.ammoLeft.el]);
     this.bossFill = h('i', { class: 'bossfill' });
     this.bossName = h('span', { class: 'boss-name' });
     this.bossBar = h('div', { class: 'bossbar' }, [
@@ -251,7 +259,7 @@ export class Hud {
       this.bossBar,
       this.banner,
       this.hpBar,
-      this.ammo,
+      this.ammoRow,
       this.toastEl,
       this.marker,
       this.weapons,
@@ -294,8 +302,8 @@ export class Hud {
     // Force the level, the build slots, the round count, the marker and the boosts to be written again.
     this.shown.level = -1;
     this.shown.buildKey = '';
-    this.shown.ammoText = '';
-    this.shown.ammoLabel = '';
+    this.ammo.invalidate();
+    this.ammoLeft.invalidate();
     this.shown.markerLabel = '';
     this.shown.markerMetres = -1;
     this.shown.boostKey = '';
@@ -388,7 +396,7 @@ export class Hud {
       s.x = x;
       s.y = y;
       this.hpBar.style.transform = `translate3d(${x}px, ${y}px, 0px)`;
-      this.ammo.style.transform = `translate3d(${x}px, ${y}px, 0px)`;
+      this.ammoRow.style.transform = `translate3d(${x}px, ${y}px, 0px)`;
     }
     this.updateAmmo(p);
 
@@ -512,36 +520,27 @@ export class Hud {
     }
   }
 
+  /** One count for the gun in the hands, or one per pistol with the dual pistols out (X7). */
   private updateAmmo(p: HudSource['player']): void {
-    const s = this.shown;
     const t = this.text();
+    const dual = !!p.attachments && !!p.offhand && dualPistolsInHands({ weapon: p.weapon, attachments: p.attachments });
+    if (dual !== this.shown.dual) {
+      this.shown.dual = dual;
+      this.ammoRow.classList.toggle('dual', dual);
+      this.ammoLeft.el.hidden = !dual;
+      this.ammo.invalidate();
+      this.ammoLeft.invalidate();
+    }
     const mag = p.stats.magazine;
-    const count = `${Math.max(0, p.ammo)}/${mag}`;
-    const reloading = p.reloadLeft > 0;
-    if (reloading !== s.reloading) {
-      s.reloading = reloading;
-      this.ammo.classList.toggle('reloading', reloading);
-      if (!reloading) s.reloadFill = -1;
-    }
-    const text = reloading ? t.hud.reloading : count;
-    if (text !== s.ammoText) {
-      s.ammoText = text;
-      this.ammoNum.data = text;
-    }
-    const label = `${t.hud.ammo} ${count}`;
-    if (label !== s.ammoLabel) {
-      s.ammoLabel = label;
-      this.ammo.setAttribute('aria-label', label);
-    }
-    const fill = reloading && p.stats.reloadSec > 0 ? Math.max(0, Math.min(1, 1 - p.reloadLeft / p.stats.reloadSec)) : 0;
-    if (fill !== s.reloadFill) {
-      s.reloadFill = fill;
-      this.ammoFill.style.transform = `scaleX(${fill.toFixed(4)})`;
-    }
-    const low = !reloading && mag > 0 && p.ammo / mag <= LOW_AMMO;
-    if (low !== s.ammoLow) {
-      s.ammoLow = low;
-      this.ammo.classList.toggle('low', low);
+    const sec = p.stats.reloadSec;
+    if (dual) {
+      const o = p.offhand!;
+      this.ammo.update(p.ammo, mag, p.reloadLeft, sec, t.hud.reloadingShort, (count) => t.hud.ammoHand('right', count));
+      this.ammoLeft.update(o.ammo, mag, o.reloadLeft, sec, t.hud.reloadingShort, (count) =>
+        t.hud.ammoHand('left', count),
+      );
+    } else {
+      this.ammo.update(p.ammo, mag, p.reloadLeft, sec, t.hud.reloading, (count) => `${t.hud.ammo} ${count}`);
     }
   }
 
@@ -612,6 +611,76 @@ export class Hud {
       slot.num.textContent = String(lv);
       const t = this.text();
       slot.el.setAttribute('aria-label', `${t.upgrades[id].name} ${t.hud.levelShort} ${lv}`);
+    }
+  }
+}
+
+/**
+ * One round count: "9/17" with the bullet icon, or the reloading label with a
+ * bar under it that fills while the magazine is changed, warm when few rounds
+ * are left. It writes to the page only when a shown value changes.
+ */
+class AmmoCounter {
+  readonly el: HTMLElement;
+  private readonly fill: HTMLElement;
+  /** "9/17", or the reloading label; its text node is rewritten in place. */
+  private readonly num = document.createTextNode('');
+  private text = '';
+  private label = '';
+  private low = false;
+  private reloading = false;
+  private fillShown = -1;
+
+  constructor(className: string) {
+    this.fill = h('i', { class: 'ammo-fill' });
+    this.el = h('div', { class: className, role: 'status' }, [
+      icon('ammo'),
+      h('span', { class: 'ammo-num' }, this.num),
+      this.fill,
+    ]);
+  }
+
+  /** Makes the next update write its texts again (a language change, a new layout). */
+  invalidate(): void {
+    this.text = '';
+    this.label = '';
+  }
+
+  update(
+    ammo: number,
+    magazine: number,
+    reloadLeft: number,
+    reloadSec: number,
+    /** Shown in place of the count while the magazine is changed. */
+    reloadingLabel: string,
+    spoken: (count: string) => string,
+  ): void {
+    const count = `${Math.max(0, ammo)}/${magazine}`;
+    const reloading = reloadLeft > 0;
+    if (reloading !== this.reloading) {
+      this.reloading = reloading;
+      this.el.classList.toggle('reloading', reloading);
+      if (!reloading) this.fillShown = -1;
+    }
+    const text = reloading ? reloadingLabel : count;
+    if (text !== this.text) {
+      this.text = text;
+      this.num.data = text;
+    }
+    const label = spoken(count);
+    if (label !== this.label) {
+      this.label = label;
+      this.el.setAttribute('aria-label', label);
+    }
+    const fill = reloading && reloadSec > 0 ? Math.max(0, Math.min(1, 1 - reloadLeft / reloadSec)) : 0;
+    if (fill !== this.fillShown) {
+      this.fillShown = fill;
+      this.fill.style.transform = `scaleX(${fill.toFixed(4)})`;
+    }
+    const low = !reloading && magazine > 0 && ammo / magazine <= LOW_AMMO;
+    if (low !== this.low) {
+      this.low = low;
+      this.el.classList.toggle('low', low);
     }
   }
 }

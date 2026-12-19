@@ -160,6 +160,9 @@ export const tr = {
     kills: 'Öldürülen',
     ammo: 'Mermi',
     reloading: 'ŞARJÖR DEĞİŞİYOR',
+    reloadingShort: 'ŞARJÖR',
+    ammoHand: (hand: 'left' | 'right', count: string): string =>
+      `${hand === 'left' ? 'Sol' : 'Sağ'} tabanca, mermi ${count}`,
     weapons: 'Silahlar',
     weaponButton: (gun: string, key: number): string => `${gun}, tuş ${key}`,
   },
@@ -176,6 +179,7 @@ export const tr = {
     rerollKey: 'R',
     rerollLabel: (left: number): string =>
       left > 0 ? `Üç yeni kart çek, ${num(left, 0)} yenileme hakkı kaldı` : 'Yenileme hakkı kalmadı',
+    once: 'TEK SEFER',
   },
 
   /** Kart nadirlikleri (U7), en sık görülenden başlayarak. */
@@ -226,6 +230,14 @@ export const tr = {
       name: 'Delme',
       kind: 'Pasif',
       desc: (n: number): string => `Tüfek ve daha ağır silahların mermisi ${n} zombinin içinden geçer. Tabancada işlemez.`,
+    },
+  },
+
+  attachments: {
+    dualPistols: {
+      name: 'Çift Tabanca',
+      kind: 'Tabanca eklentisi',
+      desc: 'Sol eline ikinci bir Glock, kendi şarjörü ve kendi şarjör değiştirmesiyle. Her tabanca kendi hedefini seçer.',
     },
   },
 

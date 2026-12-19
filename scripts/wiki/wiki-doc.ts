@@ -4,7 +4,7 @@
  * blocks out; every word and number is decided here, from the game's data
  * (wiki-data.ts), the game's strings and the wiki's own words (wiki-text.ts).
  */
-import { MAX_UPGRADE_LEVEL, UPGRADE_IDS, WEAPONS, type Rarity, type UpgradeId, type WeaponId } from '../../src/config/balance';
+import { MAX_UPGRADE_LEVEL, UPGRADE_IDS, WEAPONS, type AttachmentId, type Rarity, type UpgradeId, type WeaponId } from '../../src/config/balance';
 import { LANGS, stringsFor, type Lang, type Strings } from '../../src/config/strings';
 import { UI } from '../../src/config/palette';
 import { cardModel } from '../../src/ui/levelup';
@@ -75,9 +75,10 @@ const rarityCell = (t: Strings, r: Rarity): Cell => ({ text: t.rarity[r], color:
 /** A card's name as the wiki lists it. */
 function cardName(t: Strings, key: CardKey): string {
   if (key === 'heal') return t.heal.name;
-  const [kind, id] = key.split(':') as ['upgrade' | 'weapon', UpgradeId];
-  if (kind === 'weapon') return `${t.upgrades[id].name} (${t.levelUp.newWeapon})`;
-  return t.upgrades[id].name;
+  const [kind, id] = key.split(':') as ['upgrade' | 'weapon' | 'attachment', string];
+  if (kind === 'attachment') return t.attachments[id as AttachmentId].name;
+  if (kind === 'weapon') return `${t.upgrades[id as UpgradeId].name} (${t.levelUp.newWeapon})`;
+  return t.upgrades[id as UpgradeId].name;
 }
 
 function overview(d: WikiData, t: Strings, w: WikiText): Section {

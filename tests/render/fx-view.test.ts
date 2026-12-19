@@ -27,7 +27,7 @@ function setup() {
 describe('FxView', () => {
   it('flashes the muzzle on a shot and draws a tracer per bullet in flight', () => {
     const { view, run, ctx, step } = setup();
-    view.onEvents([{ type: 'shot', x: 0.75, z: 0, dirX: 1, dirZ: 0, weapon: 'pistol' }], ctx());
+    view.onEvents([{ type: 'shot', x: 0.75, z: 0, dirX: 1, dirZ: 0, weapon: 'pistol', hand: 'right' }], ctx());
     run.bullets.push({ x: 3, z: 0, prevX: 2.4, prevZ: 0, dirX: 1, dirZ: 0, traveled: 3, damage: 10, speed: 34, range: 9, alive: true, pierce: 0, hits: [] });
     step(0);
     expect(view.muzzle.flash.visible).toBe(true);
@@ -42,7 +42,7 @@ describe('FxView', () => {
       const { view, ctx, step } = setup();
       const out: number[] = [];
       for (let i = 0; i < 20; i++) {
-        view.onEvents([{ type: 'shot', x: 0.75, z: 0, dirX: 1, dirZ: 0, weapon }], ctx());
+        view.onEvents([{ type: 'shot', x: 0.75, z: 0, dirX: 1, dirZ: 0, weapon, hand: 'right' }], ctx());
         step(0);
         out.push(view.muzzle.size);
       }

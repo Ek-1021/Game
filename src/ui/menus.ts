@@ -10,7 +10,7 @@
 import { formatTime, LANG_CODES, LANG_NAMES, LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
 import type { Quality, Settings } from '../settings/settings';
 import type { AimMode } from '../sim/input';
-import { WEAPON_IDS, type SupplyBoost, type WeaponId } from '../config/balance';
+import { ATTACHMENT_IDS, WEAPON_IDS, type AttachmentId, type SupplyBoost, type WeaponId } from '../config/balance';
 import type { RunTally } from '../sim/run';
 import { cheatAmount, cheatBonus, cheatLimit, isPctCheat, CHEAT_STATS, type CheatStat, type CheatState } from '../sim/cheats';
 import { shownStatKeys, statBreakdown, upgradeSummary, type BoostKind, type StatKey } from '../sim/stat-breakdown';
@@ -37,7 +37,13 @@ export interface MenuSettings {
 export interface StatsSource {
   time: number;
   kills: number;
-  player: { levels: UpgradeLevels; weapon: WeaponId; xp: { level: number } };
+  player: {
+    levels: UpgradeLevels;
+    weapon: WeaponId;
+    xp: { level: number };
+    /** Attachments taken (X7); absent counts as none. */
+    attachments?: Readonly<Record<AttachmentId, boolean>>;
+  };
   tally: Readonly<RunTally>;
   /** Seconds left of each supply boost (0 = not in force). */
   boosts: Readonly<Record<SupplyBoost, number>>;
@@ -274,6 +280,17 @@ export class Menus {
       ]);
     });
 
+    // Attachments taken (X7) under the upgrades: taken once, so no level ladder.
+    const attachments = ATTACHMENT_IDS.filter((id) => run.player.attachments?.[id]).map((id) => {
+      const A = t.attachments[id];
+      return h('li', { class: 'upgrade attachment', 'data-attachment': id }, [
+        h('span', { class: 'upgrade-name' }, A.name),
+        h('span', { class: 'upgrade-kind' }, A.kind),
+        h('span', { class: 'upgrade-level' }, t.levelUp.once),
+        h('p', { class: 'upgrade-effect' }, A.desc),
+      ]);
+    });
+
     const section = (title: string, body: Node) =>
       h('section', { class: 'stats-section' }, [h('h3', { class: 'stats-heading' }, title), body]);
 
@@ -287,7 +304,7 @@ export class Menus {
           )),
         ),
         section(S.valuesTitle, h('div', { class: 'stat-values' }, [this.gunPick(owned, shown, (id) => this.showStats(run, back, id)), h('div', { class: 'stat-grid' }, blocks)])),
-        section(S.upgrades, h('ul', { class: 'upgrade-list' }, upgrades)),
+        section(S.upgrades, h('ul', { class: 'upgrade-list' }, [...upgrades, ...attachments])),
         h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
       ]),
     ]);

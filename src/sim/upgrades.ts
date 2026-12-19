@@ -1,5 +1,7 @@
 import type { Rng } from '../core/rng';
 import {
+  ATTACHMENT_IDS,
+  ATTACHMENTS,
   CARD_RARITY,
   MAX_UPGRADE_LEVEL,
   NEW_GUN_LEVEL,
@@ -8,6 +10,7 @@ import {
   RIFLE_UNLOCK,
   UPGRADE_IDS,
   WEAPONS,
+  type AttachmentId,
   type Rarity,
   type UpgradeId,
   type WeaponId,
@@ -18,6 +21,8 @@ export type UpgradeChoice =
   | { kind: 'upgrade'; id: UpgradeId; from: number; to: number }
   /** A new gun that comes into the hands and starts at `level` (NEW_GUN_LEVEL: each gun levels up on its own, W1). */
   | { kind: 'weapon'; id: 'rifle'; level: number }
+  /** An attachment for the gun in the hands (X7): taken once, no levels. */
+  | { kind: 'attachment'; id: AttachmentId }
   | { kind: 'heal' };
 
 const isGun = (id: UpgradeId): id is WeaponId => id in WEAPONS;
@@ -48,15 +53,33 @@ export interface RollOptions {
   playerLevel?: number;
   /** The gun in the hands, whose upgrade card is dealt (the best owned gun by default). */
   held?: WeaponId;
+  /** Attachments already taken: they are not dealt again (X7). */
+  attachments?: Readonly<Record<AttachmentId, boolean>>;
 }
 
-type Entry = { kind: 'upgrade'; id: UpgradeId } | { kind: 'weapon'; id: 'rifle' };
+type Entry = { kind: 'upgrade'; id: UpgradeId } | { kind: 'weapon'; id: 'rifle' } | { kind: 'attachment'; id: AttachmentId };
 
-/** How rare a card is (U7): first aid is common, a new gun its own rarity, an upgrade its card's. */
+/** How rare a card is (U7): first aid is common, a new gun its own rarity, an attachment its own, an upgrade its card's. */
 export function cardRarity(choice: UpgradeChoice | Entry): Rarity {
   if (choice.kind === 'heal') return 'common';
   if (choice.kind === 'weapon') return NEW_WEAPON_RARITY[choice.id];
+  if (choice.kind === 'attachment') return ATTACHMENTS[choice.id].rarity;
   return CARD_RARITY[choice.id];
+}
+
+/**
+ * Attachments that can be dealt now: not taken yet, for the gun in the
+ * hands, and the survivor at the level it asks for.
+ */
+export function availableAttachments(
+  held: WeaponId,
+  playerLevel: number,
+  taken: Readonly<Record<AttachmentId, boolean>> | undefined,
+): AttachmentId[] {
+  return ATTACHMENT_IDS.filter((id) => {
+    const a = ATTACHMENTS[id];
+    return !taken?.[id] && a.gun === held && playerLevel >= a.minPlayerLevel;
+  });
 }
 
 /** A card's weight in the draw: its rarity's, nothing else. */
@@ -74,6 +97,9 @@ export function rollChoices(levels: UpgradeLevels, rng: Rng, opts: RollOptions =
   if (levels.rifle <= 0 && (opts.playerLevel ?? 1) >= RIFLE_UNLOCK.minPlayerLevel) {
     pool.push({ kind: 'weapon', id: 'rifle' });
   }
+  for (const id of availableAttachments(opts.held ?? activeWeapon(levels), opts.playerLevel ?? 1, opts.attachments)) {
+    pool.push({ kind: 'attachment', id });
+  }
   const out: UpgradeChoice[] = [];
   while (out.length < count && pool.length > 0) {
     const i = rng.weightedIndex(pool.map(cardWeight));
@@ -81,6 +107,8 @@ export function rollChoices(levels: UpgradeLevels, rng: Rng, opts: RollOptions =
     if (e === undefined) break;
     if (e.kind === 'weapon') {
       out.push({ kind: 'weapon', id: 'rifle', level: NEW_GUN_LEVEL });
+    } else if (e.kind === 'attachment') {
+      out.push({ kind: 'attachment', id: e.id });
     } else {
       out.push({ kind: 'upgrade', id: e.id, from: levels[e.id], to: levels[e.id] + 1 });
     }

@@ -13,6 +13,7 @@ import type { AppSystem, FrameContext } from '../app/app';
 import { RUN } from '../config/balance';
 import { PAL } from '../config/palette';
 import { headingOf } from '../core/vec2';
+import { dualPistolsInHands } from '../sim/attachments';
 import type { Enemy } from '../sim/entities';
 import type { RunEvent } from '../sim/events';
 import type { Run } from '../sim/run';
@@ -21,7 +22,7 @@ import { createFlatMaterial, flashPatch } from './art/material';
 import { buildExploderRig } from './art/models/exploder';
 import { buildRunnerRig } from './art/models/runner';
 import { buildSpitterRig } from './art/models/spitter';
-import { buildSurvivorRig, stowGun } from './art/models/survivor';
+import { buildSurvivorRig, stowGun, withDualPistols } from './art/models/survivor';
 import { buildTankRig } from './art/models/tank';
 import { buildWalkerRig } from './art/models/walker';
 import { CrowdRenderer } from './crowd';
@@ -107,6 +108,8 @@ export class GameView implements AppSystem {
   readonly light: PointLight;
   /** Survivor recoil 0..1 (1 right after a shot). */
   recoil = 0;
+  /** The left pistol's recoil with the dual pistols (X7), likewise. */
+  recoilLeft = 0;
 
   private run: Run | null = null;
   private readonly visuals = new Map<number, EnemyVisual>();
@@ -114,9 +117,15 @@ export class GameView implements AppSystem {
   private lastSimTime = 0;
   private playerFacing = 0;
   private aim = 0;
+  /** The left pistol's low ready ↔ aimed blend (X7). */
+  private aimLeft = 0;
   private readonly survivorPose: Pose;
-  /** The pistol alone; the pistol with the rifle on the back; the rifle with the pistol holstered (U8). */
-  private readonly survivorRigs: Record<'pistol' | 'pistolRifleOnBack' | 'rifle', RigDef>;
+  /**
+   * The pistol alone; the pistol with the rifle on the back; the rifle with
+   * the pistol holstered (U8); and the same three once the dual pistols are
+   * taken (X7): a Glock in each hand, or both holstered with the rifle out.
+   */
+  private readonly survivorRigs: Record<SurvivorLook, RigDef>;
   private readonly walkerPose: Pose;
   private readonly spitterPose: Pose;
   private readonly runnerPose: Pose;
@@ -148,12 +157,17 @@ export class GameView implements AppSystem {
 
     const survivorRig = buildSurvivorRig('pistol');
     const rifleRig = buildSurvivorRig('rifle');
+    const dualRig = withDualPistols(survivorRig, 'pistol');
     // Every build up front: swapping guns at a level-up or mid-fight must not
-    // stall a frame. Putting a gun away bakes nothing again (stowGun).
+    // stall a frame. Putting a gun away bakes nothing again (stowGun), and
+    // the dual pistols bake only the left hand and thigh again.
     this.survivorRigs = {
       pistol: survivorRig,
       pistolRifleOnBack: stowGun(survivorRig, 'pistol', 'rifle'),
       rifle: stowGun(rifleRig, 'rifle', 'pistol'),
+      dual: dualRig,
+      dualRifleOnBack: stowGun(dualRig, 'pistol', 'rifle', true),
+      rifleDual: stowGun(withDualPistols(rifleRig, 'rifle'), 'rifle', 'pistol', true),
     };
     this.survivor = new RigView(survivorRig, createFlatMaterial(), quality.shadows);
     this.survivor.name = 'survivor';
@@ -181,11 +195,17 @@ export class GameView implements AppSystem {
     this.lastSimTime = run.time;
     this.playerFacing = run.player.facing;
     this.aim = 0;
+    this.aimLeft = 0;
     this.recoil = 0;
+    this.recoilLeft = 0;
   }
 
   onEvents(events: readonly RunEvent[]): void {
-    for (const ev of events) if (ev.type === 'shot') this.recoil = 1;
+    for (const ev of events) {
+      if (ev.type !== 'shot') continue;
+      if (ev.hand === 'left') this.recoilLeft = 1;
+      else this.recoil = 1;
+    }
   }
 
   onQuality(profile: QualityProfile): void {
@@ -238,16 +258,22 @@ export class GameView implements AppSystem {
     const x = p.prevX + (p.x - p.prevX) * a;
     const z = p.prevZ + (p.z - p.prevZ) * a;
     this.playerFacing = approachAngle(this.playerFacing, p.facing, 1 - Math.exp(-V.playerTurnRate * dt));
-    this.aim += ((p.aiming ? 1 : 0) - this.aim) * (1 - Math.exp(-V.aimRate * dt));
+    const aimK = 1 - Math.exp(-V.aimRate * dt);
+    this.aim += ((p.aiming ? 1 : 0) - this.aim) * aimK;
     this.recoil *= Math.exp(-V.recoilDecay * dt);
+    this.recoilLeft *= Math.exp(-V.recoilDecay * dt);
+    const dual = dualPistolsInHands(p);
+    this.aimLeft += ((dual && p.offhand.aiming ? 1 : 0) - this.aimLeft) * aimK;
 
     const speed = Math.hypot(p.vx, p.vz);
     const moveRel = speed > 0.05 ? wrap(headingOf(p.vx, p.vz) - this.playerFacing) : 0;
     const aimRel = p.aiming ? clamp(wrap(headingOf(p.aimX, p.aimZ) - this.playerFacing), -V.maxAimTwist, V.maxAimTwist) : 0;
     const weapon = p.stats.weapon;
-    this.survivor.useRig(
-      this.survivorRigs[weapon === 'rifle' ? 'rifle' : p.levels.rifle > 0 ? 'pistolRifleOnBack' : 'pistol'],
-    );
+    this.survivor.useRig(this.survivorRigs[survivorLook(weapon, p.levels.rifle > 0, p.attachments.dualPistols)]);
+    // The left pistol points where it aims; idle, it follows the right one.
+    const leftRel = p.offhand.aiming
+      ? clamp(wrap(headingOf(p.offhand.aimX, p.offhand.aimZ) - this.playerFacing), -V.maxAimTwist, V.maxAimTwist)
+      : aimRel;
     poseSurvivor(this.survivorPose, t, {
       phase: p.animPhase,
       moveSpeed: speed,
@@ -256,6 +282,7 @@ export class GameView implements AppSystem {
       aim: this.aim,
       recoil: this.recoil,
       weapon,
+      ...(dual ? { offhand: { aimAngleRel: leftRel, aim: this.aimLeft, recoil: this.recoilLeft } } : {}),
     });
     const gy = groundHeightAt(x, z);
     this.survivor.position.set(x, gy, z);
@@ -346,3 +373,12 @@ export class GameView implements AppSystem {
   }
 }
 
+
+/** Which survivor rig is drawn: the gun in the hands, and what else he owns (U8, X7). */
+export type SurvivorLook = 'pistol' | 'pistolRifleOnBack' | 'rifle' | 'dual' | 'dualRifleOnBack' | 'rifleDual';
+
+export function survivorLook(weapon: 'pistol' | 'rifle', ownsRifle: boolean, dualPistols: boolean): SurvivorLook {
+  if (weapon === 'rifle') return dualPistols ? 'rifleDual' : 'rifle';
+  if (dualPistols) return ownsRifle ? 'dualRifleOnBack' : 'dual';
+  return ownsRifle ? 'pistolRifleOnBack' : 'pistol';
+}

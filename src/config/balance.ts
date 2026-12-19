@@ -224,6 +224,30 @@ export const NEW_WEAPON_RARITY: Readonly<Record<'rifle', Rarity>> = { rifle: 'le
 /** Rerolls of the level-up cards a run starts with (X2): each deals three new cards. */
 export const REROLL = { perRun: 3 } as const;
 
+/**
+ * Attachments (X7): unlike upgrades they have no levels; each is taken once,
+ * for one gun. Eren: "Eklentilerin belli bir level progressing'i yok.
+ * Eklentiler sadece bir defa alınabilir."
+ */
+export type AttachmentId = 'dualPistols';
+export const ATTACHMENT_IDS: readonly AttachmentId[] = ['dualPistols'];
+
+export interface AttachmentDef {
+  /** The gun it fits: its card is dealt only with that gun in the hands. */
+  gun: WeaponId;
+  rarity: Rarity;
+  /** Dealt from this survivor level on (ruling X-7). */
+  minPlayerLevel: number;
+}
+
+export const ATTACHMENTS: Readonly<Record<AttachmentId, AttachmentDef>> = {
+  /** A second Glock in the left hand, with its own magazine, reload and target. */
+  dualPistols: { gun: 'pistol', rarity: 'legendary', minPlayerLevel: 5 },
+};
+
+/** The dual pistols: each gun fires this far to its side of the survivor's centre line (m). */
+export const DUAL_PISTOLS = { muzzleSide: 0.2 } as const;
+
 /** The first-aid card restores this fraction of max HP. */
 export const HEAL_FRACTION = 0.3;
 

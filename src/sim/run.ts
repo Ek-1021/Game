@@ -9,6 +9,7 @@ import {
   SPAWN,
   WEAPONS,
   XP_VALUE,
+  type AttachmentId,
   type EnemyKind,
   type LootKind,
   type SupplyBoost,
@@ -120,10 +121,11 @@ export class Run {
 
   private events: RunEvent[] = [];
   /**
-   * Each card picked, oldest first, as the upgrade levels before and after it,
-   * so the level cheat can take the newest level-up back exactly (V3).
+   * Each card picked, oldest first, as the upgrade levels before and after it
+   * and the attachment it gave (X7), so the level cheat can take the newest
+   * level-up back exactly (V3).
    */
-  private readonly picks: { before: UpgradeLevels; after: UpgradeLevels }[] = [];
+  private readonly picks: { before: UpgradeLevels; after: UpgradeLevels; attachment: AttachmentId | null }[] = [];
   private bossDefeated = false;
   private readonly cardRng: Rng;
   private readonly lootRng: Rng;
@@ -163,6 +165,8 @@ export class Run {
       reloadLeft: 0,
       weapon: stats.weapon,
       rounds: { pistol: WEAPONS.pistol.magazine, rifle: WEAPONS.rifle.magazine },
+      attachments: { dualPistols: false },
+      offhand: { ammo: WEAPONS.pistol.magazine, reloadLeft: 0, fireCooldown: 0, aimX: 0, aimZ: -1, aiming: false },
       animPhase: 0,
       levels,
       stats,
@@ -215,7 +219,7 @@ export class Run {
     if (!choice) return;
     const before = this.player.levels;
     this.applyUpgrade(choice);
-    this.picks.push({ before, after: this.player.levels });
+    this.picks.push({ before, after: this.player.levels, attachment: choice.kind === 'attachment' ? choice.id : null });
     this.pendingLevels = Math.max(0, this.pendingLevels - 1);
     if (this.pendingLevels > 0) {
       this.choices = this.rollCards();
@@ -245,6 +249,10 @@ export class Run {
       p.hp = Math.min(p.maxHp, p.hp + p.maxHp * HEAL_FRACTION);
       return;
     }
+    if (choice.kind === 'attachment') {
+      this.gainAttachment(choice.id);
+      return;
+    }
     const before = hpBonus(p.levels.hp);
     p.levels = applyChoice(p.levels, choice);
     if (choice.kind === 'weapon') {
@@ -263,6 +271,35 @@ export class Run {
   }
 
   /**
+   * Takes an attachment for good (X7). The second pistol comes loaded and
+   * half a shot behind the first, so the two fire in turn.
+   */
+  private gainAttachment(id: AttachmentId): void {
+    const p = this.player;
+    if (p.attachments[id]) return;
+    p.attachments[id] = true;
+    if (id === 'dualPistols') {
+      const o = p.offhand;
+      o.ammo = WEAPONS.pistol.magazine;
+      o.reloadLeft = 0;
+      o.fireCooldown = p.stats.fireInterval / 2;
+      o.aiming = false;
+    }
+    this.emit({ type: 'attachmentGained', id });
+  }
+
+  /** Takes an attachment back (the level cheat undoing its card). */
+  private loseAttachment(id: AttachmentId): void {
+    const p = this.player;
+    if (!p.attachments[id]) return;
+    p.attachments[id] = false;
+    if (id === 'dualPistols') {
+      p.offhand.aiming = false;
+      p.offhand.reloadLeft = 0;
+    }
+  }
+
+  /**
    * Puts the gun in the hands away and takes out `id` (U8). Each gun keeps
    * the rounds left in its magazine; a reload cut short starts again from the
    * beginning when that gun comes back. False (and nothing changes) for a gun
@@ -276,6 +313,13 @@ export class Run {
     p.stats = this.statsFor(p.levels, id);
     p.ammo = this.cheats.infiniteAmmo ? p.stats.magazine : Math.min(p.rounds[id], p.stats.magazine);
     p.reloadLeft = p.ammo <= 0 ? p.stats.reloadSec : 0;
+    // The second pistol kept its rounds while put away; a reload cut short starts again.
+    const o = p.offhand;
+    o.aiming = false;
+    if (id === 'pistol') {
+      if (this.cheats.infiniteAmmo) o.ammo = p.stats.magazine;
+      o.reloadLeft = o.ammo <= 0 ? p.stats.reloadSec : 0;
+    }
     this.emit({ type: 'weaponChange', weapon: id });
     return true;
   }
@@ -471,6 +515,11 @@ export class Run {
     p.ammo = p.stats.magazine;
     p.reloadLeft = 0;
     if (wasReloading) this.emit({ type: 'reloadEnd' });
+    const o = p.offhand;
+    const offWasReloading = o.reloadLeft > 0;
+    o.ammo = WEAPONS.pistol.magazine;
+    o.reloadLeft = 0;
+    if (offWasReloading && p.attachments.dualPistols) this.emit({ type: 'offhandReloadEnd' });
   }
 
   /** Fills the survivor's health. */
@@ -500,7 +549,10 @@ export class Run {
       }
     } else {
       const pick = this.picks.pop();
-      if (pick) this.undoPick(pick.before, pick.after);
+      if (pick) {
+        this.undoPick(pick.before, pick.after);
+        if (pick.attachment) this.loseAttachment(pick.attachment);
+      }
     }
     xp.level--;
     xp.xp = 0;
@@ -617,7 +669,8 @@ export class Run {
   }
 
   private rollCards(): UpgradeChoice[] {
-    return rollChoices(this.player.levels, this.cardRng, { playerLevel: this.player.xp.level, held: this.player.weapon });
+    const p = this.player;
+    return rollChoices(p.levels, this.cardRng, { playerLevel: p.xp.level, held: p.weapon, attachments: p.attachments });
   }
 
   /** Victory beats defeat, defeat beats a level-up, all in the same step. */

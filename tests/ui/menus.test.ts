@@ -324,6 +324,21 @@ describe('Menus', () => {
       expect(menus.el.querySelectorAll('[data-stat]').length).toBe(8);
     });
 
+    it('lists the dual pistols under the upgrades once taken, as taken once, and never before (X7)', () => {
+      menus.showStats(RUN, () => {});
+      expect(menus.el.querySelector('[data-attachment]')).toBeNull();
+      menus.showStats({ ...RUN, player: { ...RUN.player, attachments: { dualPistols: true } } }, () => {});
+      const li = menus.el.querySelector<HTMLElement>('.upgrade-list [data-attachment="dualPistols"]')!;
+      const S = stringsFor('en');
+      expect(li.querySelector('.upgrade-name')?.textContent).toBe(S.attachments.dualPistols.name);
+      expect(li.querySelector('.upgrade-kind')?.textContent).toBe(S.attachments.dualPistols.kind);
+      expect(li.querySelector('.upgrade-level')?.textContent).toBe(S.levelUp.once);
+      expect(li.querySelector('.upgrade-effect')?.textContent).toBe(S.attachments.dualPistols.desc);
+      expect(li.querySelector('.ladder')).toBeNull();
+      // Last, after the upgrades.
+      expect(menus.el.querySelector('.upgrade-list')!.lastElementChild).toBe(li);
+    });
+
     it('lists every upgrade taken with its level and what it has added, and nothing never picked (V2)', () => {
       menus.showStats(RUN, () => {});
       const items = [...menus.el.querySelectorAll<HTMLElement>('.upgrade')];

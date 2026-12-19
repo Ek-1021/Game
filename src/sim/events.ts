@@ -1,4 +1,4 @@
-import type { EnemyKind, LootKind, SupplyBoost, WeaponId } from '../config/balance';
+import type { AttachmentId, EnemyKind, LootKind, SupplyBoost, WeaponId } from '../config/balance';
 
 export type HurtSource = 'melee' | 'boss' | 'spit' | 'slam' | 'blast';
 
@@ -7,8 +7,8 @@ export type HurtSource = 'melee' | 'boss' | 'spit' | 'slam' | 'blast';
  * drained once per frame. Positions are world metres on the ground plane.
  */
 export type RunEvent =
-  /** Muzzle position, unit direction and gun of a shot. */
-  | { type: 'shot'; x: number; z: number; dirX: number; dirZ: number; weapon: WeaponId }
+  /** Muzzle position, unit direction and gun of a shot; `hand` is 'left' for the second pistol (X7). */
+  | { type: 'shot'; x: number; z: number; dirX: number; dirZ: number; weapon: WeaponId; hand: 'right' | 'left' }
   /** enemyId is null when the bullet hit a wall or a car; damage is the round's (dealt only to a zombie). */
   | { type: 'bulletHit'; x: number; z: number; dirX: number; dirZ: number; enemyId: number | null; killed: boolean; damage: number }
   /** A round reached the end of its range without hitting anything: it fades out here. */
@@ -17,6 +17,11 @@ export type RunEvent =
   | { type: 'reloadStart'; sec: number }
   /** The reload finished: the magazine is full again. */
   | { type: 'reloadEnd' }
+  /** The second pistol ran empty and reloads for `sec` seconds (X7). */
+  | { type: 'offhandReloadStart'; sec: number }
+  | { type: 'offhandReloadEnd' }
+  /** An attachment was taken (X7). */
+  | { type: 'attachmentGained'; id: AttachmentId }
   /** A new gun replaced the one in the hands, with a full magazine. */
   | { type: 'weaponChange'; weapon: WeaponId }
   | { type: 'enemyDied'; id: number; kind: EnemyKind; x: number; z: number; dirX: number; dirZ: number }

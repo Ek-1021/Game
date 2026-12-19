@@ -6,6 +6,8 @@ import type { WorldMap } from './world-map';
 const candidates: number[] = [];
 const order: { i: number; d2: number }[] = [];
 
+const found: Enemy[] = [];
+
 /**
  * Nearest living zombie within `range` that the player can see. Only the
  * closest few are line-of-sight tested; a zombie hidden behind a building is
@@ -19,6 +21,25 @@ export function findTarget(
   hash: SpatialHash,
   map: WorldMap,
 ): Enemy | null {
+  findTargets(px, pz, range, enemies, hash, map, 1, found);
+  return found[0] ?? null;
+}
+
+/**
+ * Up to `count` of the nearest living zombies in view within `range`,
+ * nearest first, into `out` (the dual pistols aim at two: X7).
+ */
+export function findTargets(
+  px: number,
+  pz: number,
+  range: number,
+  enemies: readonly Enemy[],
+  hash: SpatialHash,
+  map: WorldMap,
+  count: number,
+  out: Enemy[],
+): Enemy[] {
+  out.length = 0;
   candidates.length = 0;
   hash.query(px, pz, range, candidates);
   order.length = 0;
@@ -31,10 +52,10 @@ export function findTarget(
   }
   order.sort((a, b) => a.d2 - b.d2 || a.i - b.i);
   const n = Math.min(order.length, SIM.targetLosChecks);
-  for (let k = 0; k < n; k++) {
+  for (let k = 0; k < n && out.length < count; k++) {
     const e = enemies[(order[k] as { i: number }).i] as Enemy;
     // Aim only at zombies a bullet can reach: low props in between are shot over.
-    if (map.lineOfSight(px, pz, e.x, e.z, PISTOL.shotHeight)) return e;
+    if (map.lineOfSight(px, pz, e.x, e.z, PISTOL.shotHeight)) out.push(e);
   }
-  return null;
+  return out;
 }

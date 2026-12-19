@@ -41,7 +41,7 @@ describe('SoundDirector', () => {
     const r = recorder();
     const d = new SoundDirector(r);
     const events: RunEvent[] = [
-      { type: 'shot', x: 0, z: 0, dirX: 1, dirZ: 0, weapon: 'pistol' },
+      { type: 'shot', x: 0, z: 0, dirX: 1, dirZ: 0, weapon: 'pistol', hand: 'right' },
       { type: 'spitCharge', id: 1 },
       { type: 'spitFired', id: 1, x: 3, z: 0 },
       { type: 'spitLanded', x: 1, z: 0, hitPlayer: false },
@@ -59,7 +59,7 @@ describe('SoundDirector', () => {
     const r = recorder();
     const d = new SoundDirector(r);
     d.handle([{ type: 'weaponChange', weapon: 'rifle' }], 0);
-    d.handle([{ type: 'shot', x: 0, z: 0, dirX: 1, dirZ: 0, weapon: 'rifle' }], 0.1);
+    d.handle([{ type: 'shot', x: 0, z: 0, dirX: 1, dirZ: 0, weapon: 'rifle', hand: 'right' }], 0.1);
     expect(r.calls.map((c) => c.name)).toEqual(['equip', 'rifle']);
   });
 
@@ -105,6 +105,36 @@ describe('SoundDirector', () => {
     d.handle([{ type: 'reloadStart', sec: 1.4 }], 0);
     d.handle([{ type: 'reloadEnd' }], 1.4);
     expect(r.calls.map((c) => c.name)).toEqual(['reloadOut', 'reloadIn']);
+  });
+
+  it('gives the left pistol of the dual pistols its own, slightly higher shot and reload (X7)', () => {
+    // Two directors with the same seed draw the same random spread, so only the hand differs.
+    const pitchOf = (ev: RunEvent) => {
+      const r = recorder();
+      new SoundDirector(r, 7).handle([ev], 0);
+      expect(r.calls).toHaveLength(1);
+      return r.calls[0]!;
+    };
+    const shot = (hand: 'right' | 'left'): RunEvent => ({ type: 'shot', x: 0, z: 0, dirX: 0, dirZ: 1, weapon: 'pistol', hand });
+    const right = pitchOf(shot('right'));
+    const left = pitchOf(shot('left'));
+    expect(left.name).toBe('pistol');
+    expect(left.opts.pitch! / right.opts.pitch!).toBeCloseTo(SOUND.offhandPitch, 9);
+    const out = pitchOf({ type: 'offhandReloadStart', sec: 1.4 });
+    const ownOut = pitchOf({ type: 'reloadStart', sec: 1.4 });
+    expect(out.name).toBe('reloadOut');
+    expect(out.opts.pitch! / ownOut.opts.pitch!).toBeCloseTo(SOUND.offhandPitch, 9);
+    const inn = pitchOf({ type: 'offhandReloadEnd' });
+    const ownIn = pitchOf({ type: 'reloadEnd' });
+    expect(inn.name).toBe('reloadIn');
+    expect(inn.opts.pitch! / ownIn.opts.pitch!).toBeCloseTo(SOUND.offhandPitch, 9);
+  });
+
+  it('racks a pistol when the dual pistols are taken (X7)', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    d.handle([{ type: 'attachmentGained', id: 'dualPistols' }], 0);
+    expect(r.calls.map((c) => c.name)).toEqual(['equip']);
   });
 
   it('pans sounds toward their side and fades far boss steps', () => {

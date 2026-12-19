@@ -420,11 +420,32 @@
   }
 }
 
-/* Rounds left, under the health bar; the bar under the count fills while the magazine is changed. */
-.ammo {
+/*
+ * Rounds left, under the health bar; the bar under a count fills while its
+ * magazine is changed. With the dual pistols out (X7) the row holds two
+ * narrower counts, the left pistol's on the left.
+ */
+.ammo-row {
   position: absolute;
   left: -48px;
   top: 30px;
+  width: 96px;
+  height: 14px;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.ammo-row.dual {
+  left: -72px;
+  width: 144px;
+}
+
+.ammo {
+  position: relative;
+  flex: none;
   width: 96px;
   height: 14px;
   display: flex;
@@ -441,8 +462,14 @@
   text-shadow:
     0 1px 0 var(--c-shadow),
     0 0 3px var(--c-shadow);
-  pointer-events: none;
-  will-change: transform;
+}
+
+.ammo-row.dual .ammo {
+  width: 70px;
+}
+
+.ammo-left {
+  order: -1;
 }
 
 .ammo .icon {

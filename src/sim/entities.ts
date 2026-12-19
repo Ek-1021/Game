@@ -1,4 +1,4 @@
-import type { EnemyKind, LootKind, WeaponId } from '../config/balance';
+import type { AttachmentId, EnemyKind, LootKind, WeaponId } from '../config/balance';
 import type { Collider } from './colliders';
 import type { XpState } from './leveling';
 import type { PlayerStats, UpgradeLevels } from './stats';
@@ -41,11 +41,30 @@ export interface Player {
    * the hands counts in `ammo`; its entry here is stale until it is put away.
    */
   rounds: Record<WeaponId, number>;
+  /** Attachments taken (X7): each once, for good. */
+  attachments: Record<AttachmentId, boolean>;
+  /**
+   * The second pistol in the left hand (the dual pistols, X7): its own
+   * magazine, reload, fire timing and aim. It fires only while the pistol is
+   * in the hands; with the rifle out it keeps its rounds, and a reload cut
+   * short starts again when the pistols come back.
+   */
+  offhand: OffhandGun;
   /** Walk cycle phase in strides. */
   animPhase: number;
   levels: UpgradeLevels;
   stats: PlayerStats;
   xp: XpState;
+}
+
+export interface OffhandGun {
+  ammo: number;
+  reloadLeft: number;
+  fireCooldown: number;
+  /** Last direction it pointed (unit), and whether it has something to shoot at. */
+  aimX: number;
+  aimZ: number;
+  aiming: boolean;
 }
 
 export type EnemyState = 'chase' | 'windup' | 'recover' | 'dying';

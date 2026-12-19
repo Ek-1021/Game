@@ -38,6 +38,11 @@ export const SOUND = {
   /** A Tank's footstep is the Giant's, this much higher and quieter. */
   tankStepPitch: 1.35,
   tankStepVolume: 0.55,
+  /**
+   * The left pistol of the dual pistols (X7) shoots and reloads this much
+   * higher, so two shots in the same instant read as two guns, not one louder.
+   */
+  offhandPitch: 1.05,
 } as const;
 
 /** Anything that plays named sounds (the AudioEngine, or a test recorder). */
@@ -89,10 +94,13 @@ export class SoundDirector {
 
   private event(ev: RunEvent, now: number): void {
     switch (ev.type) {
-      case 'shot':
-        this.emit(ev.weapon === 'rifle' ? 'rifle' : 'pistol', { pitch: this.vary(0.04) });
+      case 'shot': {
+        const hand = ev.hand === 'left' ? SOUND.offhandPitch : 1;
+        this.emit(ev.weapon === 'rifle' ? 'rifle' : 'pistol', { pitch: hand * this.vary(0.04) });
         break;
+      }
       case 'weaponChange':
+      case 'attachmentGained':
         this.emit('equip', { pitch: this.vary(0.03) });
         break;
       case 'reloadStart':
@@ -100,6 +108,12 @@ export class SoundDirector {
         break;
       case 'reloadEnd':
         this.emit('reloadIn', { pitch: this.vary(0.03) });
+        break;
+      case 'offhandReloadStart':
+        this.emit('reloadOut', { pitch: SOUND.offhandPitch * this.vary(0.03) });
+        break;
+      case 'offhandReloadEnd':
+        this.emit('reloadIn', { pitch: SOUND.offhandPitch * this.vary(0.03) });
         break;
       case 'bulletHit':
         if (ev.enemyId === null) this.emit('ricochet', this.at(ev.x, ev.z, this.vary(0.12)));
