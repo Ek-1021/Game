@@ -11,7 +11,11 @@ import {
   WEAPON_IDS,
   WALKER,
   SPITTER,
+  ENEMIES,
+  REROLL,
+  ATTACHMENTS,
 } from '../../src/config/balance';
+import { GAME_VERSION } from '../../src/config/version';
 import { Rng } from '../../src/core/rng';
 import { LANGS } from '../../src/config/strings';
 import { UI } from '../../src/config/palette';
@@ -25,7 +29,9 @@ import {
   DEAL_SCENARIOS,
   mapInfo,
   passiveLevels,
+  pierceLevels,
   rarityRows,
+  scaledEnemy,
   weaponInfo,
   wikiData,
   xpRows,
@@ -61,6 +67,7 @@ function docTexts(d: WikiDoc): string[] {
   return [
     d.title,
     d.subtitle,
+    d.version,
     d.tagline,
     d.story,
     d.generated,
@@ -134,7 +141,8 @@ describe('wiki data: the level-up deal', () => {
     const rows = rarityRows();
     expect(rows.map((r) => r.weight)).toEqual(rows.map((r) => RARITY_WEIGHT[r.id]));
     expect(rows.find((r) => r.id === CARD_RARITY.damage)?.cards).toContain('upgrade:damage');
-    expect(rows.find((r) => r.id === 'legendary')?.cards).toEqual(['weapon:rifle']);
+    expect(rows.find((r) => r.id === 'legendary')?.cards).toEqual(['weapon:rifle', 'attachment:dualPistols']);
+    expect(rows.find((r) => r.id === 'epic')?.cards).toEqual(['upgrade:piercing']);
     expect(rows.find((r) => r.id === 'common')?.cards).toContain('heal');
   });
 });
@@ -177,6 +185,44 @@ describe('wiki data: values', () => {
       expect(m.walker.hp).toBeCloseTo(WALKER.hp * (row?.hpMul ?? NaN), 9);
       expect(m.spitter.damage).toBeCloseTo(SPITTER.damage * (row?.damageMul ?? NaN), 9);
     }
+  });
+
+  it('lists every enemy, the new zombies included, with the game’s own values (0.8v)', () => {
+    const d = wikiData();
+    expect(d.enemies.map((e) => e.id)).toEqual(['walker', 'spitter', 'runner', 'exploder', 'tank', 'boss']);
+    for (const e of d.enemies) {
+      expect(e.hp).toBe(ENEMIES[e.id].hp);
+      expect(e.stopsRounds).toBe(ENEMIES[e.id].stopsRounds);
+    }
+    expect(d.version).toBe(GAME_VERSION);
+    expect(d.rerollsPerRun).toBe(REROLL.perRun);
+    expect(d.attachments).toEqual([{ id: 'dualPistols', ...ATTACHMENTS.dualPistols }]);
+  });
+
+  it('scales the new zombies as the game spawns them: the Runner’s speed and the Tank stay as they are', () => {
+    for (const m of wikiData().difficulty) {
+      const row = DIFFICULTY[m.minute]!;
+      expect(m.runner.hp).toBeCloseTo(ENEMIES.runner.hp * row.hpMul, 9);
+      expect(m.runner.speed).toBe(ENEMIES.runner.speed);
+      expect(m.exploder.damage).toBeCloseTo(ENEMIES.exploder.damage * row.damageMul, 9);
+      expect(m.exploder.speed).toBeCloseTo(ENEMIES.exploder.speed * row.speedMul, 9);
+      expect(scaledEnemy('tank', row)).toEqual({ hp: ENEMIES.tank.hp, damage: ENEMIES.tank.damage, speed: ENEMIES.tank.speed });
+    }
+  });
+
+  it('gives Piercing to the rifle only, one zombie a level', () => {
+    const rows = pierceLevels();
+    expect(rows).toHaveLength(MAX_UPGRADE_LEVEL);
+    rows.forEach((r, i) => {
+      expect(r.highCaliber).toBe((i + 1) * PASSIVES.piercePerLevel);
+      expect(r.pistol).toBe(0);
+    });
+  });
+
+  it('deals the dual pistols from their level with the pistol in hand, and never with the rifle', () => {
+    expect(dealScenario('start').pool).not.toContain('attachment:dualPistols');
+    expect(dealScenario('newGun').pool).toContain('attachment:dualPistols');
+    expect(dealScenario('rifleHeld').pool).not.toContain('attachment:dualPistols');
   });
 
   it('measures the bounded city', () => {

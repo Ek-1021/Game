@@ -6,13 +6,17 @@
  * the wiki's text in each language; build_wiki.py lays that out as a PDF.
  */
 import {
+  ATTACHMENTS,
+  ATTACHMENT_IDS,
   BOSS,
   BOSS_PHASE_SPAWN,
   CARD_RARITY,
   CHEATS,
   CRATE,
   DIFFICULTY,
+  DUAL_PISTOLS,
   ENEMIES,
+  EXPLODER_BLAST,
   HEAL_FRACTION,
   LOOT_KINDS,
   MAP,
@@ -23,14 +27,17 @@ import {
   PLAYER,
   RARITIES,
   RARITY_WEIGHT,
+  REROLL,
   RIFLE_UNLOCK,
   RUN,
   SPITTER,
   SURGE,
+  TANK_SLAM,
   UPGRADE_IDS,
   WEAPONS,
   WEAPON_IDS,
   XP_VALUE,
+  type AttachmentDef,
   type AttachmentId,
   type DifficultyRow,
   type EnemyKind,
@@ -39,6 +46,7 @@ import {
   type UpgradeId,
   type WeaponId,
 } from '../../src/config/balance';
+import { GAME_VERSION } from '../../src/config/version';
 import { Rng } from '../../src/core/rng';
 import { BLOCK_KINDS, BLOCK_KIND_WEIGHTS, CHUNK_SIZE, type BlockKind } from '../../src/sim/city-layout';
 import { xpToNext } from '../../src/sim/leveling';
@@ -179,6 +187,7 @@ export function rarityRows(): RarityRow[] {
       ...(Object.keys(NEW_WEAPON_RARITY) as 'rifle'[])
         .filter((g) => NEW_WEAPON_RARITY[g] === id)
         .map((g) => `weapon:${g}` as CardKey),
+      ...ATTACHMENT_IDS.filter((a) => ATTACHMENTS[a].rarity === id).map((a) => `attachment:${a}` as CardKey),
       ...(cardRarity({ kind: 'heal' }) === id ? (['heal'] as CardKey[]) : []),
     ],
   }));
@@ -208,6 +217,8 @@ export interface WeaponInfo {
   magazine: number;
   reloadSec: number;
   bulletSpeed: number;
+  /** Whether Piercing works with it (X3). */
+  highCaliber: boolean;
   levels: WeaponLevelRow[];
 }
 
@@ -233,12 +244,34 @@ export function weaponInfo(id: WeaponId): WeaponInfo {
     magazine: def.magazine,
     reloadSec: def.reloadSec,
     bulletSpeed: def.bulletSpeed,
+    highCaliber: def.highCaliber,
     levels,
   };
 }
 
 export type PassiveId = 'damage' | 'attackSpeed' | 'hp' | 'move';
 export const PASSIVE_IDS: readonly PassiveId[] = ['damage', 'attackSpeed', 'hp', 'move'];
+
+export interface PierceRow {
+  level: number;
+  /** Zombies a round passes through with this level of Piercing, for a high-calibre gun and for the pistol. */
+  highCaliber: number;
+  pistol: number;
+}
+
+/** Piercing's levels (X3), as the game's stats work them out for each kind of gun. */
+export function pierceLevels(): PierceRow[] {
+  const rows: PierceRow[] = [];
+  for (let level = 1; level <= MAX_UPGRADE_LEVEL; level++) {
+    const levels = levelsWith({ piercing: level, rifle: NEW_GUN_LEVEL });
+    rows.push({
+      level,
+      highCaliber: computeStats(levels, NO_SUPPLY, 'rifle').pierce,
+      pistol: computeStats(levels, NO_SUPPLY, 'pistol').pierce,
+    });
+  }
+  return rows;
+}
 
 export interface PassiveLevelRow {
   level: number;
@@ -314,6 +347,10 @@ export interface EnemyInfo {
   attackRange: number;
   knockbackResist: number;
   scalesWithTime: boolean;
+  /** Whether the difficulty curve also raises its speed. */
+  speedScales: boolean;
+  /** Whether rounds stop in it, Piercing or not. */
+  stopsRounds: boolean;
   xp: number;
 }
 
@@ -329,28 +366,51 @@ export function enemyInfo(id: EnemyKind): EnemyInfo {
     attackRange: e.attackRange,
     knockbackResist: e.knockbackResist,
     scalesWithTime: e.scalesWithTime,
+    speedScales: e.speedScales,
+    stopsRounds: e.stopsRounds,
     xp: XP_VALUE[id],
   };
 }
 
-export const ENEMY_IDS: readonly EnemyKind[] = ['walker', 'spitter', 'boss'];
+/** Every enemy, weakest first and the Giant last. */
+export const ENEMY_IDS: readonly EnemyKind[] = ['walker', 'spitter', 'runner', 'exploder', 'tank', 'boss'];
+
+/** A zombie's values as it appears at a given minute. */
+export interface ScaledEnemy {
+  hp: number;
+  damage: number;
+  speed: number;
+}
 
 export interface DifficultyMinute extends DifficultyRow {
   minute: number;
-  /** A walker's and a spitter's values when they appear at the start of this minute. */
-  walker: { hp: number; damage: number; speed: number };
-  spitter: { hp: number; damage: number; speed: number };
+  /** Each zombie that grows with time, as it appears at the start of this minute. */
+  walker: ScaledEnemy;
+  spitter: ScaledEnemy;
+  runner: ScaledEnemy;
+  exploder: ScaledEnemy;
+}
+
+/** A zombie's values on a row of the curve, the way the game spawns it (Run.spawnEnemy). */
+export function scaledEnemy(kind: EnemyKind, row: DifficultyRow): ScaledEnemy {
+  const e = ENEMIES[kind];
+  const grows = e.scalesWithTime;
+  return {
+    hp: e.hp * (grows ? row.hpMul : 1),
+    damage: e.damage * (grows ? row.damageMul : 1),
+    speed: e.speed * (grows && e.speedScales ? row.speedMul : 1),
+  };
 }
 
 export function difficultyMinutes(): DifficultyMinute[] {
-  return DIFFICULTY.map((row, minute) => {
-    const scaled = (k: 'walker' | 'spitter') => ({
-      hp: ENEMIES[k].hp * row.hpMul,
-      damage: ENEMIES[k].damage * row.damageMul,
-      speed: ENEMIES[k].speed * row.speedMul,
-    });
-    return { ...row, minute, walker: scaled('walker'), spitter: scaled('spitter') };
-  });
+  return DIFFICULTY.map((row, minute) => ({
+    ...row,
+    minute,
+    walker: scaledEnemy('walker', row),
+    spitter: scaledEnemy('spitter', row),
+    runner: scaledEnemy('runner', row),
+    exploder: scaledEnemy('exploder', row),
+  }));
 }
 
 export interface LootRow {
@@ -400,10 +460,18 @@ export function mapInfo(): MapInfo {
   };
 }
 
+export interface AttachmentInfo extends AttachmentDef {
+  id: AttachmentId;
+}
+
 /** Everything the wiki prints, as numbers. */
 export interface WikiData {
+  /** The game's version (X1). */
+  version: string;
   run: { bossTimeSec: number; surgeAtSecond: number; surgeRingRadius: number };
   player: typeof PLAYER;
+  /** The survivor's move speed with the move upgrade at its top level (m/s). */
+  topMoveSpeed: number;
   rarities: RarityRow[];
   deals: DealScenario[];
   rifleUnlockLevel: number;
@@ -413,9 +481,15 @@ export interface WikiData {
   weapons: WeaponInfo[];
   passives: Record<PassiveId, PassiveLevelRow[]>;
   passiveStep: typeof PASSIVES;
+  pierce: PierceRow[];
+  attachments: AttachmentInfo[];
+  dualPistols: typeof DUAL_PISTOLS;
+  rerollsPerRun: number;
   xp: XpRow[];
   enemies: EnemyInfo[];
   spitter: { fireRange: number; preferredMin: number; preferredMax: number; projectileSpeed: number; projectileRange: number };
+  tankSlam: typeof TANK_SLAM;
+  exploderBlast: typeof EXPLODER_BLAST;
   difficulty: DifficultyMinute[];
   bossPhase: typeof BOSS_PHASE_SPAWN;
   bossHp: number;
@@ -427,8 +501,10 @@ export interface WikiData {
 
 export function wikiData(): WikiData {
   return {
+    version: GAME_VERSION,
     run: { bossTimeSec: RUN.bossTimeSec, surgeAtSecond: SURGE.atSecond, surgeRingRadius: SURGE.ringRadius },
     player: PLAYER,
+    topMoveSpeed: computeStats(levelsWith({ move: MAX_UPGRADE_LEVEL })).moveSpeed,
     rarities: rarityRows(),
     deals: DEAL_SCENARIOS.map(dealScenario),
     rifleUnlockLevel: RIFLE_UNLOCK.minPlayerLevel,
@@ -438,6 +514,10 @@ export function wikiData(): WikiData {
     weapons: WEAPON_IDS.map(weaponInfo),
     passives: Object.fromEntries(PASSIVE_IDS.map((id) => [id, passiveLevels(id)])) as Record<PassiveId, PassiveLevelRow[]>,
     passiveStep: PASSIVES,
+    pierce: pierceLevels(),
+    attachments: ATTACHMENT_IDS.map((id) => ({ id, ...ATTACHMENTS[id] })),
+    dualPistols: DUAL_PISTOLS,
+    rerollsPerRun: REROLL.perRun,
     xp: xpRows(),
     enemies: ENEMY_IDS.map(enemyInfo),
     spitter: {
@@ -447,6 +527,8 @@ export function wikiData(): WikiData {
       projectileSpeed: SPITTER.projectileSpeed,
       projectileRange: SPITTER.projectileRange,
     },
+    tankSlam: TANK_SLAM,
+    exploderBlast: EXPLODER_BLAST,
     difficulty: difficultyMinutes(),
     bossPhase: BOSS_PHASE_SPAWN,
     bossHp: BOSS.hp,

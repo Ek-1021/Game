@@ -90,6 +90,12 @@ async function desktop(browser) {
   await page.goto(`${BASE}?debug&seed=5`);
   await page.waitForSelector('#app[data-ready="1"]');
   check('desktop: main menu shows', await page.isVisible('.menus h1.title'));
+  const version = await page.evaluate(() => {
+    const el = document.querySelector('.version');
+    const r = el?.getBoundingClientRect();
+    return { text: el?.textContent, bottomLeft: !!r && r.left < 80 && r.bottom > window.innerHeight - 60 && r.height > 0 };
+  });
+  check('desktop: the version label sits small in the bottom-left corner (0.8v)', version.text === '0.8v' && version.bottomLeft, `"${version.text}"`);
 
   await page.click('.menus .btn.primary');
   await page.waitForFunction(() => window.__app.screen === 'playing');
@@ -411,6 +417,94 @@ async function desktop(browser) {
   await page.evaluate(() => {
     window.__app.run.invulnerable = false;
   });
+
+  // 0.8v: the reroll under the cards (X2), the dual pistols' two round counts (X7), and the
+  // Runner, the Exploder and the Tank drawn in their own crowds (X4–X6). God mode keeps the
+  // survivor up while it is read.
+  await page.keyboard.press('KeyK');
+  await page.evaluate(() => {
+    window.__app.run.orbs.length = 0;
+    window.__app.run.invulnerable = true;
+  });
+  await settleLevelUps(page);
+  await page.evaluate(() => window.__app.run.cheatLevel(1));
+  await page.waitForFunction(() => window.__app.screen === 'levelup', null, { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  const rerollBefore = await page.evaluate(() => ({
+    left: window.__app.run.rerollsLeft,
+    shown: !!document.querySelector('.levelup .reroll') && document.querySelector('.levelup .reroll').offsetHeight > 0,
+    count: document.querySelector('.levelup .reroll-count')?.textContent,
+  }));
+  await page.keyboard.press('KeyR');
+  await page.waitForTimeout(250);
+  const rerollAfter = await page.evaluate(() => ({
+    left: window.__app.run.rerollsLeft,
+    count: document.querySelector('.levelup .reroll-count')?.textContent,
+    screen: window.__app.screen,
+    cards: document.querySelectorAll('.levelup .card').length,
+  }));
+  check(
+    'desktop: the reroll button under the cards deals new cards and counts down (R key)',
+    rerollBefore.shown && rerollBefore.left === 3 && rerollAfter.left === 2 && rerollAfter.screen === 'levelup' && rerollAfter.cards >= 1 &&
+      (rerollAfter.count ?? '').includes('2') && (rerollBefore.count ?? '').includes('3'),
+    `before ${rerollBefore.left} "${rerollBefore.count}", after ${rerollAfter.left} "${rerollAfter.count}", ${rerollAfter.cards} cards`,
+  );
+  await settleLevelUps(page);
+
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    run.switchWeapon('pistol');
+    run.applyUpgrade({ kind: 'attachment', id: 'dualPistols' });
+    const p = run.player;
+    run.spawnEnemy('walker', p.x + 5, p.z);
+    run.spawnEnemy('walker', p.x - 6, p.z);
+  });
+  await page.waitForTimeout(1600);
+  await settleLevelUps(page);
+  const dual = await page.evaluate(() => {
+    const p = window.__app.run.player;
+    const left = document.querySelector('.ammo-left');
+    return {
+      row: !!document.querySelector('.ammo-row.dual'),
+      leftShown: !!left && !left.hidden && left.offsetWidth > 0,
+      leftText: left?.querySelector('.ammo-num')?.textContent,
+      offAmmo: p.offhand.ammo,
+      offReload: p.offhand.reloadLeft,
+      mag: p.stats.magazine,
+    };
+  });
+  check(
+    'desktop: the dual pistols show a round count for each pistol, and the left one fires',
+    dual.row && dual.leftShown && dual.mag === 17 && (dual.offAmmo < dual.mag || dual.offReload > 0) &&
+      (dual.leftText === `${dual.offAmmo}/${dual.mag}` || dual.offReload > 0),
+    `row ${dual.row}, left "${dual.leftText}", left rounds ${dual.offAmmo}/${dual.mag}`,
+  );
+
+  await page.keyboard.press('KeyK');
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    run.orbs.length = 0;
+    const p = run.player;
+    run.spawnEnemy('runner', p.x + 11, p.z + 3);
+    run.spawnEnemy('exploder', p.x - 11, p.z + 3);
+    run.spawnEnemy('tank', p.x, p.z + 12);
+  });
+  await page.waitForTimeout(150);
+  const crowds = await page.evaluate(() => {
+    const view = window.__app.systems.find((s) => s && s.runners && s.tanks && s.exploders);
+    return view ? { runners: view.runners.count, exploders: view.exploders.count, tanks: view.tanks.count } : null;
+  });
+  check(
+    'desktop: the Runner, the Exploder and the Tank are drawn in their own crowds',
+    crowds !== null && crowds.runners >= 1 && crowds.exploders >= 1 && crowds.tanks >= 1,
+    JSON.stringify(crowds),
+  );
+  await page.keyboard.press('KeyK');
+  await page.evaluate(() => {
+    window.__app.run.orbs.length = 0;
+    window.__app.run.invulnerable = false;
+  });
+  await settleLevelUps(page);
 
   // Slow frames (busy main thread) lower the render resolution under 'auto' quality.
   await page.evaluate(() => {

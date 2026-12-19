@@ -4,7 +4,16 @@
  * blocks out; every word and number is decided here, from the game's data
  * (wiki-data.ts), the game's strings and the wiki's own words (wiki-text.ts).
  */
-import { MAX_UPGRADE_LEVEL, UPGRADE_IDS, WEAPONS, type AttachmentId, type Rarity, type UpgradeId, type WeaponId } from '../../src/config/balance';
+import {
+  MAX_UPGRADE_LEVEL,
+  UPGRADE_IDS,
+  WEAPONS,
+  type AttachmentId,
+  type EnemyKind,
+  type Rarity,
+  type UpgradeId,
+  type WeaponId,
+} from '../../src/config/balance';
 import { LANGS, stringsFor, type Lang, type Strings } from '../../src/config/strings';
 import { UI } from '../../src/config/palette';
 import { cardModel } from '../../src/ui/levelup';
@@ -42,6 +51,8 @@ export interface WikiDoc {
   lang: Lang;
   title: string;
   subtitle: string;
+  /** The game's version on the cover (X1). */
+  version: string;
   tagline: string;
   story: string;
   generated: string;
@@ -105,6 +116,12 @@ function overview(d: WikiData, t: Strings, w: WikiText): Section {
   };
 }
 
+/** A note naming the rarities that hold no card yet; none when every rarity has one. */
+function emptyRarityNote(d: WikiData, t: Strings, w: WikiText): Block[] {
+  const empty = d.rarities.filter((r) => r.cards.length === 0).map((r) => t.rarity[r.id]);
+  return empty.length > 0 ? [{ type: 'note', text: w.rarity.emptyNote(empty.join(', ')) }] : [];
+}
+
 function rarities(d: WikiData, t: Strings, w: WikiText): Section {
   const blocks: Block[] = [
     { type: 'p', text: w.rarity.intro },
@@ -119,7 +136,7 @@ function rarities(d: WikiData, t: Strings, w: WikiText): Section {
       widths: [2, 1.2, 5],
       align: ['l', 'r', 'l'],
     },
-    { type: 'note', text: w.rarity.emptyNote },
+    ...emptyRarityNote(d, t, w),
     { type: 'h3', text: w.rarity.oddsTitle },
     { type: 'p', text: w.rarity.oddsIntro },
   ];
@@ -162,6 +179,7 @@ function cards(d: WikiData, t: Strings, w: WikiText): Section {
     }
     blocks.push({ type: 'h3', text: t.upgrades[id].name, sub: w.cards.kindRarity(kind, t.rarity[rarity]) });
     if (id === 'pistol') blocks.push({ type: 'p', text: w.cards.pistolWhen });
+    if (id === 'piercing') blocks.push({ type: 'p', text: w.cards.piercingWhen });
     blocks.push({ type: 'table', head: w.cards.levelHead, rows: steps, widths: [1.4, 6], align: ['c', 'l'] });
     if (flavor) blocks.push({ type: 'quote', text: flavor });
   }
@@ -176,6 +194,19 @@ function cards(d: WikiData, t: Strings, w: WikiText): Section {
     ],
   });
   blocks.push({ type: 'quote', text: gun.flavor });
+  for (const a of d.attachments) {
+    const m = cardModel({ kind: 'attachment', id: a.id }, t);
+    blocks.push({ type: 'h3', text: m.name, sub: w.cards.kindRarity(m.kind, t.rarity[m.rarity]) });
+    blocks.push({
+      type: 'facts',
+      rows: [
+        [w.cards.when, w.cards.attachmentWhen(a.minPlayerLevel, t.upgrades[a.gun].name)],
+        [w.cards.takes, w.cards.takesOnce],
+        [w.cards.says, m.desc],
+      ],
+    });
+    if (a.id === 'dualPistols') blocks.push({ type: 'p', text: w.cards.dualHow(d.dualPistols.muzzleSide) });
+  }
   const heal = cardModel({ kind: 'heal' }, t);
   blocks.push({ type: 'h3', text: heal.name, sub: w.cards.kindRarity(heal.kind, t.rarity[heal.rarity]) });
   blocks.push({
@@ -185,6 +216,8 @@ function cards(d: WikiData, t: Strings, w: WikiText): Section {
       [w.cards.says, heal.desc],
     ],
   });
+  blocks.push({ type: 'h3', text: w.cards.rerollTitle });
+  blocks.push({ type: 'p', text: w.cards.reroll(d.rerollsPerRun) });
   return { id: 'cards', title: w.cards.title, blocks };
 }
 
@@ -204,6 +237,7 @@ function weapons(d: WikiData, t: Strings, w: WikiText): Section {
         [w.weapons.magazine, u.rounds(g.magazine)],
         [w.weapons.reload, u.seconds(g.reloadSec)],
         [w.weapons.bulletSpeed, u.metresPerSec(g.bulletSpeed)],
+        [w.weapons.piercing, w.weapons.piercingWorks(g.highCaliber)],
       ],
     });
     blocks.push({
@@ -253,6 +287,15 @@ function passives(d: WikiData, w: WikiText): Section {
     });
     if (id === 'hp') blocks.push({ type: 'note', text: w.passives.hpNote });
   }
+  blocks.push({ type: 'h3', text: w.passives.pierceTitle });
+  blocks.push({
+    type: 'table',
+    head: w.passives.pierceHead,
+    rows: d.pierce.map((r) => [u.count(r.level), u.count(r.highCaliber), u.count(r.pistol)]),
+    widths: [1, 3, 1.5],
+    align: ['c', 'r', 'r'],
+  });
+  blocks.push({ type: 'note', text: w.passives.pierceNote });
   return { id: 'passives', title: w.passives.title, blocks };
 }
 
@@ -280,6 +323,9 @@ function xp(d: WikiData, w: WikiText): Section {
 
 function enemies(d: WikiData, w: WikiText): Section {
   const u = w.units;
+  const runner = d.enemies.find((e) => e.id === 'runner');
+  if (!runner) throw new Error('wiki: the Runner is missing from the enemies');
+  const names = (list: readonly { id: EnemyKind }[]): string => w.list(list.map((e) => w.enemies.name[e.id]));
   const blocks: Block[] = [
     {
       type: 'table',
@@ -289,7 +335,8 @@ function enemies(d: WikiData, w: WikiText): Section {
         u.count(e.hp),
         u.metresPerSec(e.speed),
         u.count(e.damage),
-        u.seconds(e.cooldown),
+        // The Exploder has no blows to space out: it bursts once.
+        e.cooldown > 0 ? u.seconds(e.cooldown) : '–',
         u.count(e.xp),
       ]),
       widths: [1.6, 1, 1.4, 1, 1.5, 0.8],
@@ -311,8 +358,18 @@ function enemies(d: WikiData, w: WikiText): Section {
         ],
       ],
     },
+    { type: 'facts', rows: [[w.enemies.name.runner, w.enemies.runner(runner.speed, d.topMoveSpeed)]] },
+    {
+      type: 'facts',
+      rows: [[w.enemies.name.exploder, w.enemies.exploder(d.exploderBlast.radius, d.exploderBlast.maxShareOfMaxHp)]],
+    },
+    {
+      type: 'facts',
+      rows: [[w.enemies.name.tank, w.enemies.tank(d.tankSlam.radius, d.tankSlam.crackSec, d.tankSlam.maxAlive)]],
+    },
     { type: 'facts', rows: [[w.enemies.name.boss, w.enemies.boss(w.clock(d.run.bossTimeSec))]] },
-    { type: 'note', text: w.enemies.scalingNote },
+    { type: 'note', text: w.enemies.scalingNote(names(d.enemies.filter((e) => e.scalesWithTime))) },
+    { type: 'note', text: w.enemies.roundsNote(names(d.enemies.filter((e) => e.stopsRounds))) },
   ];
   return { id: 'enemies', title: w.enemies.title, blocks };
 }
@@ -357,7 +414,23 @@ function difficulty(d: WikiData, w: WikiText): Section {
         widths: [1, 1.3, 1.3, 1.4, 1.3, 1.3],
         align: ['c', 'r', 'r', 'r', 'r', 'r'],
       },
-      { type: 'note', text: w.difficulty.speedNote(d.player.moveSpeed) },
+      { type: 'note', text: w.difficulty.speedNote(d.player.moveSpeed, w.enemies.name.runner) },
+      { type: 'h3', text: w.difficulty.newTitle },
+      {
+        type: 'table',
+        head: w.difficulty.newHead,
+        rows: d.difficulty.map((r) => [
+          minuteCell(r.minute),
+          w.pct(r.runnerShare),
+          w.num(r.runner.hp, 1),
+          w.pct(r.exploderShare),
+          w.num(r.exploder.damage, 1),
+          w.pct(r.tankShare),
+        ]),
+        widths: [1, 1.1, 1.4, 1.2, 1.1, 1],
+        align: ['c', 'r', 'r', 'r', 'r', 'r'],
+      },
+      { type: 'note', text: w.difficulty.newNote(d.tankSlam.maxAlive) },
       {
         type: 'note',
         text: w.difficulty.bossNote(
@@ -477,9 +550,10 @@ export function wikiDocument(lang: Lang, meta: WikiMeta, data: WikiData = wikiDa
     lang,
     title: t.gameTitle,
     subtitle: w.subtitle,
+    version: w.versionLabel(data.version),
     tagline: t.tagline,
     story: t.story,
-    generated: w.generated(meta.date, meta.commit),
+    generated: w.generated(meta.date, meta.commit, data.version),
     tocTitle: w.tocTitle,
     footer: w.footer,
     pageLabel: w.page,

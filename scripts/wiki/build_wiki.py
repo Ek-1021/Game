@@ -330,6 +330,10 @@ class WikiDocTemplate(BaseDocTemplate):
         canv.setFillColor(pal["textDim"])
         canv.setFont("BodyItalic", 13)
         canv.drawString(x, PAGE_H * 0.36 - 32 * mm, d["tagline"])
+        # The game's version (X1), small and quiet like the version label in the game.
+        canv.setFillColor(pal["textFaint"])
+        canv.setFont("Display", 13)
+        canv.drawString(x, PAGE_H * 0.36 - 42 * mm, d["version"])
         canv.setFont("Body", 8.5)
         canv.setFillColor(pal["textFaint"])
         canv.drawString(x, MARGIN_BOTTOM, d["generated"])
