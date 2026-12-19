@@ -1114,7 +1114,14 @@ async function cheats(browser) {
   await page.mouse.up();
   const held = await run(() => window.__app.run.cheats.damagePct);
   const steps = Math.round((held - held0) / 0.5);
-  check('cheats: holding + keeps adding, a step at a time (0.9v)', steps >= 5 && steps <= 20, `${steps} steps in 1.3 s`);
+  // Back to where it was, so the play below is the same as before (a bigger damage kills, and levels, faster).
+  for (let i = 0; i < steps; i++) await page.click('[data-cheat="damage"] .step-btn.down');
+  const restored = await run(() => window.__app.run.cheats.damagePct);
+  check(
+    'cheats: holding + keeps adding, a step at a time (0.9v)',
+    steps >= 5 && steps <= 20 && Math.abs(restored - held0) < 1e-9,
+    `${steps} steps in 1.3 s, back to ${restored}`,
+  );
 
   // The groups open and close (Y4): the Game group's speed, a zombie's stat, the Runners' stealth.
   const gameHead = '[data-key="cheat-group:game"]';
@@ -1193,8 +1200,10 @@ async function cheats(browser) {
     `${play.weapon}, counter "${play.counter}", ${play.shots - shots0} shots, health ${play.hp}/${play.maxHp}`,
   );
 
+  // The walkers killed above may have earned a level: pick its cards before pausing.
+  await settleLevelUps(page);
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(150);
+  await until(page, () => window.__app.screen === 'paused');
   await page.click('.menus button:has-text("CHEATS")');
   const lv0 = await run(() => window.__app.run.player.xp.level);
   await page.click('[data-cheat="level"] .step-btn.up');
@@ -1275,38 +1284,46 @@ async function night(browser, engine) {
   const light = await page.evaluate(
     () =>
       new Promise((done) => {
+        // Never wait forever: a frame that does not come, or a throw inside it, ends the check with the reason.
+        const timer = setTimeout(() => done({ error: 'no frame came within 10 s' }), 10000);
         // Read the canvas in a frame callback that runs after the game's own render, while the frame is still in the buffer.
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
-            const app = window.__app;
-            const p = app.run.player;
-            const cam = app.cameraRig.camera;
-            const gl = app.renderer.renderer.domElement;
-            const copy = document.createElement('canvas');
-            copy.width = gl.width;
-            copy.height = gl.height;
-            const c2 = copy.getContext('2d');
-            c2.drawImage(gl, 0, 0);
-            const V = cam.position.constructor;
-            const lum = (dist) => {
-              const v = new V(p.x + Math.sin(p.facing) * dist, 0, p.z + Math.cos(p.facing) * dist).project(cam);
-              const px = Math.round(((v.x + 1) / 2) * copy.width);
-              const py = Math.round(((1 - v.y) / 2) * copy.height);
-              const r = 14;
-              const d = c2.getImageData(px - r, py - r, 2 * r, 2 * r).data;
-              let sum = 0;
-              for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-              return sum / (d.length / 4);
-            };
-            done({ ahead: lum(7), behind: lum(-7) });
+            try {
+              const app = window.__app;
+              const p = app.run.player;
+              const cam = app.cameraRig.camera;
+              const gl = app.renderer.renderer.domElement;
+              const copy = document.createElement('canvas');
+              copy.width = gl.width;
+              copy.height = gl.height;
+              const c2 = copy.getContext('2d');
+              c2.drawImage(gl, 0, 0);
+              const V = cam.position.constructor;
+              const lum = (dist) => {
+                const v = new V(p.x + Math.sin(p.facing) * dist, 0, p.z + Math.cos(p.facing) * dist).project(cam);
+                const px = Math.round(((v.x + 1) / 2) * copy.width);
+                const py = Math.round(((1 - v.y) / 2) * copy.height);
+                const r = 14;
+                const d = c2.getImageData(px - r, py - r, 2 * r, 2 * r).data;
+                let sum = 0;
+                for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+                return sum / (d.length / 4);
+              };
+              done({ ahead: lum(7), behind: lum(-7) });
+            } catch (e) {
+              done({ error: String(e) });
+            } finally {
+              clearTimeout(timer);
+            }
           }),
         );
       }),
   );
   check(
     `night (${engine}): the cone ahead is lit and behind Kerem it is dark`,
-    light.ahead > 2.5 * Math.max(1, light.behind),
-    `ahead ${light.ahead.toFixed(1)}, behind ${light.behind.toFixed(1)}`,
+    !light.error && light.ahead > 2.5 * Math.max(1, light.behind),
+    light.error ?? `ahead ${light.ahead.toFixed(1)}, behind ${light.behind.toFixed(1)}`,
   );
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${engine}-night.png` });
   await page.keyboard.press('Escape');
