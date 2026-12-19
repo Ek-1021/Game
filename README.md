@@ -19,6 +19,7 @@ PC, telefon ve tablette aynı linkten çalışır. Kurulum ya da sunucu gerekmez
 | Fare + sol tık (Manuel nişan) | Nişan al, basılı tuttukça ateş et |
 | 1, 2, 3 (sayısal tuş takımında da) | Seviye atlayınca kartı seç (fareyle de seçilir) |
 | Q | Tüfek alındıktan sonra diğer silaha geç |
+| R | Seviye atlayınca kartları yenile (oyun başına 3 hak) |
 | 1 / 2 (oyun sırasında) | Tabancayı / tüfeği ele al |
 | Esc | Duraklat / devam et; alt ekranlarda geri |
 
@@ -58,6 +59,12 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   mermisini saklar; şarjör değiştirirken silah değiştirilirse değiştirme, o silah yeniden ele
   alınınca baştan başlar. Tabanca eldeyken tüfek sırtta görünür.
 - Kartlarda silahlardan yalnızca eldekinin geliştirmesi çıkar.
+- Beğenmediğin kartları kartların altındaki dairesel oklu düğmeyle (ya da R) yenileyebilirsin: her oyunda 3 hak var,
+  aynı kart yine gelebilir.
+- **Delme** (epik): tüfek alındıktan sonra çıkar; her seviye mermiyi bir zombinin daha içinden geçirir (en fazla 10).
+  Tabancada işlemez; mermi menzilin sonunda biter, Tank ve Dev mermiyi durdurur.
+- **Çift Tabanca** (efsanevi tabanca eklentisi): 5. seviyeden sonra tabanca eldeyken çıkar, bir kez alınır. Sol eline
+  ikinci bir Glock gelir: kendi şarjörü, dolumu ve hedefi olur; mermi sayacı ikiye ayrılır.
 - Kartların nadirliği: sıradan, sıra dışı, nadir, çok nadir, epik, efsanevi. Nadir kart daha
   seyrek çıkar.
 - İlk askerî ikmal sandığı 1–1,5 dakikada, sonrakiler bir öncekinin kırılmasından 1–1,5 dakika
@@ -71,6 +78,10 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   otoparklar, çeşmeli meydanlar ve yıkıntılar. Duvarın ötesi görünür ama geçilmez.
 - Gece dakika dakika zorlaşır, hiçbir zaman birden değil: önce zombilerin canı, sonra sayıları,
   sonra hızları, sonra hasarları artar. 10. dakikada en güçlü düşman Dev gelir.
+- Yeni zombiler: **Koşucu** (3. dakikadan) dört ayak üstünde koşar, kaçılamaz; **Patlayan** (4. dakikadan)
+  yanına girince ya da vurulunca patlar, diğer zombilere zarar vermez; **Tank** (5. dakikadan) yavaş ama çok
+  güçlüdür, yumruklarını yere vurup çevresine hasar verir; vuracağı yer kırmızı halkayla görünür.
+- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an 0.8v).
 
 **Oyun wikisi**
 

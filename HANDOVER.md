@@ -2,14 +2,15 @@
 
 > Sohbet geçmişi olmayan yeni bir Claude Code oturumu bu belgeyle işi kaldığı yerden
 > sürdürebilsin diye yazıldı. Her kilometre taşında güncellenir.
-> Son güncelleme: 2026-12-18 — U1–U8, V1–V3 ve W1–W5 bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
+> Son güncelleme: 2026-12-19 — U1–U8, V1–V3, W1–W5 ve 0.8v (X1–X8) bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
+> Oyunun sürümü: **0.8v** (`src/config/version.ts`; her ekranın sol alt köşesinde). Yeni bir sürümde Eren'e sor, burayı da güncelle.
 > Oyun wikisi (PDF, koddan üretilir): https://ek-1021.github.io/Game/wiki/son-nobet-wiki-tr.pdf
 
 ---
 
 ## 0. İlk 10 dakika: başlangıç kontrol listesi (sırayla yap)
 
-1. **Dalı al.** Güncel iş `main`'de (V1–V3 ve W1–W5 `claude/project-thread-hlx19q` dalında yapılıp main'e alındı; ondan önce
+1. **Dalı al.** Güncel iş `main`'de (V1–V3, W1–W5 ve 0.8v `claude/project-thread-hlx19q` dalında yapılıp main'e alındı; ondan önce
    U1–U8 `claude/bold-goldberg-222li8`, Task 1–11 `claude/determined-maxwell-3chxag` dalındaydı).
    ```bash
    git fetch origin main
@@ -20,7 +21,7 @@
    Aynı geçmişi sürdürürsün. `main`'e push yok, PR yok (Eren istemedikçe).
 2. **Kurulum ve doğrulama.** Hepsi temiz olmalı:
    - `npm ci`
-   - `npm test`: **810 test geçmeli** (denge testi ~30 sn sürer)
+   - `npm test`: **973 test geçmeli** (denge testi ~30 sn sürer)
    - `npx tsc --noEmit`
    - `npx vite build`
 3. **Kayıt defterini geri koy.** `.superpowers/` git dışıdır; kopyası depoda:
@@ -161,6 +162,22 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 `?debug` ile sol altta kare hızı ve G/B/T/K/I/C/P tuşları açılır (C: çarpışma şekillerini çizer, P: yakına ikmal sandığı düşürür). Grafik ayarı Otomatik iken kare hızı 3 sn 50'nin altında kalırsa çözünürlük, sonra kalite düşer. Planın 17 görevi bitti.
 
 ## 4. Şu anki iş
+
+### 0.8v (2026-12-19 gecesi): `docs/handover/tasks-2026-12-19.md`
+
+- X1: sürüm etiketi "0.8v" sol altta, her ekranda (`GAME_VERSION`). · X2: oyun başına 3 kart yenileme (`REROLL`), kartların
+  altında dairesel oklu düğme, klavyede R. · X3: Delme, epik pasif (10 seviye, seviye başına +1 zombi), yalnızca yüksek
+  kalibreli silahlarda (`WeaponDef.highCaliber`: tabanca hayır, tüfek evet); kart böyle bir silah alınmadan gelmez; Tank ve Dev
+  mermiyi durdurur (`stopsRounds`). **Yeni silah eklerken yüksek kalibreli mi diye Eren'e sor (Eren'in isteği).**
+- X4 Koşucu (dört ayak, 8,5 m/sn, kaçılamaz), X5 Tank (900 can, 24 hasar, yere yumruk alan saldırısı, çatlak, uyarı halkası,
+  en fazla 2), X6 Patlayan (yanına girince ya da ölünce patlar, zombilere zarar vermez, tek patlama canın %80'inden fazlasını
+  almaz). Modeller `src/render/art/models/{runner,tank,exploder}.ts`, pozlar `rig/poses.ts`, efektler `fx-view.ts`, sesler
+  `sfx.ts`. Zorluk eğrisinde 3., 4. ve 5. dakikadan itibaren katılırlar (`DIFFICULTY` payları).
+- X7 Çift tabanca: ilk eklenti (`ATTACHMENTS`, `Player.attachments`, `Player.offhand`): efsanevi, tabanca eldeyken 5.
+  seviyeden sonra, bir kez. Sol elde ikinci Glock, ayrı şarjör, dolum ve hedef; iki mermi sayacı; sol uylukta ikinci kılıf.
+  Ortak yardımcı `src/sim/attachments.ts` `dualPistolsInHands`.
+- X8: bot ölçümü (ortalama ölüm 380 → 360 sn, başı aynı; ayar gerekmedi), wiki yeni içerikle, e2e'ye dört yeni denetim.
+- Kararlar X-1 … X-15 görev dosyasında (Eren'e son raporda listelendi; beğenmediğini sonra değiştirecek).
 
 ### W1–W5 (2026-12-18 gecesi): `docs/handover/tasks-2026-12-18c.md`
 

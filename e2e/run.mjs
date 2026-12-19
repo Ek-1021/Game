@@ -58,6 +58,36 @@ function watchErrors(page, into) {
 }
 
 const screen = (page) => page.evaluate(() => window.__app.screen);
+/**
+ * Waits up to `ms` for `fn` (run in the page with `arg`) to hold, and says whether it did. The game
+ * writes its HUD and menus on its own frames, and in CI it renders in software, where one frame can
+ * take longer than a short fixed pause: a check that slept and then read the page could read it a
+ * frame early (the HUD still showing the gun before the switch). Waiting for the state the check
+ * expects reads it as soon as it is drawn; a state that never comes still fails the check.
+ */
+async function until(page, fn, arg = null, ms = 5000) {
+  try {
+    await page.waitForFunction(fn, arg, { timeout: ms });
+    return true;
+  } catch {
+    return false;
+  }
+}
+/** Mean time between the page's animation frames over `n` frames (ms). */
+const frameInterval = (page, n = 30) =>
+  page.evaluate(
+    (count) =>
+      new Promise((done) => {
+        const t = [];
+        const step = (now) => {
+          t.push(now);
+          if (t.length <= count) requestAnimationFrame(step);
+          else done((t[count] - t[0]) / count);
+        };
+        requestAnimationFrame(step);
+      }),
+    n,
+  );
 /** Picks the first card of every level-up already earned, until the game is back in play. */
 async function settleLevelUps(page) {
   for (let i = 0; i < 10 && (await screen(page)) === 'levelup'; i++) {
@@ -100,6 +130,7 @@ async function desktop(browser) {
   await page.click('.menus .btn.primary');
   await page.waitForFunction(() => window.__app.screen === 'playing');
   check('desktop: start button begins a run', (await screen(page)) === 'playing');
+  console.log(`info desktop: one frame every ${(await frameInterval(page)).toFixed(0)} ms on this machine`);
 
   const a = await player(page);
   await page.keyboard.down('KeyD');
@@ -158,7 +189,7 @@ async function desktop(browser) {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(150);
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(300);
+  await until(page, () => window.__app.screen === 'playing' && !!document.querySelector('.hpbar')?.hidden);
   const barAfter = await page.isVisible('.hpbar');
   check(
     'desktop: turning extra info off hides the health bar',
@@ -191,7 +222,10 @@ async function desktop(browser) {
   // The mouse wheel scrolls the screen down to its last rows.
   await page.mouse.move(640, 360);
   await page.mouse.wheel(0, 3000);
-  await page.waitForTimeout(400);
+  await until(page, () => {
+    const el = document.querySelector('.menu-stats');
+    return !!el && el.scrollTop >= el.scrollHeight - el.clientHeight - 2;
+  });
   const wheel = await statsScroll(page);
   // What the pointer was over, so a wheel that scrolled nothing says where it went.
   const under = await page.evaluate(() => {
@@ -252,9 +286,11 @@ async function desktop(browser) {
     await page.waitForTimeout(300);
   }
   await page.evaluate(() => window.__app.run.applyUpgrade({ kind: 'weapon', id: 'rifle', level: 1 }));
-  await page
-    .waitForFunction(() => document.querySelector('.ammo .ammo-num')?.textContent === '30/30', null, { timeout: 3000 })
-    .catch(() => {});
+  // The counter matches the rifle's rounds once the HUD has drawn a frame with the rifle in the hands.
+  await until(page, () => {
+    const p = window.__app.run.player;
+    return p.weapon === 'rifle' && document.querySelector('.ammo .ammo-num')?.textContent === `${p.ammo}/${p.stats.magazine}`;
+  });
   const rifle = await page.evaluate(() => ({
     counter: document.querySelector('.ammo .ammo-num')?.textContent,
     weapon: window.__app.run.player.stats.weapon,
@@ -314,7 +350,11 @@ async function desktop(browser) {
     held: document.querySelector('.weapon-btn[aria-pressed="true"]')?.dataset.weapon,
   }));
   await page.keyboard.press('KeyQ');
-  await page.waitForTimeout(250);
+  await until(page, () => {
+    const p = window.__app.run.player;
+    const btn = document.querySelector('.weapon-btn[data-weapon="rifle"] .weapon-rounds')?.textContent;
+    return p.weapon === 'pistol' && document.querySelector('.ammo .ammo-num')?.textContent === `${p.ammo}/${p.stats.magazine}` && btn === String(p.rounds.rifle);
+  });
   const onPistol = await page.evaluate(() => ({
     weapon: window.__app.run.player.weapon,
     mag: window.__app.run.player.stats.magazine,
@@ -322,7 +362,10 @@ async function desktop(browser) {
     rifleBtn: document.querySelector('.weapon-btn[data-weapon="rifle"] .weapon-rounds')?.textContent,
   }));
   await page.click('.weapon-btn[data-weapon="rifle"]');
-  await page.waitForTimeout(250);
+  await until(page, () => {
+    const p = window.__app.run.player;
+    return p.weapon === 'rifle' && document.querySelector('.ammo .ammo-num')?.textContent === `${p.ammo}/${p.stats.magazine}`;
+  });
   const back = await page.evaluate(() => ({
     weapon: window.__app.run.player.weapon,
     counter: document.querySelector('.ammo .ammo-num')?.textContent,
@@ -358,7 +401,7 @@ async function desktop(browser) {
   });
   await page.keyboard.press('KeyK');
   await page.keyboard.press('KeyP');
-  await page.waitForTimeout(250);
+  await until(page, () => !document.querySelector('.crate-marker')?.hidden && (document.querySelector('.banner')?.textContent ?? '') !== '');
   const drop = await page.evaluate(() => ({
     marker: !document.querySelector('.crate-marker')?.hidden,
     dist: document.querySelector('.crate-dist')?.textContent,
@@ -459,8 +502,16 @@ async function desktop(browser) {
     run.spawnEnemy('walker', p.x + 5, p.z);
     run.spawnEnemy('walker', p.x - 6, p.z);
   });
-  await page.waitForTimeout(1600);
-  await settleLevelUps(page);
+  // Until the left pistol has fired and its count is drawn (a kill may level up on the way: pick it).
+  for (let i = 0; i < 4; i++) {
+    await settleLevelUps(page);
+    const fired = await until(page, () => {
+      const o = window.__app.run.player.offhand;
+      const shown = document.querySelector('.ammo-left .ammo-num')?.textContent;
+      return window.__app.screen === 'playing' && o.ammo < 17 && o.reloadLeft === 0 && shown === `${o.ammo}/17`;
+    });
+    if (fired) break;
+  }
   const dual = await page.evaluate(() => {
     const p = window.__app.run.player;
     const left = document.querySelector('.ammo-left');
@@ -489,7 +540,10 @@ async function desktop(browser) {
     run.spawnEnemy('exploder', p.x - 11, p.z + 3);
     run.spawnEnemy('tank', p.x, p.z + 12);
   });
-  await page.waitForTimeout(150);
+  await until(page, () => {
+    const view = window.__app.systems.find((s) => s && s.runners && s.tanks && s.exploders);
+    return !!view && view.runners.count > 0 && view.exploders.count > 0 && view.tanks.count > 0;
+  });
   const crowds = await page.evaluate(() => {
     const view = window.__app.systems.find((s) => s && s.runners && s.tanks && s.exploders);
     return view ? { runners: view.runners.count, exploders: view.exploders.count, tanks: view.tanks.count } : null;
