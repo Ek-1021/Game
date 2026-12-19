@@ -393,7 +393,8 @@ export const SPITTER: SpitterDef = {
 };
 
 export const BOSS: EnemyDef = {
-  hp: 2200,
+  /** Y5: raised with the Tank's growth, so the Giant stays the strongest at every moment (2200 / 30 before). */
+  hp: 2600,
   speed: 1.9,
   speedJitter: 0,
   radius: 0.38 * 2.6,
@@ -401,7 +402,7 @@ export const BOSS: EnemyDef = {
   attackRange: 2.4,
   hitReach: 2.9,
   windup: 0.6,
-  damage: 30,
+  damage: 34,
   cooldown: 1.4,
   knockbackResist: 1,
   scalesWithTime: false,
@@ -435,12 +436,18 @@ export const RUNNER: EnemyDef = {
 
 /**
  * The Tank (X5): the slowest walk and attack, health and damage second only
- * to the Giant, and as fixed as the Giant's (ruling X-4). Rounds stop in it
- * and nothing pushes it. Its attack is a ground slam (TANK_SLAM) that goes
- * on even when the survivor steps away: hitReach is unused.
+ * to the Giant. Rounds stop in it and nothing pushes it. Its attack is a
+ * ground slam (TANK_SLAM) that goes on even when the survivor steps away:
+ * hitReach is unused. Y5 (Eren: "Tankın da güçlenmesini istiyorum o zaman
+ * progression'e göre"): its health and damage grow with the curve like the
+ * others' (not its speed: it stays the slowest), from a lower base, so the
+ * Tank that comes at 5:00 is about as strong as before (2.45 × 400 = 980
+ * health, 1.4 × 12 = 16.8 damage) and the one at 10:00 has 1900 and 25.8,
+ * still under the Giant's 2600 and 34. The curve stops at 10:00, so no Tank
+ * ever passes the Giant.
  */
 export const TANK: EnemyDef = {
-  hp: 900,
+  hp: 400,
   speed: 1.5,
   speedJitter: 0,
   radius: 0.38 * 1.4,
@@ -448,10 +455,10 @@ export const TANK: EnemyDef = {
   attackRange: 2.4,
   hitReach: 0,
   windup: 1.0,
-  damage: 24,
+  damage: 12,
   cooldown: 2.6,
   knockbackResist: 1,
-  scalesWithTime: false,
+  scalesWithTime: true,
   speedScales: false,
   stopsRounds: true,
 };

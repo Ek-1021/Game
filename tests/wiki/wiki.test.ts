@@ -200,14 +200,19 @@ describe('wiki data: values', () => {
     expect(d.attachments).toEqual([{ id: 'dualPistols', ...ATTACHMENTS.dualPistols }]);
   });
 
-  it('scales the new zombies as the game spawns them: the Runner’s speed and the Tank stay as they are', () => {
+  it('scales the new zombies as the game spawns them: the Runner’s speed and the Tank’s stay as they are', () => {
     for (const m of wikiData().difficulty) {
       const row = DIFFICULTY[m.minute]!;
       expect(m.runner.hp).toBeCloseTo(ENEMIES.runner.hp * row.hpMul, 9);
       expect(m.runner.speed).toBe(ENEMIES.runner.speed);
       expect(m.exploder.damage).toBeCloseTo(ENEMIES.exploder.damage * row.damageMul, 9);
       expect(m.exploder.speed).toBeCloseTo(ENEMIES.exploder.speed * row.speedMul, 9);
-      expect(scaledEnemy('tank', row)).toEqual({ hp: ENEMIES.tank.hp, damage: ENEMIES.tank.damage, speed: ENEMIES.tank.speed });
+      // The Tank grows in health and damage (Y5), never in speed.
+      expect(scaledEnemy('tank', row)).toEqual({
+        hp: ENEMIES.tank.hp * row.hpMul,
+        damage: ENEMIES.tank.damage * row.damageMul,
+        speed: ENEMIES.tank.speed,
+      });
     }
   });
 

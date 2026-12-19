@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  BOSS,
   DIFFICULTY,
   EXPLODER,
   EXPLODER_BLAST,
@@ -93,19 +94,40 @@ describe('Runner (X4)', () => {
 });
 
 describe('Tank (X5)', () => {
-  it('is the slowest zombie, slowest to strike, with health and damage second only to the Giant, fixed over time', () => {
+  it('is the slowest zombie, slowest to strike, with health and damage growing with the curve (Y5), its speed fixed', () => {
     for (const k of ['walker', 'spitter', 'runner', 'exploder', 'boss'] as EnemyKind[]) {
       const run = openRun();
       const e = run.spawnEnemy(k, AT.x + 30, AT.z);
       expect(TANK.speed, k).toBeLessThan(e.speed);
     }
     expect(TANK.cooldown).toBeGreaterThan(Math.max(WALKER.cooldown, RUNNER.cooldown));
-    expect(TANK.scalesWithTime).toBe(false);
+    expect(TANK.scalesWithTime).toBe(true);
+    expect(TANK.speedScales).toBe(false);
     const run = openRun();
     run.time = 9 * 60;
     const t = run.spawnEnemy('tank', AT.x + 30, AT.z);
-    expect(t.maxHp).toBe(TANK.hp);
-    expect(t.damage).toBe(TANK.damage);
+    expect(t.maxHp).toBeCloseTo(TANK.hp * DIFFICULTY[9]!.hpMul, 9);
+    expect(t.damage).toBeCloseTo(TANK.damage * DIFFICULTY[9]!.damageMul, 9);
+    expect(t.speed).toBe(TANK.speed);
+  });
+
+  it('comes at 5:00 about as strong as before it grew, and at 10:00 is still weaker than the Giant (Y5)', () => {
+    const at = (min: number) => {
+      const run = openRun();
+      run.time = min * 60;
+      return run.spawnEnemy('tank', AT.x + 30, AT.z);
+    };
+    // Before Y5 every Tank had 900 health and 24 damage.
+    expect(at(5).maxHp).toBeCloseTo(980, 6);
+    expect(at(5).damage).toBeCloseTo(16.8, 6);
+    expect(at(10).maxHp).toBeCloseTo(1900, 6);
+    expect(at(10).damage).toBeCloseTo(25.8, 6);
+    // Eren: "10. dakikadaki gelen boss'tan daha güçlü olmayacak şekilde". The curve stops at 10:00.
+    for (let s = 0; s <= 15 * 60; s += 15) {
+      const t = at(s / 60);
+      expect(t.maxHp, `${s}s`).toBeLessThan(BOSS.hp);
+      expect(t.damage, `${s}s`).toBeLessThan(BOSS.damage);
+    }
   });
 
   it('stops a round with piercing left', () => {
@@ -148,7 +170,7 @@ describe('Tank (X5)', () => {
     expect(slam[0]!.x).toBeCloseTo(windup[0]!.x, 6);
     // 2.5 m north of a point 1.1 m in front: inside the 3.2 m blast.
     expect(slam[0]!.hit).toBe(true);
-    expect(run.player.hp).toBe(PLAYER.maxHp - TANK.damage);
+    expect(run.player.hp).toBeCloseTo(PLAYER.maxHp - t.damage, 9);
     expect(ofType(end, 'playerHurt')[0]!.source).toBe('slam');
   });
 
@@ -240,8 +262,10 @@ describe('Exploder (X6)', () => {
     expect(EXPLODER.damage).toBeGreaterThan(TANK.damage);
     const run = openRun();
     run.time = 10 * 60;
+    // Both grow with the curve, so at the same moment the blast is still the bigger hit.
+    const tank = run.spawnEnemy('tank', AT.x - 30, AT.z);
     const e = run.spawnEnemy('exploder', AT.x + 2, AT.z);
-    expect(e.damage).toBeGreaterThan(TANK.damage);
+    expect(e.damage).toBeGreaterThan(tank.damage);
     run.damageEnemy(e, 1000, 1, 0);
     expect(run.player.hp).toBeGreaterThan(0);
     expect(PLAYER.maxHp - run.player.hp).toBeLessThanOrEqual(PLAYER.maxHp * EXPLODER_BLAST.maxShareOfMaxHp);

@@ -206,14 +206,14 @@ describe('Run: XP and level-ups', () => {
 });
 
 describe('Run: boss and time', () => {
-  it('the boss arrives at 10:00 with 2200 HP at 2.6x scale', () => {
+  it('the boss arrives at 10:00 with 2600 HP at 2.6x scale', () => {
     const run = new Run({ seed: 1, aimMode: 'auto' });
     run.debugSkipTo(RUN.bossTimeSec);
     run.step(DT, IDLE);
     const events = run.drainEvents();
     expect(run.boss).not.toBeNull();
-    expect(run.boss?.hp).toBe(2200);
-    expect(run.boss?.maxHp).toBe(2200);
+    expect(run.boss?.hp).toBe(2600);
+    expect(run.boss?.maxHp).toBe(2600);
     expect(run.boss?.scale).toBe(2.6);
     expect(count(events, 'bossSpawned')).toBe(1);
   });
