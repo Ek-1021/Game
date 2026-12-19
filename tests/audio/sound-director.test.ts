@@ -77,6 +77,28 @@ describe('SoundDirector', () => {
     expect(r.calls[1]?.opts.pan).toBeGreaterThan(0);
   });
 
+  it('gives the new zombies their own sounds: a Runner shrieks, a Tank growls and slams, an Exploder booms (0.8v)', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    d.handle([{ type: 'runnerPounce', id: 1, x: -6, z: 0 }], 0);
+    d.handle([{ type: 'tankWindup', id: 2, x: 3, z: 0 }], 1);
+    d.handle([{ type: 'tankSlam', id: 2, x: 3, z: 0, hit: false }], 2);
+    d.handle([{ type: 'explosion', id: 3, x: 0, z: 4, shot: true, hitPlayer: false }], 3);
+    expect(r.calls.map((c) => c.name)).toEqual(['runnerShriek', 'tankGrowl', 'tankSlam', 'explosion']);
+    expect(r.calls[0]?.opts.pan).toBeLessThan(0);
+  });
+
+  it('plays a Tank’s footstep as a lighter, higher Giant’s step', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    d.handle([{ type: 'bossStep', x: 4, z: 0 }], 0);
+    d.handle([{ type: 'tankStep', x: 4, z: 0 }], 1);
+    const [boss, tank] = r.calls;
+    expect(tank?.name).toBe('bossStep');
+    expect(tank!.opts.volume!).toBeCloseTo(boss!.opts.volume! * SOUND.tankStepVolume, 6);
+    expect(tank!.opts.pitch!).toBeGreaterThan(boss!.opts.pitch! * 1.15);
+  });
+
   it('clicks the magazine out when a reload starts and in when it ends', () => {
     const r = recorder();
     const d = new SoundDirector(r);

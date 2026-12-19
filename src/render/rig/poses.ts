@@ -13,6 +13,9 @@ import { M4A1_BUTT } from '../art/models/m4a1';
 import { inGunHand, RIFLE_SUPPORT_OFFSET } from './gun-hold';
 import { type Pose, resetPose, setPart, setRootOffset } from './rig';
 import {
+  EX,
+  EXPLODER_PARTS,
+  RUNNER_JOINTS,
   SP,
   SPITTER_PARTS,
   SURVIVOR_FOREARM,
@@ -20,6 +23,7 @@ import {
   SURVIVOR_PARTS,
   SURVIVOR_UPPER_ARM,
   SV,
+  TANK_JOINTS,
   WALKER_PARTS,
   WK,
 } from './skeletons';
@@ -456,4 +460,362 @@ export function poseSpitter(out: Pose, t: number, input: SpitterPoseInput): void
     applyFall(out, SP_COUNT, input.dying, 1, input.seed, SP);
     out[SP.sac * 4 + 3] = lerp(sac, 0.55, smooth(input.dying / 0.5)); // sac bursts
   }
+}
+
+// ── runner (X4) ─────────────────────────────────────────────────────────────
+
+export interface RunnerPoseInput {
+  /** Gallop cycles (bounds) travelled. */
+  phase: number;
+  /** 0 crouched still … 1 at full gallop (smoothed speed factor). */
+  moving: number;
+  /** 'windup': it gathers itself; 'strike': it springs and rakes with both claws, then lands on all fours. */
+  attack: 'none' | 'windup' | 'strike';
+  attackT: number;
+  /** Death progress 0..1 (it rolls onto its side). */
+  dying: number;
+  seed: number;
+}
+
+/** How far the Runner's body tips forward over its hips on all fours (rad). */
+export const RUNNER_PITCH = 1.05;
+const RN_COUNT = WALKER_PARTS.length;
+const RJ = RUNNER_JOINTS;
+/** Bone lengths (m, model space): hip to knee, knee to sole; shoulder to elbow, elbow to knuckles. */
+const RN_THIGH = RJ.hipR[1] - RJ.kneeR[1];
+const RN_SHIN = RJ.kneeR[1] - 0.02;
+const RN_UPPER = RJ.shoulderR[1] - RJ.elbowR[1];
+const RN_FORE = RJ.elbowR[1] - 0.56;
+/**
+ * The gallop, per limb: phase offset in the cycle, share of the cycle the
+ * paw is on the ground, and how far it sweeps back while it is (m). The
+ * front pair lands together a moment apart, then the hind pair half a cycle
+ * later; between them all four are off the ground.
+ */
+const RN_GAIT = {
+  front: { r: 0, l: 0.08, duty: 0.28, sweep: 0.55, lift: 0.18, ahead: 0.06, sole: 0 },
+  /** The hind feet are rigid with the shin: aiming a little above the ground keeps the toes out of it. */
+  hind: { r: 0.5, l: 0.57, duty: 0.32, sweep: 0.7, lift: 0.2, ahead: 0.1, sole: 0.06 },
+} as const;
+
+/**
+ * Where a paw is relative to its hip or shoulder, along the body (z, +ahead)
+ * and its height above the ground: on the ground it slides back at a steady
+ * pace, off it it arcs forward to land again.
+ */
+function pawPath(
+  u: number,
+  g: { duty: number; sweep: number; lift: number; ahead: number; sole: number },
+  m: number,
+): [number, number] {
+  const f = u - Math.floor(u);
+  if (f < g.duty) return [g.ahead + g.sweep * (0.5 - f / g.duty) * m, g.sole];
+  const v = (f - g.duty) / (1 - g.duty);
+  return [g.ahead + g.sweep * (v - 0.5) * m, g.sole + g.lift * Math.sin(Math.PI * v) * m];
+}
+
+/**
+ * Two-bone reach in the body's side plane: world angles (from straight
+ * down, + swinging back) of the upper and lower bone that put the end at
+ * (dz, dy) from the joint. `bendForward` puts the middle joint ahead (a
+ * knee); otherwise behind (the Runner's elbows). Out of reach: straight.
+ */
+function reach(dz: number, dy: number, l1: number, l2: number, bendForward: boolean): [number, number] {
+  const d = clamp(Math.hypot(dz, dy), 1e-4, l1 + l2 - 1e-4);
+  const phi = Math.atan2(-dz, -dy);
+  const a = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+  const b = Math.acos(clamp((l2 * l2 + d * d - l1 * l1) / (2 * l2 * d), -1, 1));
+  return bendForward ? [phi - a, phi + b] : [phi + a, phi - b];
+}
+
+/**
+ * On all fours: hips pitched forward, back nearly level, head up looking
+ * ahead, the long arms as front legs and the legs folded under it as hind
+ * legs. Every paw is placed on the ground by reach (two-bone IK) along a
+ * bounding gallop (RN_GAIT), the back flexing with it. Standing still it
+ * crouches on all four paws, breathing hard and twitching.
+ */
+export function poseRunner(out: Pose, t: number, input: RunnerPoseInput): void {
+  resetPose(out, RN_COUNT);
+  const phi = TAU * input.phase;
+  const m = clamp(input.moving, 0, 1);
+  const flip = input.seed < 0.5 ? 1 : -1;
+  const pant = Math.sin(t * 9 + input.seed * 7);
+  const twitch = Math.sin(t * 3.1 + input.seed * 13);
+
+  // the back flexes with the bound: arched as the hind legs reach under, stretched as the front legs reach out
+  const flex = Math.sin(phi + 0.6);
+  let P = RUNNER_PITCH + 0.1 * flex * m;
+  let torsoX = 0.45 - 0.12 * flex * m + 0.015 * pant;
+  let rootY = -0.26 + 0.04 * Math.cos(2 * phi - 1.2) * m + 0.01 * pant;
+  let rootZ = 0.04;
+  let headX = 0.3 + 0.06 * Math.sin(2 * phi + 0.6) * m; // added to −(P + torsoX): the head looks ahead
+  const headZ = 0.12 * twitch * (1 - m) + 0.06 * flip;
+
+  // the gallop's paw targets (relative to hip/shoulder along the body, height above the ground)
+  const F = RN_GAIT.front;
+  const H = RN_GAIT.hind;
+  let pawR = pawPath(input.phase + F.r, F, m);
+  let pawL = pawPath(input.phase + F.l, F, m);
+  let footR = pawPath(input.phase + H.r, H, m);
+  let footL = pawPath(input.phase + H.l, H, m);
+  /** Extra lift for the whole body (the spring) and the claws' rake (rad, + forward). */
+  let spring = 0;
+  let rake = 0;
+
+  if (input.attack === 'windup') {
+    // it gathers: haunches down, head low, all four paws planted under it
+    const k = easeOut(input.attackT);
+    rootY = lerp(rootY, -0.32, k);
+    torsoX = lerp(torsoX, 0.28, k);
+    headX = lerp(headX, 0.5, k);
+    pawR = [lerp(pawR[0], F.ahead, k), lerp(pawR[1], 0, k)];
+    pawL = [lerp(pawL[0], F.ahead, k), lerp(pawL[1], 0, k)];
+    footR = [lerp(footR[0], H.ahead + 0.12, k), lerp(footR[1], H.sole, k)];
+    footL = [lerp(footL[0], H.ahead + 0.12, k), lerp(footL[1], H.sole, k)];
+  } else if (input.attack === 'strike') {
+    // the spring: the body rears up off its hind legs, both claws rake forward and down, then it lands
+    const land = smooth((input.attackT - 0.4) / 0.6);
+    const rise = Math.sin(Math.min(1, input.attackT * 2.2) * Math.PI) * (1 - land);
+    spring = 0.28 * rise;
+    rootZ = lerp(0.04 + 0.22 * rise, rootZ, land);
+    P = lerp(P - 0.55 * rise, P, land);
+    rake = lerp(lerp(1.4, -0.5, easeOut(input.attackT * 3)), 0, land);
+    headX = lerp(0.6, headX, land);
+  }
+  rootY += spring;
+
+  // body points in the side plane (model space, before the root's turn and scale)
+  const pelvisY = RJ.pelvis[1] + rootY;
+  const cosP = Math.cos(P);
+  const hipDy = RJ.hipR[1] - RJ.pelvis[1];
+  const hipY = pelvisY + hipDy * cosP;
+  const torsoDy = RJ.torso[1] - RJ.pelvis[1];
+  const tilt = P + torsoX;
+  const shY = pelvisY + torsoDy * cosP + (RJ.shoulderR[1] - RJ.torso[1]) * Math.cos(tilt);
+
+  // hind legs: knees ahead; world angles less the pelvis's pitch give the thigh's own
+  const leg = (foot: [number, number]): [number, number] => {
+    const [a, b] = reach(foot[0], foot[1] - hipY, RN_THIGH, RN_SHIN, true);
+    return [a - P, b - a];
+  };
+  // front legs: elbows behind; world angles less the torso's tilt give the upper arm's own
+  const arm = (paw: [number, number]): [number, number] => {
+    const [a, b] = reach(paw[0], paw[1] - shY, RN_UPPER, RN_FORE, false);
+    return [a - tilt, b - a];
+  };
+  const [thighR, shinR] = leg(footR);
+  const [thighL, shinL] = leg(footL);
+  let [armR, foreR] = arm(pawR);
+  let [armL, foreL] = arm(pawL);
+  if (rake !== 0) {
+    // reared up, the arms leave the ground: they reach out and rake down instead
+    const k = smooth(Math.abs(rake) / 0.4);
+    armR = lerp(armR, -tilt - 0.9 - rake * 0.6, k);
+    armL = lerp(armL, -tilt - 0.85 - rake * 0.55, k);
+    foreR = lerp(foreR, -0.5, k);
+    foreL = lerp(foreL, -0.55, k);
+  }
+
+  setRootOffset(out, RN_COUNT, 0, rootY, rootZ);
+  setPart(out, WK.pelvis, P, 0.05 * Math.sin(phi) * m, 0.04 * Math.sin(phi) * m);
+  setPart(out, WK.torso, torsoX, -0.08 * Math.sin(phi) * m, 0.03 * flip);
+  setPart(out, WK.head, -tilt + headX, 0.1 * flip * (1 - m), headZ);
+  setPart(out, WK.upperArmR, armR, 0, -0.06);
+  setPart(out, WK.upperArmL, armL, 0, 0.06);
+  setPart(out, WK.forearmR, foreR, 0, 0);
+  setPart(out, WK.forearmL, foreL, 0, 0);
+  setPart(out, WK.thighR, thighR, 0, 0.1);
+  setPart(out, WK.thighL, thighL, 0, -0.1);
+  setPart(out, WK.shinR, shinR, 0, 0);
+  setPart(out, WK.shinL, shinL, 0, 0);
+
+  if (input.dying > 0) {
+    // it collapses and rolls onto its side, limbs curling
+    const k = smooth(input.dying / 0.7);
+    const side = input.seed < 0.5 ? 1 : -1;
+    out[RN_COUNT * 4 + 1] = lerp(rootY, -0.58, k);
+    out[WK.pelvis * 4 + 2] = lerp(out[WK.pelvis * 4 + 2]!, side * 1.45, k);
+    out[WK.head * 4 + 2] = lerp(out[WK.head * 4 + 2]!, side * 0.5, k);
+    for (const i of [WK.upperArmR, WK.upperArmL]) out[i * 4] = lerp(out[i * 4]!, -tilt - 0.6, k);
+    for (const i of [WK.forearmR, WK.forearmL]) out[i * 4] = lerp(out[i * 4]!, -1.1, k);
+    for (const i of [WK.thighR, WK.thighL]) out[i * 4] = lerp(out[i * 4]!, -P - 1.1, k);
+    for (const i of [WK.shinR, WK.shinL]) out[i * 4] = lerp(out[i * 4]!, 1.6, k);
+  }
+}
+
+// ── tank (X5) ───────────────────────────────────────────────────────────────
+
+export interface TankPoseInput {
+  phase: number;
+  moving: number;
+  /** 'windup': both fists rise overhead; 'strike': they beat the ground in front, then it hauls itself up. */
+  attack: 'none' | 'windup' | 'strike';
+  attackT: number;
+  dying: number;
+  seed: number;
+}
+
+const TK_COUNT = WALKER_PARTS.length;
+const TJ = TANK_JOINTS;
+/** Bone lengths (m, model space): shoulder to elbow, elbow to the bottom of the fist; hip to knee, knee to sole. */
+const TK_UPPER = TJ.shoulderR[1] - TJ.elbowR[1];
+const TK_FORE = TJ.elbowR[1] - 0.42;
+const TK_THIGH = TJ.hipR[1] - TJ.kneeR[1];
+const TK_SHIN = TJ.kneeR[1];
+/** The slam, before scale: where the fists land (z ahead of the Tank) and how deep the body goes. */
+export const TANK_SLAM_POSE = {
+  /** = TANK_SLAM.forward / TANK.scale: the fists land where the simulation's blast is centred. */
+  reach: 1.1 / 1.4,
+  bend: 1.12,
+  crouch: -0.22,
+} as const;
+const TK_PELVIS_X = 0.04;
+
+/**
+ * Heavy and slow: a wide-legged, rolling gait, the whole body swaying over
+ * each planted foot, arms hanging off the huge shoulders. Its attack is the
+ * two-fisted slam: the fists go up behind its head, then come down together
+ * onto the ground in front of it (TANK_SLAM_POSE.reach, placed there by
+ * two-bone IK), the body folding over them and the knees giving with the
+ * feet planted, before it straightens.
+ */
+export function poseTank(out: Pose, t: number, input: TankPoseInput): void {
+  resetPose(out, TK_COUNT);
+  const phi = TAU * input.phase;
+  const s = Math.sin(phi);
+  const c = Math.cos(phi);
+  const m = clamp(input.moving, 0, 1);
+  const breathe = Math.sin(t * 1.6 + input.seed * 5);
+
+  // rolling gait: the weight swings side to side over each foot
+  let rootY = -0.025 * m * c * c + 0.006 * breathe;
+  let torsoX = 0.32 + 0.03 * breathe + 0.04 * Math.sin(2 * phi) * m;
+  let headX = -0.3;
+  let thighR = -0.42 * s * m;
+  let thighL = 0.42 * s * m;
+  let shinR = 0.1 + 0.6 * pos2(c) * m;
+  let shinL = 0.1 + 0.6 * pos2(-c) * m;
+
+  // arms hang wide off the shoulders and swing heavily
+  let armR = 0.3 * Math.sin(phi + Math.PI) * m + 0.04 * breathe - 0.15;
+  let armL = 0.3 * s * m + 0.04 * breathe - 0.15;
+  let foreR = -0.25;
+  let foreL = -0.25;
+  let spreadR = -0.28;
+  let spreadL = 0.28;
+
+  if (input.attack === 'windup') {
+    // both fists rise behind the head; the body rears back, trembling as it tops out
+    const k = easeOut(input.attackT);
+    const shake = Math.sin(t * 38) * 0.025 * smooth((input.attackT - 0.6) / 0.4);
+    armR = lerp(armR, -2.85, k) + shake;
+    armL = lerp(armL, -2.85, k) - shake;
+    foreR = lerp(foreR, -1.25, k);
+    foreL = lerp(foreL, -1.25, k);
+    spreadR = lerp(spreadR, -0.12, k);
+    spreadL = lerp(spreadL, 0.12, k);
+    torsoX = lerp(torsoX, -0.22, k);
+    headX = lerp(headX, -0.05, k);
+    rootY = lerp(rootY, 0.02, k);
+  } else if (input.attack === 'strike') {
+    // the fists come down together in the first fifth, stay in the cracked ground, then it straightens
+    const S = TANK_SLAM_POSE;
+    const hit = easeOut(input.attackT * 5);
+    const rise = smooth((input.attackT - 0.55) / 0.45);
+    const crouch = lerp(lerp(0.02, S.crouch, hit), rootY, rise);
+    const bend = lerp(lerp(-0.22, S.bend, hit), torsoX, rise);
+    // where the shoulders are with the body folded (side plane, model space)
+    const pelvisY = TJ.pelvis[1] + crouch;
+    const tilt = TK_PELVIS_X + bend;
+    const shY = pelvisY + (TJ.torso[1] - TJ.pelvis[1]) * Math.cos(TK_PELVIS_X) + (TJ.shoulderR[1] - TJ.torso[1]) * Math.cos(tilt);
+    const shZ = (TJ.torso[1] - TJ.pelvis[1]) * Math.sin(TK_PELVIS_X) + (TJ.shoulderR[1] - TJ.torso[1]) * Math.sin(tilt);
+    const [ua, fa] = reach(S.reach - shZ, 0.02 - shY, TK_UPPER, TK_FORE, false);
+    const slamArm = ua - tilt;
+    const slamFore = fa - ua;
+    armR = lerp(lerp(-2.85, slamArm, hit), armR, rise);
+    armL = lerp(lerp(-2.85, slamArm, hit), armL, rise);
+    foreR = lerp(lerp(-1.25, slamFore, hit), foreR, rise);
+    foreL = lerp(lerp(-1.25, slamFore, hit), foreL, rise);
+    spreadR = lerp(lerp(-0.12, -0.04, hit), spreadR, rise);
+    spreadL = lerp(lerp(0.12, 0.04, hit), spreadL, rise);
+    headX = lerp(lerp(-0.05, -0.85, hit), headX, rise);
+    // the knees give with the feet planted where they stand
+    const hipY = pelvisY + (TJ.hipR[1] - TJ.pelvis[1]) * Math.cos(TK_PELVIS_X);
+    const [ta, sa] = reach(0.02, 0.06 - hipY, TK_THIGH, TK_SHIN, true);
+    const g = smooth(Math.max(0, -crouch) / 0.05);
+    thighR = lerp(thighR, ta - TK_PELVIS_X, g);
+    thighL = lerp(thighL, ta - TK_PELVIS_X, g);
+    shinR = lerp(shinR, sa - ta, g);
+    shinL = lerp(shinL, sa - ta, g);
+    rootY = crouch;
+    torsoX = bend;
+  }
+
+  setRootOffset(out, TK_COUNT, 0, rootY, 0);
+  setPart(out, WK.pelvis, TK_PELVIS_X, 0.1 * s * m, 0.1 * s * m);
+  setPart(out, WK.torso, torsoX, -0.12 * s * m, -0.08 * s * m);
+  setPart(out, WK.head, headX + 0.04 * Math.sin(2 * phi + 1) * m, 0, 0.05 * breathe);
+  setPart(out, WK.upperArmR, armR, 0, spreadR);
+  setPart(out, WK.upperArmL, armL, 0, spreadL);
+  setPart(out, WK.forearmR, foreR, 0, 0);
+  setPart(out, WK.forearmL, foreL, 0, 0);
+  setPart(out, WK.thighR, thighR, 0, 0.08);
+  setPart(out, WK.thighL, thighL, 0, -0.08);
+  setPart(out, WK.shinR, shinR, 0, 0);
+  setPart(out, WK.shinL, shinL, 0, 0);
+
+  if (input.dying > 0) applyFall(out, TK_COUNT, input.dying, -1, input.seed, WK);
+}
+
+// ── exploder (X6) ───────────────────────────────────────────────────────────
+
+export interface ExploderPoseInput {
+  phase: number;
+  moving: number;
+  /** 0 far from the survivor … 1 about to burst: the belly pulses faster and harder. */
+  fuse: number;
+  dying: number;
+  seed: number;
+}
+
+const EX_COUNT = EXPLODER_PARTS.length;
+
+/**
+ * A rolling waddle: legs swung wide around the belly, the body rocking side
+ * to side over each foot, thin arms held out from the sides. The belly
+ * swells and shrinks like a heartbeat, faster and harder as the fuse rises.
+ */
+export function poseExploder(out: Pose, t: number, input: ExploderPoseInput): void {
+  resetPose(out, EX_COUNT);
+  const phi = TAU * input.phase;
+  const s = Math.sin(phi);
+  const c = Math.cos(phi);
+  const m = clamp(input.moving, 0, 1);
+  const fuse = clamp(input.fuse, 0, 1);
+  const idle = Math.sin(t * 1.4 + input.seed * 8);
+
+  // heartbeat: a sharp swell and a slow ease back, quickening with the fuse
+  const rate = lerp(1.2, 5.5, fuse);
+  const beat = (t * rate + input.seed) % 1;
+  const swell = Math.exp(-beat * 6) * lerp(0.05, 0.13, fuse);
+
+  setRootOffset(out, EX_COUNT, 0, -0.025 * m * c * c, 0);
+  setPart(out, EX.pelvis, 0.02, 0.06 * s * m, 0.14 * s * m);
+  setPart(out, EX.torso, -0.06 + 0.02 * idle, -0.05 * s * m, -0.1 * s * m);
+  setPart(out, EX.head, 0.1 + 0.05 * Math.sin(2 * phi) * m, 0.15 * Math.sin(t * 0.7 + input.seed * 3), 0.12 * idle);
+  setPart(out, EX.belly, 0, 0, 0, 1 + swell);
+
+  // legs splayed around the belly (−rz swings the right leg out to its side), feet brought back under
+  setPart(out, EX.thighR, -0.35 * s * m, 0, -0.14);
+  setPart(out, EX.thighL, 0.35 * s * m, 0, 0.14);
+  setPart(out, EX.shinR, 0.1 + 0.5 * pos2(c) * m, 0, 0.11);
+  setPart(out, EX.shinL, 0.1 + 0.5 * pos2(-c) * m, 0, -0.11);
+
+  setPart(out, EX.upperArmR, -0.2 + 0.22 * Math.sin(phi + Math.PI) * m, 0, -0.5);
+  setPart(out, EX.upperArmL, -0.2 + 0.22 * s * m, 0, 0.5);
+  setPart(out, EX.forearmR, -0.45, 0, 0.15);
+  setPart(out, EX.forearmL, -0.45, 0, -0.15);
+
+  if (input.dying > 0) applyFall(out, EX_COUNT, input.dying, -1, input.seed, EX);
 }

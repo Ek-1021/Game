@@ -24,17 +24,29 @@ const NONE: AttackStage = { attack: 'none', attackT: 0 };
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-/** Attack stage of the pose functions (walker/boss: windup→strike; spitter: charge→spit). */
+/**
+ * Attack stage of the pose functions (walker, Runner, Tank and boss:
+ * windup→strike; spitter: charge→spit). The Exploder has none: it bursts.
+ */
 export function attackStage(e: Enemy): AttackStage {
   const spitter = e.kind === 'spitter';
   if (e.state === 'windup') {
     return { attack: spitter ? 'charge' : 'windup', attackT: clamp01(e.stateTime / ENEMIES[e.kind].windup) };
   }
   if (e.state === 'recover') {
-    const sec = spitter ? SIM.spitRecoverSec : SIM.meleeRecoverSec;
+    const sec = spitter ? SIM.spitRecoverSec : e.kind === 'tank' ? SIM.tankRecoverSec : SIM.meleeRecoverSec;
     return { attack: spitter ? 'spit' : 'strike', attackT: clamp01(e.stateTime / sec) };
   }
   return NONE;
+}
+
+/**
+ * How close an Exploder is to bursting, 0..1 (its belly pulses with it):
+ * 0 at `range` metres beyond its trigger distance, 1 at the trigger.
+ */
+export function exploderFuse(e: Enemy, playerX: number, playerZ: number, range: number): number {
+  const d = Math.hypot(playerX - e.x, playerZ - e.z) - ENEMIES.exploder.attackRange;
+  return clamp01(1 - d / range);
 }
 
 /** Death fall progress 0..1. */

@@ -5,7 +5,7 @@
  * and the damage vignette. Effects run on the simulation clock, so they
  * freeze while the game is paused.
  */
-import type { Scene } from 'three';
+import { PointLight, type Scene } from 'three';
 import type { App, AppSystem, FrameContext } from '../app/app';
 import { ENEMIES, type LootKind, ORBS } from '../config/balance';
 import { PAL } from '../config/palette';
@@ -80,6 +80,12 @@ export class FxView implements AppSystem {
   readonly solid: ParticleSystem;
   readonly blood: Decals;
   readonly acid: Decals;
+  /** Cracks a Tank's slam leaves in the street (X5). */
+  readonly cracks: Decals;
+  /** Faint rings where a Tank's fists are about to land. */
+  readonly warnings: Decals;
+  /** The flash of an Exploder's blast (X6). */
+  readonly blastLight: PointLight;
   readonly lights: StreetLights;
   readonly vignette = new DamageVignette();
   readonly crates = new CrateView();
@@ -89,6 +95,9 @@ export class FxView implements AppSystem {
   private lastVignette = -1;
   private readonly rng = new Rng(0xf00d);
   private readonly spots: LitSpot[] = [];
+  /** Warning ring slot of each Tank whose fists are up. */
+  private readonly warningOf = new Map<number, number>();
+  private blastAge = Infinity;
 
   constructor(
     scene: Scene,
@@ -103,10 +112,18 @@ export class FxView implements AppSystem {
     this.spit = new SpitView(MAX_SPITS, this.glow);
     this.blood = new Decals(FX.decals.max, 'normal', new Rng(0xb100d));
     this.acid = new Decals(MAX_ACID, 'additive', new Rng(0xac1d));
+    this.cracks = new Decals(FX.decals.cracks, 'normal', new Rng(0xc7ac), 'crack');
+    this.warnings = new Decals(FX.decals.warnings, 'additive', new Rng(0x3a7), 'ring');
+    const BL = FX.blast.light;
+    this.blastLight = new PointLight(PAL.blastFire, 0, BL.distance, BL.decay);
+    this.blastLight.name = 'blastLight';
     this.lights = new StreetLights(scene, quality);
     scene.add(
       this.blood.mesh,
       this.acid.mesh,
+      this.cracks.mesh,
+      this.warnings.mesh,
+      this.blastLight,
       this.orbs.glows,
       this.orbs.gems,
       this.spit.shadows,
@@ -128,6 +145,11 @@ export class FxView implements AppSystem {
     this.solid.clear();
     this.blood.clear();
     this.acid.clear();
+    this.cracks.clear();
+    this.warnings.clear();
+    this.warningOf.clear();
+    this.blastAge = Infinity;
+    this.blastLight.intensity = 0;
     this.vignette.reset();
     this.muzzle.reset();
     this.crates.reset();
@@ -167,6 +189,13 @@ export class FxView implements AppSystem {
     this.solid.update(dt);
     this.blood.update(dt);
     this.acid.update(dt);
+    this.cracks.update(dt);
+    this.warnings.update(dt);
+    // the blast's flash: full at once, gone over its seconds
+    this.blastAge += dt;
+    const BL = FX.blast.light;
+    const k = clamp(1 - this.blastAge / BL.sec, 0, 1);
+    this.blastLight.intensity = BL.intensity * k * k;
     this.lights.update(this.collectSpots(run, px, pz), px, pz, run.time);
 
     this.vignette.update(dt, p.maxHp > 0 ? p.hp / p.maxHp : 1, run.time);
@@ -226,15 +255,43 @@ export class FxView implements AppSystem {
       case 'bulletExpired':
         this.tracers.fade(ev.x, ev.z, ev.dirX, ev.dirZ);
         break;
-      case 'enemyDied':
-        this.death(ev.kind, ev.x, ev.z, ev.dirX, ev.dirZ);
+      case 'enemyDied': {
+        // a Tank shot down with its fists up: the warning goes with it
+        const slot = this.warningOf.get(ev.id);
+        if (slot !== undefined) {
+          this.warnings.remove(slot);
+          this.warningOf.delete(ev.id);
+        }
+        // an Exploder leaves no body: its blast (below) is the effect
+        if (ev.kind !== 'exploder') this.death(ev.kind, ev.x, ev.z, ev.dirX, ev.dirZ);
+        break;
+      }
+      case 'tankWindup': {
+        const S = FX.slam;
+        this.warningOf.set(ev.id, this.warnings.add(ev.x, ev.z, S.warnSize, PAL.slamWarn, S.warnSec, 0.12));
+        break;
+      }
+      case 'tankSlam':
+        this.warningOf.delete(ev.id);
+        this.slam(ev.x, ev.z, ctx);
+        break;
+      case 'tankStep': {
+        const S = FX.slam;
+        const d = Math.hypot(ev.x - run.player.x, ev.z - run.player.z);
+        if (d < S.stepRange) ctx.camera.shake(S.stepShake * (1 - d / S.stepRange));
+        break;
+      }
+      case 'explosion':
+        this.blast(ev.x, ev.z, ctx);
         break;
       case 'spitLanded':
         this.splash(ev.x, ev.z);
         break;
       case 'playerHurt':
         this.vignette.hit(ev.amount, run.player.maxHp);
-        ctx.camera.shake(ev.source === 'boss' ? FX.shake.bossSwing : FX.shake.hurt);
+        ctx.camera.shake(
+          ev.source === 'blast' ? FX.shake.blastHurt : ev.source === 'boss' || ev.source === 'slam' ? FX.shake.bossSwing : FX.shake.hurt,
+        );
         break;
       case 'bossStep': {
         const d = Math.hypot(ev.x - run.player.x, ev.z - run.player.z);
@@ -299,6 +356,120 @@ export class FxView implements AppSystem {
       default:
         break;
     }
+  }
+
+  /** A Tank's fists hit the ground: the street cracks, grit and dust burst out, the camera shakes. */
+  private slam(x: number, z: number, ctx: FrameContext): void {
+    const S = FX.slam;
+    const gy = groundHeightAt(x, z);
+    this.cracks.add(x, z, S.crackSize, PAL.slamCrack, S.crackSec, S.crackFade);
+    this.solid.emit({
+      x,
+      y: gy + 0.06,
+      z,
+      count: S.dust.count,
+      dir: [0, 0.45, 0],
+      spread: 1.6,
+      speed: S.dust.speed,
+      life: S.dust.life,
+      size: S.dust.size,
+      gravity: 2.5,
+      drag: 2.2,
+      floor: gy + 0.03,
+      color: PAL.dust,
+      colorEnd: PAL.dust,
+    });
+    this.solid.emit({
+      x,
+      y: gy + 0.1,
+      z,
+      count: S.chips.count,
+      dir: [0, 1, 0],
+      spread: 1.1,
+      speed: S.chips.speed,
+      life: S.chips.life,
+      size: S.chips.size,
+      gravity: 12,
+      floor: gy + 0.02,
+      color: PAL.asphalt,
+      colorEnd: PAL.dust,
+    });
+    const p = ctx.run.player;
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d < S.shakeRange) ctx.camera.shake(S.shake * (1 - d / S.shakeRange));
+  }
+
+  /** An Exploder bursts: flash, fire and embers, smoke, gore, soot on the ground, a shake. */
+  private blast(x: number, z: number, ctx: FrameContext): void {
+    const B = FX.blast;
+    const gy = groundHeightAt(x, z);
+    const y = gy + B.light.height;
+    this.blastLight.position.set(x, y, z);
+    this.blastAge = 0;
+    this.glow.emit({
+      x,
+      y,
+      z,
+      count: B.fire.count,
+      dir: [0, 0.6, 0],
+      spread: 1.7,
+      speed: B.fire.speed,
+      life: B.fire.life,
+      size: B.fire.size,
+      gravity: -1.5,
+      drag: 3.5,
+      color: PAL.blastCore,
+      colorEnd: PAL.blastFire,
+    });
+    this.glow.emit({
+      x,
+      y,
+      z,
+      count: B.embers.count,
+      dir: [0, 1, 0],
+      spread: 1.5,
+      speed: B.embers.speed,
+      life: B.embers.life,
+      size: B.embers.size,
+      stretch: 0.04,
+      gravity: 7,
+      color: PAL.spark,
+      colorEnd: PAL.ember,
+    });
+    this.solid.emit({
+      x,
+      y,
+      z,
+      count: B.smoke.count,
+      dir: [0, 1, 0],
+      spread: 1.4,
+      speed: B.smoke.speed,
+      life: B.smoke.life,
+      size: B.smoke.size,
+      gravity: -0.6,
+      drag: 1.6,
+      color: PAL.smoke,
+      colorEnd: PAL.scorch,
+    });
+    this.solid.emit({
+      x,
+      y,
+      z,
+      count: B.gore.count,
+      dir: [0, 0.8, 0],
+      spread: 1.5,
+      speed: B.gore.speed,
+      life: B.gore.life,
+      size: B.gore.size,
+      gravity: 13,
+      floor: gy + 0.02,
+      color: PAL.zombieBloodWet,
+      colorEnd: PAL.zombieBloodStain,
+    });
+    this.blood.add(x, z, B.scorchSize, PAL.scorch, B.scorchSec, B.scorchFade);
+    const p = ctx.run.player;
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d < B.shakeRange) ctx.camera.shake(B.shake * (1 - d / B.shakeRange));
   }
 
   /** Wood chips thrown back toward the shooter where a round strikes the crate. */

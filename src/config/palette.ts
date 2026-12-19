@@ -132,6 +132,23 @@ export const PAL = {
   spitterHoodDark: 0x383226,
   spitterSac: 0x2fe6d6,
   spitterVein: 0x1aa89d,
+  /** Runner (X4): paler, sinewy skin over bone, bleached spine ridges, torn jeans. */
+  runnerSkin: 0x587a3a,
+  runnerSkinDark: 0x3c5627,
+  runnerBone: 0xc9bf9a,
+  runnerJeans: 0x37475c,
+  runnerJeansDark: 0x283546,
+  /** Tank (X5): dark swollen hide, torn canvas overalls, an iron buckle. */
+  tankSkin: 0x364d24,
+  tankSkinDark: 0x263819,
+  tankOveralls: 0x4c4434,
+  tankOverallsDark: 0x372f23,
+  tankIron: 0x55534e,
+  /** Exploder (X6): sickly yellowed skin stretched over glowing boils. */
+  exploderSkin: 0x6f7c3c,
+  exploderSkinDark: 0x4c5628,
+  exploderBoil: 0xff6a24,
+  exploderBoilCore: 0xffc46a,
 
   // ── gun (Glock 17) ──────────────────────────────────────
   gunFrame: 0x25272a,
@@ -175,6 +192,16 @@ export const PAL = {
   zombieBloodStain: 0x2a3b19,
   /** Grit kicked up by the boss's stomp. */
   dust: 0x6b6358,
+  /** The crack a Tank's slam leaves in the street (X5). */
+  slamCrack: 0x0c0d0f,
+  /** Soot an Exploder's blast leaves on the ground, and its smoke (X6). */
+  scorch: 0x15120f,
+  smoke: 0x3a3631,
+  /** The blast's fire: bright core to deep ember. */
+  blastCore: 0xfff0c2,
+  blastFire: 0xff7a2a,
+  /** The faint ring where a Tank's fists will land. */
+  slamWarn: 0xff5030,
   muzzle: 0xffd27a,
   tracer: 0xffe3ab,
   spark: 0xffc070,

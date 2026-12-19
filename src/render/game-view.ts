@@ -1,7 +1,8 @@
 /**
  * Simulation → scene for the characters: the survivor (one RigView), every
- * zombie (one CrowdRenderer per rig: walkers, spitters, the boss), contact
- * shadows and the warm light carried around the survivor.
+ * zombie (one CrowdRenderer per rig: walkers, spitters, Runners, Tanks,
+ * Exploders, the boss), contact shadows and the warm light carried around
+ * the survivor. An Exploder that burst leaves nothing to draw.
  *
  * Positions blend between the last two fixed steps with ctx.alpha; headings
  * turn smoothly the short way round. Animation runs on simulation time, so
@@ -17,14 +18,29 @@ import type { RunEvent } from '../sim/events';
 import type { Run } from '../sim/run';
 import { groundHeightAt } from './art/ground';
 import { createFlatMaterial, flashPatch } from './art/material';
+import { buildExploderRig } from './art/models/exploder';
+import { buildRunnerRig } from './art/models/runner';
 import { buildSpitterRig } from './art/models/spitter';
 import { buildSurvivorRig, stowGun } from './art/models/survivor';
+import { buildTankRig } from './art/models/tank';
 import { buildWalkerRig } from './art/models/walker';
 import { CrowdRenderer } from './crowd';
-import { approachAngle, attackStage, enemyDying, enemyRootY } from './enemy-anim';
+import { approachAngle, attackStage, enemyDying, enemyRootY, exploderFuse } from './enemy-anim';
 import { BlobShadows } from './fx/blob-shadows';
 import type { QualityProfile } from './quality';
-import { poseSpitter, poseSurvivor, poseWalker, type SpitterPoseInput, type WalkerPoseInput } from './rig/poses';
+import {
+  type ExploderPoseInput,
+  poseExploder,
+  poseRunner,
+  poseSpitter,
+  poseSurvivor,
+  poseTank,
+  poseWalker,
+  type RunnerPoseInput,
+  type SpitterPoseInput,
+  type TankPoseInput,
+  type WalkerPoseInput,
+} from './rig/poses';
 import { createPose, type Pose, type RigDef } from './rig/rig';
 import { RigView } from './rig/rig-view';
 
@@ -32,7 +48,13 @@ import { RigView } from './rig/rig-view';
 export const CHARACTER_VIEW = {
   maxWalkers: 320,
   maxSpitters: 160,
+  maxRunners: 96,
+  /** Two alive at most (TANK_SLAM.maxAlive), and their bodies while they fall. */
+  maxTanks: 4,
+  maxExploders: 96,
   maxBosses: 2,
+  /** An Exploder's belly starts to quicken this far (m) beyond its trigger distance. */
+  exploderFuseRange: 6,
   /** Emissive strength of a full hit flash (1 = the whole flash colour). */
   hitFlash: 0.6,
   /** Heading catch-up rates (per second). */
@@ -64,6 +86,9 @@ const _root = new Matrix4();
 const _scale = new Vector3();
 const walkerIn: WalkerPoseInput = { phase: 0, moving: 0, attack: 'none', attackT: 0, dying: 0, seed: 0 };
 const spitterIn: SpitterPoseInput = { phase: 0, moving: 0, attack: 'none', attackT: 0, dying: 0, seed: 0 };
+const runnerIn: RunnerPoseInput = { phase: 0, moving: 0, attack: 'none', attackT: 0, dying: 0, seed: 0 };
+const tankIn: TankPoseInput = { phase: 0, moving: 0, attack: 'none', attackT: 0, dying: 0, seed: 0 };
+const exploderIn: ExploderPoseInput = { phase: 0, moving: 0, fuse: 0, dying: 0, seed: 0 };
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -73,6 +98,9 @@ const seedOf = (id: number) => (id * 0.6180339887) % 1;
 export class GameView implements AppSystem {
   readonly walkers: CrowdRenderer;
   readonly spitters: CrowdRenderer;
+  readonly runners: CrowdRenderer;
+  readonly tanks: CrowdRenderer;
+  readonly exploders: CrowdRenderer;
   readonly bosses: CrowdRenderer;
   readonly survivor: RigView;
   readonly blobs: BlobShadows;
@@ -91,6 +119,12 @@ export class GameView implements AppSystem {
   private readonly survivorRigs: Record<'pistol' | 'pistolRifleOnBack' | 'rifle', RigDef>;
   private readonly walkerPose: Pose;
   private readonly spitterPose: Pose;
+  private readonly runnerPose: Pose;
+  private readonly tankPose: Pose;
+  private readonly exploderPose: Pose;
+  /** The survivor's position this frame (Exploders pulse by their distance to it). */
+  private playerX = 0;
+  private playerZ = 0;
 
   constructor(scene: Scene, quality: QualityProfile) {
     const flash = new Color(PAL.hitFlash).multiplyScalar(CHARACTER_VIEW.hitFlash);
@@ -99,9 +133,18 @@ export class GameView implements AppSystem {
     const spitterRig = buildSpitterRig();
     this.walkers = new CrowdRenderer(walkerRig, CHARACTER_VIEW.maxWalkers, crowdMaterial);
     this.spitters = new CrowdRenderer(spitterRig, CHARACTER_VIEW.maxSpitters, crowdMaterial);
+    const runnerRig = buildRunnerRig();
+    const tankRig = buildTankRig();
+    const exploderRig = buildExploderRig();
+    this.runners = new CrowdRenderer(runnerRig, CHARACTER_VIEW.maxRunners, crowdMaterial);
+    this.tanks = new CrowdRenderer(tankRig, CHARACTER_VIEW.maxTanks, crowdMaterial);
+    this.exploders = new CrowdRenderer(exploderRig, CHARACTER_VIEW.maxExploders, crowdMaterial);
     this.bosses = new CrowdRenderer(buildWalkerRig(), CHARACTER_VIEW.maxBosses, crowdMaterial);
     this.walkerPose = createPose(walkerRig);
     this.spitterPose = createPose(spitterRig);
+    this.runnerPose = createPose(runnerRig);
+    this.tankPose = createPose(tankRig);
+    this.exploderPose = createPose(exploderRig);
 
     const survivorRig = buildSurvivorRig('pistol');
     const rifleRig = buildSurvivorRig('rifle');
@@ -116,13 +159,19 @@ export class GameView implements AppSystem {
     this.survivor.name = 'survivor';
     this.survivorPose = createPose(survivorRig);
 
-    this.blobs = new BlobShadows(CHARACTER_VIEW.maxWalkers + CHARACTER_VIEW.maxSpitters + CHARACTER_VIEW.maxBosses + 1);
+    const V = CHARACTER_VIEW;
+    this.blobs = new BlobShadows(V.maxWalkers + V.maxSpitters + V.maxRunners + V.maxTanks + V.maxExploders + V.maxBosses + 1);
 
     const L = CHARACTER_VIEW.playerLight;
     this.light = new PointLight(PAL.playerLight, L.intensity, L.distance, L.decay);
     this.light.name = 'playerLight';
 
-    scene.add(this.walkers.group, this.spitters.group, this.bosses.group, this.survivor, this.blobs.mesh, this.light);
+    scene.add(
+      ...this.crowds().map((c) => c.group),
+      this.survivor,
+      this.blobs.mesh,
+      this.light,
+    );
     this.onQuality(quality);
   }
 
@@ -143,8 +192,9 @@ export class GameView implements AppSystem {
     // Hundreds of zombies in the shadow pass only where the GPU can afford it;
     // blob shadows ground them everywhere.
     const crowdShadows = profile.shadows && profile.level === 'high';
-    this.walkers.setShadows(crowdShadows);
-    this.spitters.setShadows(crowdShadows);
+    for (const c of [this.walkers, this.spitters, this.runners, this.exploders]) c.setShadows(crowdShadows);
+    // The few big ones cast real shadows wherever shadows are on.
+    this.tanks.setShadows(profile.shadows);
     this.bosses.setShadows(profile.shadows);
     for (const m of this.survivor.meshes) m.castShadow = profile.shadows;
   }
@@ -161,18 +211,20 @@ export class GameView implements AppSystem {
 
     this.blobs.begin();
     this.drawSurvivor(run, a, t, dt);
-    this.walkers.begin();
-    this.spitters.begin();
-    this.bosses.begin();
+    const crowds = this.crowds();
+    for (const c of crowds) c.begin();
     const turnK = 1 - Math.exp(-CHARACTER_VIEW.enemyTurnRate * dt);
     const moveK = 1 - Math.exp(-CHARACTER_VIEW.movingRate * dt);
     for (const e of run.enemies) this.drawEnemy(e, a, t, turnK, moveK);
-    this.walkers.end();
-    this.spitters.end();
-    this.bosses.end();
+    for (const c of crowds) c.end();
     this.blobs.end();
 
     for (const [id, v] of this.visuals) if (v.seen !== this.stamp) this.visuals.delete(id);
+  }
+
+  /** Every zombie crowd, in drawing order. */
+  crowds(): CrowdRenderer[] {
+    return [this.walkers, this.spitters, this.runners, this.tanks, this.exploders, this.bosses];
   }
 
   /** Zombies with a remembered heading/walk blend (for tests and debugging). */
@@ -210,12 +262,16 @@ export class GameView implements AppSystem {
     this.survivor.rotation.y = this.playerFacing;
     this.survivor.apply(this.survivorPose);
 
+    this.playerX = x;
+    this.playerZ = z;
     const L = V.playerLight;
     this.light.position.set(x, gy + L.height, z);
     this.blobs.add(x, z, V.playerBlobRadius, gy);
   }
 
   private drawEnemy(e: Enemy, a: number, t: number, turnK: number, moveK: number): void {
+    // An Exploder that burst is gone: the blast is all that is left of it.
+    if (e.burst) return;
     let v = this.visuals.get(e.id);
     if (!v) {
       v = { facing: e.facing, moving: 0, seen: 0 };
@@ -237,6 +293,7 @@ export class GameView implements AppSystem {
     const stage = attackStage(e);
     const dying = enemyDying(e);
     const seed = seedOf(e.id);
+    const melee = stage.attack === 'windup' || stage.attack === 'strike' ? stage.attack : 'none';
     if (e.kind === 'spitter') {
       spitterIn.phase = e.animPhase;
       spitterIn.moving = v.moving;
@@ -246,10 +303,36 @@ export class GameView implements AppSystem {
       spitterIn.seed = seed;
       poseSpitter(this.spitterPose, t, spitterIn);
       this.spitters.add(_root, this.spitterPose, e.flash);
+    } else if (e.kind === 'runner') {
+      runnerIn.phase = e.animPhase;
+      runnerIn.moving = v.moving;
+      runnerIn.attack = melee;
+      runnerIn.attackT = stage.attackT;
+      runnerIn.dying = dying;
+      runnerIn.seed = seed;
+      poseRunner(this.runnerPose, t, runnerIn);
+      this.runners.add(_root, this.runnerPose, e.flash);
+    } else if (e.kind === 'tank') {
+      tankIn.phase = e.animPhase;
+      tankIn.moving = v.moving;
+      tankIn.attack = melee;
+      tankIn.attackT = stage.attackT;
+      tankIn.dying = dying;
+      tankIn.seed = seed;
+      poseTank(this.tankPose, t, tankIn);
+      this.tanks.add(_root, this.tankPose, e.flash);
+    } else if (e.kind === 'exploder') {
+      exploderIn.phase = e.animPhase;
+      exploderIn.moving = v.moving;
+      exploderIn.fuse = exploderFuse(e, this.playerX, this.playerZ, CHARACTER_VIEW.exploderFuseRange);
+      exploderIn.dying = dying;
+      exploderIn.seed = seed;
+      poseExploder(this.exploderPose, t, exploderIn);
+      this.exploders.add(_root, this.exploderPose, e.flash);
     } else {
       walkerIn.phase = e.animPhase;
       walkerIn.moving = v.moving;
-      walkerIn.attack = stage.attack === 'windup' || stage.attack === 'strike' ? stage.attack : 'none';
+      walkerIn.attack = melee;
       walkerIn.attackT = stage.attackT;
       walkerIn.dying = dying;
       walkerIn.seed = seed;

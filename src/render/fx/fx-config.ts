@@ -3,7 +3,7 @@
  * sizes in metres, times in seconds, light intensities in candela. Tuned
  * from screenshots; colours come from PAL.
  */
-import { PISTOL, SPITTER } from '../../config/balance';
+import { EXPLODER_BLAST, PISTOL, SPITTER, TANK, TANK_SLAM } from '../../config/balance';
 
 export const FX = {
   /** Muzzle height while aiming (the simulation's bullets fly at it). */
@@ -81,7 +81,43 @@ export const FX = {
     /** Most ground glow pools drawn at once. */
     maxPools: 64,
   },
-  shake: { hurt: 0.32, bossSwing: 0.55, bossStep: 0.28, bossStepRange: 22 },
+  shake: { hurt: 0.32, bossSwing: 0.55, bossStep: 0.28, bossStepRange: 22, blastHurt: 0.7 },
+  /**
+   * The Tank's slam (X5): a faint ring shows where the fists will land while
+   * they rise, the street cracks where they hit (gone after crackSec), grit
+   * and dust burst out over the blast, and the camera shakes, less farther off.
+   */
+  slam: {
+    warnSize: 2 * TANK_SLAM.radius,
+    warnSec: TANK.windup,
+    warnStrength: 0.55,
+    crackSize: 1.7 * TANK_SLAM.radius,
+    crackSec: TANK_SLAM.crackSec,
+    crackFade: 0.9,
+    dust: { count: 34, speed: [2, 5.5], life: [0.5, 1.1], size: [0.09, 0.2] },
+    chips: { count: 14, speed: [2.5, 6], life: [0.4, 0.8], size: [0.04, 0.08] },
+    shake: 0.6,
+    shakeRange: 22,
+    stepShake: 0.14,
+    stepRange: 14,
+  },
+  /**
+   * An Exploder's blast (X6): a flash of light, a ball of fire and embers,
+   * smoke that hangs a moment, gore, soot on the ground the size of the
+   * blast, and a camera shake that fades with distance.
+   */
+  blast: {
+    light: { intensity: 70, distance: 16, decay: 1.6, sec: 0.4, height: 1.2 },
+    fire: { count: 40, speed: [2.5, 7], life: [0.25, 0.6], size: [0.12, 0.26] },
+    embers: { count: 18, speed: [4, 9], life: [0.5, 1.1], size: [0.03, 0.05] },
+    smoke: { count: 22, speed: [0.6, 2], life: [1, 1.8], size: [0.25, 0.5] },
+    gore: { count: 26, speed: [2, 6], life: [0.5, 1], size: [0.06, 0.13] },
+    scorchSize: 2 * EXPLODER_BLAST.radius * 0.8,
+    scorchSec: 18,
+    scorchFade: 6,
+    shake: 0.75,
+    shakeRange: 20,
+  },
   vignette: {
     /** Flare per fraction of max HP lost. */
     perDamage: 4,
@@ -93,6 +129,6 @@ export const FX = {
     lowPulse: 0.35,
     pulseRate: 5.5,
   },
-  decals: { max: 160 },
+  decals: { max: 160, cracks: 6, warnings: 4 },
   particles: { solid: 700, glow: 900 },
 } as const;

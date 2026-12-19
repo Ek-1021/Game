@@ -35,6 +35,9 @@ export const SOUND = {
   ambientMaxChance: 0.65,
   /** Zombies near the survivor for the highest ambient chance. */
   ambientCrowd: 25,
+  /** A Tank's footstep is the Giant's, this much higher and quieter. */
+  tankStepPitch: 1.35,
+  tankStepVolume: 0.55,
 } as const;
 
 /** Anything that plays named sounds (the AudioEngine, or a test recorder). */
@@ -138,6 +141,24 @@ export class SoundDirector {
         break;
       case 'bossStep':
         this.emit('bossStep', this.at(ev.x, ev.z, this.vary(0.06), true));
+        break;
+      case 'runnerPounce':
+        this.emit('runnerShriek', this.at(ev.x, ev.z, this.vary(0.12)));
+        break;
+      case 'tankWindup':
+        this.emit('tankGrowl', this.at(ev.x, ev.z, this.vary(0.06), true));
+        break;
+      case 'tankSlam':
+        this.emit('tankSlam', this.at(ev.x, ev.z, this.vary(0.05), true));
+        break;
+      case 'tankStep': {
+        // the Giant's footfall, lighter and higher
+        const step = this.at(ev.x, ev.z, SOUND.tankStepPitch * this.vary(0.06), true);
+        this.emit('bossStep', { ...step, volume: (step.volume ?? 1) * SOUND.tankStepVolume });
+        break;
+      }
+      case 'explosion':
+        this.emit('explosion', this.at(ev.x, ev.z, this.vary(0.08), true));
         break;
       case 'surge':
         this.moan(now, this.lx, this.lz);

@@ -29,6 +29,10 @@ export const SFX_NAMES = [
   'menu',
   'bossRoar',
   'bossStep',
+  'runnerShriek',
+  'tankGrowl',
+  'tankSlam',
+  'explosion',
   'victory',
   'defeat',
   'radio',
@@ -70,6 +74,10 @@ export const MIX: Readonly<Record<SfxName, number>> = {
   menu: 0.22,
   bossRoar: 0.7,
   bossStep: 0.6,
+  runnerShriek: 0.34,
+  tankGrowl: 0.55,
+  tankSlam: 0.7,
+  explosion: 0.75,
   victory: 0.5,
   defeat: 0.5,
   radio: 0.3,
@@ -100,6 +108,10 @@ export const MAX_VOICES: Readonly<Record<SfxName, number>> = {
   menu: 3,
   bossRoar: 2,
   bossStep: 3,
+  runnerShriek: 2,
+  tankGrowl: 2,
+  tankSlam: 2,
+  explosion: 3,
   victory: 1,
   defeat: 1,
   radio: 1,
@@ -508,6 +520,76 @@ const bossStep: Recipe = (v) => {
   return 0.5;
 };
 
+/** A Runner springs: a short rasping shriek that rises and breaks. */
+const runnerShriek: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const len = 0.32;
+  const src = gainNode(v, 0.35);
+  for (const k of [1, 1.34]) {
+    const o = osc(v, 'sawtooth', 620 * k * r, t, len + 0.05);
+    o.frequency.linearRampToValueAtTime(980 * k * r, t + 0.12);
+    o.frequency.exponentialRampToValueAtTime(520 * k * r, t + len);
+    o.connect(src);
+  }
+  const rasp = gainNode(v, 0.6);
+  lfo(v, rasp.gain, 61, 0.4, len + 0.05);
+  const amp = gainNode(v, 0);
+  envelope(amp, t, 0.02, 1, len);
+  chain(src, drive(v, 3), rasp, filter(v, 'bandpass', 1500 * r, 1.2), amp, v.out);
+  burst(v, 'white', 'highpass', 3000 * r, 0.7, t, 0.01, 0.12, 0.2);
+  return len + 0.1;
+};
+
+/** A Tank raises its fists: a deep, strained growl. */
+const tankGrowl: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const len = 0.95;
+  const src = gainNode(v, 0.4);
+  for (const k of [1, 1.5]) {
+    const o = osc(v, 'sawtooth', 82 * k * r, t, len + 0.1);
+    o.frequency.linearRampToValueAtTime(104 * k * r, t + len);
+    o.connect(src);
+  }
+  const growl = gainNode(v, 0.55);
+  lfo(v, growl.gain, 19, 0.45, len + 0.1);
+  const amp = gainNode(v, 0);
+  amp.gain.setValueAtTime(QUIET, t);
+  amp.gain.linearRampToValueAtTime(1, t + 0.25);
+  amp.gain.setValueAtTime(1, t + len - 0.2);
+  amp.gain.exponentialRampToValueAtTime(QUIET, t + len);
+  chain(src, drive(v, 2.2), growl, filter(v, 'bandpass', 360 * r, 1.4), filter(v, 'lowpass', 900, 0.7), amp, v.out);
+  return len + 0.1;
+};
+
+/** A Tank's fists hit the ground: a heavy thump, the street cracking, grit falling back. */
+const tankSlam: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const sub = tone(v, 'sine', 70 * r, t, 0.002, 1, 0.55);
+  sub.frequency.exponentialRampToValueAtTime(32 * r, t + 0.45);
+  burst(v, 'brown', 'lowpass', 300 * r, 0.7, t, 0.003, 1, 0.5);
+  const crack = burst(v, 'white', 'bandpass', 2400 * r, 1.4, t + 0.005, 0.002, 0.55, 0.18);
+  crack.frequency.exponentialRampToValueAtTime(900 * r, t + 0.2);
+  for (const [i, d] of [0.12, 0.2, 0.31].entries()) {
+    burst(v, 'white', 'bandpass', (1800 - i * 300) * r * (0.9 + v.rnd() * 0.2), 2.2, t + d, 0.002, 0.18 - i * 0.04, 0.06);
+  }
+  return 0.7;
+};
+
+/** An Exploder bursts: a wet crack, a deep boom and a rolling rumble. */
+const explosion: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const boom = tone(v, 'sine', 95 * r, t, 0.002, 1, 0.9);
+  boom.frequency.exponentialRampToValueAtTime(28 * r, t + 0.8);
+  burst(v, 'brown', 'lowpass', 520 * r, 0.6, t, 0.002, 1, 1.1);
+  burst(v, 'white', 'lowpass', 2600 * r, 0.6, t, 0.001, 0.8, 0.35);
+  const splat = burst(v, 'white', 'bandpass', 1200 * r, 1.6, t, 0.001, 0.5, 0.12);
+  splat.frequency.exponentialRampToValueAtTime(400 * r, t + 0.12);
+  for (let i = 0; i < 5; i++) {
+    burst(v, 'white', 'bandpass', 1500 * r * (0.7 + v.rnd() * 0.6), 3, t + 0.15 + v.rnd() * 0.5, 0.001, 0.12, 0.04);
+  }
+  return 1.25;
+};
+
 /** A held chord note: soft attack, slow release. */
 function pad(v: Voice, type: OscillatorType, freq: number, start: number, hold: number, release: number, peak: number): void {
   const o = osc(v, type, freq, start, hold + release + 0.05);
@@ -611,6 +693,10 @@ export const RECIPES: Readonly<Record<SfxName, Recipe>> = {
   menu,
   bossRoar,
   bossStep,
+  runnerShriek,
+  tankGrowl,
+  tankSlam,
+  explosion,
   victory,
   defeat,
   radio,

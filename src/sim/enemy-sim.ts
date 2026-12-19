@@ -114,7 +114,7 @@ function meleeBrain(run: Run, e: Enemy, dt: number, dist: number, dx: number, dz
           e.kind === 'boss'
             ? { type: 'bossWindup', id: e.id }
             : e.kind === 'runner'
-              ? { type: 'runnerPounce', id: e.id }
+              ? { type: 'runnerPounce', id: e.id, x: e.x, z: e.z }
               : { type: 'walkerWindup', id: e.id },
         );
         return still;

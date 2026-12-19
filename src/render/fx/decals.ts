@@ -28,6 +28,13 @@ import { radialTexture } from './shared';
 
 export type DecalBlending = 'normal' | 'additive';
 
+/**
+ * The outline every stain of a set shares: a lobed splat (blood, acid,
+ * soot), a thin ring around a faint disc (where a Tank's fists will land)
+ * or radial cracks (where they did).
+ */
+export type DecalShape = 'splat' | 'ring' | 'crack';
+
 /** Name of the per-instance alpha attribute. */
 export const DECAL_ALPHA = 'decalAlpha';
 /** Above the street and its painted marks, below anything standing on it. */
@@ -78,6 +85,101 @@ function splatGeometry(rng: Rng): BufferGeometry {
   return g;
 }
 
+/** Pushes one upward-facing triangle (counter-clockwise seen from above). */
+function upTri(pos: number[], ax: number, az: number, bx: number, bz: number, cx: number, cz: number): void {
+  pos.push(ax, 0, az, cx, 0, cz, bx, 0, bz);
+}
+
+function flatGeometry(pos: number[], uv: number[]): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * A thin ring at radius ~0.5 around a faint disc, lying in XZ. Additive sets
+ * read alpha from a radial mask through the UVs, so the ring's UVs sit at
+ * the mask's centre (full strength) and the disc's part way out (~a quarter).
+ */
+function ringGeometry(): BufferGeometry {
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const n = 40;
+  const inner = 0.455;
+  const discUv = [0.5 + 0.414, 0.5];
+  for (let i = 0; i < n; i++) {
+    const a0 = (i / n) * Math.PI * 2;
+    const a1 = ((i + 1) / n) * Math.PI * 2;
+    const [c0, s0, c1, s1] = [Math.cos(a0), Math.sin(a0), Math.cos(a1), Math.sin(a1)];
+    // the ring: two triangles between the inner and outer circle
+    upTri(pos, c0 * inner, s0 * inner, c1 * 0.5, s1 * 0.5, c0 * 0.5, s0 * 0.5);
+    upTri(pos, c0 * inner, s0 * inner, c1 * inner, s1 * inner, c1 * 0.5, s1 * 0.5);
+    for (let k = 0; k < 6; k++) uv.push(0.5, 0.5);
+    // the faint disc inside it
+    upTri(pos, 0, 0, c1 * inner, s1 * inner, c0 * inner, s0 * inner);
+    for (let k = 0; k < 3; k++) uv.push(discUv[0]!, discUv[1]!);
+  }
+  return flatGeometry(pos, uv);
+}
+
+/**
+ * Cracks spreading from a shattered centre to radius ~0.5 in XZ: a jagged
+ * hole, then tapering cracks that zigzag outward and fork once or twice.
+ */
+function crackGeometry(rng: Rng): BufferGeometry {
+  const pos: number[] = [];
+  /** A crack from (x, z) heading `a`, `len` long, `w` wide at its root, tapering to a point. */
+  const crack = (x: number, z: number, a: number, len: number, w: number, depth: number): void => {
+    const steps = 3;
+    let px = x;
+    let pz = z;
+    let dir = a;
+    let width = w;
+    for (let i = 0; i < steps; i++) {
+      dir += rng.range(-0.45, 0.45);
+      const seg = len / steps;
+      const nx = px + Math.cos(dir) * seg;
+      const nz = pz + Math.sin(dir) * seg;
+      const next = width * (1 - (i + 1) / (steps + 0.4));
+      const ox = -Math.sin(dir);
+      const oz = Math.cos(dir);
+      upTri(pos, px - ox * width, pz - oz * width, nx - ox * next, nz - oz * next, px + ox * width, pz + oz * width);
+      upTri(pos, px + ox * width, pz + oz * width, nx - ox * next, nz - oz * next, nx + ox * next, nz + oz * next);
+      if (depth > 0 && i === 1 && rng.next() < 0.7) {
+        const side = rng.next() < 0.5 ? -1 : 1;
+        crack(nx, nz, dir + side * rng.range(0.5, 0.9), len * 0.45, next * 0.8, depth - 1);
+      }
+      px = nx;
+      pz = nz;
+      width = next;
+    }
+  };
+  // the shattered centre
+  const hole = 9;
+  const turn = rng.next() * Math.PI * 2;
+  const ring: [number, number][] = [];
+  for (let i = 0; i < hole; i++) {
+    const a = turn + (i / hole) * Math.PI * 2;
+    const r = rng.range(0.07, 0.13);
+    ring.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  for (let i = 0; i < hole; i++) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % hole]!;
+    upTri(pos, 0, 0, b[0], b[1], a[0], a[1]);
+  }
+  const arms = 8;
+  for (let i = 0; i < arms; i++) {
+    const a = turn + ((i + rng.range(-0.3, 0.3)) / arms) * Math.PI * 2;
+    crack(Math.cos(a) * 0.08, Math.sin(a) * 0.08, a, rng.range(0.32, 0.42), rng.range(0.022, 0.032), 1);
+  }
+  const uv: number[] = [];
+  for (let i = 0; i < pos.length; i += 3) uv.push(pos[i]! + 0.5, pos[i + 2]! + 0.5);
+  return flatGeometry(pos, uv);
+}
+
 /** Adds `decalAlpha` to a stock material's shaders. */
 function patchAlpha(shader: WebGLProgramParametersWithUniforms): void {
   shader.vertexShader = shader.vertexShader
@@ -101,11 +203,12 @@ export class Decals {
     readonly max: number,
     blending: DecalBlending,
     private readonly rng: Rng = new Rng(0xdeca1),
+    shape: DecalShape = 'splat',
   ) {
     this.prm = new Float32Array(max * 8);
     this.col = new Float32Array(max * 3);
     this.live = new Uint8Array(max);
-    const geo = splatGeometry(rng);
+    const geo = shape === 'ring' ? ringGeometry() : shape === 'crack' ? crackGeometry(rng) : splatGeometry(rng);
     this.alpha = new InstancedBufferAttribute(new Float32Array(max), 1);
     this.alpha.setUsage(DynamicDrawUsage);
     geo.setAttribute(DECAL_ALPHA, this.alpha);
@@ -123,11 +226,14 @@ export class Decals {
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
     this.mesh.renderOrder = 1;
-    this.mesh.name = `decals:${blending}`;
+    this.mesh.name = `decals:${blending}:${shape}`;
   }
 
-  /** Lays a stain of diameter `size` at (x, z) that lasts `life` s, fading over its last `fade` s. */
-  add(x: number, z: number, size: number, color: number, life: number, fade: number): void {
+  /**
+   * Lays a stain of diameter `size` at (x, z) that lasts `life` s, fading over
+   * its last `fade` s. Returns its slot, for remove().
+   */
+  add(x: number, z: number, size: number, color: number, life: number, fade: number): number {
     const i = this.next;
     this.next = (this.next + 1) % this.max;
     const p = i * 8;
@@ -142,6 +248,12 @@ export class Decals {
     _c.setHex(color);
     this.col.set([_c.r, _c.g, _c.b], i * 3);
     this.live[i] = 1;
+    return i;
+  }
+
+  /** Takes a stain away at once (e.g. a warning whose cause is gone). */
+  remove(slot: number): void {
+    if (slot >= 0 && slot < this.max) this.live[slot] = 0;
   }
 
   update(dt: number): void {

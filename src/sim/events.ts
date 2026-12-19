@@ -22,8 +22,8 @@ export type RunEvent =
   | { type: 'enemyDied'; id: number; kind: EnemyKind; x: number; z: number; dirX: number; dirZ: number }
   | { type: 'playerHurt'; amount: number; hp: number; fromX: number; fromZ: number; source: HurtSource }
   | { type: 'walkerWindup'; id: number }
-  /** A Runner springs at the survivor (X4). */
-  | { type: 'runnerPounce'; id: number }
+  /** A Runner at (x, z) springs at the survivor (X4). */
+  | { type: 'runnerPounce'; id: number; x: number; z: number }
   /** A Tank raises its fists (X5); they will land at (x, z) whatever the survivor does. */
   | { type: 'tankWindup'; id: number; x: number; z: number }
   /** A Tank's fists hit the ground at (x, z), cracking it; `hit` when the survivor was caught. */

@@ -99,6 +99,54 @@ describe('FxView', () => {
     expect(shakes[0]).toBeGreaterThan(0);
   });
 
+  it('rings the ground where a Tank\'s fists will land, cracks it where they do, and shakes the camera nearby', () => {
+    const { view, run, ctx, step, shakes } = setup();
+    const x = run.player.x + 2;
+    const z = run.player.z;
+    view.onEvents([{ type: 'tankWindup', id: 7, x, z }], ctx());
+    step();
+    expect(view.warnings.mesh.count).toBe(1);
+    view.onEvents([{ type: 'tankSlam', id: 7, x, z, hit: true }], ctx());
+    step();
+    expect(view.cracks.mesh.count).toBe(1);
+    expect(shakes.at(-1)!).toBeGreaterThan(FX.slam.shake * 0.8);
+    // the warning was for the wind-up alone
+    for (let t = 0; t < FX.slam.warnSec; t += 1 / 60) step();
+    expect(view.warnings.mesh.count).toBe(0);
+    // the crack lasts its seconds, then is gone
+    for (let t = 0; t < FX.slam.crackSec; t += 1 / 60) step();
+    expect(view.cracks.mesh.count).toBe(0);
+  });
+
+  it('takes the warning ring away when the Tank is shot down with its fists up', () => {
+    const { view, ctx, step } = setup();
+    view.onEvents([{ type: 'tankWindup', id: 9, x: 3, z: 3 }], ctx());
+    step();
+    view.onEvents([{ type: 'enemyDied', id: 9, kind: 'tank', x: 3, z: 3, dirX: 1, dirZ: 0 }], ctx());
+    step();
+    expect(view.warnings.mesh.count).toBe(0);
+  });
+
+  it('lights an Exploder\'s blast, leaves soot instead of a body, and shakes less far away', () => {
+    const { view, run, ctx, step, shakes } = setup();
+    const before = view.blood.mesh.count;
+    view.onEvents(
+      [
+        { type: 'enemyDied', id: 4, kind: 'exploder', x: run.player.x + 1, z: run.player.z, dirX: 1, dirZ: 0 },
+        { type: 'explosion', id: 4, x: run.player.x + 1, z: run.player.z, shot: true, hitPlayer: true },
+      ],
+      ctx(),
+    );
+    step();
+    expect(view.blastLight.intensity).toBeGreaterThan(FX.blast.light.intensity * 0.5);
+    expect(view.blood.mesh.count).toBe(before + 1); // the soot, and no body stain
+    const near = shakes.at(-1)!;
+    for (let t = 0; t < FX.blast.light.sec + 0.05; t += 1 / 60) step();
+    expect(view.blastLight.intensity).toBe(0);
+    view.onEvents([{ type: 'explosion', id: 5, x: run.player.x + FX.blast.shakeRange * 0.8, z: run.player.z, shot: false, hitPlayer: false }], ctx());
+    expect(shakes.at(-1)!).toBeLessThan(near * 0.4);
+  });
+
   it('draws XP orbs and spit globs from the run', () => {
     const { view, run, step } = setup();
     run.dropOrb(1, 1, 3);
