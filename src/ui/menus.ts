@@ -82,6 +82,8 @@ export interface StatsSource {
   boosts: Readonly<Record<SupplyBoost, number>>;
   /** Cheats in force (V3): listed as a source of their own. */
   cheats: Readonly<CheatState>;
+  /** Day or night (Y7): the night's XP bonus is listed as a source of its own. Absent counts as day. */
+  timeOfDay?: TimeOfDay;
 }
 
 /**
@@ -383,7 +385,7 @@ export class Menus {
     const lv = (level: number) => h('span', { class: 'stat-lv' }, `${t.hud.levelShort} ${level}`);
     const owned = WEAPON_IDS.filter((id) => run.player.levels[id] > 0);
     const shown = owned.includes(gun) ? gun : run.player.weapon;
-    const breakdown = statBreakdown(run.player.levels, supplyBonus(run.boosts), shown, cheatBonus(run.cheats));
+    const breakdown = statBreakdown(run.player.levels, supplyBonus(run.boosts), shown, cheatBonus(run.cheats), run.timeOfDay === 'night');
     /** Which boost a value's supply source is: damage, or fire rate for the fire rate. */
     const supplyLeft = (key: StatKey) => (key === 'fireRate' ? run.boosts.attackSpeed : run.boosts.damage);
     const blocks = shownStatKeys(run.player.levels, shown, breakdown).map((key) => {
@@ -397,7 +399,9 @@ export class Menus {
             ? [t.supply.source, ' ', h('span', { class: 'stat-lv' }, t.supply.secondsLeft(supplyLeft(key)))]
             : src.id === 'cheat'
               ? [t.cheats.source]
-              : [t.upgrades[src.id].name, ' ', lv(src.level)];
+              : src.id === 'night'
+                ? [t.maps.times.night]
+                : [t.upgrades[src.id].name, ' ', lv(src.level)];
         rows.push(row('source', label, boost(line.kind, src.amount)));
       }
       if (line.sources.length > 0) rows.push(row('total', [S.totalBoost], boost(line.kind, line.total)));

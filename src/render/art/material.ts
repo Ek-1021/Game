@@ -8,22 +8,15 @@
  * through `patches`, each with a cache key so three.js compiles one program
  * per distinct patch set.
  */
-import {
-  type Color,
-  MeshLambertMaterial,
-  MeshStandardMaterial,
-  type Side,
-  type WebGLProgramParametersWithUniforms,
-} from 'three';
+import { type Color, MeshLambertMaterial, MeshStandardMaterial, type Side } from 'three';
+import { insertAfter, insertBefore, type ShaderPatch } from './shader-patch';
+import { visionPatch } from './vision';
+
+export { insertAfter, insertBefore, type ShaderPatch } from './shader-patch';
 
 /** Name of the per-instance hit-flash attribute read by `flashPatch`. */
 export const FLASH_ATTRIBUTE = 'aFlash';
 
-export interface ShaderPatch {
-  /** Stable id; part of the program cache key. */
-  key: string;
-  apply(shader: WebGLProgramParametersWithUniforms): void;
-}
 
 export interface FlatMaterialOptions {
   /** 'standard' = soft specular sheen; 'lambert' = cheaper diffuse only. */
@@ -37,6 +30,8 @@ export interface FlatMaterialOptions {
   side?: Side;
   depthWrite?: boolean;
   fog?: boolean;
+  /** Darkened outside the night's sight (Y7, `visionPatch`); on unless the model is drawn away from the world, like a card picture. */
+  vision?: boolean;
   patches?: ShaderPatch[];
 }
 
@@ -44,17 +39,6 @@ export type FlatMaterial = (MeshStandardMaterial | MeshLambertMaterial) & {
   userData: { glow: { value: number } };
 };
 
-/** Inserts `code` on the line after `marker` (throws if the marker is missing). */
-export function insertAfter(src: string, marker: string, code: string): string {
-  if (!src.includes(marker)) throw new Error(`shader marker missing: ${marker}`);
-  return src.replace(marker, `${marker}\n${code}`);
-}
-
-/** Inserts `code` on the line before `marker` (throws if the marker is missing). */
-export function insertBefore(src: string, marker: string, code: string): string {
-  if (!src.includes(marker)) throw new Error(`shader marker missing: ${marker}`);
-  return src.replace(marker, `${code}\n${marker}`);
-}
 
 /** Adds `attribute float glow` → emissive = diffuse colour × glow × strength. */
 function glowPatch(uniform: { value: number }): ShaderPatch {
@@ -181,7 +165,7 @@ export function createFlatMaterial(opts: FlatMaterialOptions = {}): FlatMaterial
       : new MeshStandardMaterial({ ...common, roughness: opts.roughness ?? 0.88, metalness: opts.metalness ?? 0 });
 
   const glowUniform = { value: opts.glowStrength ?? 1.6 };
-  const patches = [glowPatch(glowUniform), ...(opts.patches ?? [])];
+  const patches = [glowPatch(glowUniform), ...(opts.patches ?? []), ...(opts.vision === false ? [] : [visionPatch()])];
   material.userData.glow = glowUniform;
   material.onBeforeCompile = (shader) => {
     for (const p of patches) p.apply(shader);

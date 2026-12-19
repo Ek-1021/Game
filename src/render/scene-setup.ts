@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { PAL } from '../config/palette';
 import type { ViewBox } from '../config/balance';
+import { NIGHT_VIEW, withVision } from './art/vision';
 import type { QualityProfile } from './quality';
 
 /** Night lighting levels; dawn values blend in on victory. */
@@ -46,6 +47,7 @@ export class SceneSetup {
   private readonly upInLight = new Vector3();
   private readonly tmp = new Vector3();
   private dawn = 0;
+  private night = 0;
 
   private readonly skyNight = new Color(PAL.sky);
   private readonly skyDawn = new Color(PAL.dawnSky);
@@ -75,7 +77,7 @@ export class SceneSetup {
 
     const g = new PlaneGeometry(1, 1);
     g.rotateX(-Math.PI / 2);
-    this.baseGround = new Mesh(g, new MeshLambertMaterial({ color: PAL.asphaltDark }));
+    this.baseGround = new Mesh(g, withVision(new MeshLambertMaterial({ color: PAL.asphaltDark })));
     this.baseGround.scale.set(600, 1, 600);
     this.baseGround.position.y = -0.02;
     this.baseGround.receiveShadow = true;
@@ -135,11 +137,29 @@ export class SceneSetup {
     const k = Math.max(0, Math.min(1, t));
     if (k === this.dawn) return;
     this.dawn = k;
-    (this.scene.background as Color).lerpColors(this.skyNight, this.skyDawn, k);
+    this.paintSky();
     this.fog.color.lerpColors(this.fogNight, this.fogDawn, k);
     this.hemi.color.lerpColors(this.hemiSkyNight, this.hemiSkyDawn, k);
     this.hemi.intensity = LIGHT.hemiNight + (LIGHT.hemiDawn - LIGHT.hemiNight) * k;
     this.moon.color.lerpColors(this.moonColor, this.sunColor, k);
     this.moon.intensity = LIGHT.moonNight + (LIGHT.sunDawn - LIGHT.moonNight) * k;
+  }
+
+  /**
+   * How strong the night's dark is (Y7: 0 by day, 1 at night, lifting with the
+   * dawn). The world's surfaces darken in their shaders; this darkens the sky
+   * behind them to the same level.
+   */
+  setNight(strength: number): void {
+    const k = Math.max(0, Math.min(1, strength));
+    if (k === this.night) return;
+    this.night = k;
+    this.paintSky();
+  }
+
+  private paintSky(): void {
+    const sky = this.scene.background as Color;
+    sky.lerpColors(this.skyNight, this.skyDawn, this.dawn);
+    sky.multiplyScalar(1 - this.night * (1 - NIGHT_VIEW.dark));
   }
 }

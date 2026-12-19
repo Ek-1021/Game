@@ -5,7 +5,7 @@
  * The values match computeStats exactly (they are read from it), so the
  * screen can never disagree with the game.
  */
-import { MAX_UPGRADE_LEVEL, PASSIVES, PLAYER, UPGRADE_IDS, WEAPONS, type UpgradeId, type WeaponId } from '../config/balance';
+import { MAX_UPGRADE_LEVEL, NIGHT, PASSIVES, PLAYER, UPGRADE_IDS, WEAPONS, type UpgradeId, type WeaponId } from '../config/balance';
 import {
   activeWeapon,
   clampLevel,
@@ -73,8 +73,8 @@ export function shownStatKeys(
  */
 export type BoostKind = 'pct' | 'flat';
 
-/** Where a boost comes from: an upgrade, a supply crate's timed boost, or a cheat (V3). */
-export type SourceId = UpgradeId | 'supply' | 'cheat';
+/** Where a boost comes from: an upgrade, a supply crate's timed boost, a cheat (V3), or the night (Y7). */
+export type SourceId = UpgradeId | 'supply' | 'cheat' | 'night';
 
 export interface StatSource {
   id: SourceId;
@@ -109,8 +109,9 @@ export function statBreakdown(
   supply: Readonly<SupplyBonus> = NO_SUPPLY,
   held: WeaponId = activeWeapon(levels),
   cheat: Readonly<CheatBonus> = NO_CHEAT,
+  night = false,
 ): StatBreakdown {
-  const stats = computeStats(levels, supply, held, cheat);
+  const stats = computeStats(levels, supply, held, cheat, night);
   // Only the gun in the hands counts: its base values and its level bonuses.
   const gun = stats.weapon;
   const def = WEAPONS[gun];
@@ -148,6 +149,7 @@ export function statBreakdown(
     // What an orb's XP counts for: 1 as dropped.
     xpGain: line('pct', 1, stats.xpGain, [
       { id: 'xpGain', level: lv('xpGain'), amount: PASSIVES.xpGainPct * lv('xpGain') },
+      { id: 'night', level: 0, amount: night ? NIGHT.xpBonusPct : 0 },
       { id: 'cheat', level: 0, amount: cheat.xpGainPct },
     ]),
     regen: line('flat', 0, stats.regen, [

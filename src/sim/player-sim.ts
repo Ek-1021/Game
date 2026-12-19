@@ -3,6 +3,7 @@ import { headingOf } from '../core/vec2';
 import { pushOutOfCrate } from './crate-sim';
 import type { HurtSource } from './events';
 import type { Player } from './entities';
+import { onHurtAtNight } from './night';
 import type { InputState } from './input';
 import type { Run } from './run';
 
@@ -31,7 +32,9 @@ export function updatePlayer(run: Run, dt: number, input: InputState): void {
   p.vz = (p.z - p.prevZ) / dt;
   const moved = Math.hypot(p.x - p.prevX, p.z - p.prevZ);
   p.animPhase += moved / SIM.playerStride;
-  if (!p.aiming && ml > 0.05) p.facing = headingOf(mx, mz);
+  // By day, or aiming by hand, the body turns the way it walks; at night with auto aim the scan turns it (night.ts).
+  const nightScan = run.timeOfDay === 'night' && run.aimMode === 'auto';
+  if (!p.aiming && !nightScan && ml > 0.05) p.facing = headingOf(mx, mz);
 }
 
 /**
@@ -68,6 +71,7 @@ export function hurtPlayer(
   run.tally.damageTaken += before - p.hp;
   p.iframes = PLAYER.iframesSec;
   p.regenWait = PASSIVES.regenPauseSec;
+  onHurtAtNight(run, fromX, fromZ);
   run.emit({ type: 'playerHurt', amount, hp: p.hp, fromX, fromZ, source });
   return true;
 }

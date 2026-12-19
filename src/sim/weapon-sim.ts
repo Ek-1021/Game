@@ -4,6 +4,7 @@ import { dualPistolsInHands } from './attachments';
 import { level, segmentSpan } from './colliders';
 import type { Bullet, Enemy } from './entities';
 import type { InputState } from './input';
+import { canSee, isNight } from './night';
 import type { Run } from './run';
 import { findTargets } from './targeting';
 
@@ -62,7 +63,9 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
   left.fire = false;
 
   if (run.aimMode === 'auto') {
-    findTargets(p.x, p.z, p.stats.range, run.enemies, run.hash, run.map, dual ? 2 : 1, targets);
+    // At night only what Kerem can see (Y7).
+    const seen = isNight(run) ? (x: number, z: number) => canSee(run, x, z) : undefined;
+    findTargets(p.x, p.z, p.stats.range, run.enemies, run.hash, run.map, dual ? 2 : 1, targets, seen);
     const near = targets[0] ?? null;
     run.target = near;
     const crate = crateInSight(run, near);
@@ -215,6 +218,7 @@ function crateInSight(run: Run, zombie: { x: number; z: number } | null): { x: n
   const p = run.player;
   const d2 = (c.x - p.x) ** 2 + (c.z - p.z) ** 2;
   if (d2 > p.stats.range * p.stats.range) return null;
+  if (!canSee(run, c.x, c.z)) return null;
   if (zombie && (zombie.x - p.x) ** 2 + (zombie.z - p.z) ** 2 <= d2) return null;
   return run.map.lineOfSight(p.x, p.z, c.x, c.z, PISTOL.shotHeight) ? c : null;
 }

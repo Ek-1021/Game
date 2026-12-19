@@ -27,6 +27,7 @@ import { buildSurvivorRig, stowGun, withDualPistols } from './art/models/survivo
 import { buildTankRig } from './art/models/tank';
 import { buildWalkerRig } from './art/models/walker';
 import { CrowdRenderer } from './crowd';
+import { NightView } from './night-view';
 import { approachAngle, attackStage, enemyDying, enemyRootY, exploderFuse } from './enemy-anim';
 import { BlobShadows } from './fx/blob-shadows';
 import type { QualityProfile } from './quality';
@@ -113,6 +114,8 @@ export class GameView implements AppSystem {
   readonly bosses: CrowdRenderer;
   readonly survivor: RigView;
   readonly blobs: BlobShadows;
+  /** The night's sight (Y7): writes the dark's uniforms and says which zombies are drawn. */
+  readonly night = new NightView();
   readonly light: PointLight;
   /** Survivor recoil 0..1 (1 right after a shot). */
   recoil = 0;
@@ -245,6 +248,8 @@ export class GameView implements AppSystem {
 
     this.blobs.begin();
     this.drawSurvivor(run, a, t, dt);
+    // At night only what Kerem sees is drawn, from where and the way he is drawn now.
+    this.night.update(run, ctx.screen, this.playerX, this.playerZ, this.playerFacing);
     const crowds = this.crowds();
     for (const c of crowds) c.begin();
     const turnK = 1 - Math.exp(-CHARACTER_VIEW.enemyTurnRate * dt);
@@ -327,6 +332,8 @@ export class GameView implements AppSystem {
 
     const x = e.prevX + (e.x - e.prevX) * a;
     const z = e.prevZ + (e.z - e.prevZ) * a;
+    // Out of sight at night: not drawn at all, nor its shadow (Eren: "Onlar karanlık olsun").
+    if (!this.night.sees(x, z)) return;
     const y = enemyRootY(e);
     const gy = groundHeightAt(x, z);
     const s = e.scale;

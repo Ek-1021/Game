@@ -45,6 +45,7 @@ import { FlowField } from './flowfield';
 import type { AimMode, InputState } from './input';
 import { addXp, xpToNext } from './leveling';
 import { dropOrb, updateOrbs } from './pickup-sim';
+import { newNightLook, updateNightLook } from './night';
 import { updatePlayer } from './player-sim';
 import { SpatialHash } from './spatial-hash';
 import { SpawnDirector } from './spawner';
@@ -172,7 +173,7 @@ export class Run {
     this.spawning = opts.spawning ?? true;
     this.dropping = opts.crates ?? this.spawning;
     const levels = initialLevels();
-    const stats = computeStats(levels);
+    const stats = this.statsFor(levels, 'pistol');
     this.player = {
       x: PLAYER_START.x,
       z: PLAYER_START.z,
@@ -196,6 +197,7 @@ export class Run {
       attachments: { dualPistols: false },
       offhand: { ammo: WEAPONS.pistol.magazine, reloadLeft: 0, fireCooldown: 0, aimX: 0, aimZ: -1, aiming: false },
       animPhase: 0,
+      nightLook: newNightLook(Math.PI),
       levels,
       stats,
       xp: { level: 1, xp: 0 },
@@ -222,6 +224,7 @@ export class Run {
     this.rebuildHash();
     updatePlayer(this, dt, input);
     updateWeapon(this, dt, input);
+    updateNightLook(this, dt, input);
     updateBullets(this, dt);
     this.updateFlow(dt, false);
     updateEnemies(this, dt);
@@ -364,7 +367,7 @@ export class Run {
 
   /** The player's values for these levels and gun, with the boosts and cheats in force. */
   private statsFor(levels: UpgradeLevels, held: WeaponId): PlayerStats {
-    return computeStats(levels, this.supplyBonus(), held, cheatBonus(this.cheats));
+    return computeStats(levels, this.supplyBonus(), held, cheatBonus(this.cheats), this.timeOfDay === 'night');
   }
 
   /** Puts a supply crate at (x, z), replacing any standing one (tests and debug). */

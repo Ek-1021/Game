@@ -60,7 +60,7 @@ export function thumbnailFraming(box: Box3, fovDeg: number, margin: number, dir:
 export function renderModelThumbnail(geometry: BufferGeometry, size: number): string {
   if (typeof document === 'undefined') return '';
   let renderer: WebGLRenderer | null = null;
-  const material = createFlatMaterial({ roughness: 0.55, fog: false });
+  const material = createFlatMaterial({ roughness: 0.55, fog: false, vision: false });
   try {
     const canvas = document.createElement('canvas');
     renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });

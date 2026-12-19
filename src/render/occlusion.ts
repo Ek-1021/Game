@@ -28,7 +28,7 @@
  * plain meshes (the city), not instanced ones.
  */
 import { type Camera, type Color, Vector2, Vector3 } from 'three';
-import { insertAfter, insertBefore, type ShaderPatch } from './art/material';
+import { insertAfter, insertBefore, type ShaderPatch } from './art/shader-patch';
 
 /** Look of the cut; tuned from in-game screenshots. */
 export const OCCLUSION = {

@@ -23,6 +23,7 @@ import {
   Vector3,
 } from 'three';
 import { Rng } from '../../core/rng';
+import { withVision } from '../art/vision';
 
 export type ParticleBlending = 'additive' | 'normal';
 
@@ -124,7 +125,7 @@ export class ParticleSystem {
     const geo = additive ? streakGeometry() : new IcosahedronGeometry(0.5, 0);
     const mat: Material = additive
       ? new MeshBasicMaterial({ blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false })
-      : new MeshLambertMaterial({ flatShading: true, blending: NormalBlending });
+      : withVision(new MeshLambertMaterial({ flatShading: true, blending: NormalBlending }));
     this.mesh = new InstancedMesh(geo, mat, max);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(max * 3), 3);

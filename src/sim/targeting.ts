@@ -20,14 +20,16 @@ export function findTarget(
   enemies: readonly Enemy[],
   hash: SpatialHash,
   map: WorldMap,
+  seen?: (x: number, z: number) => boolean,
 ): Enemy | null {
-  findTargets(px, pz, range, enemies, hash, map, 1, found);
+  findTargets(px, pz, range, enemies, hash, map, 1, found, seen);
   return found[0] ?? null;
 }
 
 /**
  * Up to `count` of the nearest living zombies in view within `range`,
- * nearest first, into `out` (the dual pistols aim at two: X7).
+ * nearest first, into `out` (the dual pistols aim at two: X7). `seen`, when
+ * given, leaves out a zombie the survivor cannot see (the night's cone, Y7).
  */
 export function findTargets(
   px: number,
@@ -38,6 +40,7 @@ export function findTargets(
   map: WorldMap,
   count: number,
   out: Enemy[],
+  seen?: (x: number, z: number) => boolean,
 ): Enemy[] {
   out.length = 0;
   candidates.length = 0;
@@ -46,6 +49,7 @@ export function findTargets(
   for (const i of candidates) {
     const e = enemies[i];
     if (!e || !e.alive || e.emerge > 0) continue;
+    if (seen && !seen(e.x, e.z)) continue;
     const dx = e.x - px;
     const dz = e.z - pz;
     order.push({ i, d2: dx * dx + dz * dz });

@@ -2,6 +2,7 @@ import {
   CHEATS,
   CRATE,
   MAX_UPGRADE_LEVEL,
+  NIGHT,
   PASSIVES,
   PLAYER,
   WEAPON_LEVELS,
@@ -42,7 +43,7 @@ export interface PlayerStats {
   pierce: number;
   /** Metres from which XP orbs are pulled in (Y2: Pickup Range). */
   pickupRadius: number;
-  /** What one point of orb XP is worth (1 = as dropped; Y2: XP Gain). */
+  /** What one point of orb XP is worth (1 = as dropped; Y2: XP Gain, and the night's bonus, Y7). */
   xpGain: number;
   /** Health healed per second while no hit has landed for a while (Y2: Regeneration). */
   regen: number;
@@ -154,6 +155,7 @@ export function computeStats(
   supply: Readonly<SupplyBonus> = NO_SUPPLY,
   held: WeaponId = activeWeapon(levels),
   cheat: Readonly<CheatBonus> = NO_CHEAT,
+  night = false,
 ): PlayerStats {
   const id = levels[held] > 0 ? held : activeWeapon(levels);
   const def = WEAPONS[id];
@@ -189,7 +191,11 @@ export function computeStats(
       CHEATS.minPickupRadius,
       PLAYER.pickupRadius * (1 + PASSIVES.pickupPct * clampLevel(levels.pickup) + cheat.pickupPct),
     ),
-    xpGain: Math.max(CHEATS.minXpGain, 1 + PASSIVES.xpGainPct * clampLevel(levels.xpGain) + cheat.xpGainPct),
+    // The night's bonus (Y7) is one more share in the same sum.
+    xpGain: Math.max(
+      CHEATS.minXpGain,
+      1 + PASSIVES.xpGainPct * clampLevel(levels.xpGain) + cheat.xpGainPct + (night ? NIGHT.xpBonusPct : 0),
+    ),
     regen: Math.max(CHEATS.minRegen, regenAt(levels.regen) + cheat.regen),
   };
 }

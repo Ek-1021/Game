@@ -25,6 +25,7 @@ import {
 import { Rng } from '../../core/rng';
 import { groundHeightAt } from '../art/ground';
 import { radialTexture } from './shared';
+import { withVision } from '../art/vision';
 
 export type DecalBlending = 'normal' | 'additive';
 
@@ -219,6 +220,8 @@ export class Decals {
         : new MeshLambertMaterial({ ...common });
     mat.onBeforeCompile = patchAlpha;
     mat.customProgramCacheKey = () => 'decal-alpha';
+    // Blood and scorch are lit like the ground, so the night's dark covers them; a glow shines through it.
+    if (blending !== 'additive') withVision(mat);
     this.mesh = new InstancedMesh(geo, mat, max);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(max * 3), 3);

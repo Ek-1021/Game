@@ -1201,6 +1201,91 @@ async function cheats(browser) {
   await ctx.close();
 }
 
+/**
+ * The night (Y7), in a real WebGL context (Chromium, and WebKit as on Eren's
+ * iPhone and iPad): chosen on the map's options, it starts a night run; the
+ * patched shaders compile with no error; the ground ahead of Kerem, in the
+ * cone, is drawn clearly brighter than the same distance behind him; and the
+ * auto aim leaves a zombie in the dark behind him alone.
+ */
+async function night(browser, engine) {
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await page.goto(BASE);
+  await page.waitForSelector('.menus h1.title');
+  await page.click('.menus .btn.primary');
+  await page.waitForSelector('.menus .map-options-open');
+  await page.click('.menus .map-options-open');
+  await page.click('[data-key="map-time:night"]');
+  const hint = await page.textContent('[data-hint="time"]');
+  check(`night (${engine}): the map's options pick the night and say what it does`, (await page.getAttribute('[data-key="map-time:night"]', 'aria-checked')) === 'true' && !!hint && hint.includes('30'), `"${hint}"`);
+  // back to the maps, then the card starts the run
+  await page.click('.menus .actions .btn');
+  await page.waitForSelector('.menus .map-card');
+  await page.click('.menus .map-card');
+  const started = await until(page, () => window.__app.screen === 'playing' && window.__app.run.timeOfDay === 'night', null, 10000);
+  check(`night (${engine}): the run is played at night`, started);
+  // Let a few frames draw, then hold still: pause freezes the run and its drawn heading.
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('Escape');
+  await until(page, () => window.__app.screen === 'paused');
+  await page.waitForTimeout(500);
+  const light = await page.evaluate(
+    () =>
+      new Promise((done) => {
+        // Read the canvas in a frame callback that runs after the game's own render, while the frame is still in the buffer.
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const app = window.__app;
+            const p = app.run.player;
+            const cam = app.cameraRig.camera;
+            const gl = app.renderer.renderer.domElement;
+            const copy = document.createElement('canvas');
+            copy.width = gl.width;
+            copy.height = gl.height;
+            const c2 = copy.getContext('2d');
+            c2.drawImage(gl, 0, 0);
+            const V = cam.position.constructor;
+            const lum = (dist) => {
+              const v = new V(p.x + Math.sin(p.facing) * dist, 0, p.z + Math.cos(p.facing) * dist).project(cam);
+              const px = Math.round(((v.x + 1) / 2) * copy.width);
+              const py = Math.round(((1 - v.y) / 2) * copy.height);
+              const r = 14;
+              const d = c2.getImageData(px - r, py - r, 2 * r, 2 * r).data;
+              let sum = 0;
+              for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+              return sum / (d.length / 4);
+            };
+            done({ ahead: lum(7), behind: lum(-7) });
+          }),
+        );
+      }),
+  );
+  check(
+    `night (${engine}): the cone ahead is lit and behind Kerem it is dark`,
+    light.ahead > 2.5 * Math.max(1, light.behind),
+    `ahead ${light.ahead.toFixed(1)}, behind ${light.behind.toFixed(1)}`,
+  );
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${engine}-night.png` });
+  await page.keyboard.press('Escape');
+  await until(page, () => window.__app.screen === 'playing');
+  const aim = await page.evaluate(() => {
+    const r = window.__app.run;
+    const p = r.player;
+    r.enemies.length = 0;
+    const back = r.spawnEnemy('walker', p.x - Math.sin(p.facing) * 7, p.z - Math.cos(p.facing) * 7);
+    back.speed = 0;
+    return back.id;
+  });
+  await page.waitForTimeout(300);
+  const target = await page.evaluate(() => window.__app.run.target?.id ?? null);
+  check(`night (${engine}): the auto aim leaves a zombie in the dark behind alone`, target !== aim, `target ${target}`);
+  check(`night (${engine}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
 async function main() {
   if (!process.argv.includes('--no-build')) {
     console.log('building…');
@@ -1221,6 +1306,7 @@ async function main() {
       await cheats(browser);
       await layouts(browser, 'chromium');
       await lab(browser);
+      await night(browser, 'chromium');
     } finally {
       await browser.close();
     }
@@ -1229,6 +1315,7 @@ async function main() {
       const wk = await webkit.launch();
       try {
         await layouts(wk, 'webkit');
+        await night(wk, 'webkit');
       } finally {
         await wk.close();
       }

@@ -1,6 +1,7 @@
 import type { AttachmentId, EnemyKind, LootKind, WeaponId } from '../config/balance';
 import type { Collider } from './colliders';
 import type { XpState } from './leveling';
+import type { NightLook } from './night';
 import type { PlayerStats, UpgradeLevels } from './stats';
 
 /**
@@ -54,6 +55,8 @@ export interface Player {
   offhand: OffhandGun;
   /** Walk cycle phase in strides. */
   animPhase: number;
+  /** The night's scan and turn toward a hit (Y7); unused by day. */
+  nightLook: NightLook;
   levels: UpgradeLevels;
   stats: PlayerStats;
   xp: XpState;
