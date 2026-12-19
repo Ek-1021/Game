@@ -1262,7 +1262,8 @@ async function night(browser, engine) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   watchErrors(page, errors);
-  await page.goto(BASE);
+  // ?debug exposes the game as window.__app, which the checks below read.
+  await page.goto(`${BASE}?debug&seed=5`);
   await page.waitForSelector('.menus h1.title');
   await page.click('.menus .btn.primary');
   await page.waitForSelector('.menus .map-options-open');
