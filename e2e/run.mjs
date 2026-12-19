@@ -21,6 +21,7 @@
 // container; elsewhere: `npm i -D playwright && npx playwright install chromium`).
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { inflateSync } from 'node:zlib';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices, webkit } = require('playwright');
@@ -47,6 +48,59 @@ async function waitForServer(url, timeoutMs) {
     await new Promise((r) => setTimeout(r, 250));
   }
   return false;
+}
+
+/**
+ * Mean luminance (0..255) of a PNG screenshot: what the player sees there. Reads the 8-bit,
+ * non-interlaced RGB or RGBA images that the browsers' screenshots are.
+ */
+function pngLuminance(png) {
+  let p = 8;
+  let width = 0;
+  let height = 0;
+  let channels = 0;
+  const idat = [];
+  while (p < png.length) {
+    const len = png.readUInt32BE(p);
+    const type = png.toString('ascii', p + 4, p + 8);
+    const data = png.subarray(p + 8, p + 8 + len);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      const depth = data[8];
+      const colour = data[9];
+      if (depth !== 8 || data[12] !== 0 || (colour !== 2 && colour !== 6)) throw new Error(`png: unsupported depth ${depth} colour ${colour}`);
+      channels = colour === 6 ? 4 : 3;
+    } else if (type === 'IDAT') idat.push(data);
+    else if (type === 'IEND') break;
+    p += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const out = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    for (let x = 0; x < stride; x++) {
+      const a = x >= channels ? out[y * stride + x - channels] : 0;
+      const b = y > 0 ? out[(y - 1) * stride + x] : 0;
+      const c = x >= channels && y > 0 ? out[(y - 1) * stride + x - channels] : 0;
+      let v = line[x];
+      if (filter === 1) v += a;
+      else if (filter === 2) v += b;
+      else if (filter === 3) v += (a + b) >> 1;
+      else if (filter === 4) {
+        const pa = Math.abs(b - c);
+        const pb = Math.abs(a - c);
+        const pc = Math.abs(a + b - 2 * c);
+        v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      out[y * stride + x] = v & 255;
+    }
+  }
+  let sum = 0;
+  for (let i = 0; i < out.length; i += channels) sum += 0.2126 * out[i] + 0.7152 * out[i + 1] + 0.0722 * out[i + 2];
+  return sum / (width * height);
 }
 
 /** Collects console errors and uncaught exceptions of a page. */
@@ -214,12 +268,13 @@ async function desktop(browser) {
   );
 
   // The stats screen from the pause: its sections, the eight values, the five upgrades and the shots counted so far.
-  // A zombie in reach first, so auto aim fires and the counters have something to count.
+  // A zombie in reach first, so auto aim fires and the counters have something to count. It stands on the
+  // way the survivor just walked (D moved him toward +x), where nothing can block the line of sight.
   await page.evaluate(() => {
     const run = window.__app.run;
-    run.spawnEnemy('walker', run.player.x + 5, run.player.z);
+    run.spawnEnemy('walker', run.player.x - 3, run.player.z);
   });
-  await page.waitForTimeout(1500);
+  await until(page, () => window.__app.run.tally.shotsFired > 0, null, 15000);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
   await page.click('.menus button:has-text("STATS")');
@@ -1287,49 +1342,31 @@ async function night(browser, engine) {
   await page.keyboard.press('Escape');
   await until(page, () => window.__app.screen === 'paused');
   await page.waitForTimeout(500);
-  const light = await page.evaluate(
-    () =>
-      new Promise((done) => {
-        // Never wait forever: a frame that does not come, or a throw inside it, ends the check with the reason.
-        const timer = setTimeout(() => done({ error: 'no frame came within 10 s' }), 10000);
-        // Read the canvas in a frame callback that runs after the game's own render, while the frame is still in the buffer.
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            try {
-              const app = window.__app;
-              const p = app.run.player;
-              const cam = app.cameraRig.camera;
-              const gl = app.renderer.renderer.domElement;
-              const copy = document.createElement('canvas');
-              copy.width = gl.width;
-              copy.height = gl.height;
-              const c2 = copy.getContext('2d');
-              c2.drawImage(gl, 0, 0);
-              const V = cam.position.constructor;
-              const lum = (dist) => {
-                const v = new V(p.x + Math.sin(p.facing) * dist, 0, p.z + Math.cos(p.facing) * dist).project(cam);
-                const px = Math.round(((v.x + 1) / 2) * copy.width);
-                const py = Math.round(((1 - v.y) / 2) * copy.height);
-                const r = 14;
-                const d = c2.getImageData(px - r, py - r, 2 * r, 2 * r).data;
-                let sum = 0;
-                for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-                return sum / (d.length / 4);
-              };
-              done({ ahead: lum(7), behind: lum(-7) });
-            } catch (e) {
-              done({ error: String(e) });
-            } finally {
-              clearTimeout(timer);
-            }
-          }),
-        );
-      }),
-  );
+  // What the player sees: screenshots of the ground 7 m ahead of Kerem and 7 m behind him, with the pause
+  // menu hidden for the moment (it is only drawn over the canvas; the paused scene below stays still).
+  const spots = await page.evaluate(() => {
+    const app = window.__app;
+    const p = app.run.player;
+    const cam = app.cameraRig.camera;
+    const rect = app.renderer.renderer.domElement.getBoundingClientRect();
+    const V = cam.position.constructor;
+    const at = (dist) => {
+      const v = new V(p.x + Math.sin(p.facing) * dist, 0, p.z + Math.cos(p.facing) * dist).project(cam);
+      return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
+    };
+    document.querySelector('.menus').style.visibility = 'hidden';
+    return { ahead: at(7), behind: at(-7) };
+  });
+  await page.waitForTimeout(300);
+  const shot = async (c) => pngLuminance(await page.screenshot({ clip: { x: c.x - 14, y: c.y - 14, width: 28, height: 28 } }));
+  const light = { ahead: await shot(spots.ahead), behind: await shot(spots.behind) };
+  await page.evaluate(() => {
+    document.querySelector('.menus').style.visibility = '';
+  });
   check(
     `night (${engine}): the cone ahead is lit and behind Kerem it is dark`,
-    !light.error && light.ahead > 2.5 * Math.max(1, light.behind),
-    light.error ?? `ahead ${light.ahead.toFixed(1)}, behind ${light.behind.toFixed(1)}`,
+    light.ahead > 2.5 * Math.max(1, light.behind),
+    `ahead ${light.ahead.toFixed(1)}, behind ${light.behind.toFixed(1)}`,
   );
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${engine}-night.png` });
   await page.keyboard.press('Escape');
