@@ -2123,6 +2123,17 @@
   color: var(--c-warm);
 }
 
+/* An upgrade for the gun put away (Y1): where that gun is, as on the stats screen's slot tag. */
+.card-slot {
+  align-self: flex-start;
+  padding: 1px 8px 2px;
+  border: 1px solid var(--c-line-strong);
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--c-text-dim);
+}
+
 .card-desc {
   margin-top: 10px;
   font-size: 15px;

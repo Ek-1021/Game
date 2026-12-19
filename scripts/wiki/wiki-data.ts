@@ -119,7 +119,7 @@ export function dealOutcomes(levels: UpgradeLevels, opts: RollOptions): { cards:
 }
 
 /** A moment of the run whose level-up deal the wiki works out. */
-export type DealScenarioId = 'start' | 'newGun' | 'rifleHeld';
+export type DealScenarioId = 'start' | 'newGun' | 'rifleOwned';
 
 export interface DealScenario {
   id: DealScenarioId;
@@ -135,13 +135,13 @@ function scenarioInput(id: DealScenarioId): { levels: UpgradeLevels; opts: RollO
   const levels = initialLevels();
   switch (id) {
     case 'start':
-      return { levels, opts: { playerLevel: 1, held: 'pistol' } };
+      return { levels, opts: { playerLevel: 1 } };
     case 'newGun':
-      return { levels, opts: { playerLevel: RIFLE_UNLOCK.minPlayerLevel, held: 'pistol' } };
-    case 'rifleHeld':
+      return { levels, opts: { playerLevel: RIFLE_UNLOCK.minPlayerLevel } };
+    case 'rifleOwned':
       return {
         levels: { ...levels, rifle: NEW_GUN_LEVEL },
-        opts: { playerLevel: RIFLE_UNLOCK.minPlayerLevel, held: 'rifle' },
+        opts: { playerLevel: RIFLE_UNLOCK.minPlayerLevel },
       };
   }
 }
@@ -164,12 +164,12 @@ export function dealScenario(id: DealScenarioId): DealScenario {
     for (const k of new Set(o.cards)) cardChance[k] = (cardChance[k] ?? 0) + o.p;
     for (const r of new Set(o.cards.map(keyRarity))) rarityChance[r] += o.p;
   }
-  const pool: CardKey[] = availableUpgrades(levels, opts.held).map((u) => `upgrade:${u}` as CardKey);
+  const pool: CardKey[] = availableUpgrades(levels).map((u) => `upgrade:${u}` as CardKey);
   for (const k of Object.keys(cardChance) as CardKey[]) if (!pool.includes(k)) pool.push(k);
   return { id, pool, cardChance, rarityChance };
 }
 
-export const DEAL_SCENARIOS: readonly DealScenarioId[] = ['start', 'newGun', 'rifleHeld'];
+export const DEAL_SCENARIOS: readonly DealScenarioId[] = ['start', 'newGun', 'rifleOwned'];
 
 export interface RarityRow {
   id: Rarity;

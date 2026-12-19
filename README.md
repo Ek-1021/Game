@@ -58,7 +58,7 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
 - İki silah varken sağ alttaki silah düğmeleri (ya da Q, 1, 2) silah değiştirir. Her silah kalan
   mermisini saklar; şarjör değiştirirken silah değiştirilirse değiştirme, o silah yeniden ele
   alınınca baştan başlar. Tabanca eldeyken tüfek sırtta görünür.
-- Kartlarda silahlardan yalnızca eldekinin geliştirmesi çıkar.
+- Kartlarda sahip olunan her silahın geliştirmesi çıkar, elde olsun olmasın; kılıftaki silahın kartında silahın nerede olduğu yazar.
 - Beğenmediğin kartları kartların altındaki dairesel oklu düğmeyle (ya da R) yenileyebilirsin: her oyunda 3 hak var,
   aynı kart yine gelebilir.
 - **Delme** (epik): tüfek alındıktan sonra çıkar; her seviye mermiyi bir zombinin daha içinden geçirir (en fazla 10).

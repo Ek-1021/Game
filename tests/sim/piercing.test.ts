@@ -72,9 +72,8 @@ describe('Piercing: the card', () => {
     expect(WEAPONS.pistol.highCaliber).toBe(false);
     expect(WEAPONS.rifle.highCaliber).toBe(true);
     expect(availableUpgrades(levelsWith({}))).not.toContain('piercing');
-    expect(availableUpgrades(levelsWith({ rifle: 1 }), 'rifle')).toContain('piercing');
-    expect(availableUpgrades(levelsWith({ rifle: 1 }), 'pistol')).toContain('piercing');
-    expect(availableUpgrades(levelsWith({ rifle: 1, piercing: MAX_UPGRADE_LEVEL }), 'rifle')).not.toContain('piercing');
+    expect(availableUpgrades(levelsWith({ rifle: 1 }))).toContain('piercing');
+    expect(availableUpgrades(levelsWith({ rifle: 1, piercing: MAX_UPGRADE_LEVEL }))).not.toContain('piercing');
   });
 
   it('pierces with a high-calibre gun in hand only', () => {

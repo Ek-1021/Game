@@ -31,7 +31,16 @@ export interface CardModel {
    * for every other card.
    */
   specs: CardSpec[];
+  /**
+   * Where the gun an upgrade card raises is, when it is not in the hands (Y1):
+   * 'belt' or 'back', shown on the card so it is clear which gun gets it. Null
+   * for every other card.
+   */
+  stowed: 'belt' | 'back' | null;
 }
+
+/** Where a gun goes when it is put away (U8). */
+const STOWED_AT: Readonly<Record<WeaponId, 'belt' | 'back'>> = { pistol: 'belt', rifle: 'back' };
 
 /** One value line of a new gun's card. */
 export interface CardSpec {
@@ -40,8 +49,11 @@ export interface CardSpec {
   value: string;
 }
 
-/** One card's texts in the language `t` (English by default). */
-export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT_LANG)): CardModel {
+/**
+ * One card's texts in the language `t` (English by default). `held` is the gun
+ * in the hands: an upgrade card for the other gun says where that gun is.
+ */
+export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT_LANG), held: WeaponId | null = null): CardModel {
   if (choice.kind === 'heal') {
     return {
       icon: 'heal',
@@ -55,6 +67,7 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       rarity: cardRarity(choice),
       flavor: '',
       specs: [],
+      stowed: null,
     };
   }
   if (choice.kind === 'weapon') {
@@ -78,6 +91,7 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
         { key: 'fireRate', label: S.names.fireRate, value: S.values.fireRate(gun.fireRate) },
         { key: 'magazine', label: S.names.magazine, value: S.values.magazine(gun.magazine) },
       ],
+      stowed: null,
     };
   }
   if (choice.kind === 'attachment') {
@@ -94,6 +108,7 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       rarity: cardRarity(choice),
       flavor: '',
       specs: [],
+      stowed: null,
     };
   }
   const { id, from, to } = choice;
@@ -135,6 +150,7 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
     rarity: cardRarity(choice),
     flavor: id === 'rifle' ? t.upgrades.rifle.flavor : '',
     specs: [],
+    stowed: (id === 'pistol' || id === 'rifle') && held !== null && id !== held ? STOWED_AT[id] : null,
   };
 }
 
@@ -178,6 +194,8 @@ export class LevelUpView {
   private readonly title: HTMLElement;
   private readonly subtitle: HTMLElement;
   private choices: readonly UpgradeChoice[] = [];
+  /** The gun in the hands while the cards show (Y1: the other gun's card says where it is). */
+  private held: WeaponId | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -244,9 +262,16 @@ export class LevelUpView {
   /**
    * Shows the cards. `reroll` offers the button under them (X2); without it
    * the button is hidden. A press, like a pick, waits out the arming delay.
+   * `held` is the gun in the hands.
    */
-  show(choices: readonly UpgradeChoice[], onPick: (i: number) => void, reroll: RerollOffer | null = null): void {
+  show(
+    choices: readonly UpgradeChoice[],
+    onPick: (i: number) => void,
+    reroll: RerollOffer | null = null,
+    held: WeaponId | null = null,
+  ): void {
     this.onPick = onPick;
+    this.held = held;
     this.reroll = reroll;
     this.shownAt = this.now();
     this.choices = choices;
@@ -298,7 +323,7 @@ export class LevelUpView {
 
   private card(choice: UpgradeChoice, i: number): HTMLElement {
     const t = this.t;
-    const m = cardModel(choice, t);
+    const m = cardModel(choice, t, this.held);
     const thumb = m.icon === 'pistol' || m.icon === 'rifle' ? (this.opts.thumbnail?.(m.icon) ?? null) : null;
     const art = thumb ? h('img', { src: thumb, alt: '', draggable: 'false' }) : icon(m.icon);
     const body: (Node | string)[] = [
@@ -306,6 +331,8 @@ export class LevelUpView {
       h('span', { class: 'card-name' }, m.name),
     ];
     if (m.level) body.push(h('span', { class: 'card-level' + (m.from === 0 || m.weapon ? ' fresh' : '') }, m.level));
+    // The gun this card raises is put away (Y1): say where, so it is clear which gun gets it.
+    if (m.stowed) body.push(h('span', { class: 'card-slot' }, t.stats.slot[m.stowed]));
     if (m.desc) body.push(h('span', { class: 'card-desc' }, m.desc));
     if (m.specs.length > 0) {
       body.push(

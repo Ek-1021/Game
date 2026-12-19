@@ -95,7 +95,7 @@ function docShape(d: WikiDoc): unknown {
 describe('wiki data: the level-up deal', () => {
   it('lists every way a deal can come out, with chances that add up to 1', () => {
     for (const playerLevel of [1, RIFLE_UNLOCK.minPlayerLevel]) {
-      const outcomes = dealOutcomes(initialLevels(), { playerLevel, held: 'pistol' });
+      const outcomes = dealOutcomes(initialLevels(), { playerLevel });
       const total = outcomes.reduce((a, o) => a + o.p, 0);
       expect(total).toBeCloseTo(1, 12);
       for (const o of outcomes) {
@@ -121,7 +121,7 @@ describe('wiki data: the level-up deal', () => {
     const N = 40_000;
     const rng = new Rng(12345);
     for (let i = 0; i < N; i++) {
-      for (const c of rollChoices(initialLevels(), rng, { playerLevel: RIFLE_UNLOCK.minPlayerLevel, held: 'pistol' })) {
+      for (const c of rollChoices(initialLevels(), rng, { playerLevel: RIFLE_UNLOCK.minPlayerLevel })) {
         const k = cardKey(c);
         counts[k] = (counts[k] ?? 0) + 1;
       }
@@ -133,8 +133,9 @@ describe('wiki data: the level-up deal', () => {
     expect(dealScenario('start').pool).not.toContain('weapon:rifle');
     expect(dealScenario('newGun').pool).toContain('weapon:rifle');
     expect(dealScenario('start').pool).toContain('upgrade:pistol');
-    expect(dealScenario('rifleHeld').pool).toContain('upgrade:rifle');
-    expect(dealScenario('rifleHeld').pool).not.toContain('upgrade:pistol');
+    expect(dealScenario('rifleOwned').pool).toContain('upgrade:rifle');
+    // Every gun owned is upgraded, in the hands or not (Y1).
+    expect(dealScenario('rifleOwned').pool).toContain('upgrade:pistol');
   });
 
   it('sorts every card under its rarity with the rarity’s weight', () => {
@@ -219,10 +220,10 @@ describe('wiki data: values', () => {
     });
   });
 
-  it('deals the dual pistols from their level with the pistol in hand, and never with the rifle', () => {
+  it('deals the dual pistols from their level, with the pistol in the hands or put away', () => {
     expect(dealScenario('start').pool).not.toContain('attachment:dualPistols');
     expect(dealScenario('newGun').pool).toContain('attachment:dualPistols');
-    expect(dealScenario('rifleHeld').pool).not.toContain('attachment:dualPistols');
+    expect(dealScenario('rifleOwned').pool).toContain('attachment:dualPistols');
   });
 
   it('measures the bounded city', () => {

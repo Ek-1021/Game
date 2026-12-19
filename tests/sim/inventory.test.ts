@@ -4,7 +4,7 @@
  * switch between them at any time: each gun keeps the rounds left in its
  * magazine, and a reload cut short by a switch starts again from the
  * beginning when that gun comes back (Eren: "Reload süresinde ise sıfırdan
- * başlayacak"). Both guns are upgraded on cards (ruling U8-1).
+ * başlayacak"). Every gun owned is upgraded on cards, in the hands or put away (Y1).
  */
 import { describe, expect, it } from 'vitest';
 import { PISTOL, RIFLE, RUN } from '../../src/config/balance';
@@ -136,32 +136,52 @@ describe('carrying two guns', () => {
   });
 });
 
-describe('upgrade cards with two guns (ruling U8-1)', () => {
+describe('upgrade cards with two guns (Y1: every gun owned is upgraded, in the hands or put away)', () => {
   const both: UpgradeLevels = { ...initialLevels(), pistol: 3, rifle: 3 };
-  function gunsDealt(held: 'pistol' | 'rifle'): Set<string> {
+
+  it('deal both guns\' upgrades, whichever is in the hands', () => {
     const seen = new Set<string>();
     for (let seed = 0; seed < 400; seed++) {
-      for (const c of rollChoices(both, new Rng(seed), { playerLevel: 9, held })) {
+      for (const c of rollChoices(both, new Rng(seed), { playerLevel: 9 })) {
         expect(c.kind).not.toBe('weapon');
         if (c.kind === 'upgrade' && (c.id === 'pistol' || c.id === 'rifle')) seen.add(c.id);
       }
     }
-    return seen;
-  }
-
-  it('deal only the upgrade of the gun in the hands', () => {
-    expect([...gunsDealt('rifle')]).toEqual(['rifle']);
-    expect([...gunsDealt('pistol')]).toEqual(['pistol']);
+    expect([...seen].sort()).toEqual(['pistol', 'rifle']);
   });
 
-  it('follow the gun in the hands at a real level-up', () => {
-    for (let seed = 1; seed <= 30; seed++) {
+  it('deal the pistol\'s upgrade at a real level-up with the rifle in the hands (Eren\'s case)', () => {
+    let pistolCards = 0;
+    for (let seed = 1; seed <= 40; seed++) {
       const run = armedRun();
       (run as unknown as { cardRng: Rng }).cardRng = new Rng(seed);
-      run.switchWeapon('pistol');
+      expect(run.player.weapon).toBe('rifle');
       run.debugGrantXp(xpToNext(run.player.xp.level));
       expect(run.state).toBe('levelup');
-      expect(run.choices.some((c) => c.kind === 'upgrade' && c.id === 'rifle')).toBe(false);
+      if (run.choices.some((c) => c.kind === 'upgrade' && c.id === 'pistol')) pistolCards++;
+    }
+    expect(pistolCards).toBeGreaterThan(0);
+  });
+
+  it('raise the gun put away without changing the gun in the hands; it comes out at its new level', () => {
+    const run = armedRun();
+    const p = run.player;
+    const rifleDamage = p.stats.damage;
+    const from = p.levels.pistol;
+    run.applyUpgrade({ kind: 'upgrade', id: 'pistol', from, to: from + 1 });
+    expect(p.levels.pistol).toBe(from + 1);
+    expect(p.weapon).toBe('rifle');
+    expect(p.stats.damage).toBe(rifleDamage);
+    run.switchWeapon('pistol');
+    expect(p.stats.damage).toBeCloseTo(computeStats(p.levels, NO_SUPPLY, 'pistol').damage, 9);
+  });
+
+  it('never deal a gun not owned: only its own card brings it', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      for (const c of rollChoices(initialLevels(), new Rng(seed), { playerLevel: 1 })) {
+        expect(c.kind === 'upgrade' && c.id === 'rifle').toBe(false);
+      }
     }
   });
 });
+

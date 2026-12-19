@@ -63,6 +63,14 @@ describe('cardModel', () => {
     expect([m.from, m.to]).toEqual([1, 1]);
   });
 
+  it('says where the gun is on an upgrade card for the gun put away, and nothing for the gun in the hands (Y1)', () => {
+    expect(cardModel(pistol12, STR, 'rifle').stowed).toBe('belt');
+    expect(cardModel(rifle45, STR, 'pistol').stowed).toBe('back');
+    expect(cardModel(pistol12, STR, 'pistol').stowed).toBeNull();
+    expect(cardModel(pistol12).stowed).toBeNull();
+    expect(cardModel(hpNew, STR, 'rifle').stowed).toBeNull();
+  });
+
   it('gives no other card value lines', () => {
     expect(cardModel(hpNew).specs).toEqual([]);
     expect(cardModel(rifle45).specs).toEqual([]);
@@ -231,6 +239,15 @@ describe('LevelUpView', () => {
     // No comparison with the pistol anywhere on the card.
     expect(card.textContent).not.toContain('Glock');
     expect(card.querySelector('.card-specs .up, .card-specs .down')).toBeNull();
+  });
+
+  it('tags the card of the gun put away with where it is, in the language in use (Y1)', () => {
+    const v = make();
+    v.show([pistol12, hpNew, rifle45], () => {}, null, 'rifle');
+    const cards = [...v.el.querySelectorAll('.card')];
+    expect(cards[0]!.querySelector('.card-slot')?.textContent).toBe(STR.stats.slot.belt);
+    expect(cards[1]!.querySelector('.card-slot')).toBeNull();
+    expect(cards[2]!.querySelector('.card-slot')).toBeNull();
   });
 
   it('falls back to the pistol icon without a picture, and focuses the first card', () => {

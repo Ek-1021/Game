@@ -142,13 +142,12 @@ describe('the rifle card', () => {
     expect(NEW_GUN_LEVEL).toBe(1);
   });
 
-  it('is gone once the rifle is taken; the rifle in the hands gets its upgrade cards (U8-1)', () => {
+  it('is gone once the rifle is taken; the rifle then gets its upgrade cards, as the pistol still does (Y1)', () => {
     const levels = levelsWith({ pistol: 3, rifle: 3 });
     let rifleUpgrades = 0;
     for (let seed = 0; seed < 300; seed++) {
       for (const c of rollChoices(levels, new Rng(seed), { playerLevel: 9 })) {
         expect(c.kind).not.toBe('weapon');
-        expect(c.kind === 'upgrade' && c.id === 'pistol').toBe(false);
         if (c.kind === 'upgrade' && c.id === 'rifle') {
           expect([c.from, c.to]).toEqual([3, 4]);
           rifleUpgrades++;

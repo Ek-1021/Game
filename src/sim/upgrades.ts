@@ -15,7 +15,7 @@ import {
   type UpgradeId,
   type WeaponId,
 } from '../config/balance';
-import { activeWeapon, clampLevel, type UpgradeLevels } from './stats';
+import { clampLevel, type UpgradeLevels } from './stats';
 
 export type UpgradeChoice =
   | { kind: 'upgrade'; id: UpgradeId; from: number; to: number }
@@ -28,13 +28,13 @@ export type UpgradeChoice =
 const isGun = (id: UpgradeId): id is WeaponId => id in WEAPONS;
 
 /**
- * Upgrades that can still be raised. Of the guns, only the one in the hands
- * (`held`) is upgraded (ruling U8-1): the put-away gun keeps its level, and
- * switching to it brings its cards back.
+ * Upgrades that can still be raised. Every gun owned is upgraded, in the hands
+ * or put away (Y1; Eren: "İlla bir şeyin upgrade'i gelmesi için onu kullanıyor
+ * olması gerekmesin"): a gun not owned yet is not, its own card brings it.
  */
-export function availableUpgrades(levels: UpgradeLevels, held: WeaponId = activeWeapon(levels)): UpgradeId[] {
+export function availableUpgrades(levels: UpgradeLevels): UpgradeId[] {
   return UPGRADE_IDS.filter((id) => {
-    if (isGun(id) && (id !== held || levels[id] <= 0)) return false;
+    if (isGun(id) && levels[id] <= 0) return false;
     // Piercing shows only once a gun it works for is owned (X3).
     if (id === 'piercing' && !ownsHighCaliber(levels)) return false;
     return levels[id] < MAX_UPGRADE_LEVEL;
@@ -51,8 +51,6 @@ export interface RollOptions {
   count?: number;
   /** The survivor's level: the new weapon card needs RIFLE_UNLOCK.minPlayerLevel. */
   playerLevel?: number;
-  /** The gun in the hands, whose upgrade card is dealt (the best owned gun by default). */
-  held?: WeaponId;
   /** Attachments already taken: they are not dealt again (X7). */
   attachments?: Readonly<Record<AttachmentId, boolean>>;
 }
@@ -68,17 +66,18 @@ export function cardRarity(choice: UpgradeChoice | Entry): Rarity {
 }
 
 /**
- * Attachments that can be dealt now: not taken yet, for the gun in the
- * hands, and the survivor at the level it asks for.
+ * Attachments that can be dealt now: not taken yet, for a gun owned (in the
+ * hands or put away, as upgrades are: Y1), and the survivor at the level it
+ * asks for.
  */
 export function availableAttachments(
-  held: WeaponId,
+  levels: UpgradeLevels,
   playerLevel: number,
   taken: Readonly<Record<AttachmentId, boolean>> | undefined,
 ): AttachmentId[] {
   return ATTACHMENT_IDS.filter((id) => {
     const a = ATTACHMENTS[id];
-    return !taken?.[id] && a.gun === held && playerLevel >= a.minPlayerLevel;
+    return !taken?.[id] && levels[a.gun] > 0 && playerLevel >= a.minPlayerLevel;
   });
 }
 
@@ -93,11 +92,11 @@ export function cardWeight(choice: UpgradeChoice | Entry): number {
  */
 export function rollChoices(levels: UpgradeLevels, rng: Rng, opts: RollOptions = {}): UpgradeChoice[] {
   const count = opts.count ?? 3;
-  const pool: Entry[] = availableUpgrades(levels, opts.held).map((id) => ({ kind: 'upgrade', id }));
+  const pool: Entry[] = availableUpgrades(levels).map((id) => ({ kind: 'upgrade', id }));
   if (levels.rifle <= 0 && (opts.playerLevel ?? 1) >= RIFLE_UNLOCK.minPlayerLevel) {
     pool.push({ kind: 'weapon', id: 'rifle' });
   }
-  for (const id of availableAttachments(opts.held ?? activeWeapon(levels), opts.playerLevel ?? 1, opts.attachments)) {
+  for (const id of availableAttachments(levels, opts.playerLevel ?? 1, opts.attachments)) {
     pool.push({ kind: 'attachment', id });
   }
   const out: UpgradeChoice[] = [];

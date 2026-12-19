@@ -219,6 +219,7 @@ export class UiSystem implements AppSystem {
           else this.showCards();
         },
       },
+      run.player.weapon,
     );
   }
 

@@ -46,11 +46,14 @@ describe('the dual pistols: the card', () => {
     expect(cardRarity({ kind: 'attachment', id: 'dualPistols' })).toBe('legendary');
   });
 
-  it('is dealt only with the pistol in the hands, from level 5, and only until it is taken', () => {
-    expect(availableAttachments('pistol', 5, { dualPistols: false })).toEqual(['dualPistols']);
-    expect(availableAttachments('pistol', 4, { dualPistols: false })).toEqual([]);
-    expect(availableAttachments('rifle', 9, { dualPistols: false })).toEqual([]);
-    expect(availableAttachments('pistol', 9, { dualPistols: true })).toEqual([]);
+  it('is dealt from level 5, with the pistol in the hands or put away (Y1), and only until it is taken', () => {
+    const pistol = initialLevels();
+    const both = { ...initialLevels(), rifle: 1 };
+    expect(availableAttachments(pistol, 5, { dualPistols: false })).toEqual(['dualPistols']);
+    expect(availableAttachments(pistol, 4, { dualPistols: false })).toEqual([]);
+    // The rifle in the hands, the pistol on the belt: still dealt.
+    expect(availableAttachments(both, 9, { dualPistols: false })).toEqual(['dualPistols']);
+    expect(availableAttachments(pistol, 9, { dualPistols: true })).toEqual([]);
   });
 
   it('turns up in the draw once it can be dealt, and never once taken', () => {
@@ -58,7 +61,7 @@ describe('the dual pistols: the card', () => {
       const rng = new Rng(3);
       let seen = 0;
       for (let i = 0; i < 400; i++) {
-        const cards = rollChoices(initialLevels(), rng, { held: 'pistol', playerLevel, attachments: { dualPistols: taken } });
+        const cards = rollChoices(initialLevels(), rng, { playerLevel, attachments: { dualPistols: taken } });
         if (cards.some((c) => c.kind === 'attachment')) seen++;
       }
       return seen;

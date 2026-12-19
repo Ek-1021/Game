@@ -79,7 +79,7 @@ export const wikiEn = {
     scenario: {
       start: (unlock: number): string => `Start of the run (levels 1–${unlock - 1}, pistol in hand)`,
       newGun: (unlock: number): string => `From level ${unlock} on, before taking the rifle or the dual pistols (pistol in hand)`,
-      rifleHeld: (_unlock: number): string => 'Rifle in hand',
+      rifleOwned: (_unlock: number): string => 'With the rifle owned (either gun in hand)',
     } satisfies Record<DealScenarioId, (unlock: number) => string>,
     cardHead: ['Card', 'Rarity', 'Chance to be dealt'],
     rarityHead: ['Rarity', 'At least one card of it'],
@@ -88,7 +88,7 @@ export const wikiEn = {
   cards: {
     title: 'Level-up cards',
     intro: (max: number): string =>
-      `Each upgrade goes up to level ${max}. Only the gun in the hands gets upgrade cards; the gun put away keeps its level. The text below is the text on the cards.`,
+      `Each upgrade goes up to level ${max}. Every gun owned gets upgrade cards, in the hands or put away; a card for the gun put away says where it is, and the gun comes out at its new level. The text below is the text on the cards.`,
     levelHead: ['Level reached', 'What the card says'],
     says: 'What the card says',
     kindRarity: (kind: string, rarity: string): string => `${kind} · ${rarity}`,
@@ -311,7 +311,7 @@ export const wikiTr: WikiText = {
     scenario: {
       start: (unlock: number): string => `Oyunun başı (1–${unlock - 1}. seviye, elde tabanca)`,
       newGun: (unlock: number): string => `${unlock}. seviyeden sonra, tüfek ve çift tabanca alınmadan (elde tabanca)`,
-      rifleHeld: (_unlock: number): string => 'Elde tüfek varken',
+      rifleOwned: (_unlock: number): string => 'Tüfek alındıktan sonra (elde hangi silah olursa olsun)',
     },
     cardHead: ['Kart', 'Nadirlik', 'Gelme şansı'],
     rarityHead: ['Nadirlik', 'O nadirlikten en az bir kart'],
@@ -320,7 +320,7 @@ export const wikiTr: WikiText = {
   cards: {
     title: 'Seviye atlama kartları',
     intro: (max: number): string =>
-      `Her geliştirme ${max}. seviyeye kadar çıkar. Yalnızca eldeki silahın geliştirme kartı gelir; kılıftaki silah seviyesini korur. Aşağıdaki yazılar kartların üstünde yazanlardır.`,
+      `Her geliştirme ${max}. seviyeye kadar çıkar. Sahip olunan her silahın geliştirme kartı gelir, elde olsun olmasın; kılıftaki silahın kartında silahın nerede olduğu yazar, silah ele alınınca yeni seviyesiyle gelir. Aşağıdaki yazılar kartların üstünde yazanlardır.`,
     levelHead: ['Ulaşılan seviye', 'Kartta yazan'],
     says: 'Kartta yazan',
     kindRarity: (kind: string, rarity: string): string => `${kind} · ${rarity}`,

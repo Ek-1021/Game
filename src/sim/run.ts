@@ -670,7 +670,7 @@ export class Run {
 
   private rollCards(): UpgradeChoice[] {
     const p = this.player;
-    return rollChoices(p.levels, this.cardRng, { playerLevel: p.xp.level, held: p.weapon, attachments: p.attachments });
+    return rollChoices(p.levels, this.cardRng, { playerLevel: p.xp.level, attachments: p.attachments });
   }
 
   /** Victory beats defeat, defeat beats a level-up, all in the same step. */
