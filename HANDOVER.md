@@ -57,6 +57,14 @@
 
 ## 2. Eren'in kararları ve kuralları (değiştirme, uygula)
 
+**En üst öncelik (2026-12-20, Eren'in sözü): "Kısa yollara başvurmak yasak."**
+- Nasıl yapılması gerekiyorsa öyle yap; varsayım ve tahmin yok; zaman ve token sınırı yok; niyet ve yapılanlar hakkında hiçbir
+  şey gizlenmez.
+- **Bağlı her şeyi güncelle (2026-12-20, kalıcı):** her yeni özellik ya da değişiklikte ona bağlı her şey de güncellenir: hile
+  paneli ve hile ayarları, istatistik ekranı (yeni değer varsa yeni satır), wiki, kart metinleri, HUD, nasıl oynanır, iki dil,
+  e2e, README ve bu belge. Eren'in sözüyle: "Oyuna eklediğim her yeni şeyler eski özellikleri ve kurulumları veya bağlantılı
+  şeyleri unutma. Onları da güncelle."
+
 **İletişim ve çalışma biçimi**
 - Eren Türkçe yazar; **her zaman Türkçe yanıt ver**.
 - Bu görev için Eren her şeyi onaylıyor ve **durup soru sorulmasını istemiyor**.
