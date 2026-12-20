@@ -1451,6 +1451,7 @@ async function guns(browser, engine) {
     const sel = document.querySelector('.menu-stats .gun-select');
     return {
       top: Math.round(sc?.scrollTop ?? -1),
+      max: sc ? sc.scrollHeight - sc.clientHeight : -1,
       kept: sel?.dataset.e2eMark === 'kept',
       gun: sel?.value,
       keys: [...document.querySelectorAll('.menu-stats [data-stat]')].map((e) => e.dataset.stat),
@@ -1461,7 +1462,10 @@ async function guns(browser, engine) {
     beforePick.gun === 'shotgun' &&
       afterPick.gun === 'pistol' &&
       afterPick.kept &&
-      Math.abs(afterPick.top - beforePick.top) <= 1 &&
+      // Where it was: the same scroll, unless the pistol's shorter list (no pellet row) leaves less to scroll, when the
+      // browser keeps it at the new end. Never back at the top (the bug in the recording).
+      afterPick.top > 0 &&
+      Math.abs(afterPick.top - Math.min(beforePick.top, afterPick.max)) <= 1 &&
       !afterPick.keys.includes('pellets') &&
       afterPick.keys.includes('reloadTime'),
     `before ${JSON.stringify(beforePick)}; after ${JSON.stringify(afterPick)}`,
