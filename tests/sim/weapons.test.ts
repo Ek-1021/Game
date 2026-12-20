@@ -14,7 +14,7 @@ import {
   PISTOL_LEVELS,
   RIFLE,
   RIFLE_LEVELS,
-  RIFLE_UNLOCK,
+  NEW_GUN_UNLOCK,
   RUN,
   WEAPONS,
 } from '../../src/config/balance';
@@ -123,19 +123,19 @@ describe('the rifle card', () => {
   const weaponCards = (levels: UpgradeLevels, playerLevel: number, seeds = 300) => {
     const out: UpgradeChoice[] = [];
     for (let seed = 0; seed < seeds; seed++) {
-      for (const c of rollChoices(levels, new Rng(seed), { playerLevel })) if (c.kind === 'weapon') out.push(c);
+      for (const c of rollChoices(levels, new Rng(seed), { playerLevel })) if (c.kind === 'weapon' && c.id === 'rifle') out.push(c);
     }
     return out;
   };
 
-  it(`never shows before player level ${RIFLE_UNLOCK.minPlayerLevel}`, () => {
-    expect(weaponCards(levelsWith({ pistol: 3 }), RIFLE_UNLOCK.minPlayerLevel - 1)).toHaveLength(0);
+  it(`never shows before player level ${NEW_GUN_UNLOCK.minPlayerLevel}`, () => {
+    expect(weaponCards(levelsWith({ pistol: 3 }), NEW_GUN_UNLOCK.minPlayerLevel - 1)).toHaveLength(0);
     expect(weaponCards(levelsWith({ pistol: 3 }), 1)).toHaveLength(0);
   });
 
   it('shows from that level on, always at level 1 whatever the pistol level (W1)', () => {
     for (const pistol of [1, 3, 10]) {
-      const cards = weaponCards(levelsWith({ pistol }), RIFLE_UNLOCK.minPlayerLevel);
+      const cards = weaponCards(levelsWith({ pistol }), NEW_GUN_UNLOCK.minPlayerLevel);
       expect(cards.length).toBeGreaterThan(0);
       for (const c of cards) expect(c).toEqual({ kind: 'weapon', id: 'rifle', level: NEW_GUN_LEVEL });
     }
@@ -147,7 +147,8 @@ describe('the rifle card', () => {
     let rifleUpgrades = 0;
     for (let seed = 0; seed < 300; seed++) {
       for (const c of rollChoices(levels, new Rng(seed), { playerLevel: 9 })) {
-        expect(c.kind).not.toBe('weapon');
+        // Its slot is taken by the rifle itself: only another heavy gun can come, to replace it (Z3).
+        if (c.kind === 'weapon') expect(c).toMatchObject({ id: 'shotgun', replaces: 'rifle' });
         if (c.kind === 'upgrade' && c.id === 'rifle') {
           expect([c.from, c.to]).toEqual([3, 4]);
           rifleUpgrades++;
@@ -190,7 +191,8 @@ describe('a run swapping to the rifle', () => {
   function openRun(): Run {
     return new Run({ seed: 1, aimMode: 'manual', spawning: false, chunks: chunksWith([]) });
   }
-  const FIRE: InputState = { move: { x: 0, z: 0 }, aim: { x: 0, z: 1 }, fire: true };
+  /** Aimed the way the survivor faces at the start (−Z), so the gun has no turning to do before it fires (Z2). */
+  const FIRE: InputState = { move: { x: 0, z: 0 }, aim: { x: 0, z: -1 }, fire: true };
 
   it('fills the rifle magazine, cancels a reload and says so', () => {
     const run = openRun();
@@ -228,15 +230,15 @@ describe('a run swapping to the rifle', () => {
     const { x, z } = run.player;
     run.step(DT, FIRE);
     const shot = run.drainEvents().find((e) => e.type === 'shot');
-    // Aiming at +Z, the survivor's right is −X.
+    // Aiming at −Z, the survivor's right is +X.
     expect(RIFLE.muzzleSide).toBeGreaterThan(0.1);
-    expect(shot?.type === 'shot' ? shot.x : Number.NaN).toBeCloseTo(x - RIFLE.muzzleSide, 2);
-    expect(shot?.type === 'shot' ? shot.z : Number.NaN).toBeCloseTo(z + RIFLE.muzzleForward, 2);
+    expect(shot?.type === 'shot' ? shot.x : Number.NaN).toBeCloseTo(x + RIFLE.muzzleSide, 2);
+    expect(shot?.type === 'shot' ? shot.z : Number.NaN).toBeCloseTo(z - RIFLE.muzzleForward, 2);
     expect(shot?.type === 'shot' ? shot.weapon : null).toBe('rifle');
     const b = run.bullets[0]!;
-    expect(b.prevX).toBeCloseTo(x - RIFLE.muzzleSide, 2);
-    expect(b.dirX).toBe(0);
-    expect(b.dirZ).toBe(1);
+    expect(b.prevX).toBeCloseTo(x + RIFLE.muzzleSide, 2);
+    expect(b.dirX).toBeCloseTo(0, 9);
+    expect(b.dirZ).toBeCloseTo(-1, 9);
   });
 
   it('keeps the pistol on the centre line', () => {
@@ -253,7 +255,7 @@ describe('a run swapping to the rifle', () => {
   it('a rifle round flies 12 m in the open, then disappears', () => {
     const run = openRun();
     const x = AT.x;
-    run.bullets.push({ x, z: AT.z, prevX: x, prevZ: AT.z, dirX: 1, dirZ: 0, traveled: 0, damage: 14, speed: RIFLE.bulletSpeed, range: RIFLE.range, alive: true, pierce: 0, hits: [] });
+    run.bullets.push({ x, z: AT.z, prevX: x, prevZ: AT.z, dirX: 1, dirZ: 0, traveled: 0, damage: 14, speed: RIFLE.bulletSpeed, range: RIFLE.range, alive: true, pierce: 0, hits: [], knockback: 0.25, shot: { struck: false } });
     const events: RunEvent[] = [];
     for (let i = 0; i < 120 && run.bullets.length > 0; i++) {
       updateBullets(run, DT);
@@ -282,10 +284,10 @@ describe('a run swapping to the rifle', () => {
     let offered = false;
     for (let seed = 1; seed <= 40 && !offered; seed++) {
       const run = new Run({ seed, aimMode: 'manual', spawning: false, chunks: chunksWith([]) });
-      run.player.xp.level = RIFLE_UNLOCK.minPlayerLevel - 1;
-      run.debugGrantXp(xpToNext(RIFLE_UNLOCK.minPlayerLevel - 1));
-      expect(run.player.xp.level).toBe(RIFLE_UNLOCK.minPlayerLevel);
-      offered = run.choices.some((c) => c.kind === 'weapon');
+      run.player.xp.level = NEW_GUN_UNLOCK.minPlayerLevel - 1;
+      run.debugGrantXp(xpToNext(NEW_GUN_UNLOCK.minPlayerLevel - 1));
+      expect(run.player.xp.level).toBe(NEW_GUN_UNLOCK.minPlayerLevel);
+      offered = run.choices.some((c) => c.kind === 'weapon' && c.id === 'rifle');
     }
     expect(offered).toBe(true);
   });
@@ -293,9 +295,9 @@ describe('a run swapping to the rifle', () => {
   it('never offers it in a level-up below level 5', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const run = new Run({ seed, aimMode: 'manual', spawning: false, chunks: chunksWith([]) });
-      run.player.xp.level = RIFLE_UNLOCK.minPlayerLevel - 2;
-      run.debugGrantXp(xpToNext(RIFLE_UNLOCK.minPlayerLevel - 2));
-      expect(run.player.xp.level).toBe(RIFLE_UNLOCK.minPlayerLevel - 1);
+      run.player.xp.level = NEW_GUN_UNLOCK.minPlayerLevel - 2;
+      run.debugGrantXp(xpToNext(NEW_GUN_UNLOCK.minPlayerLevel - 2));
+      expect(run.player.xp.level).toBe(NEW_GUN_UNLOCK.minPlayerLevel - 1);
       expect(run.choices.some((c) => c.kind === 'weapon')).toBe(false);
     }
   });

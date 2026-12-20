@@ -32,7 +32,7 @@ import {
   RARITIES,
   RARITY_WEIGHT,
   REROLL,
-  RIFLE_UNLOCK,
+  NEW_GUN_UNLOCK,
   RUN,
   SPITTER,
   SURGE,
@@ -144,11 +144,11 @@ function scenarioInput(id: DealScenarioId): { levels: UpgradeLevels; opts: RollO
     case 'start':
       return { levels, opts: { playerLevel: 1 } };
     case 'newGun':
-      return { levels, opts: { playerLevel: RIFLE_UNLOCK.minPlayerLevel } };
+      return { levels, opts: { playerLevel: NEW_GUN_UNLOCK.minPlayerLevel } };
     case 'rifleOwned':
       return {
         levels: { ...levels, rifle: NEW_GUN_LEVEL },
-        opts: { playerLevel: RIFLE_UNLOCK.minPlayerLevel },
+        opts: { playerLevel: NEW_GUN_UNLOCK.minPlayerLevel },
       };
   }
 }
@@ -551,7 +551,7 @@ export function wikiData(): WikiData {
     topMoveSpeed: computeStats(levelsWith({ move: MAX_UPGRADE_LEVEL })).moveSpeed,
     rarities: rarityRows(),
     deals: DEAL_SCENARIOS.map(dealScenario),
-    rifleUnlockLevel: RIFLE_UNLOCK.minPlayerLevel,
+    rifleUnlockLevel: NEW_GUN_UNLOCK.minPlayerLevel,
     newGunLevel: NEW_GUN_LEVEL,
     maxUpgradeLevel: MAX_UPGRADE_LEVEL,
     healFraction: HEAL_FRACTION,

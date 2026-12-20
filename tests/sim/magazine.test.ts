@@ -8,11 +8,12 @@ import { PISTOL, RUN } from '../../src/config/balance';
 import type { RunEvent } from '../../src/sim/events';
 import type { InputState } from '../../src/sim/input';
 import { Run } from '../../src/sim/run';
-import { computeStats } from '../../src/sim/stats';
+import { computeStats, initialLevels } from '../../src/sim/stats';
 import { chunksWith } from './prop-scene';
 
 const DT = RUN.fixedDt;
-const FIRE: InputState = { move: { x: 0, z: 0 }, aim: { x: 0, z: 1 }, fire: true };
+/** Aimed the way the survivor faces at the start, so the gun has no turning to do before it fires (Z2). */
+const FIRE: InputState = { move: { x: 0, z: 0 }, aim: { x: 0, z: -1 }, fire: true };
 
 function openRun(): Run {
   return new Run({ seed: 1, aimMode: 'manual', spawning: false, chunks: chunksWith([]) });
@@ -40,8 +41,8 @@ describe('pistol magazine values', () => {
   });
 
   it('are part of the stats, and attack speed upgrades leave the reload time alone', () => {
-    const base = computeStats({ pistol: 1, rifle: 0, hp: 0, move: 0, attackSpeed: 0, damage: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 });
-    const fast = computeStats({ pistol: 10, rifle: 0, hp: 0, move: 0, attackSpeed: 10, damage: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 });
+    const base = computeStats(initialLevels());
+    const fast = computeStats({ ...initialLevels(), pistol: 10, attackSpeed: 10 });
     expect(base.magazine).toBe(PISTOL.magazine);
     expect(base.reloadSec).toBe(PISTOL.reloadSec);
     expect(fast.reloadSec).toBe(PISTOL.reloadSec);
@@ -85,7 +86,7 @@ describe('firing through a magazine', () => {
   it('is full again after the reload time and fires on', () => {
     const run = openRun();
     play(run, emptySec, FIRE);
-    const idle: InputState = { move: { x: 0, z: 0 }, aim: { x: 0, z: 1 }, fire: false };
+    const idle: InputState = { move: { x: 0, z: 0 }, aim: { x: 0, z: -1 }, fire: false };
     const reload = play(run, PISTOL.reloadSec + 0.05, idle);
     expect(count(reload, 'reloadEnd')).toBe(1);
     expect(run.player.ammo).toBe(PISTOL.magazine);
@@ -98,7 +99,7 @@ describe('firing through a magazine', () => {
     const run = openRun();
     play(run, emptySec, FIRE);
     const x0 = run.player.x;
-    play(run, 0.5, { move: { x: 1, z: 0 }, aim: { x: 0, z: 1 }, fire: true });
+    play(run, 0.5, { move: { x: 1, z: 0 }, aim: { x: 0, z: -1 }, fire: true });
     expect(run.player.reloadLeft).toBeGreaterThan(0);
     expect(run.player.x - x0).toBeGreaterThan(1);
   });

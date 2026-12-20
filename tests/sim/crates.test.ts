@@ -14,6 +14,7 @@ import type { InputState } from '../../src/sim/input';
 import { xpToNext } from '../../src/sim/leveling';
 import { Run } from '../../src/sim/run';
 import { computeStats } from '../../src/sim/stats';
+import { damageAt } from '../../src/sim/weapon-sim';
 import { chunksWith } from './prop-scene';
 
 const DT = RUN.fixedDt;
@@ -131,8 +132,14 @@ describe('breaking a crate', () => {
     const events = play(run, 0.4, FIRE_NORTH);
     const hits = of(events, 'crateHit');
     expect(hits.length).toBeGreaterThan(0);
-    expect(crate.hp).toBeCloseTo(CRATE.hp - hits.length * PISTOL.damage, 6);
-    expect(hits[0]?.damage).toBe(PISTOL.damage);
+    // Each round's damage where it struck: a little less than at the muzzle (Z7).
+    const dealt = hits.reduce((sum, h) => sum + h.damage, 0);
+    expect(crate.hp).toBeCloseTo(CRATE.hp - dealt, 6);
+    expect(hits[0]!.damage).toBeCloseTo(
+      damageAt({ damage: PISTOL.damage, traveled: hits[0]!.z - run.player.z, range: PISTOL.range }),
+      1,
+    );
+    expect(hits[0]!.damage).toBeLessThan(PISTOL.damage);
     // The first hit is on the crate's near face, not at its centre.
     expect(hits[0]?.z).toBeCloseTo(crate.z - CRATE.halfWidth, 1);
     expect(behind.hp).toBe(behind.maxHp);

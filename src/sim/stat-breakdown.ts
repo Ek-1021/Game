@@ -5,12 +5,27 @@
  * The values match computeStats exactly (they are read from it), so the
  * screen can never disagree with the game.
  */
-import { MAX_UPGRADE_LEVEL, NIGHT, PASSIVES, PLAYER, UPGRADE_IDS, WEAPONS, type UpgradeId, type WeaponId } from '../config/balance';
+import {
+  AIM_TURN,
+  MAX_UPGRADE_LEVEL,
+  MILITARY_DRUM,
+  NIGHT,
+  PASSIVES,
+  PLAYER,
+  UPGRADE_IDS,
+  WEAPONS,
+  type AttachmentId,
+  type UpgradeId,
+  type WeaponId,
+} from '../config/balance';
 import {
   activeWeapon,
+  attachmentActive,
   clampLevel,
   computeStats,
+  gunMaxLevel,
   hpBonus,
+  NO_ATTACHMENTS,
   NO_CHEAT,
   NO_SUPPLY,
   regenAt,
@@ -22,12 +37,15 @@ import {
 
 export type StatKey =
   | 'damage'
+  | 'pellets'
   | 'fireRate'
+  | 'turnSpeed'
   | 'moveSpeed'
   | 'maxHp'
   | 'range'
   | 'magazine'
   | 'reloadTime'
+  | 'shellTime'
   | 'pickupRadius'
   | 'xpGain'
   | 'regen'
@@ -36,12 +54,15 @@ export type StatKey =
 /** The values in the order the screen lists them. */
 export const STAT_KEYS: readonly StatKey[] = [
   'damage',
+  'pellets',
   'fireRate',
+  'turnSpeed',
   'moveSpeed',
   'maxHp',
   'range',
   'magazine',
   'reloadTime',
+  'shellTime',
   'pickupRadius',
   'xpGain',
   'regen',
@@ -60,9 +81,15 @@ export function shownStatKeys(
   gun: WeaponId,
   b: StatBreakdown = statBreakdown(levels, NO_SUPPLY, gun),
 ): StatKey[] {
+  const def = WEAPONS[gun];
   return STAT_KEYS.filter((key) => {
-    if (key === 'pierce') return WEAPONS[gun].highCaliber && clampLevel(levels.piercing) > 0;
+    if (key === 'pierce') return def.highCaliber && clampLevel(levels.piercing) > 0;
     if (key === 'xpGain' || key === 'regen') return b[key].sources.length > 0;
+    // A gun that fires one round has no pellet count; a gun loaded shell by shell
+    // shows the time of one shell in place of the magazine's (Z1).
+    if (key === 'pellets') return def.pellets > 1;
+    if (key === 'reloadTime') return def.reload === 'magazine';
+    if (key === 'shellTime') return def.reload === 'shells';
     return true;
   });
 }
@@ -73,8 +100,8 @@ export function shownStatKeys(
  */
 export type BoostKind = 'pct' | 'flat';
 
-/** Where a boost comes from: an upgrade, a supply crate's timed boost, a cheat (V3), or the night (Y7). */
-export type SourceId = UpgradeId | 'supply' | 'cheat' | 'night';
+/** Where a boost comes from: an upgrade, an attachment (Z4), a supply crate's timed boost, a cheat (V3), or the night (Y7). */
+export type SourceId = UpgradeId | AttachmentId | 'supply' | 'cheat' | 'night';
 
 export interface StatSource {
   id: SourceId;
@@ -110,25 +137,32 @@ export function statBreakdown(
   held: WeaponId = activeWeapon(levels),
   cheat: Readonly<CheatBonus> = NO_CHEAT,
   night = false,
+  attachments: Readonly<Record<AttachmentId, boolean>> = NO_ATTACHMENTS,
 ): StatBreakdown {
-  const stats = computeStats(levels, supply, held, cheat, night);
+  const stats = computeStats(levels, supply, held, cheat, night, attachments);
   // Only the gun in the hands counts: its base values and its level bonuses.
   const gun = stats.weapon;
   const def = WEAPONS[gun];
   const weapon = weaponBonus(gun, levels[gun]);
   const lv = (id: UpgradeId) => clampLevel(levels[id]);
   return {
+    // For a shotgun, the damage of one pellet.
     damage: line('pct', def.damage, stats.damage, [
       { id: gun, level: lv(gun), amount: weapon.damagePct },
       { id: 'damage', level: lv('damage'), amount: PASSIVES.damagePct * lv('damage') },
       { id: 'supply', level: 0, amount: supply.damagePct },
       { id: 'cheat', level: 0, amount: cheat.damagePct },
     ]),
+    pellets: line('flat', def.pellets, stats.pellets, [{ id: gun, level: lv(gun), amount: weapon.pellets }]),
     fireRate: line('pct', def.fireRate, stats.fireRate, [
       { id: gun, level: lv(gun), amount: weapon.attackSpeedPct },
       { id: 'attackSpeed', level: lv('attackSpeed'), amount: PASSIVES.attackSpeedPct * lv('attackSpeed') },
       { id: 'supply', level: 0, amount: supply.attackSpeedPct },
       { id: 'cheat', level: 0, amount: cheat.attackSpeedPct },
+    ]),
+    // Radians a second here; the screen shows degrees.
+    turnSpeed: line('pct', AIM_TURN.baseRate * def.turnFactor, stats.turnRate, [
+      { id: 'cheat', level: 0, amount: cheat.turnPct },
     ]),
     moveSpeed: line('pct', PLAYER.moveSpeed, stats.moveSpeed, [
       { id: 'move', level: lv('move'), amount: PASSIVES.movePct * lv('move') },
@@ -138,10 +172,18 @@ export function statBreakdown(
       { id: 'hp', level: lv('hp'), amount: hpBonus(lv('hp')) },
       { id: 'cheat', level: 0, amount: cheat.maxHp },
     ]),
-    // No upgrade changes these yet; they are listed so the player sees them.
-    range: line('pct', def.range, stats.range, []),
-    magazine: line('flat', def.magazine, stats.magazine, []),
+    // The shotgun's levels lengthen its range a little (Q3); nothing else changes it.
+    range: line('pct', def.range, stats.range, [{ id: gun, level: lv(gun), amount: weapon.rangePct }]),
+    magazine: line('flat', def.magazine, stats.magazine, [
+      {
+        id: 'militaryDrum',
+        level: 0,
+        amount: gun === 'rifle' && attachmentActive('militaryDrum', levels, attachments) ? MILITARY_DRUM.magazine - def.magazine : 0,
+      },
+    ]),
+    // No upgrade changes these; one of the two is listed, by how the gun reloads.
     reloadTime: line('flat', def.reloadSec, stats.reloadSec, []),
+    shellTime: line('flat', def.reloadSec, stats.reloadSec, []),
     pickupRadius: line('pct', PLAYER.pickupRadius, stats.pickupRadius, [
       { id: 'pickup', level: lv('pickup'), amount: PASSIVES.pickupPct * lv('pickup') },
       { id: 'cheat', level: 0, amount: cheat.pickupPct },
@@ -169,7 +211,7 @@ export interface UpgradeEffect {
   amount: number;
 }
 
-/** Where an owned gun is (U8): in the hands, the pistol on the belt, the rifle on the back. */
+/** Where an owned gun is (U8): in the hands, a light gun on the belt, a heavy gun on the back. */
 export type GunSlot = 'hands' | 'belt' | 'back';
 
 export interface UpgradeSummary {
@@ -185,10 +227,13 @@ export interface UpgradeSummary {
   effects: UpgradeEffect[];
 }
 
-const STOWED: Record<WeaponId, GunSlot> = { pistol: 'belt', rifle: 'back' };
+/** Where a gun is put away: a light gun on the belt, a heavy one on the back. */
+export function stowedAt(gun: WeaponId): 'belt' | 'back' {
+  return WEAPONS[gun].slot === 'light' ? 'belt' : 'back';
+}
 
 function isGun(id: UpgradeId): id is WeaponId {
-  return id === 'pistol' || id === 'rifle';
+  return id in WEAPONS;
 }
 
 /**
@@ -208,6 +253,8 @@ export function upgradeSummary(levels: UpgradeLevels, held: WeaponId = activeWea
       const bonus = weaponBonus(id, level);
       if (bonus.damagePct > 0) effects.push({ stat: 'damage', kind: 'pct', amount: bonus.damagePct });
       if (bonus.attackSpeedPct > 0) effects.push({ stat: 'fireRate', kind: 'pct', amount: bonus.attackSpeedPct });
+      if (bonus.pellets > 0) effects.push({ stat: 'pellets', kind: 'flat', amount: bonus.pellets });
+      if (bonus.rangePct > 0) effects.push({ stat: 'range', kind: 'pct', amount: bonus.rangePct });
     } else if (id === 'piercing') {
       // Listed as what it gives a high-calibre gun, even with the pistol in the hands (it never works there).
       effects.push({ stat: 'pierce', kind: 'flat', amount: PASSIVES.piercePerLevel * level });
@@ -217,7 +264,7 @@ export function upgradeSummary(levels: UpgradeLevels, held: WeaponId = activeWea
         if (src) effects.push({ stat, kind: b[stat].kind, amount: src.amount });
       }
     }
-    const slot = !isGun(id) ? null : id === inHands ? 'hands' : STOWED[id];
-    return { id, level, max: MAX_UPGRADE_LEVEL, slot, effects };
+    const slot = !isGun(id) ? null : id === inHands ? 'hands' : stowedAt(id);
+    return { id, level, max: isGun(id) ? gunMaxLevel(id) : MAX_UPGRADE_LEVEL, slot, effects };
   });
 }

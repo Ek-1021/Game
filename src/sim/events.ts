@@ -13,10 +13,12 @@ export type RunEvent =
   | { type: 'bulletHit'; x: number; z: number; dirX: number; dirZ: number; enemyId: number | null; killed: boolean; damage: number }
   /** A round reached the end of its range without hitting anything: it fades out here. */
   | { type: 'bulletExpired'; x: number; z: number; dirX: number; dirZ: number }
-  /** The magazine ran empty: an automatic reload of `sec` seconds begins. */
+  /** The magazine ran empty: an automatic reload of `sec` seconds begins (every shell's, for a gun loaded shell by shell). */
   | { type: 'reloadStart'; sec: number }
-  /** The reload finished: the magazine is full again. */
+  /** The reload finished: the magazine is full again (or, by hand, the trigger cut a shell-by-shell loading short). */
   | { type: 'reloadEnd' }
+  /** A gun loaded shell by shell (the shotgun, Z1) took one more shell; `ammo` is the count now. */
+  | { type: 'shellLoaded'; ammo: number; hand: 'right' | 'left' }
   /** The second pistol ran empty and reloads for `sec` seconds (X7). */
   | { type: 'offhandReloadStart'; sec: number }
   | { type: 'offhandReloadEnd' }

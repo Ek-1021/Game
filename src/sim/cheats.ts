@@ -10,10 +10,22 @@
 import { CHEATS, ENEMY_KINDS, type EnemyKind } from '../config/balance';
 import type { CheatBonus } from './stats';
 
-/** The numeric cheats, each a +/− row of the panel (the last three for the passives of 0.9v, Y3). */
-export type CheatStat = 'damage' | 'fireRate' | 'moveSpeed' | 'maxHp' | 'pickup' | 'xpGain' | 'regen';
+/**
+ * The numeric cheats, each a +/− row of the panel (pickup, XP gain and regen for
+ * the passives of 0.9v, Y3; turn speed for the aim turn rate of beta 1.0, Z2).
+ */
+export type CheatStat = 'damage' | 'fireRate' | 'turnSpeed' | 'moveSpeed' | 'maxHp' | 'pickup' | 'xpGain' | 'regen';
 
-export const CHEAT_STATS: readonly CheatStat[] = ['damage', 'fireRate', 'moveSpeed', 'maxHp', 'pickup', 'xpGain', 'regen'];
+export const CHEAT_STATS: readonly CheatStat[] = [
+  'damage',
+  'fireRate',
+  'turnSpeed',
+  'moveSpeed',
+  'maxHp',
+  'pickup',
+  'xpGain',
+  'regen',
+];
 
 export interface CheatState {
   /** Shares of the base (0.5 = +50%), summed with the upgrades. */
@@ -27,6 +39,8 @@ export interface CheatState {
   xpGainPct: number;
   /** Flat health per second. */
   regen: number;
+  /** beta 1.0 (Z2): a share of the gun's aim turn rate. */
+  turnPct: number;
   /** The magazine never empties, so the gun never reloads. */
   infiniteAmmo: boolean;
   /** Y4: simulation speed, one of CHEATS.gameSpeeds (1 = as normal). */
@@ -79,6 +93,7 @@ export function noCheats(): CheatState {
     pickupPct: 0,
     xpGainPct: 0,
     regen: 0,
+    turnPct: 0,
     infiniteAmmo: false,
     gameSpeed: 1,
     crateRatePct: 0,
@@ -103,12 +118,13 @@ function stepWithin(value: number, steps: number, step: number, min: number, max
   return Object.is(next, -0) ? 0 : next;
 }
 
-type NumericField = 'damagePct' | 'attackSpeedPct' | 'movePct' | 'maxHp' | 'pickupPct' | 'xpGainPct' | 'regen';
+type NumericField = 'damagePct' | 'attackSpeedPct' | 'turnPct' | 'movePct' | 'maxHp' | 'pickupPct' | 'xpGainPct' | 'regen';
 
 /** The field of CheatState a numeric cheat moves, its step and its limit. */
 const STAT_FIELD: Readonly<Record<CheatStat, { field: NumericField; step: number; limit: number }>> = {
   damage: { field: 'damagePct', step: CHEATS.damageStepPct, limit: CHEATS.maxPct },
   fireRate: { field: 'attackSpeedPct', step: CHEATS.attackSpeedStepPct, limit: CHEATS.maxPct },
+  turnSpeed: { field: 'turnPct', step: CHEATS.turnStepPct, limit: CHEATS.maxPct },
   moveSpeed: { field: 'movePct', step: CHEATS.moveStepPct, limit: CHEATS.maxPct },
   maxHp: { field: 'maxHp', step: CHEATS.hpStep, limit: CHEATS.maxHpFlat },
   pickup: { field: 'pickupPct', step: CHEATS.pickupStepPct, limit: CHEATS.maxPct },
@@ -189,6 +205,7 @@ export function cheatBonus(c: Readonly<CheatState>): CheatBonus {
     pickupPct: c.pickupPct,
     xpGainPct: c.xpGainPct,
     regen: c.regen,
+    turnPct: c.turnPct,
   };
 }
 

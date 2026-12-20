@@ -18,7 +18,8 @@ import { computeStats, NO_SUPPLY } from '../../src/sim/stats';
 import { chunksWith } from './prop-scene';
 
 const DT = RUN.fixedDt;
-const FIRE: InputState = { move: { x: 0, z: 0 }, aim: { x: 0, z: 1 }, fire: true };
+/** Aimed the way the survivor faces at the start, so the gun has no turning to do before it fires (Z2). */
+const FIRE: InputState = { move: { x: 0, z: 0 }, aim: { x: 0, z: -1 }, fire: true };
 const WALK: InputState = { move: { x: 1, z: 0 }, aim: null, fire: false };
 
 function openRun(): Run {
@@ -266,7 +267,7 @@ describe('the level cheat', () => {
     // Deal until the rifle card shows, then take it.
     let picked = false;
     for (let guard = 0; guard < 200 && !picked && run.state === 'levelup'; guard++) {
-      const i = run.choices.findIndex((c) => c.kind === 'weapon');
+      const i = run.choices.findIndex((c) => c.kind === 'weapon' && c.id === 'rifle');
       if (i >= 0) {
         run.choose(i);
         picked = true;

@@ -114,7 +114,8 @@ describe('auto aim at night', () => {
     const run = runAt('night', 'manual');
     run.step(DT, { move: { x: 0, z: -1 }, aim: null, fire: false });
     expect(run.player.facing).toBeCloseTo(headingOf(0, -1), 6);
-    run.step(DT, { move: { x: 0, z: 0 }, aim: { x: 1, z: 0 }, fire: false });
+    // Aiming, the body turns with the gun, at the gun's turn rate (Z2): a quarter circle takes a moment.
+    for (let i = 0; i < Math.round(0.3 / DT); i++) run.step(DT, { move: { x: 0, z: 0 }, aim: { x: 1, z: 0 }, fire: false });
     expect(run.player.facing).toBeCloseTo(headingOf(1, 0), 6);
   });
 });

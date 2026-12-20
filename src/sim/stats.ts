@@ -1,12 +1,19 @@
 import {
+  AIM_TURN,
+  ATTACHMENT_IDS,
+  ATTACHMENTS,
   CHEATS,
   CRATE,
   MAX_UPGRADE_LEVEL,
+  MILITARY_DRUM,
   NIGHT,
   PASSIVES,
   PLAYER,
+  STARTING_GUN,
+  WEAPON_IDS,
   WEAPON_LEVELS,
   WEAPONS,
+  type AttachmentId,
   type SupplyBoost,
   type UpgradeId,
   type WeaponId,
@@ -28,12 +35,22 @@ export interface PlayerStats {
   damageBonus: number;
   /** Sum of every attack-speed percentage (weapon + passive). */
   attackSpeedBonus: number;
-  /** Rounds in the weapon's magazine. */
+  /** Rounds in the weapon's magazine (the military drum's 100 for the rifle that has it, Z4). */
   magazine: number;
-  /** Seconds an automatic reload takes (no upgrade changes it). */
+  /** How it reloads: the whole magazine at once, or shell by shell (the shotgun, Z1). */
+  reload: 'magazine' | 'shells';
+  /** Seconds a reload takes: the magazine's, or one shell's (no upgrade changes it). */
   reloadSec: number;
   /** Metres a round flies. */
   range: number;
+  /** Rounds that leave the muzzle in one shot (the shotgun's pellets). */
+  pellets: number;
+  /** Full width of the pellets' cone (radians; 0 for a single round). */
+  spread: number;
+  /** Metres one whole shot pushes a zombie back (shared among its pellets). */
+  knockback: number;
+  /** Radians a second the aim turns at towards a new target (Z2). */
+  turnRate: number;
   bulletSpeed: number;
   /** Muzzle position relative to the player, along the aim direction. */
   muzzleForward: number;
@@ -50,12 +67,60 @@ export interface PlayerStats {
 }
 
 export function initialLevels(): UpgradeLevels {
-  return { pistol: 1, rifle: 0, hp: 0, move: 0, attackSpeed: 0, damage: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 };
+  return {
+    pistol: 1,
+    rifle: 0,
+    shotgun: 0,
+    hp: 0,
+    move: 0,
+    attackSpeed: 0,
+    damage: 0,
+    piercing: 0,
+    pickup: 0,
+    xpGain: 0,
+    regen: 0,
+  };
 }
 
-/** The best gun owned: the rifle once taken, else the pistol. Only the gun in the hands fires (U8). */
+/** No attachment taken. */
+export function noAttachments(): Record<AttachmentId, boolean> {
+  const out = {} as Record<AttachmentId, boolean>;
+  for (const id of ATTACHMENT_IDS) out[id] = false;
+  return out;
+}
+
+export const NO_ATTACHMENTS: Readonly<Record<AttachmentId, boolean>> = noAttachments();
+
+/** The guns owned, in WEAPON_IDS order (one light and one heavy at most: Z3). */
+export function ownedGuns(levels: UpgradeLevels): WeaponId[] {
+  return WEAPON_IDS.filter((g) => levels[g] > 0);
+}
+
+/** The gun owned in a slot, if any (Z3). */
+export function gunInSlot(levels: UpgradeLevels, slot: 'light' | 'heavy'): WeaponId | undefined {
+  return WEAPON_IDS.find((g) => WEAPONS[g].slot === slot && levels[g] > 0);
+}
+
+/**
+ * The gun a run falls back to: the heavy gun once owned, else the light one
+ * (the starting pistol). Only the gun in the hands fires (U8).
+ */
 export function activeWeapon(levels: UpgradeLevels): WeaponId {
-  return levels.rifle > 0 ? 'rifle' : 'pistol';
+  return gunInSlot(levels, 'heavy') ?? gunInSlot(levels, 'light') ?? STARTING_GUN;
+}
+
+/** The highest level a gun reaches: 1 plus its level rows. */
+export function gunMaxLevel(gun: WeaponId): number {
+  return Math.min(MAX_UPGRADE_LEVEL, 1 + WEAPON_LEVELS[gun].length);
+}
+
+/** True when an attachment is in force: taken, and its gun owned (Q2: it rests while the gun is gone). */
+export function attachmentActive(
+  id: AttachmentId,
+  levels: UpgradeLevels,
+  attachments: Readonly<Record<AttachmentId, boolean>>,
+): boolean {
+  return attachments[id] === true && levels[ATTACHMENTS[id].gun] > 0;
 }
 
 /** User rule: percentages are summed first, then applied once to the base value. */
@@ -70,23 +135,33 @@ export function clampLevel(level: number): number {
   return Math.max(0, Math.min(MAX_UPGRADE_LEVEL, Math.floor(level)));
 }
 
+export interface WeaponBonus {
+  damagePct: number;
+  attackSpeedPct: number;
+  /** Pellets added to each shot. */
+  pellets: number;
+  /** Share of the base range added. */
+  rangePct: number;
+}
+
 /** Total bonuses of a weapon at a level (level 1 = none). */
-export function weaponBonus(weapon: WeaponId, level: number): { damagePct: number; attackSpeedPct: number } {
-  let damagePct = 0;
-  let attackSpeedPct = 0;
+export function weaponBonus(weapon: WeaponId, level: number): WeaponBonus {
+  const out: WeaponBonus = { damagePct: 0, attackSpeedPct: 0, pellets: 0, rangePct: 0 };
   const lv = clampLevel(level);
   const rows = WEAPON_LEVELS[weapon];
   for (let l = 2; l <= lv; l++) {
     const row = rows[l - 2];
     if (!row) continue;
-    damagePct += row.damagePct;
-    attackSpeedPct += row.attackSpeedPct;
+    out.damagePct += row.damagePct;
+    out.attackSpeedPct += row.attackSpeedPct;
+    out.pellets += row.pellets ?? 0;
+    out.rangePct += row.rangePct ?? 0;
   }
-  return { damagePct, attackSpeedPct };
+  return out;
 }
 
 /** Total weapon bonuses for a pistol level (level 1 = none). */
-export function pistolBonus(level: number): { damagePct: number; attackSpeedPct: number } {
+export function pistolBonus(level: number): WeaponBonus {
   return weaponBonus('pistol', level);
 }
 
@@ -133,6 +208,8 @@ export interface CheatBonus {
   pickupPct: number;
   xpGainPct: number;
   regen: number;
+  /** beta 1.0 (Z2): a share of the gun's aim turn rate. */
+  turnPct: number;
 }
 
 export const NO_CHEAT: Readonly<CheatBonus> = {
@@ -143,6 +220,7 @@ export const NO_CHEAT: Readonly<CheatBonus> = {
   pickupPct: 0,
   xpGainPct: 0,
   regen: 0,
+  turnPct: 0,
 };
 
 /**
@@ -156,6 +234,7 @@ export function computeStats(
   held: WeaponId = activeWeapon(levels),
   cheat: Readonly<CheatBonus> = NO_CHEAT,
   night = false,
+  attachments: Readonly<Record<AttachmentId, boolean>> = NO_ATTACHMENTS,
 ): PlayerStats {
   const id = levels[held] > 0 ? held : activeWeapon(levels);
   const def = WEAPONS[id];
@@ -180,9 +259,15 @@ export function computeStats(
     maxHp: Math.max(CHEATS.minMaxHp, PLAYER.maxHp + hpBonus(levels.hp) + cheat.maxHp),
     damageBonus,
     attackSpeedBonus,
-    magazine: def.magazine,
+    magazine:
+      id === 'rifle' && attachmentActive('militaryDrum', levels, attachments) ? MILITARY_DRUM.magazine : def.magazine,
+    reload: def.reload,
     reloadSec: def.reloadSec,
-    range: def.range,
+    range: def.range * (1 + weapon.rangePct),
+    pellets: def.pellets + weapon.pellets,
+    spread: (def.spreadDeg * Math.PI) / 180,
+    knockback: def.knockback,
+    turnRate: AIM_TURN.baseRate * def.turnFactor * Math.max(CHEATS.minTurnFactor, 1 + cheat.turnPct),
     bulletSpeed: def.bulletSpeed,
     muzzleForward: def.muzzleForward,
     muzzleSide: def.muzzleSide,

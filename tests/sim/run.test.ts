@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS, DIFFICULTY, RUN, SPITTER, WALKER } from '../../src/config/balance';
+import { AIM_TURN, BOSS, DAMAGE_FALLOFF, DIFFICULTY, RUN, SPITTER, WALKER } from '../../src/config/balance';
 import type { AimMode, InputState } from '../../src/sim/input';
 import type { RunEvent } from '../../src/sim/events';
 import { Run } from '../../src/sim/run';
@@ -47,7 +47,10 @@ describe('Run: pistol', () => {
       hit = run.drainEvents().some((e) => e.type === 'bulletHit' && e.enemyId === w.id);
     }
     expect(hit).toBe(true);
-    expect(w.hp).toBe(WALKER.hp - 10);
+    // 10 less the little the round lost flying the 5 m (Z7).
+    const dealt = WALKER.hp - w.hp;
+    expect(dealt).toBeLessThan(10);
+    expect(dealt).toBeGreaterThan(10 * (1 - DAMAGE_FALLOFF.atMaxRange));
   });
 
   it('manual aim does not fire while the trigger is up', () => {
@@ -57,14 +60,21 @@ describe('Run: pistol', () => {
     expect(count(events, 'shot')).toBe(0);
   });
 
-  it('manual aim fires along the aim direction', () => {
+  it('manual aim fires along the aim direction, once the gun has turned to it (Z2)', () => {
     const run = quietRun('manual');
-    run.step(DT, { move: { x: 0, z: 0 }, aim: { x: 0, z: 1 }, fire: true });
-    const shot = run.drainEvents().find((e) => e.type === 'shot');
+    // The survivor starts facing -z: the pistol turns half a circle first.
+    const aim = { move: { x: 0, z: 0 }, aim: { x: 0, z: 1 }, fire: true };
+    let shot: RunEvent | undefined;
+    let steps = 0;
+    for (; steps < 60 && !shot; steps++) {
+      run.step(DT, aim);
+      shot = run.drainEvents().find((e) => e.type === 'shot');
+    }
     expect(shot).toBeDefined();
     if (shot?.type !== 'shot') return;
-    expect(shot.dirX).toBeCloseTo(0, 6);
-    expect(shot.dirZ).toBeCloseTo(1, 6);
+    expect(Math.acos(Math.min(1, shot.dirZ))).toBeLessThanOrEqual(AIM_TURN.manualTolerance + 1e-9);
+    // Half a circle at the pistol's rate takes about π / 12 s.
+    expect(steps * DT).toBeGreaterThan((Math.PI - AIM_TURN.manualTolerance) / (AIM_TURN.baseRate * 1.0) - DT);
   });
 
   it('fires 1.6 shots per second at level 1', () => {

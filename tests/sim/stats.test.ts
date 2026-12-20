@@ -13,7 +13,19 @@ describe('applyAdditivePct (user rule: percentages add up, applied once to base)
 describe('computeStats', () => {
   it('starts with pistol level 1 and no passives', () => {
     const l = initialLevels();
-    expect(l).toEqual({ pistol: 1, rifle: 0, hp: 0, move: 0, attackSpeed: 0, damage: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 });
+    expect(l).toEqual({
+      pistol: 1,
+      rifle: 0,
+      shotgun: 0,
+      hp: 0,
+      move: 0,
+      attackSpeed: 0,
+      damage: 0,
+      piercing: 0,
+      pickup: 0,
+      xpGain: 0,
+      regen: 0,
+    });
     const s = computeStats(l);
     expect(s.damage).toBeCloseTo(10);
     expect(s.fireRate).toBeCloseTo(1.6);

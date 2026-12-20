@@ -6,7 +6,7 @@ import {
   MAX_UPGRADE_LEVEL,
   PASSIVES,
   RARITY_WEIGHT,
-  RIFLE_UNLOCK,
+  NEW_GUN_UNLOCK,
   WEAPONS,
   WEAPON_IDS,
   WALKER,
@@ -94,7 +94,7 @@ function docShape(d: WikiDoc): unknown {
 
 describe('wiki data: the level-up deal', () => {
   it('lists every way a deal can come out, with chances that add up to 1', () => {
-    for (const playerLevel of [1, RIFLE_UNLOCK.minPlayerLevel]) {
+    for (const playerLevel of [1, NEW_GUN_UNLOCK.minPlayerLevel]) {
       const outcomes = dealOutcomes(initialLevels(), { playerLevel });
       const total = outcomes.reduce((a, o) => a + o.p, 0);
       expect(total).toBeCloseTo(1, 12);
@@ -121,7 +121,7 @@ describe('wiki data: the level-up deal', () => {
     const N = 40_000;
     const rng = new Rng(12345);
     for (let i = 0; i < N; i++) {
-      for (const c of rollChoices(initialLevels(), rng, { playerLevel: RIFLE_UNLOCK.minPlayerLevel })) {
+      for (const c of rollChoices(initialLevels(), rng, { playerLevel: NEW_GUN_UNLOCK.minPlayerLevel })) {
         const k = cardKey(c);
         counts[k] = (counts[k] ?? 0) + 1;
       }

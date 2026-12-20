@@ -9,6 +9,8 @@ import {
   RUN,
   SIM,
   SPAWN,
+  STARTING_GUN,
+  WEAPON_IDS,
   WEAPONS,
   XP_VALUE,
   DIFFICULTY_MODES,
@@ -49,7 +51,19 @@ import { newNightLook, updateNightLook } from './night';
 import { updatePlayer } from './player-sim';
 import { SpatialHash } from './spatial-hash';
 import { SpawnDirector } from './spawner';
-import { computeStats, hpBonus, initialLevels, supplyBonus, type PlayerStats, type SupplyBonus, type UpgradeLevels } from './stats';
+import {
+  activeWeapon,
+  computeStats,
+  gunInSlot,
+  hpBonus,
+  initialLevels,
+  NO_ATTACHMENTS,
+  noAttachments,
+  supplyBonus,
+  type PlayerStats,
+  type SupplyBonus,
+  type UpgradeLevels,
+} from './stats';
 import { applyChoice, rollChoices, type UpgradeChoice } from './upgrades';
 import { updateBullets, updateWeapon } from './weapon-sim';
 import { WorldMap, type ChunkGenerator } from './world-map';
@@ -155,6 +169,8 @@ export class Run {
   private bossDefeated = false;
   private readonly cardRng: Rng;
   private readonly lootRng: Rng;
+  /** Where each shotgun pellet goes within the cone (Z1). */
+  readonly pelletRng: Rng;
   private flowTimer = 0;
   private flowCellX = Number.NaN;
   private flowCellZ = Number.NaN;
@@ -167,13 +183,14 @@ export class Run {
     this.cardRng = root.fork(2);
     this.lootRng = root.fork(3);
     this.crates = new CrateDirector(root.fork(4));
+    this.pelletRng = root.fork(5);
     this.aimMode = opts.aimMode;
     this.difficulty = opts.difficulty ?? 'normal';
     this.timeOfDay = opts.timeOfDay ?? 'day';
     this.spawning = opts.spawning ?? true;
     this.dropping = opts.crates ?? this.spawning;
     const levels = initialLevels();
-    const stats = this.statsFor(levels, 'pistol');
+    const stats = this.statsFor(levels, STARTING_GUN, NO_ATTACHMENTS);
     this.player = {
       x: PLAYER_START.x,
       z: PLAYER_START.z,
@@ -193,8 +210,8 @@ export class Run {
       ammo: stats.magazine,
       reloadLeft: 0,
       weapon: stats.weapon,
-      rounds: { pistol: WEAPONS.pistol.magazine, rifle: WEAPONS.rifle.magazine },
-      attachments: { dualPistols: false },
+      rounds: Object.fromEntries(WEAPON_IDS.map((g) => [g, WEAPONS[g].magazine])) as Record<WeaponId, number>,
+      attachments: noAttachments(),
       offhand: { ammo: WEAPONS.pistol.magazine, reloadLeft: 0, fireCooldown: 0, aimX: 0, aimZ: -1, aiming: false },
       animPhase: 0,
       nightLook: newNightLook(Math.PI),
@@ -289,12 +306,15 @@ export class Run {
     if (choice.kind === 'weapon') {
       // The new gun comes loaded into the hands; the old one is put away with
       // its rounds (a reload of it is dropped and starts again when it is back).
+      // A gun it replaces is thrown away (Z3): taken again later, it comes loaded.
       p.rounds[p.weapon] = p.ammo;
+      if (choice.replaces) p.rounds[choice.replaces] = WEAPONS[choice.replaces].magazine;
       p.weapon = choice.id;
-      p.ammo = WEAPONS[choice.id].magazine;
       p.reloadLeft = 0;
     }
     p.stats = this.statsFor(p.levels, p.weapon);
+    // Loaded with the magazine it has now (a rifle taken back with its drum holds 100).
+    if (choice.kind === 'weapon') p.ammo = p.stats.magazine;
     const gained = hpBonus(p.levels.hp) - before;
     p.maxHp = p.stats.maxHp;
     if (gained > 0) p.hp = Math.min(p.maxHp, p.hp + gained);
@@ -315,6 +335,17 @@ export class Run {
       o.reloadLeft = 0;
       o.fireCooldown = p.stats.fireInterval / 2;
       o.aiming = false;
+    } else if (id === 'militaryDrum') {
+      // The drum goes on full (Z4): a reload of the rifle under way is dropped.
+      this.refreshStats();
+      const drum = computeStats(p.levels, this.supplyBonus(), 'rifle', cheatBonus(this.cheats), false, p.attachments).magazine;
+      p.rounds.rifle = drum;
+      if (p.weapon === 'rifle') {
+        const wasReloading = p.reloadLeft > 0;
+        p.ammo = drum;
+        p.reloadLeft = 0;
+        if (wasReloading) this.emit({ type: 'reloadEnd' });
+      }
     }
     this.emit({ type: 'attachmentGained', id });
   }
@@ -327,6 +358,11 @@ export class Run {
     if (id === 'dualPistols') {
       p.offhand.aiming = false;
       p.offhand.reloadLeft = 0;
+    } else if (id === 'militaryDrum') {
+      // Back to the 30-round magazine: rounds over it are gone.
+      this.refreshStats();
+      p.rounds.rifle = Math.min(p.rounds.rifle, WEAPONS.rifle.magazine);
+      if (p.weapon === 'rifle') p.ammo = Math.min(p.ammo, p.stats.magazine);
     }
   }
 
@@ -365,9 +401,13 @@ export class Run {
     this.player.stats = this.statsFor(this.player.levels, this.player.weapon);
   }
 
-  /** The player's values for these levels and gun, with the boosts and cheats in force. */
-  private statsFor(levels: UpgradeLevels, held: WeaponId): PlayerStats {
-    return computeStats(levels, this.supplyBonus(), held, cheatBonus(this.cheats), this.timeOfDay === 'night');
+  /** The player's values for these levels and gun, with the boosts, cheats and attachments in force. */
+  private statsFor(
+    levels: UpgradeLevels,
+    held: WeaponId,
+    attachments: Readonly<Record<AttachmentId, boolean>> = this.player.attachments,
+  ): PlayerStats {
+    return computeStats(levels, this.supplyBonus(), held, cheatBonus(this.cheats), this.timeOfDay === 'night', attachments);
   }
 
   /** Puts a supply crate at (x, z), replacing any standing one (tests and debug). */
@@ -474,7 +514,8 @@ export class Run {
   }
 
   /** Deals damage; returns true if this blow killed the zombie. */
-  damageEnemy(e: Enemy, amount: number, dirX: number, dirZ: number): boolean {
+  /** `knockback`: metres the blow pushes a zombie back (a pistol round's by default). */
+  damageEnemy(e: Enemy, amount: number, dirX: number, dirZ: number, knockback: number = PISTOL.knockback): boolean {
     if (!e.alive) return false;
     this.tally.damageDealt += Math.min(amount, e.hp);
     e.hp -= amount;
@@ -485,7 +526,7 @@ export class Run {
       return true;
     }
     const resist = ENEMIES[e.kind].knockbackResist;
-    const push = PISTOL.knockback * SIM.knockbackRate * (1 - resist);
+    const push = knockback * SIM.knockbackRate * (1 - resist);
     e.knockX += dirX * push;
     e.knockZ += dirZ * push;
     return false;
@@ -602,13 +643,17 @@ export class Run {
 
   /**
    * The Guns cheat (W2): gives a gun the survivor does not own, at level 1
-   * (NEW_GUN_LEVEL), into the hands as its card does. False, and nothing
-   * changes, for a gun already owned (the pistol always is).
+   * (NEW_GUN_LEVEL), into the hands as its card does, throwing away the gun in
+   * the slot it takes (Z3; the panel asks first). False, and nothing changes,
+   * for a gun already owned.
    */
   cheatGun(id: WeaponId): boolean {
     const p = this.player;
-    if (id === 'pistol' || p.levels[id] > 0) return false;
-    this.applyUpgrade({ kind: 'weapon', id, level: NEW_GUN_LEVEL });
+    if (p.levels[id] > 0) return false;
+    const replaces = gunInSlot(p.levels, WEAPONS[id].slot);
+    this.applyUpgrade(
+      replaces ? { kind: 'weapon', id, level: NEW_GUN_LEVEL, replaces } : { kind: 'weapon', id, level: NEW_GUN_LEVEL },
+    );
     return true;
   }
 
@@ -676,25 +721,27 @@ export class Run {
     const next = { ...p.levels };
     for (const id of Object.keys(next) as (keyof UpgradeLevels)[]) {
       const added = after[id] - before[id];
-      if (added !== 0) next[id] = Math.max(id === 'pistol' ? 1 : 0, next[id] - added);
+      if (added !== 0) next[id] = Math.max(0, next[id] - added);
     }
     this.setLevels(next);
   }
 
   /**
    * Replaces the upgrade levels (the cheats' way back). A gun no longer owned
-   * leaves the hands for the pistol; health keeps its value within the new max.
+   * leaves the hands for the gun the run falls back to (the heavy gun if one is
+   * owned, else the pistol); health keeps its value within the new max.
    */
   private setLevels(levels: UpgradeLevels): void {
     const p = this.player;
     p.levels = levels;
     if (levels[p.weapon] <= 0) {
       p.rounds[p.weapon] = p.ammo;
-      p.weapon = 'pistol';
-      p.stats = this.statsFor(levels, 'pistol');
-      p.ammo = this.cheats.infiniteAmmo ? p.stats.magazine : Math.min(p.rounds.pistol, p.stats.magazine);
+      const next = activeWeapon(levels);
+      p.weapon = next;
+      p.stats = this.statsFor(levels, next);
+      p.ammo = this.cheats.infiniteAmmo ? p.stats.magazine : Math.min(p.rounds[next], p.stats.magazine);
       p.reloadLeft = p.ammo <= 0 ? p.stats.reloadSec : 0;
-      this.emit({ type: 'weaponChange', weapon: 'pistol' });
+      this.emit({ type: 'weaponChange', weapon: next });
     } else {
       p.stats = this.statsFor(levels, p.weapon);
     }

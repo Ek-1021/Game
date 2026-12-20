@@ -49,11 +49,11 @@ describe('the dual pistols: the card', () => {
   it('is dealt from level 5, with the pistol in the hands or put away (Y1), and only until it is taken', () => {
     const pistol = initialLevels();
     const both = { ...initialLevels(), rifle: 1 };
-    expect(availableAttachments(pistol, 5, { dualPistols: false })).toEqual(['dualPistols']);
-    expect(availableAttachments(pistol, 4, { dualPistols: false })).toEqual([]);
-    // The rifle in the hands, the pistol on the belt: still dealt.
-    expect(availableAttachments(both, 9, { dualPistols: false })).toEqual(['dualPistols']);
-    expect(availableAttachments(pistol, 9, { dualPistols: true })).toEqual([]);
+    expect(availableAttachments(pistol, 5, { dualPistols: false, militaryDrum: false })).toEqual(['dualPistols']);
+    expect(availableAttachments(pistol, 4, { dualPistols: false, militaryDrum: false })).toEqual([]);
+    // The rifle in the hands, the pistol on the belt: still dealt (beside the rifle's drum, Z4).
+    expect(availableAttachments(both, 9, { dualPistols: false, militaryDrum: true })).toEqual(['dualPistols']);
+    expect(availableAttachments(pistol, 9, { dualPistols: true, militaryDrum: false })).toEqual([]);
   });
 
   it('turns up in the draw once it can be dealt, and never once taken', () => {
@@ -204,7 +204,8 @@ describe('the dual pistols: auto aim', () => {
       [6, 6],
       [-6, 6.5],
     ]);
-    play(run, 0.1, IDLE);
+    // The pistols turn from the start's facing (south) onto their targets first (Z2).
+    play(run, 0.5, IDLE);
     // One north-east, one north-west: the chest faces north.
     expect(Math.abs(p.facing)).toBeLessThan(0.15);
   });

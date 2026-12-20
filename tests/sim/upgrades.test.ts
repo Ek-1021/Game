@@ -96,7 +96,7 @@ describe('rarity', () => {
     const n = 20_000;
     for (let i = 0; i < n; i++) {
       const first = rollChoices(levels, rng, { playerLevel: 10 })[0];
-      if (first?.kind === 'weapon') rifle++;
+      if (first?.kind === 'weapon' && first.id === 'rifle') rifle++;
       if (first?.kind === 'upgrade' && first.id === 'pistol') pistol++;
     }
     const expected = RARITY_WEIGHT.legendary / RARITY_WEIGHT[CARD_RARITY.pistol];

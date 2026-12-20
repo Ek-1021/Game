@@ -147,6 +147,18 @@ export interface Bullet {
   pierce: number;
   /** Ids of the zombies it has hit, so a pierced zombie is never hit twice. */
   hits: number[];
+  /** Metres it pushes a (non-boss) zombie back: the shot's knockback shared among its pellets. */
+  knockback: number;
+  /**
+   * The shot it belongs to, shared by every pellet of one shotgun shot (Z1), so
+   * accuracy counts shots that struck, not pellets: it stays within 100%.
+   */
+  shot: ShotRecord;
+}
+
+/** One pull of the trigger: struck once any of its rounds hit a zombie. */
+export interface ShotRecord {
+  struck: boolean;
 }
 
 export class Spit {

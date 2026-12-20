@@ -21,7 +21,7 @@ import type { RunEvent } from '../../src/sim/events';
 import { Run } from '../../src/sim/run';
 import { computeStats, initialLevels, type UpgradeLevels } from '../../src/sim/stats';
 import { availableUpgrades } from '../../src/sim/upgrades';
-import { updateBullets } from '../../src/sim/weapon-sim';
+import { damageAt, updateBullets } from '../../src/sim/weapon-sim';
 import { AT, chunksWith } from './prop-scene';
 
 const DT = RUN.fixedDt;
@@ -51,6 +51,8 @@ function shootRow(kinds: EnemyKind[], pierce: number, range: number = RIFLE.rang
     alive: true,
     pierce,
     hits: [],
+    knockback: 0.25,
+    shot: { struck: false },
   });
   const events: RunEvent[] = [];
   for (let i = 0; i < 120 && run.bullets.length > 0; i++) {
@@ -58,6 +60,20 @@ function shootRow(kinds: EnemyKind[], pierce: number, range: number = RIFLE.rang
     events.push(...run.drainEvents());
   }
   return { run, hp: enemies.map((e) => e.maxHp - e.hp), events };
+}
+
+/** Which zombies of the row the round struck. */
+const struck = (hp: number[]) => hp.map((h) => h > 0);
+
+/**
+ * True when every zombie struck took the round's whole damage where it was
+ * struck: piercing takes nothing off, only the distance flown does (Z7).
+ */
+function fullDamageEach(events: RunEvent[], range: number = RIFLE.range): boolean {
+  const hits = events.filter((e) => e.type === 'bulletHit' && e.enemyId !== null);
+  return hits.every(
+    (e) => e.type === 'bulletHit' && Math.abs(e.damage - damageAt({ damage: 5, traveled: e.x - AT.x, range })) < 1e-9,
+  );
 }
 
 describe('Piercing: the card', () => {
@@ -86,13 +102,17 @@ describe('Piercing: the card', () => {
 describe('Piercing: the round', () => {
   it('without piercing a round stops in the first zombie', () => {
     const { hp } = shootRow(['walker', 'walker', 'walker'], 0);
-    expect(hp).toEqual([5, 0, 0]);
+    expect(struck(hp)).toEqual([true, false, false]);
   });
 
   it('each level lets it through one more zombie, each hit for full damage', () => {
-    expect(shootRow(['walker', 'walker', 'walker'], 1).hp).toEqual([5, 5, 0]);
-    expect(shootRow(['walker', 'walker', 'walker'], 2).hp).toEqual([5, 5, 5]);
-    expect(shootRow(['walker', 'walker', 'walker'], 5).hp).toEqual([5, 5, 5]);
+    expect(struck(shootRow(['walker', 'walker', 'walker'], 1).hp)).toEqual([true, true, false]);
+    expect(struck(shootRow(['walker', 'walker', 'walker'], 2).hp)).toEqual([true, true, true]);
+    const five = shootRow(['walker', 'walker', 'walker'], 5);
+    expect(struck(five.hp)).toEqual([true, true, true]);
+    expect(fullDamageEach(five.events)).toBe(true);
+    // The farther zombie took a little less, for the distance alone.
+    expect(five.hp[0]!).toBeGreaterThan(five.hp[2]!);
   });
 
   it('hits each zombie once, and says so for each', () => {
@@ -105,7 +125,7 @@ describe('Piercing: the round', () => {
   it('ends at the gun’s range however much piercing is left', () => {
     // Zombies at 2, 4 and 6 m; a 5 m round reaches only the first two.
     const { hp, events } = shootRow(['walker', 'walker', 'walker'], 10, 5);
-    expect(hp).toEqual([5, 5, 0]);
+    expect(struck(hp)).toEqual([true, true, false]);
     expect(events.some((e) => e.type === 'bulletExpired')).toBe(true);
   });
 
@@ -113,9 +133,9 @@ describe('Piercing: the round', () => {
     expect(ENEMIES.boss.stopsRounds).toBe(true);
     expect(ENEMIES.walker.stopsRounds).toBe(false);
     expect(ENEMIES.spitter.stopsRounds).toBe(false);
-    expect(shootRow(['boss', 'walker'], 5).hp).toEqual([5, 0]);
-    expect(shootRow(['walker', 'boss', 'walker'], 5).hp).toEqual([5, 5, 0]);
-    expect(shootRow(['spitter', 'walker'], 1).hp).toEqual([5, 5]);
+    expect(struck(shootRow(['boss', 'walker'], 5).hp)).toEqual([true, false]);
+    expect(struck(shootRow(['walker', 'boss', 'walker'], 5).hp)).toEqual([true, true, false]);
+    expect(struck(shootRow(['spitter', 'walker'], 1).hp)).toEqual([true, true]);
   });
 
   it('counts a round that struck several zombies as one hit, so accuracy stays within 100%', () => {
@@ -129,7 +149,8 @@ describe('Piercing: the round', () => {
     run.applyUpgrade({ kind: 'upgrade', id: 'piercing', from: 0, to: 1 });
     run.applyUpgrade({ kind: 'upgrade', id: 'piercing', from: 1, to: 2 });
     const fire = { move: { x: 0, z: 0 }, aim: { x: 1, z: 0 }, fire: true };
-    run.step(DT, fire);
+    // The rifle turns from the start's facing to the aim before it fires (Z2).
+    for (let i = 0; i < 60 && run.bullets.length === 0; i++) run.step(DT, fire);
     expect(run.bullets[0]?.pierce).toBe(2);
     run.switchWeapon('pistol');
     run.bullets.length = 0;

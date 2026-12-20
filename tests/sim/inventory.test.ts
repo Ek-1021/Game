@@ -17,8 +17,9 @@ import { rollChoices } from '../../src/sim/upgrades';
 import { chunksWith } from './prop-scene';
 
 const DT = RUN.fixedDt;
-const FIRE: InputState = { move: { x: 0, z: 0 }, aim: { x: 0, z: 1 }, fire: true };
-const HOLD: InputState = { move: { x: 0, z: 0 }, aim: { x: 0, z: 1 }, fire: false };
+/** Aimed the way the survivor faces at the start, so the gun has no turning to do before it fires (Z2). */
+const FIRE: InputState = { move: { x: 0, z: 0 }, aim: { x: 0, z: -1 }, fire: true };
+const HOLD: InputState = { move: { x: 0, z: 0 }, aim: { x: 0, z: -1 }, fire: false };
 
 function openRun(): Run {
   return new Run({ seed: 1, aimMode: 'manual', spawning: false, crates: false, chunks: chunksWith([]) });
@@ -143,7 +144,8 @@ describe('upgrade cards with two guns (Y1: every gun owned is upgraded, in the h
     const seen = new Set<string>();
     for (let seed = 0; seed < 400; seed++) {
       for (const c of rollChoices(both, new Rng(seed), { playerLevel: 9 })) {
-        expect(c.kind).not.toBe('weapon');
+        // Both slots are full: the only gun dealt is the shotgun, for the rifle's slot (Z3).
+        if (c.kind === 'weapon') expect(c).toMatchObject({ id: 'shotgun', replaces: 'rifle' });
         if (c.kind === 'upgrade' && (c.id === 'pistol' || c.id === 'rifle')) seen.add(c.id);
       }
     }

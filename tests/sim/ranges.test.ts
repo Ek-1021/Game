@@ -5,10 +5,10 @@
  * screen side).
  */
 import { describe, expect, it } from 'vitest';
-import { PISTOL, SIM, SPITTER } from '../../src/config/balance';
+import { DAMAGE_FALLOFF, PISTOL, SIM, SPITTER } from '../../src/config/balance';
 import type { RunEvent } from '../../src/sim/events';
 import { Run } from '../../src/sim/run';
-import { updateBullets } from '../../src/sim/weapon-sim';
+import { damageAt, updateBullets } from '../../src/sim/weapon-sim';
 import { AT, chunksWith } from './prop-scene';
 
 describe('pistol and spitter ranges', () => {
@@ -36,7 +36,7 @@ describe('a pistol round at the end of its range', () => {
   function flyOpen(): { run: Run; events: RunEvent[] } {
     const run = new Run({ seed: 1, aimMode: 'manual', spawning: false, chunks: chunksWith([]) });
     const x = AT.x;
-    run.bullets.push({ x, z: AT.z, prevX: x, prevZ: AT.z, dirX: 0.6, dirZ: 0.8, traveled: 0, damage: 10, speed: PISTOL.bulletSpeed, range: PISTOL.range, alive: true, pierce: 0, hits: [] });
+    run.bullets.push({ x, z: AT.z, prevX: x, prevZ: AT.z, dirX: 0.6, dirZ: 0.8, traveled: 0, damage: 10, speed: PISTOL.bulletSpeed, range: PISTOL.range, alive: true, pierce: 0, hits: [], knockback: 0.25, shot: { struck: false } });
     const events: RunEvent[] = [];
     for (let i = 0; i < 120 && run.bullets.length > 0; i++) {
       updateBullets(run, 1 / 60);
@@ -70,13 +70,18 @@ describe('a pistol round hitting a zombie', () => {
     const z = run.spawnEnemy('walker', AT.x + 3, AT.z);
     // Bullets find zombies through the spatial hash, which a step would rebuild.
     run.hash.insert(run.enemies.indexOf(z), z.x, z.z);
-    run.bullets.push({ x: AT.x, z: AT.z, prevX: AT.x, prevZ: AT.z, dirX: 1, dirZ: 0, traveled: 0, damage: 13.5, speed: PISTOL.bulletSpeed, range: PISTOL.range, alive: true, pierce: 0, hits: [] });
+    run.bullets.push({ x: AT.x, z: AT.z, prevX: AT.x, prevZ: AT.z, dirX: 1, dirZ: 0, traveled: 0, damage: 13.5, speed: PISTOL.bulletSpeed, range: PISTOL.range, alive: true, pierce: 0, hits: [], knockback: 0.25, shot: { struck: false } });
     const events: RunEvent[] = [];
     for (let i = 0; i < 30 && run.bullets.length > 0; i++) {
       updateBullets(run, 1 / 60);
       events.push(...run.drainEvents());
     }
     const hit = events.find((e) => e.type === 'bulletHit');
-    expect(hit && hit.type === 'bulletHit' ? [hit.enemyId, hit.damage] : null).toEqual([z.id, 13.5]);
+    // The damage where the round struck: 13.5 less the little it lost flying there (Z7).
+    expect(hit && hit.type === 'bulletHit' ? hit.enemyId : null).toBe(z.id);
+    if (hit?.type !== 'bulletHit') return;
+    expect(hit.damage).toBeCloseTo(damageAt({ damage: 13.5, traveled: hit.x - AT.x, range: PISTOL.range }), 9);
+    expect(hit.damage).toBeLessThan(13.5);
+    expect(hit.damage).toBeGreaterThan(13.5 * (1 - DAMAGE_FALLOFF.atMaxRange));
   });
 });

@@ -3,9 +3,18 @@
  * shape stable so the simulation and tests read the same values.
  */
 
-export type WeaponId = 'pistol' | 'rifle';
+export type WeaponId = 'pistol' | 'rifle' | 'shotgun';
 /** Every gun in the game, in the order lists show them (the stats screen, the cheat panel). */
-export const WEAPON_IDS: readonly WeaponId[] = ['pistol', 'rifle'];
+export const WEAPON_IDS: readonly WeaponId[] = ['pistol', 'rifle', 'shotgun'];
+/**
+ * The two inventory slots (beta 1.0, Z3): the survivor carries at most one
+ * light gun and one heavy gun. Eren: "Aynı anda sadece 2 silaha sahip
+ * olabileceğiz. Bir hafif silah, bir de ağır silah."
+ */
+export type GunSlot = 'light' | 'heavy';
+export const GUN_SLOTS: readonly GunSlot[] = ['light', 'heavy'];
+/** The gun every run starts with, in the light slot. */
+export const STARTING_GUN: WeaponId = 'pistol';
 export type UpgradeId =
   | WeaponId
   | 'hp'
@@ -21,13 +30,14 @@ export type EnemyKind = 'walker' | 'spitter' | 'runner' | 'tank' | 'exploder' | 
 export const ENEMY_KINDS: readonly EnemyKind[] = ['walker', 'spitter', 'runner', 'exploder', 'tank', 'boss'];
 
 /**
- * Card order. The rifle is offered only once it has replaced the pistol (see
- * RIFLE_UNLOCK); piercing only once a high-calibre gun is owned (X3). The
- * three passives of 0.9v (Y2) come last.
+ * Card order. A gun's level card is offered only while it is owned (its own
+ * card brings it first, from NEW_GUN_UNLOCK); piercing only once a high-calibre
+ * gun is owned (X3). The three passives of 0.9v (Y2) come last.
  */
 export const UPGRADE_IDS: readonly UpgradeId[] = [
   'pistol',
   'rifle',
+  'shotgun',
   'damage',
   'attackSpeed',
   'hp',
@@ -59,16 +69,36 @@ export const PLAYER = {
 
 /** What sets one gun apart from another. */
 export interface WeaponDef {
+  /** The inventory slot it takes (Z3): one light gun and one heavy gun at most. */
+  slot: GunSlot;
+  /** Damage of one round; of one pellet for a gun that fires several (`pellets`). */
   damage: number;
   /** Shots per second at level 1 with no bonuses. */
   fireRate: number;
   bulletSpeed: number;
   /** Metres a round flies before it fades out. */
   range: number;
-  /** Rounds in a magazine. */
+  /** Rounds in a magazine (shells in the tube for the shotgun). */
   magazine: number;
-  /** Seconds an automatic reload takes (no upgrade changes it). */
+  /**
+   * How it reloads, by itself once empty: the whole magazine at once, or one
+   * shell after another (the shotgun, Z1).
+   */
+  reload: 'magazine' | 'shells';
+  /** Seconds a reload takes: the whole magazine's, or one shell's (no upgrade changes it). */
   reloadSec: number;
+  /** Rounds that leave the muzzle in one shot: 1, or a shotgun's pellets (Z1). */
+  pellets: number;
+  /** Full width of the cone the pellets spread over (degrees; 0 for a single round). */
+  spreadDeg: number;
+  /** Metres one shot pushes a (non-boss) zombie back: shared among the pellets that strike. */
+  knockback: number;
+  /**
+   * How fast the gun turns from one aim to the next, as a share of AIM_TURN.baseRate
+   * (Z2): 1 for the pistol, less for heavier guns. Eren: "Bu dönme hızı biraz silahın
+   * büyüklüğü ve ağırlığı ile ilgili."
+   */
+  turnFactor: number;
   /** Muzzle position relative to the player, along the aim direction. */
   muzzleForward: number;
   /** Muzzle position relative to the player, to the right of the aim direction. */
@@ -84,9 +114,14 @@ export interface WeaponDef {
 export interface WeaponLevel {
   damagePct: number;
   attackSpeedPct: number;
+  /** Pellets added to each shot (the shotgun's levels, beta 1.0 Q3). */
+  pellets?: number;
+  /** Share of the base range added (the shotgun's levels). */
+  rangePct?: number;
 }
 
 export const PISTOL = {
+  slot: 'light',
   damage: 10,
   /** Shots per second at level 1 with no bonuses. */
   fireRate: 1.6,
@@ -106,10 +141,15 @@ export const PISTOL = {
    * Seconds an automatic reload takes once the magazine is empty. Fixed:
    * attack speed upgrades do not shorten it. A little quicker than the rifle's.
    */
+  reload: 'magazine',
   reloadSec: 1.4,
+  pellets: 1,
+  spreadDeg: 0,
   bulletRadius: 0.15,
   /** Metres a hit pushes a (non-boss) zombie back. */
   knockback: 0.25,
+  /** The lightest gun turns fastest: the base rate itself, no penalty (Eren: "Tabanca için hiçbir cezası olmayacak"). */
+  turnFactor: 1,
   /** Muzzle position relative to the player, along the aim direction. */
   muzzleForward: 0.75,
   /** Held in both hands in front of the chest: the muzzle is on the centre line. */
@@ -145,6 +185,7 @@ export const PISTOL_LEVELS: readonly WeaponLevel[] = [
  * height on the survivor rig.
  */
 export const RIFLE = {
+  slot: 'heavy',
   damage: 14,
   fireRate: 2.6,
   bulletSpeed: 44,
@@ -154,7 +195,13 @@ export const RIFLE = {
    */
   range: 12,
   magazine: 30,
+  reload: 'magazine',
   reloadSec: 1.6,
+  pellets: 1,
+  spreadDeg: 0,
+  knockback: 0.25,
+  /** The slowest to turn (Eren: "Tüfekte bu birazcık azalacak"): 0.6 of the base, 180° in about 0.44 s. */
+  turnFactor: 0.6,
   /**
    * The muzzle of the shouldered rifle on the survivor rig (measured by
    * tests/render/rifle.test.ts): farther forward than the pistol's and to
@@ -179,18 +226,109 @@ export const RIFLE_LEVELS: readonly WeaponLevel[] = [
   { damagePct: 0.6, attackSpeedPct: 0.24 },
 ];
 
-export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = { pistol: PISTOL, rifle: RIFLE };
+/**
+ * The Combat Shotgun (beta 1.0, Z1): a pump-action 12 gauge, heavy, very rare.
+ * Eren: fewer rounds than the pistol ("mesela 8 gibi"), slower to fire than the
+ * pistol and the rifle, a cone of pellets, a short reach, and a long reload one
+ * shell at a time. Real-world grounding: a standard 2¾" 12-gauge 00 buckshot
+ * shell holds 9 pellets (Remington's and Federal's 9-pellet 00 loads); the
+ * Mossberg 590 is sold with an 8-shot tube. A real buckshot pattern opens
+ * only about an inch per yard (Shooting Illustrated, "Buckshot Basics"), some
+ * 1.6° in all, which on this screen would look like one round: the game's
+ * cone is opened to 14° so the spread reads as a cone, as Eren asked
+ * ("koni şeklinde saçma olarak yayılacak").
+ */
+export const SHOTGUN = {
+  slot: 'heavy',
+  /** One pellet's damage: 54 for a shot that lands all nine. */
+  damage: 6,
+  /** Pump-action: one shot a second, slower than the pistol (1.6) and the rifle (2.6). */
+  fireRate: 1,
+  bulletSpeed: 40,
+  /** Short: inside the pistol's 9 m and the rifle's 12 m. */
+  range: 6.5,
+  magazine: 8,
+  reload: 'shells',
+  /** Each shell; eight take 4 s, against the pistol's 1.4 s and the rifle's 1.6 s magazines. */
+  reloadSec: 0.5,
+  pellets: 9,
+  spreadDeg: 14,
+  /** A whole shot pushes three times as hard as a pistol round. */
+  knockback: 0.75,
+  /** Between the two (Eren: "pompalıda tüfeğe göre biraz daha hızlı dönsün ama tabancadan yavaş"): 180° in about 0.35 s. */
+  turnFactor: 0.75,
+  /** Shouldered like the rifle (measured by tests/render/shotgun.test.ts). */
+  muzzleForward: 0.8,
+  muzzleSide: 0.14,
+  /** Piercing does not work with it (Eren: "piercing geliştirmesi bu silahla uyumlu olmayacak"). */
+  highCaliber: false,
+} as const;
+
+/**
+ * The shotgun's level bonuses (levels 2..10), unlike the other guns' (Eren,
+ * Q3): "her levelde artacağı özellikler: hasar, saçma sayısı, menzili. Not:
+ * maksimumda bile menzili çok artmasın. Çok minik bir güçlendirme. Ama hasar
+ * artış eğrisi çok yüksek olsun. Klasik pompalı mantığı." So no fire rate.
+ * - Damage: each step bigger than the last, +440% in all (×5.4 at level 10,
+ *   against the pistol's ×3.2 and the rifle's ×4.3).
+ * - Pellets: one more at levels 3, 5, 7, 9 and 10, 14 in all.
+ * - Range: +1% a level, +9% in all (6.5 m to about 7.1 m).
+ * At level 10 a full hit deals about as much a second, reloads counted, as
+ * the rifle at level 10 (both about 300), but only up close.
+ */
+export const SHOTGUN_LEVELS: readonly WeaponLevel[] = [
+  { damagePct: 0.2, attackSpeedPct: 0, pellets: 0, rangePct: 0.01 },
+  { damagePct: 0.25, attackSpeedPct: 0, pellets: 1, rangePct: 0.01 },
+  { damagePct: 0.3, attackSpeedPct: 0, pellets: 0, rangePct: 0.01 },
+  { damagePct: 0.35, attackSpeedPct: 0, pellets: 1, rangePct: 0.01 },
+  { damagePct: 0.4, attackSpeedPct: 0, pellets: 0, rangePct: 0.01 },
+  { damagePct: 0.5, attackSpeedPct: 0, pellets: 1, rangePct: 0.01 },
+  { damagePct: 0.6, attackSpeedPct: 0, pellets: 0, rangePct: 0.01 },
+  { damagePct: 0.75, attackSpeedPct: 0, pellets: 1, rangePct: 0.01 },
+  { damagePct: 1.05, attackSpeedPct: 0, pellets: 1, rangePct: 0.01 },
+];
+
+/**
+ * Damage falls off as a round flies (beta 1.0, Z7), for every gun and every
+ * pellet. Eren: "Mermiler mesafe aldıkça çok minik ama çok minik ... hasarları
+ * düşsün. Yani maksimum menzildeyken maksimum %20'lik falan bir azalma olsun."
+ * Straight down from the muzzle to −15% at the end of the range: kept under
+ * his rough 20% because he stressed "çok minik" three times; half-way out a
+ * round still deals 92.5%.
+ */
+export const DAMAGE_FALLOFF = { atMaxRange: 0.15 } as const;
+
+export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = { pistol: PISTOL, rifle: RIFLE, shotgun: SHOTGUN };
 export const WEAPON_LEVELS: Readonly<Record<WeaponId, readonly WeaponLevel[]>> = {
   pistol: PISTOL_LEVELS,
   rifle: RIFLE_LEVELS,
+  shotgun: SHOTGUN_LEVELS,
 };
 
 /**
- * The "new weapon" card joins the level-up draw from this player level on,
- * while the pistol is still in the hands. How often it comes is its rarity's
- * (NEW_WEAPON_RARITY).
+ * How fast a gun turns its aim onto a new target (Z2): radians a second at a
+ * turnFactor of 1 (the pistol). Eren: "Bu döndürme hızı belli bir referans
+ * değerde olacak." 12 rad/s turns the pistol round 180° in about a quarter of
+ * a second. A shot leaves only once the aim is on the target (see
+ * `aimTolerance`), so a heavy gun fires a moment later at a new target.
  */
-export const RIFLE_UNLOCK = { minPlayerLevel: 5 } as const;
+export const AIM_TURN = {
+  baseRate: 12,
+  /** Fired when the aim is within this much of the line to the target, beside the target's own width (radians). */
+  minTolerance: 0.03,
+  /**
+   * Aiming by hand there is no target to measure: the gun fires once it is
+   * within this of the stick's direction (radians, about 6°).
+   */
+  manualTolerance: 0.1,
+} as const;
+
+/**
+ * A new gun's card joins the level-up draw from this player level on. How
+ * often it comes is its rarity's (NEW_WEAPON_RARITY), less while the slot it
+ * would take is full (INVENTORY.fullSlotWeight).
+ */
+export const NEW_GUN_UNLOCK = { minPlayerLevel: 5 } as const;
 
 /**
  * Level a new gun starts at, from its card or the cheat panel (W1): each gun
@@ -252,6 +390,8 @@ export const CARD_RARITY: Readonly<Record<UpgradeId, Rarity>> = {
   attackSpeed: 'rare',
   hp: 'rare',
   move: 'rare',
+  /** The shotgun's level card, like the rifle's (dealt only once its levels exist: SHOTGUN_LEVELS). */
+  shotgun: 'uncommon',
   /** Eren: "Bunu epic nadirlikte pasif upgrade olarak sayabiliriz" (X3). */
   piercing: 'epic',
   /** Eren (Y2): "pickup range common, XP upgrade uncommon, regeneration'ı rare yapabilirsin". */
@@ -260,8 +400,11 @@ export const CARD_RARITY: Readonly<Record<UpgradeId, Rarity>> = {
   regen: 'rare',
 };
 
-/** The rarity of the card that brings a new gun the first time (ruling U7-1). */
-export const NEW_WEAPON_RARITY: Readonly<Record<'rifle', Rarity>> = { rifle: 'legendary' };
+/**
+ * The rarity of the card that brings a new gun (ruling U7-1); the starting gun
+ * has none. The shotgun is very rare (Eren, Z1).
+ */
+export const NEW_WEAPON_RARITY: Readonly<Record<WeaponId, Rarity | null>> = { pistol: null, rifle: 'legendary', shotgun: 'veryRare' };
 
 /** Rerolls of the level-up cards a run starts with (X2): each deals three new cards. */
 export const REROLL = { perRun: 3 } as const;
@@ -271,8 +414,8 @@ export const REROLL = { perRun: 3 } as const;
  * for one gun. Eren: "Eklentilerin belli bir level progressing'i yok.
  * Eklentiler sadece bir defa alınabilir."
  */
-export type AttachmentId = 'dualPistols';
-export const ATTACHMENT_IDS: readonly AttachmentId[] = ['dualPistols'];
+export type AttachmentId = 'dualPistols' | 'militaryDrum';
+export const ATTACHMENT_IDS: readonly AttachmentId[] = ['dualPistols', 'militaryDrum'];
 
 export interface AttachmentDef {
   /** The gun it fits: its card is dealt only with that gun in the hands. */
@@ -285,7 +428,23 @@ export interface AttachmentDef {
 export const ATTACHMENTS: Readonly<Record<AttachmentId, AttachmentDef>> = {
   /** A second Glock in the left hand, with its own magazine, reload and target. */
   dualPistols: { gun: 'pistol', rarity: 'legendary', minPlayerLevel: 5 },
+  /** The M4A1's drum magazine (beta 1.0, Z4): 100 rounds; dealt once the rifle is owned, like Dual Pistols from level 5. */
+  militaryDrum: { gun: 'rifle', rarity: 'legendary', minPlayerLevel: 5 },
 };
+
+/**
+ * The military drum (Z4). Eren: "İşlevi magazine kapasitesini 30'dan 100'e
+ * çıkarıyor. Bu kadar. Reload süresi 30'daki ile aynı." 100 rounds is the
+ * capacity of the drums sold for the AR-15/M4 (e.g. the Beta C-Mag).
+ */
+export const MILITARY_DRUM = { magazine: 100 } as const;
+
+/**
+ * The two-slot inventory (Z3). A new gun's card still comes while the slot it
+ * would take is full, only less often (Eren: "oranı azalacak envanteri
+ * doldurduğumuzda. Ama hiç olmayacak"): its rarity's weight times this.
+ */
+export const INVENTORY = { fullSlotWeight: 0.5 } as const;
 
 /** The dual pistols: each gun fires this far to its side of the survivor's centre line (m). */
 export const DUAL_PISTOLS = { muzzleSide: 0.2 } as const;
@@ -746,6 +905,8 @@ export const CHEATS = {
   attackSpeedStepPct: 0.25,
   /** One step of the move speed cheat. */
   moveStepPct: 0.25,
+  /** beta 1.0 (Z2): one step of the aim turn speed cheat (a share of the gun's turn rate). */
+  turnStepPct: 0.25,
   /** One step of the max health cheat (flat). */
   hpStep: 25,
   /** Y3: one step of the pickup range and XP gain cheats (shares of the base), and of the regeneration cheat (health per second). */
@@ -783,6 +944,8 @@ export const CHEATS = {
   /** Share of the gun's base fire rate the rate never drops under (a gun that never fires would hang its cooldown). */
   minFireRateFactor: 0.1,
   minMaxHp: 1,
+  /** Share of the gun's turn rate the rate never drops under (a gun that never turns could never fire again). */
+  minTurnFactor: 0.1,
   /** Y2/Y3: an orb is still collected by touch at radius 0; XP and healing never turn negative. */
   minPickupRadius: 0,
   minXpGain: 0,

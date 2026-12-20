@@ -23,12 +23,15 @@ describe('statBreakdown', () => {
   it('lists every value the stats screen shows, in its order', () => {
     expect(STAT_KEYS).toEqual([
       'damage',
+      'pellets',
       'fireRate',
+      'turnSpeed',
       'moveSpeed',
       'maxHp',
       'range',
       'magazine',
       'reloadTime',
+      'shellTime',
       'pickupRadius',
       'xpGain',
       'regen',
@@ -245,8 +248,10 @@ describe('Piercing on the stats screen (X3)', () => {
     expect(shownStatKeys(SAMPLE, 'pistol')).not.toContain('pierce');
     expect(shownStatKeys(RIFLED, 'rifle')).not.toContain('pierce');
     expect(shownStatKeys(PIERCED, 'pistol')).not.toContain('pierce');
-    // XP gain and regeneration wait for their own cards (Y2).
-    expect(shownStatKeys(PIERCED, 'rifle')).toEqual(STAT_KEYS.filter((k) => k !== 'xpGain' && k !== 'regen'));
+    // XP gain and regeneration wait for their own cards (Y2); pellets and the shell time are the shotgun's (Z1).
+    expect(shownStatKeys(PIERCED, 'rifle')).toEqual(
+      STAT_KEYS.filter((k) => !['xpGain', 'regen', 'pellets', 'shellTime'].includes(k)),
+    );
   });
 
   it('counts the zombies a round passes through from the card, for a high-calibre gun only', () => {
