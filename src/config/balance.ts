@@ -257,9 +257,9 @@ export const SHOTGUN = {
   knockback: 0.75,
   /** Between the two (Eren: "pompalıda tüfeğe göre biraz daha hızlı dönsün ama tabancadan yavaş"): 180° in about 0.35 s. */
   turnFactor: 0.75,
-  /** Shouldered like the rifle (measured by tests/render/shotgun.test.ts). */
-  muzzleForward: 0.8,
-  muzzleSide: 0.14,
+  /** Shouldered like the rifle, a longer gun held more bladed: where the posed model's muzzle is (tests/render/shotgun.test.ts). */
+  muzzleForward: 0.97,
+  muzzleSide: 0.16,
   /** Piercing does not work with it (Eren: "piercing geliştirmesi bu silahla uyumlu olmayacak"). */
   highCaliber: false,
 } as const;

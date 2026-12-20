@@ -228,11 +228,12 @@ function dualArm(
 // reaches the handguard or pump; the gun stays on the aim line because the
 // hands turn back by the same angle. The butt sits in the right shoulder pocket.
 
-const RIFLE_BLADE = 0.52;
 const POLE_L_RIFLE = new Vector3(0.6, -0.9, -0.1);
 
-/** Where a long gun's butt sits in the shoulder, aimed and at the low ready, and how far its muzzle dips there. */
+/** How far the torso turns, where a long gun's butt sits in the shoulder, aimed and at the low ready, and how far its muzzle dips there. */
 interface LongGunStance {
+  /** Torso turn to the right (rad): the longer the reach to the handguard or pump, the more the left shoulder leads. */
+  blade: number;
   /** Right shoulder pocket (torso space, on the jacket front), aimed and at the low ready. */
   pocketAim: Vector3;
   pocketLow: Vector3;
@@ -247,8 +248,10 @@ interface LongGunStance {
  * tests/render/shotgun.test.ts hold them to it).
  */
 const STANCES: Readonly<Record<'rifle' | 'shotgun', LongGunStance>> = {
-  rifle: { pocketAim: new Vector3(-0.1, 0.315, 0.11), pocketLow: new Vector3(-0.1, 0.345, 0.11), lowPitch: 0.6 },
-  shotgun: { pocketAim: new Vector3(-0.1, 0.315, 0.11), pocketLow: new Vector3(-0.1, 0.345, 0.11), lowPitch: 0.6 },
+  rifle: { blade: 0.52, pocketAim: new Vector3(-0.1, 0.315, 0.11), pocketLow: new Vector3(-0.1, 0.345, 0.11), lowPitch: 0.6 },
+  // The pump sits 0.66 m in front of the butt (the handguard 0.5 m): the torso
+  // turns farther so the left shoulder leads enough to reach it.
+  shotgun: { blade: 0.96, pocketAim: new Vector3(-0.12, 0.29, 0.11), pocketLow: new Vector3(-0.12, 0.36, 0.11), lowPitch: 0.6 },
 };
 
 /** A long gun's hand positions: the right wrist aimed and at the low ready, and the left wrist's offset from it. */
@@ -259,8 +262,8 @@ interface LongGunHold {
   support: Vector3;
 }
 
-function wristForPocket(butt: Vector3, pocket: Vector3, pitch: number): Vector3 {
-  const q = handTurn(new Quaternion(), RIFLE_BLADE, pitch);
+function wristForPocket(butt: Vector3, pocket: Vector3, blade: number, pitch: number): Vector3 {
+  const q = handTurn(new Quaternion(), blade, pitch);
   return pocket.clone().sub(butt.clone().applyQuaternion(q));
 }
 
@@ -269,8 +272,8 @@ function longGunHold(gun: 'rifle' | 'shotgun'): LongGunHold {
   const st = STANCES[gun];
   const butt = new Vector3(...inGunHand(m.butt!));
   return {
-    gunAim: wristForPocket(butt, st.pocketAim, 0),
-    gunLow: wristForPocket(butt, st.pocketLow, st.lowPitch),
+    gunAim: wristForPocket(butt, st.pocketAim, st.blade, 0),
+    gunLow: wristForPocket(butt, st.pocketLow, st.blade, st.lowPitch),
     lowPitch: st.lowPitch,
     support: new Vector3(...supportOffset(gun)!),
   };
@@ -313,7 +316,7 @@ export function poseSurvivor(out: Pose, t: number, input: SurvivorPoseInput): vo
   const weapon = input.weapon ?? 'pistol';
   const rifle = isLongGun(weapon);
   const off = rifle ? undefined : input.offhand;
-  const blade = rifle ? RIFLE_BLADE : 0;
+  const blade = rifle ? STANCES[weapon as 'rifle' | 'shotgun'].blade : 0;
   const chest = off ? (input.aimAngleRel + off.aimAngleRel) / 2 : input.aimAngleRel;
   const kick = off ? Math.max(input.recoil, off.recoil) : input.recoil;
   setPart(
