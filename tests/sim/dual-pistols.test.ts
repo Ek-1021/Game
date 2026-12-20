@@ -61,7 +61,7 @@ describe('the dual pistols: the card', () => {
       const rng = new Rng(3);
       let seen = 0;
       for (let i = 0; i < 400; i++) {
-        const cards = rollChoices(initialLevels(), rng, { playerLevel, attachments: { dualPistols: taken } });
+        const cards = rollChoices(initialLevels(), rng, { playerLevel, attachments: { dualPistols: taken, militaryDrum: false } });
         if (cards.some((c) => c.kind === 'attachment')) seen++;
       }
       return seen;

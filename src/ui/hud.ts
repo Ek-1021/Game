@@ -15,6 +15,8 @@ import {
   CRATE,
   SUPPLY_BOOSTS,
   UPGRADE_IDS,
+  WEAPON_IDS,
+  WEAPONS,
   type AttachmentId,
   type SupplyBoost,
   type UpgradeId,
@@ -46,7 +48,7 @@ export interface HudSource {
     xp: { level: number; xp: number };
     ammo: number;
     reloadLeft: number;
-    stats: { magazine: number; reloadSec: number };
+    stats: { magazine: number; reloadSec: number; reload?: 'magazine' | 'shells' };
     /** Attachments taken (X7); absent counts as none. */
     attachments?: Readonly<Record<AttachmentId, boolean>>;
     /** The second pistol's magazine (X7), counted while the dual pistols are out. */
@@ -225,14 +227,14 @@ export class Hud {
     this.thumbnail = opts.thumbnail;
     this.weapons = h('div', { class: 'weapons', role: 'group', 'data-ui': true });
     this.weapons.hidden = true;
-    for (const [i, id] of (['pistol', 'rifle'] as const).entries()) {
+    for (const id of WEAPON_IDS) {
       const rounds = document.createTextNode('');
       const fill = h('i', { class: 'weapon-fill', 'aria-hidden': 'true' });
       const art = h('span', { class: 'weapon-art', 'aria-hidden': 'true' }, icon(id));
       const el = h('button', { class: 'weapon-btn cut', type: 'button', 'data-weapon': id, 'aria-pressed': 'false' }, [
         art,
         h('b', { class: 'weapon-rounds', 'aria-hidden': 'true' }, rounds),
-        h('span', { class: 'weapon-key', 'aria-hidden': 'true' }, String(i + 1)),
+        h('span', { class: 'weapon-key', 'aria-hidden': 'true' }, String(slotKey(id))),
         fill,
       ]) as HTMLButtonElement;
       el.addEventListener('click', () => opts.onSwitchWeapon?.(id));
@@ -291,8 +293,8 @@ export class Hud {
     this.killsWrap.setAttribute('title', t.hud.kills);
     this.hpBar.setAttribute('aria-label', t.hud.health);
     this.weapons.setAttribute('aria-label', t.hud.weapons);
-    for (const [i, id] of (['pistol', 'rifle'] as const).entries()) {
-      const label = t.hud.weaponButton(t.upgrades[id].name, i + 1);
+    for (const id of WEAPON_IDS) {
+      const label = t.hud.weaponButton(t.upgrades[id].name, slotKey(id));
       const btn = this.weaponBtns.get(id)!.el;
       btn.setAttribute('aria-label', label);
       btn.setAttribute('title', label);
@@ -533,29 +535,41 @@ export class Hud {
     }
     const mag = p.stats.magazine;
     const sec = p.stats.reloadSec;
+    const shells = p.stats.reload === 'shells';
     if (dual) {
       const o = p.offhand!;
       this.ammo.update(p.ammo, mag, p.reloadLeft, sec, t.hud.reloadingShort, (count) => t.hud.ammoHand('right', count));
       this.ammoLeft.update(o.ammo, mag, o.reloadLeft, sec, t.hud.reloadingShort, (count) =>
         t.hud.ammoHand('left', count),
       );
+    } else if (shells) {
+      // Shell by shell (the shotgun): the count climbs as each shell goes in, the bar fills over the whole tube.
+      this.ammo.update(p.ammo, mag, p.reloadLeft, sec, t.hud.loading, (count) => `${t.hud.ammo} ${count}`, true);
     } else {
       this.ammo.update(p.ammo, mag, p.reloadLeft, sec, t.hud.reloading, (count) => `${t.hud.ammo} ${count}`);
     }
   }
 
-  /** The weapon buttons: shown with both guns owned, the one in the hands pressed, its fill while reloading. */
+  /**
+   * The weapon buttons: shown with two guns owned (one light, one heavy: Z3),
+   * a button for each gun owned, the one in the hands pressed, its fill while
+   * reloading.
+   */
   private updateWeapons(p: HudSource['player']): void {
     const s = this.shown;
-    const both = p.levels.pistol > 0 && p.levels.rifle > 0;
+    const owned = WEAPON_IDS.filter((id) => p.levels[id] > 0);
+    const both = owned.length >= 2;
     const reloading = both && p.reloadLeft > 0;
     const left = (id: WeaponId) => Math.max(0, Math.round(id === p.weapon ? p.ammo : p.rounds[id]));
-    const key = both ? `${p.weapon}:${left('pistol')}:${left('rifle')}:${reloading}` : 'none';
+    const key = both ? `${p.weapon}:${owned.map((id) => `${id}=${left(id)}`).join(',')}:${reloading}` : 'none';
     if (key !== s.weaponsKey) {
       s.weaponsKey = key;
       this.weapons.hidden = !both;
       if (both) {
         for (const [id, b] of this.weaponBtns) {
+          const has = owned.includes(id);
+          b.el.hidden = !has;
+          if (!has) continue;
           const held = id === p.weapon;
           b.el.setAttribute('aria-pressed', String(held));
           b.el.classList.toggle('held', held);
@@ -567,8 +581,7 @@ export class Hud {
       }
     }
     if (reloading) {
-      const total = p.stats.reloadSec;
-      const fill = total > 0 ? Math.max(0, Math.min(1, 1 - p.reloadLeft / total)) : 1;
+      const fill = reloadProgress(p.ammo, p.stats.magazine, p.reloadLeft, p.stats.reloadSec, p.stats.reload === 'shells');
       if (fill !== s.weaponFill) {
         s.weaponFill = fill;
         this.weaponBtns.get(p.weapon)!.fill.style.transform = `scaleX(${fill.toFixed(4)})`;
@@ -590,7 +603,7 @@ export class Hud {
     this.shown.buildKey = key;
     for (const id of UPGRADE_IDS) {
       // Only the gun in the hands has a slot; the weapon buttons show both.
-      const lv = (id === 'pistol' || id === 'rifle') && id !== gun ? 0 : levels[id];
+      const lv = id in WEAPONS && id !== gun ? 0 : levels[id];
       let slot = this.slots.get(id);
       if (lv <= 0) {
         if (slot) slot.el.hidden = true;
@@ -654,6 +667,8 @@ class AmmoCounter {
     /** Shown in place of the count while the magazine is changed. */
     reloadingLabel: string,
     spoken: (count: string) => string,
+    /** Loaded shell by shell (the shotgun): the count shows as soon as a shell is in, the bar fills over the tube. */
+    shells = false,
   ): void {
     const count = `${Math.max(0, ammo)}/${magazine}`;
     const reloading = reloadLeft > 0;
@@ -662,7 +677,7 @@ class AmmoCounter {
       this.el.classList.toggle('reloading', reloading);
       if (!reloading) this.fillShown = -1;
     }
-    const text = reloading ? reloadingLabel : count;
+    const text = reloading && (!shells || ammo <= 0) ? reloadingLabel : count;
     if (text !== this.text) {
       this.text = text;
       this.num.data = text;
@@ -672,7 +687,7 @@ class AmmoCounter {
       this.label = label;
       this.el.setAttribute('aria-label', label);
     }
-    const fill = reloading && reloadSec > 0 ? Math.max(0, Math.min(1, 1 - reloadLeft / reloadSec)) : 0;
+    const fill = reloading ? reloadProgress(ammo, magazine, reloadLeft, reloadSec, shells) : 0;
     if (fill !== this.fillShown) {
       this.fillShown = fill;
       this.fill.style.transform = `scaleX(${fill.toFixed(4)})`;
@@ -683,4 +698,20 @@ class AmmoCounter {
       this.el.classList.toggle('low', low);
     }
   }
+}
+
+/**
+ * How far a reload has come, 0 to 1: the magazine's time, or for a gun loaded
+ * shell by shell the shells in plus the one going in, over the whole tube.
+ */
+export function reloadProgress(ammo: number, magazine: number, reloadLeft: number, reloadSec: number, shells: boolean): number {
+  if (reloadSec <= 0) return 1;
+  const part = Math.max(0, Math.min(1, 1 - reloadLeft / reloadSec));
+  if (!shells) return part;
+  return magazine > 0 ? Math.max(0, Math.min(1, (Math.max(0, ammo) + part) / magazine)) : 1;
+}
+
+/** The key that takes a gun out: 1 for the light slot, 2 for the heavy one (Z3). */
+function slotKey(id: WeaponId): number {
+  return WEAPONS[id].slot === 'light' ? 1 : 2;
 }

@@ -95,6 +95,7 @@ describe('string tables', () => {
       '.supply.got.xp',
       '.upgrades.pistol.name',
       '.upgrades.rifle.name',
+      '.upgrades.shotgun.name',
     ]);
   });
 

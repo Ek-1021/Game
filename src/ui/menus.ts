@@ -12,6 +12,7 @@ import type { Quality, Settings } from '../settings/settings';
 import type { AimMode } from '../sim/input';
 import {
   ATTACHMENT_IDS,
+  ATTACHMENTS,
   CHEATS,
   DIFFICULTY_IDS,
   DIFFICULTY_MODES,
@@ -20,6 +21,7 @@ import {
   NIGHT,
   TIMES_OF_DAY,
   WEAPON_IDS,
+  WEAPONS,
   type DifficultyId,
   type MapId,
   type TimeOfDay,
@@ -45,7 +47,11 @@ import {
   type SpecialCheat,
 } from '../sim/cheats';
 import { shownStatKeys, statBreakdown, upgradeSummary, type BoostKind, type StatKey } from '../sim/stat-breakdown';
-import { supplyBonus, type UpgradeLevels } from '../sim/stats';
+import { attachmentActive, gunInSlot, noAttachments, supplyBonus, type UpgradeLevels } from '../sim/stats';
+import { swapPreview } from '../sim/upgrades';
+import { swapContent } from './swap-confirm';
+
+const isAttachmentId = (id: string): id is AttachmentId => id in ATTACHMENTS;
 import { clear, h } from './dom';
 import { holdRepeat, type StepFn } from './hold-repeat';
 import { icon } from './icons';
@@ -385,7 +391,15 @@ export class Menus {
     const lv = (level: number) => h('span', { class: 'stat-lv' }, `${t.hud.levelShort} ${level}`);
     const owned = WEAPON_IDS.filter((id) => run.player.levels[id] > 0);
     const shown = owned.includes(gun) ? gun : run.player.weapon;
-    const breakdown = statBreakdown(run.player.levels, supplyBonus(run.boosts), shown, cheatBonus(run.cheats), run.timeOfDay === 'night');
+    const attachmentsTaken = run.player.attachments ?? noAttachments();
+    const breakdown = statBreakdown(
+      run.player.levels,
+      supplyBonus(run.boosts),
+      shown,
+      cheatBonus(run.cheats),
+      run.timeOfDay === 'night',
+      attachmentsTaken,
+    );
     /** Which boost a value's supply source is: damage, or fire rate for the fire rate. */
     const supplyLeft = (key: StatKey) => (key === 'fireRate' ? run.boosts.attackSpeed : run.boosts.damage);
     const blocks = shownStatKeys(run.player.levels, shown, breakdown).map((key) => {
@@ -401,7 +415,9 @@ export class Menus {
               ? [t.cheats.source]
               : src.id === 'night'
                 ? [t.maps.times.night]
-                : [t.upgrades[src.id].name, ' ', lv(src.level)];
+                : isAttachmentId(src.id)
+                  ? [t.attachments[src.id].name]
+                  : [t.upgrades[src.id].name, ' ', lv(src.level)];
         rows.push(row('source', label, boost(line.kind, src.amount)));
       }
       if (line.sources.length > 0) rows.push(row('total', [S.totalBoost], boost(line.kind, line.total)));
@@ -430,13 +446,15 @@ export class Menus {
     });
 
     // Attachments taken (X7) under the upgrades: taken once, so no level ladder.
-    const attachments = ATTACHMENT_IDS.filter((id) => run.player.attachments?.[id]).map((id) => {
+    // An attachment whose gun was thrown away rests on record until the gun is back (Q2), and says so.
+    const attachments = ATTACHMENT_IDS.filter((id) => attachmentsTaken[id]).map((id) => {
       const A = t.attachments[id];
-      return h('li', { class: 'upgrade attachment', 'data-attachment': id }, [
+      const resting = !attachmentActive(id, run.player.levels, attachmentsTaken);
+      return h('li', { class: `upgrade attachment${resting ? ' resting' : ''}`, 'data-attachment': id }, [
         h('span', { class: 'upgrade-name' }, A.name),
         h('span', { class: 'upgrade-kind' }, A.kind),
         h('span', { class: 'upgrade-level' }, t.levelUp.once),
-        h('p', { class: 'upgrade-effect' }, A.desc),
+        h('p', { class: 'upgrade-effect' }, resting ? S.attachmentResting(t.upgrades[ATTACHMENTS[id].gun].name) : A.desc),
       ]);
     });
 
@@ -604,6 +622,7 @@ export class Menus {
     const statNames: Record<CheatStat, string> = {
       damage: C.damage,
       fireRate: C.fireRate,
+      turnSpeed: C.turnSpeed,
       moveSpeed: C.moveSpeed,
       maxHp: C.maxHp,
       pickup: C.pickup,
@@ -793,10 +812,14 @@ export class Menus {
       );
       tile.disabled = owned;
       tile.addEventListener('click', () => {
-        if (!run.cheatGun(id)) return;
-        this.deps.actions.sound?.();
-        this.showCheatGuns(run, back);
-        this.el.querySelector<HTMLElement>(`[data-key="cheat-gun:${id}"]`)?.focus({ preventScroll: true });
+        // A gun for a full slot throws the gun there away: ask first, as the cards do (Z3).
+        const drop = gunInSlot(run.player.levels, WEAPONS[id].slot);
+        if (drop && !owned) {
+          this.deps.actions.sound?.();
+          this.showCheatSwap(run, back, id, drop);
+          return;
+        }
+        this.giveCheatGun(run, back, id);
       });
       return tile;
     });
@@ -810,6 +833,45 @@ export class Menus {
     ]);
     this.back = back;
     this.redrawOpen = () => this.showCheatGuns(run, back);
+  }
+
+  /** Gives a gun through the cheat and shows the list again, the focus on its tile. */
+  private giveCheatGun(run: CheatSource, back: () => void, id: WeaponId): void {
+    if (!run.cheatGun(id)) return;
+    this.deps.actions.sound?.();
+    this.showCheatGuns(run, back);
+    this.el.querySelector<HTMLElement>(`[data-key="cheat-gun:${id}"]`)?.focus({ preventScroll: true });
+  }
+
+  /** The swap question for the Guns cheat (Z3): Yes gives the gun, No goes back to the list. */
+  private showCheatSwap(run: CheatSource, back: () => void, take: WeaponId, drop: WeaponId): void {
+    const t = this.t;
+    const toList = () => {
+      this.showCheatGuns(run, back);
+      this.el.querySelector<HTMLElement>(`[data-key="cheat-gun:${take}"]`)?.focus({ preventScroll: true });
+    };
+    const stats = swapPreview(
+      run.player.levels,
+      take,
+      drop,
+      supplyBonus(run.boosts),
+      cheatBonus(run.cheats),
+      run.timeOfDay === 'night',
+      run.player.attachments ?? noAttachments(),
+    );
+    this.open('menu-cheat-swap', [
+      h(
+        'div',
+        { class: 'menu-panel swap-confirm', role: 'alertdialog', 'aria-labelledby': 'swap-title' },
+        swapContent(t, take, drop, stats, () => this.giveCheatGun(run, back, take), () => {
+          this.deps.actions.sound?.();
+          toList();
+        }),
+      ),
+    ]);
+    this.back = toList;
+    this.redrawOpen = () => this.showCheatSwap(run, back, take, drop);
+    this.el.querySelector<HTMLElement>('[data-key="swap:no"]')?.focus({ preventScroll: true });
   }
 
   showResult(run: ResultSource): void {

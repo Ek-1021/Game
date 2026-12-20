@@ -17,7 +17,19 @@ import {
   type UpgradeId,
   type WeaponId,
 } from '../config/balance';
-import { clampLevel, gunInSlot, gunMaxLevel, type UpgradeLevels } from './stats';
+import {
+  clampLevel,
+  computeStats,
+  gunInSlot,
+  gunMaxLevel,
+  NO_ATTACHMENTS,
+  NO_CHEAT,
+  NO_SUPPLY,
+  type CheatBonus,
+  type PlayerStats,
+  type SupplyBonus,
+  type UpgradeLevels,
+} from './stats';
 
 export type UpgradeChoice =
   | { kind: 'upgrade'; id: UpgradeId; from: number; to: number }
@@ -161,4 +173,32 @@ export function applyChoice(levels: UpgradeLevels, choice: UpgradeChoice): Upgra
     next[choice.id] = Math.max(1, clampLevel(choice.level));
   }
   return next;
+}
+
+/** What a swap of guns would change (Z3): the gun thrown away and the gun taken, each as it would be in the hands. */
+export interface SwapPreview {
+  drop: PlayerStats;
+  take: PlayerStats;
+}
+
+/**
+ * The values of the gun to throw away (as it is now) and of the gun to take
+ * (at NEW_GUN_LEVEL, with the levels as they would be after the swap), with
+ * the same boosts, cheats, night and attachments in force: what the swap
+ * question compares.
+ */
+export function swapPreview(
+  levels: UpgradeLevels,
+  take: WeaponId,
+  drop: WeaponId,
+  supply: Readonly<SupplyBonus> = NO_SUPPLY,
+  cheat: Readonly<CheatBonus> = NO_CHEAT,
+  night = false,
+  attachments: Readonly<Record<AttachmentId, boolean>> = NO_ATTACHMENTS,
+): SwapPreview {
+  const after = applyChoice(levels, { kind: 'weapon', id: take, level: NEW_GUN_LEVEL, replaces: drop });
+  return {
+    drop: computeStats(levels, supply, drop, cheat, night, attachments),
+    take: computeStats(after, supply, take, cheat, night, attachments),
+  };
 }

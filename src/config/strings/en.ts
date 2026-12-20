@@ -83,12 +83,15 @@ export const en = {
     cratesOpened: 'Crates opened',
     names: {
       damage: 'Damage',
+      pellets: 'Pellets',
       fireRate: 'Fire rate',
+      turnSpeed: 'Turn speed',
       moveSpeed: 'Move speed',
       maxHp: 'Max health',
       range: 'Range',
       magazine: 'Magazine',
       reloadTime: 'Reload time',
+      shellTime: 'Shell load time',
       pickupRadius: 'Pickup radius',
       pierce: 'Piercing',
       xpGain: 'XP gain',
@@ -97,12 +100,16 @@ export const en = {
     /** Each value with its unit. */
     values: {
       damage: (v: number): string => num(v, 1),
+      pellets: (v: number): string => `${num(v, 0)} a shot`,
       fireRate: (v: number): string => `${num(v, 2)}/s`,
+      /** Kept in radians a second; shown in degrees. */
+      turnSpeed: (v: number): string => `${num((v * 180) / Math.PI, 0)}°/s`,
       moveSpeed: (v: number): string => `${num(v, 2)} m/s`,
       maxHp: (v: number): string => num(v, 1),
       range: (v: number): string => `${num(v, 1)} m`,
       magazine: (v: number): string => `${num(v, 0)} rounds`,
       reloadTime: (v: number): string => `${num(v, 2)} s`,
+      shellTime: (v: number): string => `${num(v, 2)} s a shell`,
       pickupRadius: (v: number): string => `${num(v, 1)} m`,
       pierce: (v: number): string => `${num(v, 0)} ${v === 1 ? 'zombie' : 'zombies'}`,
       /** What an orb's XP counts for: 100% as dropped. */
@@ -120,6 +127,8 @@ export const en = {
     weapon: 'Weapon',
     /** The list that picks whose values the Values section shows (W1). */
     gunPick: 'Show weapon',
+    /** An attachment whose gun is not carried now (beta 1.0, Q2): it is kept for when the gun comes back. */
+    attachmentResting: (gun: string): string => `Kept for when you carry the ${gun} again.`,
     noBoostYet: 'No boost yet',
     levelOf: (level: number, max: number): string => `LV ${level}/${max}`,
     /** A boost with its sign; only a cheat can be negative. */
@@ -136,6 +145,7 @@ export const en = {
       'With auto aim the gun fires at the nearest zombie by itself.',
       'With manual aim, aim with the mouse and hold the left button to fire.',
       'Collect the green orbs, level up and pick an upgrade.',
+      'You carry two guns at most: one light, one heavy. Switch with Q or 1 and 2.',
       'Press Esc to pause. At minute 10 the Giant comes: defeat it.',
     ],
     touch: [
@@ -143,6 +153,7 @@ export const en = {
       'With auto aim the gun fires at the nearest zombie by itself.',
       'With manual aim the left stick moves and the right stick aims; holding the right side fires.',
       'Collect the green orbs, level up and pick an upgrade.',
+      'You carry two guns at most: one light, one heavy. Switch with the gun buttons.',
       'At minute 10 the Giant comes: defeat it.',
     ],
   },
@@ -185,6 +196,7 @@ export const en = {
     levelHint: 'New levels deal their cards when you resume.',
     damage: 'Damage',
     fireRate: 'Fire rate',
+    turnSpeed: 'Turn speed',
     moveSpeed: 'Move speed',
     maxHp: 'Max health',
     pickup: 'Pickup range',
@@ -197,7 +209,7 @@ export const en = {
     guns: 'Guns',
     gunsOpen: '+ GET',
     gunsTitle: 'GUNS',
-    gunsHint: 'Tap a gun to get it at level 1, straight into your hands.',
+    gunsHint: 'Tap a gun to get it at level 1, straight into your hands. One light and one heavy gun at most.',
     get: 'Get',
     owned: 'Owned',
     gunGet: (name: string): string => `Get the ${name}`,
@@ -230,6 +242,8 @@ export const en = {
     ammo: 'Ammo',
     /** Shown in place of the count while the magazine is changed. */
     reloading: 'RELOADING',
+    /** Shown under the count while a gun loads shell by shell (the shotgun, beta 1.0). */
+    loading: 'LOADING',
     /** The same, under each of the two narrower counts of the dual pistols (X7). */
     reloadingShort: 'RELOAD',
     /** Spoken label of one dual pistol's count (X7). */
@@ -260,6 +274,19 @@ export const en = {
       left > 0 ? `Deal three new cards, ${num(left, 0)} ${left === 1 ? 'reroll' : 'rerolls'} left` : 'No rerolls left',
     /** The tag of an attachment's card (X7): it has no levels, it is taken once. */
     once: 'ONCE',
+    /** A new gun's card when its slot is full (beta 1.0, Z3): the gun it would throw away. */
+    replaces: (gun: string): string => `Replaces the ${gun}`,
+    /** The question asked before that gun is thrown away. */
+    swapTitle: 'SWAP GUNS?',
+    swapQuestion: (take: string, drop: string): string => `Take the ${take} and throw away the ${drop}?`,
+    swapNote: (drop: string): string =>
+      `The ${drop} loses its own level. Its attachments and the upgrades for it are kept for when you take it again.`,
+    swapDrop: 'Throw away',
+    swapTake: 'Take',
+    swapYes: 'Yes, swap',
+    swapNo: 'No',
+    /** The comparison's damage row: one round's, or all the pellets' of one shot. */
+    damagePerShot: 'Damage a shot',
   },
 
   /** Card rarities (U7), most common first. */
@@ -288,6 +315,13 @@ export const en = {
         `Damage +${pct(damagePct)}, fire rate +${pct(attackSpeedPct)}.`,
       /** A line on the rifle's cards for Eren's friend (U6, ruling U6-1). */
       flavor: 'Legendary Navy SEAL Marine Abdullah knew this gun inside out.',
+    },
+    shotgun: {
+      /** A gun's name: the same in every language (Eren: "combat shotgun"). */
+      name: 'Combat Shotgun',
+      kind: 'Shotgun',
+      desc: (damagePct: number, pellets: number, rangePct: number): string =>
+        `Damage +${pct(damagePct)}${pellets > 0 ? `, +${num(pellets, 0)} ${pellets === 1 ? 'pellet' : 'pellets'}` : ''}, range +${pct(rangePct)}.`,
     },
     hp: {
       name: 'Health',
@@ -341,6 +375,11 @@ export const en = {
       name: 'Dual Wielding',
       kind: 'Pistol attachment',
       desc: 'A second Glock in the left hand, with its own magazine and reload. Each gun picks its own target.',
+    },
+    militaryDrum: {
+      name: 'Military Drum',
+      kind: 'Rifle attachment',
+      desc: 'A 100-round drum for the M4A1. The reload takes as long as ever.',
     },
   } satisfies Record<AttachmentId, { name: string; kind: string; desc: string }>,
 

@@ -13,9 +13,11 @@ import { stringsFor, type Lang, type Strings } from '../config/strings';
 import type { InputDevice } from '../input/input-manager';
 import type { StickTracker } from '../input/stick-tracker';
 import type { RunEvent } from '../sim/events';
-import type { UpgradeChoice } from '../sim/upgrades';
+import { swapPreview, type UpgradeChoice } from '../sim/upgrades';
+import { cheatBonus } from '../sim/cheats';
+import { gunInSlot, supplyBonus } from '../sim/stats';
 import type { SfxPlayer } from '../audio/sound-director';
-import type { WeaponId } from '../config/balance';
+import { WEAPONS, type WeaponId } from '../config/balance';
 import { GAME_VERSION } from '../config/version';
 import { DamageNumbers } from './damage-numbers';
 import { applyTheme, h } from './dom';
@@ -71,12 +73,12 @@ export interface UiDeps {
   canvas?: HTMLElement;
 }
 
-/** Keys that take out one gun (U8-2); Q swaps. */
-const WEAPON_KEYS: Readonly<Record<string, WeaponId>> = {
-  Digit1: 'pistol',
-  Numpad1: 'pistol',
-  Digit2: 'rifle',
-  Numpad2: 'rifle',
+/** Keys that take out the gun in one slot (U8-2; beta 1.0, Z3): 1 the light gun, 2 the heavy one. Q swaps. */
+const SLOT_KEYS: Readonly<Record<string, 'light' | 'heavy'>> = {
+  Digit1: 'light',
+  Numpad1: 'light',
+  Digit2: 'heavy',
+  Numpad2: 'heavy',
 };
 
 function isTyping(target: EventTarget | null): boolean {
@@ -121,7 +123,20 @@ export class UiSystem implements AppSystem {
       ...(deps.thumbnail ? { thumbnail: deps.thumbnail } : {}),
     });
     this.hud.el.hidden = true;
-    this.levelUp = new LevelUpView(this.el, deps.thumbnail ? { thumbnail: deps.thumbnail, text } : { text });
+    // The swap question compares the two guns as they would be in the hands now (Z3).
+    const swapStats = (take: WeaponId, drop: WeaponId) => {
+      const run = host.run;
+      return swapPreview(
+        run.player.levels,
+        take,
+        drop,
+        supplyBonus(run.boosts),
+        cheatBonus(run.cheats),
+        run.timeOfDay === 'night',
+        run.player.attachments,
+      );
+    };
+    this.levelUp = new LevelUpView(this.el, deps.thumbnail ? { thumbnail: deps.thumbnail, text, swapStats } : { text, swapStats });
     this.menus = new Menus(this.el, {
       actions: {
         play: () => host.newRun(),
@@ -267,8 +282,9 @@ export class UiSystem implements AppSystem {
     if (e.defaultPrevented || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     if (this.host.screen !== 'playing' || isTyping(e.target)) return;
     const p = this.host.run.player;
-    const id = WEAPON_KEYS[e.code] ?? (e.code === 'KeyQ' ? (p.weapon === 'pistol' ? 'rifle' : 'pistol') : null);
-    if (!id || p.levels[id] <= 0 || id === p.weapon) return;
+    const slot = SLOT_KEYS[e.code] ?? (e.code === 'KeyQ' ? (WEAPONS[p.weapon].slot === 'light' ? 'heavy' : 'light') : null);
+    const id = slot ? gunInSlot(p.levels, slot) : undefined;
+    if (!id || id === p.weapon) return;
     e.preventDefault();
     this.host.switchWeapon(id);
   }

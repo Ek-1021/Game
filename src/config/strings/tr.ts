@@ -69,12 +69,15 @@ export const tr = {
     cratesOpened: 'Açılan sandık',
     names: {
       damage: 'Hasar',
+      pellets: 'Saçma',
       fireRate: 'Atış hızı',
+      turnSpeed: 'Dönüş hızı',
       moveSpeed: 'Hareket hızı',
       maxHp: 'Maksimum can',
       range: 'Menzil',
       magazine: 'Şarjör',
       reloadTime: 'Şarjör değiştirme',
+      shellTime: 'Fişek doldurma',
       pickupRadius: 'Toplama yarıçapı',
       pierce: 'Delme',
       xpGain: 'XP kazancı',
@@ -82,12 +85,15 @@ export const tr = {
     },
     values: {
       damage: (v: number): string => num(v, 1),
+      pellets: (v: number): string => `atışta ${num(v, 0)}`,
       fireRate: (v: number): string => `${num(v, 2)}/sn`,
+      turnSpeed: (v: number): string => `${num((v * 180) / Math.PI, 0)}°/sn`,
       moveSpeed: (v: number): string => `${num(v, 2)} m/sn`,
       maxHp: (v: number): string => num(v, 1),
       range: (v: number): string => `${num(v, 1)} m`,
       magazine: (v: number): string => `${num(v, 0)} mermi`,
       reloadTime: (v: number): string => `${num(v, 2)} sn`,
+      shellTime: (v: number): string => `fişek başına ${num(v, 2)} sn`,
       pickupRadius: (v: number): string => `${num(v, 1)} m`,
       pierce: (v: number): string => `${num(v, 0)} zombi`,
       xpGain: (v: number): string => pct(v),
@@ -101,6 +107,7 @@ export const tr = {
     slot: { hands: 'Elde', belt: 'Belde', back: 'Sırtta' },
     weapon: 'Silah',
     gunPick: 'Silah seç',
+    attachmentResting: (gun: string): string => `${gun} yeniden elinde olunca çalışmak üzere saklanıyor.`,
     noBoostYet: 'Henüz artış yok',
     levelOf: (level: number, max: number): string => `SV ${level}/${max}`,
     pctBoost: (v: number): string => `${v < 0 ? '\u2212' : '+'}${pct(Math.abs(v))}`,
@@ -116,6 +123,7 @@ export const tr = {
       'Otomatik nişanda silah en yakın zombiye kendisi ateş eder.',
       'Manuel nişanda fareyle nişan al, sol tıkı basılı tutarak ateş et.',
       'Yeşil küreleri topla, seviye atla, bir geliştirme seç.',
+      'En fazla iki silah taşırsın: bir hafif, bir ağır. Q ya da 1 ve 2 ile değiştir.',
       'Esc ile duraklat. 10. dakikada Dev gelir: onu yen.',
     ],
     touch: [
@@ -123,6 +131,7 @@ export const tr = {
       'Otomatik nişanda silah en yakın zombiye kendisi ateş eder.',
       'Manuel nişanda sol joystick hareket, sağ joystick nişan; sağa basılı tuttukça ateş eder.',
       'Yeşil küreleri topla, seviye atla, bir geliştirme seç.',
+      'En fazla iki silah taşırsın: bir hafif, bir ağır. Silah düğmeleriyle değiştir.',
       '10. dakikada Dev gelir: onu yen.',
     ],
   },
@@ -162,6 +171,7 @@ export const tr = {
     levelHint: 'Yeni seviyelerin kartları oyuna dönünce gelir.',
     damage: 'Hasar',
     fireRate: 'Atış hızı',
+    turnSpeed: 'Dönüş hızı',
     moveSpeed: 'Hareket hızı',
     maxHp: 'Maksimum can',
     pickup: 'Toplama menzili',
@@ -173,7 +183,7 @@ export const tr = {
     guns: 'Silahlar',
     gunsOpen: '+ EDİN',
     gunsTitle: 'SİLAHLAR',
-    gunsHint: 'Bir silaha dokun: 1. seviyeden doğrudan eline gelir.',
+    gunsHint: 'Bir silaha dokun: 1. seviyeden doğrudan eline gelir. En fazla bir hafif ve bir ağır silah.',
     get: 'Edin',
     owned: 'Sahipsin',
     gunGet: (name: string): string => `${name} edin`,
@@ -202,6 +212,7 @@ export const tr = {
     kills: 'Öldürülen',
     ammo: 'Mermi',
     reloading: 'ŞARJÖR DEĞİŞİYOR',
+    loading: 'DOLDURULUYOR',
     reloadingShort: 'ŞARJÖR',
     ammoHand: (hand: 'left' | 'right', count: string): string =>
       `${hand === 'left' ? 'Sol' : 'Sağ'} tabanca, mermi ${count}`,
@@ -222,6 +233,16 @@ export const tr = {
     rerollLabel: (left: number): string =>
       left > 0 ? `Üç yeni kart çek, ${num(left, 0)} yenileme hakkı kaldı` : 'Yenileme hakkı kalmadı',
     once: 'TEK SEFER',
+    replaces: (gun: string): string => `${gun} yerine`,
+    swapTitle: 'SİLAH DEĞİŞSİN Mİ?',
+    swapQuestion: (take: string, drop: string): string => `${take} alınsın, ${drop} atılsın mı?`,
+    swapNote: (drop: string): string =>
+      `${drop} kendi seviyesini kaybeder. Eklentileri ve ona işleyen geliştirmeler, onu yeniden aldığında çalışmak üzere saklanır.`,
+    swapDrop: 'Atılacak',
+    swapTake: 'Alınacak',
+    swapYes: 'Evet, değiştir',
+    swapNo: 'Hayır',
+    damagePerShot: 'Atış başına hasar',
   },
 
   /** Kart nadirlikleri (U7), en sık görülenden başlayarak. */
@@ -247,6 +268,12 @@ export const tr = {
       desc: (damagePct: number, attackSpeedPct: number): string =>
         `Hasar +${pct(damagePct)}, atış hızı +${pct(attackSpeedPct)}.`,
       flavor: 'Efsanevi Navy SEAL deniz piyadesi Abdullah bu silahı avucunun içi gibi bilirdi.',
+    },
+    shotgun: {
+      name: 'Combat Shotgun',
+      kind: 'Pompalı',
+      desc: (damagePct: number, pellets: number, rangePct: number): string =>
+        `Hasar +${pct(damagePct)}${pellets > 0 ? `, +${num(pellets, 0)} saçma` : ''}, menzil +${pct(rangePct)}.`,
     },
     hp: {
       name: 'Can',
@@ -296,6 +323,11 @@ export const tr = {
       name: 'Çift Tabanca',
       kind: 'Tabanca eklentisi',
       desc: 'Sol eline ikinci bir Glock, kendi şarjörü ve kendi şarjör değiştirmesiyle. Her tabanca kendi hedefini seçer.',
+    },
+    militaryDrum: {
+      name: 'Askerî Tambur',
+      kind: 'Tüfek eklentisi',
+      desc: 'M4A1 için 100 mermilik tambur şarjör. Şarjör değiştirme süresi aynı kalır.',
     },
   },
 

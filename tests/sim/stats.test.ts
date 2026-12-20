@@ -51,7 +51,7 @@ describe('computeStats', () => {
   });
 
   it('reaches the spec totals at level 10', () => {
-    const s = computeStats({ pistol: 10, rifle: 0, hp: 10, move: 10, attackSpeed: 10, damage: 10, piercing: 0, pickup: 0, xpGain: 0, regen: 0 });
+    const s = computeStats({ pistol: 10, rifle: 0, shotgun: 0, hp: 10, move: 10, attackSpeed: 10, damage: 10, piercing: 0, pickup: 0, xpGain: 0, regen: 0 });
     expect(s.damageBonus).toBeCloseTo(2.2 + 1.0);
     expect(s.attackSpeedBonus).toBeCloseTo(1.04 + 0.8);
     expect(s.moveSpeed).toBeCloseTo(5 * 1.5);

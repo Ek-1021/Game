@@ -7,6 +7,7 @@
 export const ICON_NAMES = [
   'pistol',
   'rifle',
+  'shotgun',
   'damage',
   'attackSpeed',
   'hp',
@@ -16,6 +17,7 @@ export const ICON_NAMES = [
   'xpGain',
   'regen',
   'dualPistols',
+  'militaryDrum',
   'reroll',
   'heal',
   'pause',
@@ -128,6 +130,22 @@ const PATHS: Readonly<Record<IconName, string>> = {
     'M6.4 12.8 H8.7 L7.5 17 H5.3 Z ' +
     'M8.19 14.6 H10.4 L10.63 15.4 H7.96 Z ' +
     'M9.9 12.8 H12.7 L14.2 17.6 L11.5 18.5 Z',
+  // Pump shotgun silhouette, muzzle right (beta 1.0, Z1): straight classic stock with
+  // no pistol grip, receiver, long barrel with its bead, the magazine tube under it
+  // with the ribbed pump in the middle, trigger guard and trigger.
+  shotgun:
+    'M1 10.6 L6 10 V13 L1.8 15.6 L1 14.8 Z ' +
+    'M6 9.6 H11.4 V13 H6 Z ' +
+    'M11.4 9.6 H23 V10.9 H11.4 Z M22.2 9 H22.8 V9.6 H22.2 Z ' +
+    'M11.4 11.4 H13.2 V12.4 H11.4 Z M18.4 11.4 H21.6 V12.4 H18.4 Z ' +
+    'M13.2 11.1 H18.4 V13.5 H13.2 Z ' +
+    'M14.3 11.7 H14.8 V12.9 H14.3 Z M15.55 11.7 H16.05 V12.9 H15.55 Z M16.8 11.7 H17.3 V12.9 H16.8 Z ' +
+    'M7.2 13 H7.8 V14.2 H10.6 V14.8 H7.2 Z M8.8 13 H9.3 L9.1 14 H8.8 Z',
+  // The M4A1's drum magazine (Z4): a faceted drum, its short neck on top, the hub cut out.
+  militaryDrum:
+    'M9.1 7.6 H14.9 L19 11.7 V17.5 L14.9 21.6 H9.1 L5 17.5 V11.7 Z ' +
+    'M10.2 2.6 H13.8 L13.4 7.6 H10.6 Z ' +
+    'M10.6 13.2 H13.4 V16 H10.6 Z',
   // A round passing through two plates, the plates broken where it went (X3).
   piercing:
     'M7 3.5 H9.6 V10.2 H7 Z M7 13.8 H9.6 V20.5 H7 Z M13.4 3.5 H16 V10.2 H13.4 Z M13.4 13.8 H16 V20.5 H13.4 Z ' +

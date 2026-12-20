@@ -150,7 +150,7 @@ describe('the stats screen lists a cheat as its own source', () => {
     const c = noCheats();
     stepCheat(c, 'damage', -1);
     stepCheat(c, 'maxHp', 1);
-    const levels = { pistol: 1, rifle: 0, damage: 1, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 };
+    const levels = { pistol: 1, rifle: 0, shotgun: 0, damage: 1, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 };
     const b = statBreakdown(levels, NO_SUPPLY, 'pistol', cheatBonus(c));
     expect(b.damage.sources.at(-1)).toEqual({ id: 'cheat', level: 0, amount: -CHEATS.damageStepPct });
     expect(b.damage.total).toBeCloseTo(0.1 - CHEATS.damageStepPct, 12);

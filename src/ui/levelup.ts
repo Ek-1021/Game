@@ -7,7 +7,9 @@
 import { HEAL_FRACTION, MAX_UPGRADE_LEVEL, PASSIVES, WEAPON_LEVELS, WEAPONS, type Rarity, type WeaponId } from '../config/balance';
 import { DEFAULT_LANG, stringsFor, type Strings } from '../config/strings';
 import { cardRarity, type UpgradeChoice } from '../sim/upgrades';
-import { regenAt } from '../sim/stats';
+import { stowedAt } from '../sim/stat-breakdown';
+import { gunMaxLevel, regenAt } from '../sim/stats';
+import { swapContent, type SwapStats } from './swap-confirm';
 import { clear, h } from './dom';
 import { icon, type IconName } from './icons';
 
@@ -38,14 +40,21 @@ export interface CardModel {
    * for every other card.
    */
   stowed: 'belt' | 'back' | null;
+  /**
+   * A new gun's card for a full slot (beta 1.0, Z3): the name of the gun it
+   * would throw away, said on the card; '' for every other card.
+   */
+  replaces: string;
+  /** The highest level of what the card raises (its ladder's length); 0 for a card with no levels. */
+  max: number;
 }
 
-/** Where a gun goes when it is put away (U8). */
-const STOWED_AT: Readonly<Record<WeaponId, 'belt' | 'back'>> = { pistol: 'belt', rifle: 'back' };
+/** True for an upgrade or icon id that names a gun. */
+export const isGunId = (id: string): id is WeaponId => id in WEAPONS;
 
 /** One value line of a new gun's card. */
 export interface CardSpec {
-  key: 'damage' | 'fireRate' | 'magazine';
+  key: 'damage' | 'pellets' | 'fireRate' | 'magazine';
   label: string;
   value: string;
 }
@@ -69,12 +78,21 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       flavor: '',
       specs: [],
       stowed: null,
+      replaces: '',
+      max: 0,
     };
   }
   if (choice.kind === 'weapon') {
     const lv = choice.level;
     const gun = WEAPONS[choice.id];
     const S = t.stats;
+    const specs: CardSpec[] = [{ key: 'damage', label: S.names.damage, value: S.values.damage(gun.damage) }];
+    // A shotgun's damage is one pellet's: the count beside it says how many a shot fires.
+    if (gun.pellets > 1) specs.push({ key: 'pellets', label: S.names.pellets, value: S.values.pellets(gun.pellets) });
+    specs.push(
+      { key: 'fireRate', label: S.names.fireRate, value: S.values.fireRate(gun.fireRate) },
+      { key: 'magazine', label: S.names.magazine, value: S.values.magazine(gun.magazine) },
+    );
     return {
       icon: choice.id,
       name: t.upgrades[choice.id].name,
@@ -85,14 +103,13 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       to: lv,
       weapon: true,
       rarity: cardRarity(choice),
-      flavor: t.upgrades.rifle.flavor,
+      // Abdullah's line is the rifle's (U6).
+      flavor: choice.id === 'rifle' ? t.upgrades.rifle.flavor : '',
       // The gun's own values at the level it starts at (level 1 adds nothing).
-      specs: [
-        { key: 'damage', label: S.names.damage, value: S.values.damage(gun.damage) },
-        { key: 'fireRate', label: S.names.fireRate, value: S.values.fireRate(gun.fireRate) },
-        { key: 'magazine', label: S.names.magazine, value: S.values.magazine(gun.magazine) },
-      ],
+      specs,
       stowed: null,
+      replaces: choice.replaces ? t.levelUp.replaces(t.upgrades[choice.replaces].name) : '',
+      max: gunMaxLevel(choice.id),
     };
   }
   if (choice.kind === 'attachment') {
@@ -110,6 +127,8 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       flavor: '',
       specs: [],
       stowed: null,
+      replaces: '',
+      max: 0,
     };
   }
   const { id, from, to } = choice;
@@ -121,6 +140,12 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       // The level table's row 0 is the bonus for reaching level 2.
       const lv = WEAPON_LEVELS[id][to - 2] ?? { damagePct: 0, attackSpeedPct: 0 };
       desc = t.upgrades[id].desc(lv.damagePct, lv.attackSpeedPct);
+      break;
+    }
+    case 'shotgun': {
+      // The shotgun's levels raise damage, pellets and range, not fire rate (Q3).
+      const lv = WEAPON_LEVELS.shotgun[to - 2];
+      desc = t.upgrades.shotgun.desc(lv?.damagePct ?? 0, lv?.pellets ?? 0, lv?.rangePct ?? 0);
       break;
     }
     case 'hp':
@@ -161,7 +186,9 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
     rarity: cardRarity(choice),
     flavor: id === 'rifle' ? t.upgrades.rifle.flavor : '',
     specs: [],
-    stowed: (id === 'pistol' || id === 'rifle') && held !== null && id !== held ? STOWED_AT[id] : null,
+    stowed: isGunId(id) && held !== null && id !== held ? stowedAt(id) : null,
+    replaces: '',
+    max: isGunId(id) ? gunMaxLevel(id) : MAX_UPGRADE_LEVEL,
   };
 }
 
@@ -170,6 +197,12 @@ export interface LevelUpOptions {
   text?: () => Strings;
   /** Data URL of a gun's picture for its cards, or null to use the icon. */
   thumbnail?: (gun: WeaponId) => string | null;
+  /**
+   * The values the swap question compares (Z3): the gun to throw away and the
+   * one to take, as each would be in the hands now. Without it the question
+   * shows no comparison.
+   */
+  swapStats?: (take: WeaponId, drop: WeaponId) => SwapStats | null;
   /** Taps and keys this soon after the cards appear are ignored (ms). */
   armDelayMs?: number;
   now?: () => number;
@@ -207,6 +240,10 @@ export class LevelUpView {
   private choices: readonly UpgradeChoice[] = [];
   /** The gun in the hands while the cards show (Y1: the other gun's card says where it is). */
   private held: WeaponId | null = null;
+  /** The swap question (Z3), over the cards while it is asked. */
+  private readonly swap: HTMLElement;
+  /** The card the swap question is about, or -1 when none is asked. */
+  private swapIndex = -1;
 
   constructor(
     parent: HTMLElement,
@@ -228,6 +265,8 @@ export class LevelUpView {
       this.rerollCount,
     ]) as HTMLButtonElement;
     this.rerollBtn.addEventListener('click', () => this.doReroll());
+    this.swap = h('div', { class: 'swap-confirm cut', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'swap-title' });
+    this.swap.hidden = true;
     this.el = h('section', { class: 'screen levelup', 'data-ui': true, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'levelup-title' }, [
       h('header', { class: 'levelup-head' }, [
         this.title,
@@ -235,12 +274,21 @@ export class LevelUpView {
       ]),
       this.cards,
       h('div', { class: 'levelup-foot' }, [this.rerollBtn]),
+      this.swap,
     ]);
     this.el.hidden = true;
     parent.append(this.el);
     this.relabel();
     window.addEventListener('keydown', (e) => {
       if (this.el.hidden || e.repeat) return;
+      if (this.swapIndex >= 0) {
+        // While the swap question is asked only its own buttons answer; Escape says no.
+        if (e.code === 'Escape') {
+          e.preventDefault();
+          this.closeSwap();
+        }
+        return;
+      }
       if (e.code === 'KeyR') {
         e.preventDefault();
         this.doReroll();
@@ -267,6 +315,7 @@ export class LevelUpView {
       const focused = [...this.cards.children].indexOf(document.activeElement as Element);
       this.drawCards();
       if (focused >= 0) (this.cards.children[focused] as HTMLElement | undefined)?.focus({ preventScroll: true });
+      if (this.swapIndex >= 0) this.drawSwap(this.swapIndex);
     }
   }
 
@@ -286,6 +335,7 @@ export class LevelUpView {
     this.reroll = reroll;
     this.shownAt = this.now();
     this.choices = choices;
+    this.closeSwap(false);
     this.drawCards();
     this.drawReroll();
     this.el.hidden = false;
@@ -298,6 +348,7 @@ export class LevelUpView {
   }
 
   hide(): void {
+    this.closeSwap(false);
     this.el.hidden = true;
     this.onPick = null;
     this.reroll = null;
@@ -317,7 +368,7 @@ export class LevelUpView {
 
   private doReroll(): void {
     const r = this.reroll;
-    if (!r || r.left <= 0 || !this.onPick || this.now() - this.shownAt < this.armDelay) return;
+    if (!r || r.left <= 0 || !this.onPick || this.swapIndex >= 0 || this.now() - this.shownAt < this.armDelay) return;
     // One action per showing: the cards come back redrawn with a fresh offer.
     this.onPick = null;
     this.reroll = null;
@@ -325,17 +376,72 @@ export class LevelUpView {
   }
 
   private pick(i: number): void {
-    if (!this.onPick || this.now() - this.shownAt < this.armDelay) return;
+    if (!this.onPick || this.swapIndex >= 0 || this.now() - this.shownAt < this.armDelay) return;
     if (i >= this.cards.children.length) return;
+    // A new gun for a full slot throws a gun away: ask first (Z3; Eren: "bir onay tablosu çıksın").
+    const choice = this.choices[i];
+    if (choice?.kind === 'weapon' && choice.replaces) {
+      this.drawSwap(i);
+      return;
+    }
+    this.commit(i);
+  }
+
+  private commit(i: number): void {
+    if (!this.onPick) return;
     const fn = this.onPick;
     this.onPick = null; // one pick per showing
+    this.closeSwap(false);
     fn(i);
+  }
+
+  /** True while the swap question is asked. */
+  get asking(): boolean {
+    return this.swapIndex >= 0;
+  }
+
+  /**
+   * Asks whether to throw the gun in the slot away for the card's gun: what
+   * goes and what comes, a short comparison of the two, and Yes or No. No
+   * goes back to the cards, still to pick from.
+   */
+  private drawSwap(i: number): void {
+    const choice = this.choices[i];
+    if (choice?.kind !== 'weapon' || !choice.replaces) return;
+    const t = this.t;
+    this.swapIndex = i;
+    clear(this.swap);
+    const stats = this.opts.swapStats?.(choice.id, choice.replaces) ?? null;
+    this.swap.append(
+      ...swapContent(
+        t,
+        choice.id,
+        choice.replaces,
+        stats,
+        () => this.commit(i),
+        () => this.closeSwap(),
+      ),
+    );
+    this.swap.hidden = false;
+    this.el.classList.add('swapping');
+    this.swap.querySelector<HTMLElement>('[data-key="swap:no"]')?.focus({ preventScroll: true });
+  }
+
+  /** Takes the swap question down; `refocus` puts the focus back on its card. */
+  private closeSwap(refocus = true): void {
+    if (this.swapIndex < 0) return;
+    const i = this.swapIndex;
+    this.swapIndex = -1;
+    this.swap.hidden = true;
+    clear(this.swap);
+    this.el.classList.remove('swapping');
+    if (refocus) (this.cards.children[i] as HTMLElement | undefined)?.focus({ preventScroll: true });
   }
 
   private card(choice: UpgradeChoice, i: number): HTMLElement {
     const t = this.t;
     const m = cardModel(choice, t, this.held);
-    const thumb = m.icon === 'pistol' || m.icon === 'rifle' ? (this.opts.thumbnail?.(m.icon) ?? null) : null;
+    const thumb = isGunId(m.icon) ? (this.opts.thumbnail?.(m.icon) ?? null) : null;
     const art = thumb ? h('img', { src: thumb, alt: '', draggable: 'false' }) : icon(m.icon);
     const body: (Node | string)[] = [
       h('span', { class: 'card-meta' }, [h('span', { class: 'card-rarity' }, t.rarity[m.rarity]), h('span', { class: 'card-kind' }, m.kind)]),
@@ -344,6 +450,8 @@ export class LevelUpView {
     if (m.level) body.push(h('span', { class: 'card-level' + (m.from === 0 || m.weapon ? ' fresh' : '') }, m.level));
     // The gun this card raises is put away (Y1): say where, so it is clear which gun gets it.
     if (m.stowed) body.push(h('span', { class: 'card-slot' }, t.stats.slot[m.stowed]));
+    // A new gun for a full slot says which gun it would throw away (Z3).
+    if (m.replaces) body.push(h('span', { class: 'card-replaces' }, m.replaces));
     if (m.desc) body.push(h('span', { class: 'card-desc' }, m.desc));
     if (m.specs.length > 0) {
       body.push(
@@ -356,7 +464,7 @@ export class LevelUpView {
     }
     if (m.to > 0) {
       const pips: HTMLElement[] = [];
-      for (let lv = 1; lv <= MAX_UPGRADE_LEVEL; lv++) {
+      for (let lv = 1; lv <= m.max; lv++) {
         pips.push(h('i', { class: lv <= m.from ? 'pip on' : lv === m.to ? 'pip next' : 'pip' }));
       }
       body.push(h('span', { class: 'ladder', 'aria-hidden': 'true' }, pips));
