@@ -247,16 +247,27 @@ export class UiSystem implements AppSystem {
 
   onEvents(events: readonly RunEvent[], ctx: FrameContext): void {
     const extra = this.host.settings.get().extraInfo;
+    // One number per zombie per frame: a shotgun's pellets that strike it
+    // together show as one total, where it was last struck (beta 1.0).
+    const struck = new Map<number, { x: number; z: number; damage: number; killed: boolean }>();
     for (const ev of events) {
       if (ev.type === 'bossSpawned') this.hud.warn(() => this.t.boss.incoming, ctx.run.time);
-      else if (ev.type === 'bulletHit' && ev.enemyId !== null && extra) this.damage.spawn(ev.x, ev.z, ev.damage, ev.killed, ctx.run.time);
-      else if (ev.type === 'crateHit' && extra) this.damage.spawn(ev.x, ev.z, ev.damage, ev.broken, ctx.run.time);
+      else if (ev.type === 'bulletHit' && ev.enemyId !== null && extra) {
+        const hit = struck.get(ev.enemyId);
+        if (hit) {
+          hit.x = ev.x;
+          hit.z = ev.z;
+          hit.damage += ev.damage;
+          hit.killed ||= ev.killed;
+        } else struck.set(ev.enemyId, { x: ev.x, z: ev.z, damage: ev.damage, killed: ev.killed });
+      } else if (ev.type === 'crateHit' && extra) this.damage.spawn(ev.x, ev.z, ev.damage, ev.broken, ctx.run.time);
       else if (ev.type === 'crateDropped') this.hud.warn(() => this.t.supply.dropped, ctx.run.time, 'supply');
       else if (ev.type === 'lootCollected') {
         const { kind, amount } = ev;
         this.hud.toast(() => this.t.supply.got[kind](amount), ctx.run.time);
       }
     }
+    for (const hit of struck.values()) this.damage.spawn(hit.x, hit.z, hit.damage, hit.killed, ctx.run.time);
   }
 
   frame(ctx: FrameContext): void {

@@ -178,6 +178,18 @@ describe('UiSystem', () => {
     expect(nums.map((e) => e.textContent)).toEqual(['12']);
   });
 
+  it('adds up the pellets that strike one zombie in a frame into one number, each zombie its own (beta 1.0)', () => {
+    host.go('playing');
+    const c = ctx('playing');
+    const pellet = (enemyId: number, damage: number, killed = false) =>
+      ({ type: 'bulletHit', x: enemyId, z: 1, dirX: 1, dirZ: 0, enemyId, killed, damage }) as const;
+    ui.onEvents([pellet(4, 6), pellet(4, 6), pellet(7, 6), pellet(4, 6, true)], c);
+    ui.frame(c);
+    const nums = [...root.querySelectorAll<HTMLElement>('.dmg')].filter((e) => !e.hidden);
+    expect(nums.map((e) => e.textContent).sort()).toEqual(['18', '6']);
+    expect(nums.filter((e) => e.classList.contains('kill')).map((e) => e.textContent)).toEqual(['18']);
+  });
+
   it('with extra info off: no health bar and no damage numbers', () => {
     host.go('playing');
     const c = ctx('playing');
