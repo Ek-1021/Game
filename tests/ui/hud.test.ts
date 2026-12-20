@@ -16,7 +16,7 @@ function source(over: Partial<HudSource> = {}): HudSource {
       maxHp: 100,
       levels: initialLevels(),
       weapon: 'pistol',
-      rounds: { pistol: 17, rifle: 30 },
+      rounds: { pistol: 17, rifle: 30, shotgun: 8 },
       xp: { level: 4, xp: 3 },
       ammo: 17,
       reloadLeft: 0,
@@ -145,7 +145,7 @@ describe('Hud', () => {
       source({
         player: {
           ...source().player,
-          attachments: { dualPistols: true },
+          attachments: { dualPistols: true, militaryDrum: false },
           offhand: { ammo: 11, reloadLeft: 0 },
           ...over,
         },
@@ -183,7 +183,7 @@ describe('Hud', () => {
     });
 
     it('shows one count without the attachment', () => {
-      hud.update(dual({ attachments: { dualPistols: false } }), feet);
+      hud.update(dual({ attachments: { dualPistols: false, militaryDrum: false } }), feet);
       expect(left().hidden).toBe(true);
     });
   });
@@ -231,12 +231,13 @@ describe('Hud', () => {
           levels: { ...initialLevels(), pistol: 3, rifle: 3 },
           weapon: 'rifle',
           ammo: 15,
-          rounds: { pistol: 9, rifle: 30 },
+          rounds: { pistol: 9, rifle: 30, shotgun: 8 },
           stats: { magazine: 30, reloadSec: 2 },
           ...over,
         },
       });
     const buttons = () => [...hud.el.querySelectorAll<HTMLButtonElement>('.weapons .weapon-btn')];
+    const shown = () => buttons().filter((b) => !b.hidden);
 
     it('are hidden while only the pistol is owned', () => {
       hud.update(source(), feet);
@@ -249,18 +250,36 @@ describe('Hud', () => {
       expect(group.hidden).toBe(false);
       expect(group.getAttribute('role')).toBe('group');
       expect(group.getAttribute('aria-label')).toBe('Weapons');
-      expect(buttons().map((b) => b.dataset.weapon)).toEqual(['pistol', 'rifle']);
-      expect(buttons().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
-      expect(buttons()[0]!.getAttribute('aria-label')).toBe('Glock 17, key 1');
-      expect(buttons()[1]!.getAttribute('aria-label')).toBe('M4A1 Carbine, key 2');
+      // A button for every gun in the game; only the guns owned show (beta 1.0: a light and a heavy slot).
+      expect(buttons().map((b) => b.dataset.weapon)).toEqual(['pistol', 'rifle', 'shotgun']);
+      expect(buttons().map((b) => b.hidden)).toEqual([false, false, true]);
+      expect(shown().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+      expect(shown()[0]!.getAttribute('aria-label')).toBe('Glock 17, key 1');
+      expect(shown()[1]!.getAttribute('aria-label')).toBe('M4A1 Carbine, key 2');
+    });
+
+    it('show the shotgun in the heavy slot on key 2 once it takes the rifle’s place', () => {
+      hud.update(
+        armed({
+          weapon: 'shotgun',
+          ammo: 5,
+          levels: { ...initialLevels(), rifle: 0, shotgun: 1 },
+          rounds: { pistol: 17, rifle: 30, shotgun: 5 },
+          stats: { magazine: 8, reloadSec: 0.5, reload: 'shells' },
+        }),
+        feet,
+      );
+      expect(shown().map((b) => b.dataset.weapon)).toEqual(['pistol', 'shotgun']);
+      expect(shown()[1]!.getAttribute('aria-label')).toBe('Combat Shotgun, key 2');
+      expect(shown().map((b) => b.querySelector('.weapon-rounds')?.textContent)).toEqual(['17', '5']);
     });
 
     it('show the rounds in each gun: the magazine in the hands and the rounds kept in the other', () => {
       hud.update(armed(), feet);
-      expect(buttons().map((b) => b.querySelector('.weapon-rounds')?.textContent)).toEqual(['9', '15']);
-      hud.update(armed({ weapon: 'pistol', ammo: 4, rounds: { pistol: 9, rifle: 15 } }), feet);
-      expect(buttons().map((b) => b.querySelector('.weapon-rounds')?.textContent)).toEqual(['4', '15']);
-      expect(buttons().map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+      expect(shown().map((b) => b.querySelector('.weapon-rounds')?.textContent)).toEqual(['9', '15']);
+      hud.update(armed({ weapon: 'pistol', ammo: 4, rounds: { pistol: 9, rifle: 15, shotgun: 8 } }), feet);
+      expect(shown().map((b) => b.querySelector('.weapon-rounds')?.textContent)).toEqual(['4', '15']);
+      expect(shown().map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
     });
 
     it('fill the button of the gun in the hands while its magazine is changed', () => {
@@ -392,7 +411,7 @@ describe('Hud: supply crates', () => {
         maxHp: 100,
         levels: initialLevels(),
         weapon: 'pistol',
-        rounds: { pistol: 17, rifle: 30 },
+        rounds: { pistol: 17, rifle: 30, shotgun: 8 },
         xp: { level: 2, xp: 1 },
         ammo: 17,
         reloadLeft: 0,

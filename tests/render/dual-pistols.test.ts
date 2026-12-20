@@ -150,13 +150,16 @@ describe('GameView with the dual pistols (X7)', () => {
   const ctx = (run: Run) =>
     ({ run, alpha: 1, dt: RUN.fixedDt, time: 0, screen: 'playing', quality: QUALITY.high }) as unknown as FrameContext;
 
-  it('picks the rig by the gun in the hands, the rifle owned and the dual pistols', () => {
-    expect(survivorLook('pistol', false, false)).toBe('pistol');
-    expect(survivorLook('pistol', true, false)).toBe('pistolRifleOnBack');
-    expect(survivorLook('rifle', true, false)).toBe('rifle');
-    expect(survivorLook('pistol', false, true)).toBe('dual');
-    expect(survivorLook('pistol', true, true)).toBe('dualRifleOnBack');
-    expect(survivorLook('rifle', true, true)).toBe('rifleDual');
+  it('picks the rig by the gun in the hands, the gun put away, the drum and the dual pistols', () => {
+    expect(survivorLook('pistol', null, false)).toBe('pistol|none|single');
+    expect(survivorLook('pistol', 'rifle', false)).toBe('pistol|rifle|single');
+    expect(survivorLook('rifle', 'pistol', false)).toBe('rifle|pistol|single');
+    expect(survivorLook('pistol', null, true)).toBe('pistol|none|dual');
+    expect(survivorLook('pistol', 'rifle', true)).toBe('pistol|rifle|dual');
+    expect(survivorLook('rifle', 'pistol', true)).toBe('rifle|pistol|dual');
+    expect(survivorLook('shotgun', 'pistol', false)).toBe('shotgun|pistol|single');
+    expect(survivorLook('rifle', 'pistol', false, true)).toBe('rifleDrum|pistol|single');
+    expect(survivorLook('pistol', 'rifle', false, true)).toBe('pistol|rifleDrum|single');
   });
 
   it('draws the Glock in the left hand once the attachment is taken, and kicks each hand on its own shot', () => {

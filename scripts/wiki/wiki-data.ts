@@ -191,9 +191,7 @@ export function rarityRows(): RarityRow[] {
     weight: RARITY_WEIGHT[id],
     cards: [
       ...UPGRADE_IDS.filter((u) => CARD_RARITY[u] === id).map((u) => `upgrade:${u}` as CardKey),
-      ...(Object.keys(NEW_WEAPON_RARITY) as 'rifle'[])
-        .filter((g) => NEW_WEAPON_RARITY[g] === id)
-        .map((g) => `weapon:${g}` as CardKey),
+      ...WEAPON_IDS.filter((g) => NEW_WEAPON_RARITY[g] === id).map((g) => `weapon:${g}` as CardKey),
       ...ATTACHMENT_IDS.filter((a) => ATTACHMENTS[a].rarity === id).map((a) => `attachment:${a}` as CardKey),
       ...(cardRarity({ kind: 'heal' }) === id ? (['heal'] as CardKey[]) : []),
     ],

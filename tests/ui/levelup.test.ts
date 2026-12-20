@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CARD_RARITY, HEAL_FRACTION, PASSIVES, PISTOL_LEVELS, RIFLE, RIFLE_LEVELS } from '../../src/config/balance';
+import type { WeaponId } from '../../src/config/balance';
 import { stringsFor } from '../../src/config/strings';
 import type { UpgradeChoice } from '../../src/sim/upgrades';
 import { cardModel, LevelUpView } from '../../src/ui/levelup';
@@ -141,7 +142,7 @@ describe('cardModel', () => {
 describe('LevelUpView', () => {
   let parent: HTMLElement;
   let clock: number;
-  const make = (thumbnail?: (gun: 'pistol' | 'rifle') => string | null) =>
+  const make = (thumbnail?: (gun: WeaponId) => string | null) =>
     new LevelUpView(parent, { now: () => clock, armDelayMs: 300, ...(thumbnail ? { thumbnail } : {}) });
 
   beforeEach(() => {

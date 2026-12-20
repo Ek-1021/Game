@@ -19,7 +19,7 @@ function fakeRun(): UiRun {
     state: 'playing',
     time: 125,
     kills: 9,
-    player: { x: 0, z: 0, prevX: 0, prevZ: 0, hp: 90, maxHp: 100, levels: initialLevels(), weapon: 'pistol', rounds: { pistol: 17, rifle: 30 }, xp: { level: 2, xp: 1 }, ammo: 17, reloadLeft: 0, stats: { magazine: 17, reloadSec: 1.4 } },
+    player: { x: 0, z: 0, prevX: 0, prevZ: 0, hp: 90, maxHp: 100, levels: initialLevels(), weapon: 'pistol', rounds: { pistol: 17, rifle: 30, shotgun: 8 }, xp: { level: 2, xp: 1 }, ammo: 17, reloadLeft: 0, stats: { magazine: 17, reloadSec: 1.4 } },
     tally: { damageDealt: 0, damageTaken: 10, xpCollected: 5, shotsFired: 20, hits: 12, cratesOpened: 0 },
     boosts: { damage: 0, attackSpeed: 0 },
     crate: null,

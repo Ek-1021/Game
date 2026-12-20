@@ -142,7 +142,10 @@ describe('wiki data: the level-up deal', () => {
     const rows = rarityRows();
     expect(rows.map((r) => r.weight)).toEqual(rows.map((r) => RARITY_WEIGHT[r.id]));
     expect(rows.find((r) => r.id === CARD_RARITY.damage)?.cards).toContain('upgrade:damage');
-    expect(rows.find((r) => r.id === 'legendary')?.cards).toEqual(['weapon:rifle', 'attachment:dualPistols']);
+    expect(rows.find((r) => r.id === 'legendary')?.cards).toEqual(['weapon:rifle', 'attachment:dualPistols', 'attachment:militaryDrum']);
+    // The combat shotgun comes as a very rare card; its own level cards are uncommon (beta 1.0).
+    expect(rows.find((r) => r.id === 'veryRare')?.cards).toContain('weapon:shotgun');
+    expect(rows.find((r) => r.id === 'uncommon')?.cards).toContain('upgrade:shotgun');
     expect(rows.find((r) => r.id === 'epic')?.cards).toEqual(['upgrade:piercing']);
     expect(rows.find((r) => r.id === 'common')?.cards).toContain('heal');
   });
@@ -197,7 +200,10 @@ describe('wiki data: values', () => {
     }
     expect(d.version).toBe(GAME_VERSION);
     expect(d.rerollsPerRun).toBe(REROLL.perRun);
-    expect(d.attachments).toEqual([{ id: 'dualPistols', ...ATTACHMENTS.dualPistols }]);
+    expect(d.attachments).toEqual([
+      { id: 'dualPistols', ...ATTACHMENTS.dualPistols },
+      { id: 'militaryDrum', ...ATTACHMENTS.militaryDrum },
+    ]);
   });
 
   it('scales the new zombies as the game spawns them: the Runner’s speed and the Tank’s stay as they are', () => {

@@ -18,7 +18,7 @@ const RUN: CheatSource = {
   time: 192,
   kills: 54,
   player: {
-    levels: { pistol: 4, rifle: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 },
+    levels: { pistol: 4, rifle: 0, shotgun: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 },
     weapon: 'pistol',
     xp: { level: 9 },
     hp: 100,
@@ -393,13 +393,19 @@ describe('Menus', () => {
         ['none', 'Boost', 'none'],
         ['current', 'Current', '1.4 s'],
       ]);
-      expect(menus.el.querySelectorAll('[data-stat]').length).toBe(8);
+      // The aim turn speed: the Glock turns at the base rate, and nothing raises it.
+      expect(statRows(menus.el, 'turnSpeed')).toEqual([
+        ['base', 'Base', '688°/s'],
+        ['none', 'Boost', 'none'],
+        ['current', 'Current', '688°/s'],
+      ]);
+      expect(menus.el.querySelectorAll('[data-stat]').length).toBe(9);
     });
 
     it('lists the dual pistols under the upgrades once taken, as taken once, and never before (X7)', () => {
       menus.showStats(RUN, () => {});
       expect(menus.el.querySelector('[data-attachment]')).toBeNull();
-      menus.showStats({ ...RUN, player: { ...RUN.player, attachments: { dualPistols: true } } }, () => {});
+      menus.showStats({ ...RUN, player: { ...RUN.player, attachments: { dualPistols: true, militaryDrum: false } } }, () => {});
       const li = menus.el.querySelector<HTMLElement>('.upgrade-list [data-attachment="dualPistols"]')!;
       const S = stringsFor('en');
       expect(li.querySelector('.upgrade-name')?.textContent).toBe(S.attachments.dualPistols.name);
@@ -428,7 +434,7 @@ describe('Menus', () => {
     });
 
     it('at the start of a run lists only the Glock', () => {
-      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 } } }, () => {});
+      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, shotgun: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 } } }, () => {});
       expect([...menus.el.querySelectorAll<HTMLElement>('.upgrade')].map((li) => li.dataset.upgrade)).toEqual(['pistol']);
     });
 
@@ -566,7 +572,7 @@ describe('Menus', () => {
     });
 
     it('notes that the starting Glock has added nothing yet', () => {
-      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 } } }, () => {});
+      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, shotgun: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 } } }, () => {});
       const pistol = menus.el.querySelector('[data-upgrade="pistol"]')!;
       expect(pistol.querySelector('.upgrade-effect')?.textContent).toBe(S.noBoostYet);
     });
@@ -713,6 +719,7 @@ describe('Menus', () => {
         'level',
         'damage',
         'fireRate',
+        'turnSpeed',
         'moveSpeed',
         'maxHp',
         'pickup',
@@ -978,7 +985,9 @@ describe('Menus', () => {
       it('opens from the Guns row with a tile for every gun in the game: picture, name, state', () => {
         openGuns(openRun());
         expect(menus.el.querySelector('h2')?.textContent).toBe(STR.cheats.gunsTitle);
-        expect([...menus.el.querySelectorAll<HTMLElement>('.gun-tile')].map((e) => e.dataset.gun)).toEqual(['pistol', 'rifle']);
+        expect([...menus.el.querySelectorAll<HTMLElement>('.gun-tile')].map((e) => e.dataset.gun)).toEqual(['pistol', 'rifle', 'shotgun']);
+        expect(tile('shotgun').querySelector('.gun-tile-name')?.textContent).toBe('Combat Shotgun');
+        expect(tile('shotgun').querySelector('.gun-tile-art svg, .gun-tile-art img')).not.toBeNull();
         expect(tile('rifle').querySelector('.gun-tile-name')?.textContent).toBe('M4A1 Carbine');
         expect(tile('rifle').querySelector('.gun-tile-art svg, .gun-tile-art img')).not.toBeNull();
         expect(tile('rifle').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.get);
