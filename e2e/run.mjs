@@ -1368,6 +1368,34 @@ async function night(browser, engine) {
     light.ahead > 2.5 * Math.max(1, light.behind),
     `ahead ${light.ahead.toFixed(1)}, behind ${light.behind.toFixed(1)}`,
   );
+  // What the GPU was given, for when the dark does not show: the night's strength in the view, and in each
+  // compiled program whether the night's code is there and what its strength uniform holds.
+  const vision = await page.evaluate(() => {
+    const app = window.__app;
+    const view = app.systems.find((s) => s.night);
+    const r = app.renderer.renderer;
+    const gl = r.getContext();
+    const programs = r.info.programs ?? [];
+    let patched = 0;
+    const onValues = new Set();
+    for (const prog of programs) {
+      const shaders = gl.getAttachedShaders(prog.program) ?? [];
+      const src = shaders.map((sh) => gl.getShaderSource(sh) ?? '').join('\n');
+      if (!src.includes('visionLight')) continue;
+      patched++;
+      const loc = gl.getUniformLocation(prog.program, 'uVisionOn');
+      onValues.add(loc ? String(gl.getUniform(prog.program, loc)) : 'no location');
+    }
+    return {
+      strength: view?.night?.strength,
+      programs: programs.length,
+      patched,
+      uVisionOn: [...onValues].join('/'),
+      webgl2: r.capabilities.isWebGL2,
+      renderer: gl.getParameter(gl.RENDERER),
+    };
+  });
+  console.log(`info night (${engine}): ${JSON.stringify(vision)}`);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${engine}-night.png` });
   await page.keyboard.press('Escape');
   await until(page, () => window.__app.screen === 'playing');
