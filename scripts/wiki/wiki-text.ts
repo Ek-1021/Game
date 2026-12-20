@@ -136,7 +136,7 @@ export const wikiEn = {
     pistolGet: 'In the hands from the start.',
     cardGet: (unlock: number, rarity: string): string => `On a ${rarity} card, from level ${unlock} on; it comes into the hands at level 1.`,
     levelHead: ['Level', 'Damage bonus', 'Fire rate bonus', 'Damage', 'Fire rate', 'Damage/s'],
-    pelletLevelHead: ['Level', 'Damage bonus', 'A pellet', 'Pellets', 'A shot', 'Range', 'Damage/s'],
+    pelletLevelHead: ['Level', 'Damage bonus', 'Pellet damage', 'Pellets', 'Shot damage', 'Range', 'Damage/s'],
     shellsHow:
       'It is loaded one shell at a time. In auto aim it loads until the tube is full and then fires. In manual aim, pressing fire stops the loading and fires the shells already in; the loading starts again when the tube runs dry.',
     dpsNote:
@@ -437,7 +437,7 @@ export const wikiTr: WikiText = {
     pistolGet: 'Oyunun başından beri elde.',
     cardGet: (unlock: number, rarity: string): string => `${rarity} bir kartla, ${unlock}. seviyeden itibaren; 1. seviyede ele gelir.`,
     levelHead: ['Seviye', 'Hasar bonusu', 'Atış hızı bonusu', 'Hasar', 'Atış hızı', 'Hasar/sn'],
-    pelletLevelHead: ['Seviye', 'Hasar bonusu', 'Saçma', 'Saçma sayısı', 'Atış', 'Menzil', 'Hasar/sn'],
+    pelletLevelHead: ['Seviye', 'Hasar bonusu', 'Saçma hasarı', 'Saçma sayısı', 'Atış hasarı', 'Menzil', 'Hasar/sn'],
     shellsHow:
       'Fişekler tek tek doldurulur. Otomatik nişanda tüp dolana kadar doldurur, sonra ateş eder. Elle nişanda ateşe basınca dolum durur ve içerideki fişeklerle ateş eder; tüp boşalınca dolum yeniden başlar.',
     dpsNote:
