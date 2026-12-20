@@ -189,7 +189,7 @@ describe('the endless magazine', () => {
     run.setInfiniteAmmo(true);
     expect(run.player.reloadLeft).toBe(0);
     expect(run.player.ammo).toBe(PISTOL.magazine);
-    expect(run.drainEvents()).toContainEqual({ type: 'reloadEnd' });
+    expect(run.drainEvents()).toContainEqual({ type: 'reloadEnd', weapon: 'pistol' });
   });
 
   it('turned off, the gun goes on from a full magazine and reloads as usual', () => {

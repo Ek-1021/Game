@@ -277,7 +277,7 @@ describe('a run swapping to the rifle', () => {
       events.push(...run.drainEvents());
     }
     expect(events.filter((e) => e.type === 'shot')).toHaveLength(RIFLE.magazine);
-    expect(events.filter((e) => e.type === 'reloadStart')).toEqual([{ type: 'reloadStart', sec: RIFLE.reloadSec }]);
+    expect(events.filter((e) => e.type === 'reloadStart')).toEqual([{ type: 'reloadStart', sec: RIFLE.reloadSec, weapon: 'rifle' }]);
   });
 
   it('offers the rifle card in a real level-up once the survivor is level 5', () => {

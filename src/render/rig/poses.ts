@@ -9,8 +9,9 @@
  * (the character's left). One phase unit = one full gait cycle (two steps).
  */
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import { M4A1_BUTT } from '../art/models/m4a1';
-import { inGunHand, RIFLE_SUPPORT_OFFSET } from './gun-hold';
+import type { WeaponId } from '../../config/balance';
+import { GUN_MODELS, isLongGun } from '../art/models/guns';
+import { inGunHand, supportOffset } from './gun-hold';
 import { type Pose, resetPose, setPart, setRootOffset } from './rig';
 import {
   EX,
@@ -124,7 +125,7 @@ export interface SurvivorPoseInput {
   /** 1 right after a shot, decaying to 0. */
   recoil: number;
   /** The gun in the hands (pistol if omitted). */
-  weapon?: 'pistol' | 'rifle';
+  weapon?: WeaponId;
   /**
    * The second pistol in the left hand, while the dual pistols are out (X7).
    * Each arm then aims its own pistol: the right one along `aimAngleRel`
@@ -222,31 +223,63 @@ function dualArm(
   else armIK(out, SV.upperArmL, SV.forearmL, SV.handL, SHOULDER_L, wrist, POLE_L, _hand);
 }
 
-// ── rifle stance ────────────────────────────────────────────────────────────
+// ── long-gun stance (the rifle, the shotgun) ───────────────────────────────
 // The torso turns right (blade) so the left shoulder leads and the left hand
-// reaches the handguard; the rifle stays on the aim line because the hands
-// turn back by the same angle. The butt sits in the right shoulder pocket.
+// reaches the handguard or pump; the gun stays on the aim line because the
+// hands turn back by the same angle. The butt sits in the right shoulder pocket.
 
 const RIFLE_BLADE = 0.52;
-const RIFLE_LOW_PITCH = 0.6;
-/**
- * Right shoulder pocket (torso space, on the jacket front) aimed and at the
- * low ready: the butt stays in the shoulder and the muzzle dips, so the left
- * arm (0.54 m) still reaches the handguard. Searched numerically for the
- * deepest dip that keeps both hands on the gun at every aim in between.
- */
-const POCKET_AIM = new Vector3(-0.1, 0.315, 0.11);
-const POCKET_LOW = new Vector3(-0.1, 0.345, 0.11);
-const BUTT_IN_HAND = new Vector3(...inGunHand(M4A1_BUTT));
-const SUPPORT_OFFSET = new Vector3(...RIFLE_SUPPORT_OFFSET);
 const POLE_L_RIFLE = new Vector3(0.6, -0.9, -0.1);
 
-function wristForPocket(pocket: Vector3, pitch: number): Vector3 {
-  const q = handTurn(new Quaternion(), RIFLE_BLADE, pitch);
-  return pocket.clone().sub(BUTT_IN_HAND.clone().applyQuaternion(q));
+/** Where a long gun's butt sits in the shoulder, aimed and at the low ready, and how far its muzzle dips there. */
+interface LongGunStance {
+  /** Right shoulder pocket (torso space, on the jacket front), aimed and at the low ready. */
+  pocketAim: Vector3;
+  pocketLow: Vector3;
+  lowPitch: number;
 }
-const RIFLE_GUN_AIM = wristForPocket(POCKET_AIM, 0);
-const RIFLE_GUN_LOW = wristForPocket(POCKET_LOW, RIFLE_LOW_PITCH);
+
+/**
+ * Each long gun's stance. The butt stays in the shoulder and the muzzle dips
+ * at the low ready, so the left arm (0.54 m) still reaches the handguard or
+ * pump: each searched numerically for the deepest dip that keeps both hands
+ * on the gun at every aim in between (tests/render/rifle.test.ts and
+ * tests/render/shotgun.test.ts hold them to it).
+ */
+const STANCES: Readonly<Record<'rifle' | 'shotgun', LongGunStance>> = {
+  rifle: { pocketAim: new Vector3(-0.1, 0.315, 0.11), pocketLow: new Vector3(-0.1, 0.345, 0.11), lowPitch: 0.6 },
+  shotgun: { pocketAim: new Vector3(-0.1, 0.315, 0.11), pocketLow: new Vector3(-0.1, 0.345, 0.11), lowPitch: 0.6 },
+};
+
+/** A long gun's hand positions: the right wrist aimed and at the low ready, and the left wrist's offset from it. */
+interface LongGunHold {
+  gunAim: Vector3;
+  gunLow: Vector3;
+  lowPitch: number;
+  support: Vector3;
+}
+
+function wristForPocket(butt: Vector3, pocket: Vector3, pitch: number): Vector3 {
+  const q = handTurn(new Quaternion(), RIFLE_BLADE, pitch);
+  return pocket.clone().sub(butt.clone().applyQuaternion(q));
+}
+
+function longGunHold(gun: 'rifle' | 'shotgun'): LongGunHold {
+  const m = GUN_MODELS[gun];
+  const st = STANCES[gun];
+  const butt = new Vector3(...inGunHand(m.butt!));
+  return {
+    gunAim: wristForPocket(butt, st.pocketAim, 0),
+    gunLow: wristForPocket(butt, st.pocketLow, st.lowPitch),
+    lowPitch: st.lowPitch,
+    support: new Vector3(...supportOffset(gun)!),
+  };
+}
+
+const LONG_GUN_HOLDS: Readonly<Record<'rifle' | 'shotgun', LongGunHold>> = {
+  rifle: longGunHold('rifle'),
+  shotgun: longGunHold('shotgun'),
+};
 
 export function poseSurvivor(out: Pose, t: number, input: SurvivorPoseInput): void {
   resetPose(out, SV_COUNT);
@@ -276,8 +309,9 @@ export function poseSurvivor(out: Pose, t: number, input: SurvivorPoseInput): vo
   setPart(out, SV.shinL, k * (0.15 + 1.2 * pos2(-c)) + 0.05 * aim, 0, 0);
 
   // upper body faces the aim (halfway between two aims with the dual
-  // pistols); counter the hip turn. A rifle blades it right.
-  const rifle = input.weapon === 'rifle';
+  // pistols); counter the hip turn. A long gun blades it right.
+  const weapon = input.weapon ?? 'pistol';
+  const rifle = isLongGun(weapon);
   const off = rifle ? undefined : input.offhand;
   const blade = rifle ? RIFLE_BLADE : 0;
   const chest = off ? (input.aimAngleRel + off.aimAngleRel) / 2 : input.aimAngleRel;
@@ -300,13 +334,14 @@ export function poseSurvivor(out: Pose, t: number, input: SurvivorPoseInput): vo
     return;
   }
   if (rifle) {
-    // Right hand on the grip; the left hand follows the handguard wherever it points.
-    const gun = _gun.lerpVectors(RIFLE_GUN_LOW, RIFLE_GUN_AIM, aim);
+    // Right hand on the grip; the left hand follows the handguard or pump wherever it points.
+    const hold = LONG_GUN_HOLDS[weapon as 'rifle' | 'shotgun'];
+    const gun = _gun.lerpVectors(hold.gunLow, hold.gunAim, aim);
     gun.y += bob + 0.012 * r;
     gun.z -= 0.03 * r;
-    const pitch = lerp(RIFLE_LOW_PITCH, 0, aim) - 0.12 * r;
+    const pitch = lerp(hold.lowPitch, 0, aim) - 0.12 * r;
     handTurn(_hand, blade, pitch);
-    const sup = _sup.copy(SUPPORT_OFFSET).applyQuaternion(_hand).add(gun);
+    const sup = _sup.copy(hold.support).applyQuaternion(_hand).add(gun);
     armIK(out, SV.upperArmR, SV.forearmR, SV.handR, SHOULDER_R, gun, POLE_R, _hand);
     armIK(out, SV.upperArmL, SV.forearmL, SV.handL, SHOULDER_L, sup, POLE_L_RIFLE, _hand);
     return;

@@ -4,23 +4,34 @@
  * hand on the gun). Points are relative to a wrist pivot, in the hand's own
  * frame (the frame of the authored rest pose).
  */
+import type { WeaponId } from '../../config/balance';
 import type { Vec3 } from '../art/geo';
-import { M4A1_GRAB } from '../art/models/m4a1';
+import { GUN_MODELS } from '../art/models/guns';
 
 /** Gun origin (top-back of the grip) from the right wrist: the fist forward. */
 export const GUN_IN_HAND: Vec3 = [0, 0.012, 0.055];
 
-/** Where the rifle's handguard axis runs through the left hand, from the left wrist. */
-export const RIFLE_SUPPORT_GRIP: Vec3 = [0, 0.045, 0.075];
+/**
+ * Where a long gun's handguard or pump axis runs through the left hand, from
+ * the left wrist: the same hold for the M4A1's handguard and the shotgun's pump.
+ */
+export const LONG_GUN_SUPPORT_GRIP: Vec3 = [0, 0.045, 0.075];
 
 /** A gun point (gun space) in the right hand's frame. */
 export function inGunHand(p: Vec3): Vec3 {
   return [GUN_IN_HAND[0] + p[0], GUN_IN_HAND[1] + p[1], GUN_IN_HAND[2] + p[2]];
 }
 
-/** From the right wrist to the left wrist when the left hand holds the handguard (hand frame). */
-export const RIFLE_SUPPORT_OFFSET: Vec3 = [
-  GUN_IN_HAND[0] + M4A1_GRAB[0] - RIFLE_SUPPORT_GRIP[0],
-  GUN_IN_HAND[1] + M4A1_GRAB[1] - RIFLE_SUPPORT_GRIP[1],
-  GUN_IN_HAND[2] + M4A1_GRAB[2] - RIFLE_SUPPORT_GRIP[2],
-];
+/**
+ * From the right wrist to the left wrist when the left hand holds a long gun
+ * (hand frame); null for a pistol.
+ */
+export function supportOffset(gun: WeaponId): Vec3 | null {
+  const grab = GUN_MODELS[gun].grab;
+  if (!grab) return null;
+  return [
+    GUN_IN_HAND[0] + grab[0] - LONG_GUN_SUPPORT_GRIP[0],
+    GUN_IN_HAND[1] + grab[1] - LONG_GUN_SUPPORT_GRIP[1],
+    GUN_IN_HAND[2] + grab[2] - LONG_GUN_SUPPORT_GRIP[2],
+  ];
+}

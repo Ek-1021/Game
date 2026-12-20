@@ -15,7 +15,7 @@ import { chamferBox, extrudeProfile, glow, hull, jitter, lathe, merge, place, pr
 import { createFlatMaterial } from './material';
 import { buildCrate, buildLoot } from './models/crate';
 import { buildGlock, type GunDetail } from './models/glock';
-import { buildM4A1 } from './models/m4a1';
+import { GUN_MODELS, type GunLookOptions } from './models/guns';
 import { buildSpitterRig } from './models/spitter';
 import { buildSurvivorRig } from './models/survivor';
 import { buildWalkerRig } from './models/walker';
@@ -72,9 +72,10 @@ function gun(detail: GunDetail): () => CatalogModel {
   };
 }
 
-function rifle(detail: GunDetail): () => CatalogModel {
+/** A long gun lying flat above the ground: the M4A1 (with its drum when `opts.drum`) or the shotgun. */
+function longGun(id: 'rifle' | 'shotgun', detail: GunDetail, opts: GunLookOptions = {}): () => CatalogModel {
   return () => {
-    const mesh = new Mesh(place(buildM4A1(detail), { pos: [0, 0.16, 0] }), createFlatMaterial({ roughness: 0.6 }));
+    const mesh = new Mesh(place(GUN_MODELS[id].build(detail, opts), { pos: [0, 0.2, 0] }), createFlatMaterial({ roughness: 0.6 }));
     mesh.castShadow = true;
     return still(mesh);
   };
@@ -97,9 +98,9 @@ const SURVIVOR_ANIMS: Record<string, SurvivorAnim> = {
   back: { speed: PLAYER.moveSpeed, move: Math.PI, aim: 1, fire: true },
 };
 
-const survivor = (weapon: WeaponId, stowed: WeaponId | null = null) => (anim: string): CatalogModel => {
+const survivor = (weapon: WeaponId, stowed: WeaponId | null = null, look: GunLookOptions = {}) => (anim: string): CatalogModel => {
   const a = SURVIVOR_ANIMS[anim] ?? SURVIVOR_ANIMS.idle!;
-  const rig = buildSurvivorRig(weapon, stowed);
+  const rig = buildSurvivorRig(weapon, stowed, false, look);
   const view = new RigView(rig, createFlatMaterial());
   const pose = createPose(rig);
   const shotEvery = 1 / WEAPONS[weapon].fireRate;
@@ -188,6 +189,21 @@ export const CATALOG: Record<string, CatalogEntry> = {
     note: 'Hayatta kalan — Glock elde, M4A1 sırtta (U8)',
     anims: Object.keys(SURVIVOR_ANIMS),
   },
+  'survivor-shotgun': {
+    build: survivor('shotgun', 'pistol'),
+    note: 'Hayatta kalan — Combat Shotgun omuzda, Glock kılıfta (beta 1.0)',
+    anims: Object.keys(SURVIVOR_ANIMS),
+  },
+  'survivor-pistol-shotgun-back': {
+    build: survivor('pistol', 'shotgun'),
+    note: 'Hayatta kalan — Glock elde, pompalı sırtta (beta 1.0)',
+    anims: Object.keys(SURVIVOR_ANIMS),
+  },
+  'survivor-rifle-drum': {
+    build: survivor('rifle', 'pistol', { drum: true }),
+    note: 'Hayatta kalan — askerî tamburlu M4A1 omuzda (beta 1.0)',
+    anims: Object.keys(SURVIVOR_ANIMS),
+  },
   walker: {
     build: walker(1, WALKER.speed, SIM.walkerStride),
     note: 'Yürüyen — sıradan zombi',
@@ -201,8 +217,11 @@ export const CATALOG: Record<string, CatalogEntry> = {
   },
   glock: { build: gun('hero'), note: 'GLOCK 17 Gen5 — kart / yakın çekim detayı' },
   'glock-game': { build: gun('game'), note: 'GLOCK 17 Gen5 — oyun içi detay' },
-  m4a1: { build: rifle('hero'), note: 'M4A1 Carbine — kart / yakın çekim detayı' },
-  'm4a1-game': { build: rifle('game'), note: 'M4A1 Carbine — oyun içi detay' },
+  m4a1: { build: longGun('rifle', 'hero'), note: 'M4A1 Carbine — kart / yakın çekim detayı' },
+  'm4a1-game': { build: longGun('rifle', 'game'), note: 'M4A1 Carbine — oyun içi detay' },
+  'm4a1-drum': { build: longGun('rifle', 'hero', { drum: true }), note: 'M4A1 askerî tamburla — kart / yakın çekim (beta 1.0)' },
+  shotgun: { build: longGun('shotgun', 'hero'), note: 'Combat Shotgun — kart / yakın çekim detayı (beta 1.0)' },
+  'shotgun-game': { build: longGun('shotgun', 'game'), note: 'Combat Shotgun — oyun içi detay (beta 1.0)' },
   crate: { build: () => still(new Mesh(buildCrate(), createFlatMaterial())), note: 'İkmal sandığı — zeytin yeşili askerî sandık, sarı yıldız' },
   loot: {
     build: (anim) => still(new Mesh(buildLoot((LOOT_KINDS as readonly string[]).includes(anim) ? (anim as LootKind) : 'heal'), createFlatMaterial())),

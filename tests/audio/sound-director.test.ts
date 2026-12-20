@@ -102,8 +102,8 @@ describe('SoundDirector', () => {
   it('clicks the magazine out when a reload starts and in when it ends', () => {
     const r = recorder();
     const d = new SoundDirector(r);
-    d.handle([{ type: 'reloadStart', sec: 1.4 }], 0);
-    d.handle([{ type: 'reloadEnd' }], 1.4);
+    d.handle([{ type: 'reloadStart', sec: 1.4, weapon: 'pistol' }], 0);
+    d.handle([{ type: 'reloadEnd', weapon: 'pistol' }], 1.4);
     expect(r.calls.map((c) => c.name)).toEqual(['reloadOut', 'reloadIn']);
   });
 
@@ -121,11 +121,11 @@ describe('SoundDirector', () => {
     expect(left.name).toBe('pistol');
     expect(left.opts.pitch! / right.opts.pitch!).toBeCloseTo(SOUND.offhandPitch, 9);
     const out = pitchOf({ type: 'offhandReloadStart', sec: 1.4 });
-    const ownOut = pitchOf({ type: 'reloadStart', sec: 1.4 });
+    const ownOut = pitchOf({ type: 'reloadStart', sec: 1.4, weapon: 'pistol' });
     expect(out.name).toBe('reloadOut');
     expect(out.opts.pitch! / ownOut.opts.pitch!).toBeCloseTo(SOUND.offhandPitch, 9);
     const inn = pitchOf({ type: 'offhandReloadEnd' });
-    const ownIn = pitchOf({ type: 'reloadEnd' });
+    const ownIn = pitchOf({ type: 'reloadEnd', weapon: 'pistol' });
     expect(inn.name).toBe('reloadIn');
     expect(inn.opts.pitch! / ownIn.opts.pitch!).toBeCloseTo(SOUND.offhandPitch, 9);
   });

@@ -153,7 +153,7 @@ function tickGunReload(run: Run, g: GunState, dt: number, hand: 'right' | 'left'
     g.ammo = s.magazine;
   }
   g.reloadLeft = 0;
-  run.emit(hand === 'right' ? { type: 'reloadEnd' } : { type: 'offhandReloadEnd' });
+  run.emit(hand === 'right' ? { type: 'reloadEnd', weapon: s.weapon } : { type: 'offhandReloadEnd' });
 }
 
 /**
@@ -224,7 +224,7 @@ function fireGun(run: Run, g: GunState, fire: boolean, side: number, hand: 'righ
     // Aiming by hand, the trigger cuts a shell-by-shell loading short once a shell is in (Eren, Z1).
     if (s.reload !== 'shells' || run.aimMode !== 'manual' || g.ammo <= 0) return;
     g.reloadLeft = 0;
-    run.emit(hand === 'right' ? { type: 'reloadEnd' } : { type: 'offhandReloadEnd' });
+    run.emit(hand === 'right' ? { type: 'reloadEnd', weapon: s.weapon } : { type: 'offhandReloadEnd' });
   }
   if (g.fireCooldown > 0) return;
   g.fireCooldown += s.fireInterval;
@@ -279,7 +279,7 @@ function fireGun(run: Run, g: GunState, fire: boolean, side: number, hand: 'righ
     g.reloadLeft = s.reloadSec;
     // The whole reload: the magazine's, or every shell's.
     const sec = s.reload === 'shells' ? s.reloadSec * s.magazine : s.reloadSec;
-    run.emit(hand === 'right' ? { type: 'reloadStart', sec } : { type: 'offhandReloadStart', sec });
+    run.emit(hand === 'right' ? { type: 'reloadStart', sec, weapon: s.weapon } : { type: 'offhandReloadStart', sec });
   }
 }
 

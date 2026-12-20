@@ -220,7 +220,7 @@ export class FxView implements AppSystem {
     switch (ev.type) {
       case 'shot': {
         const gy = groundHeightAt(run.player.x, run.player.z);
-        this.muzzle.spawn(ev.x, ev.z, ev.dirX, ev.dirZ, gy, ev.weapon === 'rifle' ? FX.muzzle.rifleScale : 1);
+        this.muzzle.spawn(ev.x, ev.z, ev.dirX, ev.dirZ, gy, FX.muzzle.scale[ev.weapon]);
         this.glow.emit({
           x: ev.x + ev.dirX * 0.2,
           y: gy + FX.gunHeight,

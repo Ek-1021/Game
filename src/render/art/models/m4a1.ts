@@ -45,7 +45,48 @@ function tube(sides: number, r: number, z0: number, z1: number, color: number, y
   return place(prism(sides, r, r, z1 - z0, color), { pos: [0, y, (z0 + z1) / 2], rot: [Math.PI / 2, 0, 0] });
 }
 
-export function buildM4A1(detail: GunDetail): BufferGeometry {
+/** What the rifle carries: the military drum in place of the 30-round magazine (beta 1.0, Z4). */
+export interface M4A1Options {
+  drum?: boolean;
+}
+
+/**
+ * The military drum (Z4) in the shape of Eren's reference picture (a Magpul
+ * D-60 type): a short magazine neck out of the magazine well and a round drum
+ * under it, its axis across the gun. Drawn by eye from the picture: about
+ * 120 mm across and 70 mm thick, a smoked window on its side.
+ */
+function drum(detail: GunDetail, bevel: number): BufferGeometry[] {
+  const parts: BufferGeometry[] = [];
+  const cy = -0.112;
+  const cz = 0.14;
+  // neck: the top of a magazine, straight down out of the well
+  parts.push(
+    side(
+      [
+        [0.089, -0.028],
+        [0.152, -0.028],
+        [0.154, -0.06],
+        [0.092, -0.06],
+      ],
+      0.022,
+      bevel,
+      PAL.drumBlack,
+    ),
+  );
+  // the drum: a faceted wheel across the gun, its rim lighter
+  parts.push(place(prism(12, 0.06, 0.06, 0.07, PAL.drumBlack), { pos: [0, cy, cz], rot: [0, 0, Math.PI / 2] }));
+  parts.push(place(prism(12, 0.061, 0.061, 0.012, PAL.drumEdge), { pos: [0.03, cy, cz], rot: [0, 0, Math.PI / 2] }));
+  parts.push(place(prism(12, 0.061, 0.061, 0.012, PAL.drumEdge), { pos: [-0.03, cy, cz], rot: [0, 0, Math.PI / 2] }));
+  if (detail === 'hero') {
+    // the window and the winding key on the near side
+    parts.push(shade(place(chamferBox(0.003, 0.05, 0.03, 0, PAL.drumEdge), { pos: [-0.037, cy - 0.01, cz + 0.02] }), 0.8));
+    parts.push(place(prism(6, 0.012, 0.012, 0.008, PAL.drumEdge), { pos: [-0.04, cy, cz], rot: [0, 0, Math.PI / 2] }));
+  }
+  return parts;
+}
+
+export function buildM4A1(detail: GunDetail, opts: M4A1Options = {}): BufferGeometry {
   const hero = detail === 'hero';
   const bevel = hero ? 0.003 : 0.002;
   const parts: BufferGeometry[] = [];
@@ -142,8 +183,9 @@ export function buildM4A1(detail: GunDetail): BufferGeometry {
   // trigger guard bar and trigger
   parts.push(place(chamferBox(0.012, 0.006, 0.058, 0.0015, PAL.rifleBlack), { pos: [0, -0.029, 0.06] }));
   parts.push(place(chamferBox(0.005, 0.02, 0.006, 0.001, PAL.rifleBlack), { pos: [0, -0.012, 0.055], rot: [0.25, 0, 0] }));
-  // curved 30-round magazine, base plate darker
-  parts.push(
+  // curved 30-round magazine, base plate darker; or the military drum in its place (Z4)
+  if (opts.drum) parts.push(...drum(detail, bevel));
+  else parts.push(
     side(
       [
         [0.089, -0.028],
@@ -160,7 +202,9 @@ export function buildM4A1(detail: GunDetail): BufferGeometry {
       PAL.rifleFde,
     ),
   );
-  parts.push(place(chamferBox(0.026, 0.009, 0.07, 0.002, PAL.rifleFdeDark), { pos: [0, -0.18, 0.157], rot: [-0.08, 0, 0] }));
+  if (!opts.drum) {
+    parts.push(place(chamferBox(0.026, 0.009, 0.07, 0.002, PAL.rifleFdeDark), { pos: [0, -0.18, 0.157], rot: [-0.08, 0, 0] }));
+  }
   // handguard, delta ring, front sight base (A-frame), barrel, flash hider
   parts.push(tube(8, 0.024, HANDGUARD_REAR + 0.008, HANDGUARD_FRONT, PAL.rifleBlack));
   parts.push(tube(8, 0.027, HANDGUARD_REAR, HANDGUARD_REAR + 0.01, PAL.rifleBlack));
@@ -194,8 +238,10 @@ export function buildM4A1(detail: GunDetail): BufferGeometry {
     parts.push(place(chamferBox(0.003, 0.014, 0.003, 0, PAL.rifleBlack), { pos: [0, BORE_Y + 0.068, HANDGUARD_FRONT + 0.015] }));
     parts.push(place(chamferBox(0.012, 0.01, 0.006, 0.002, PAL.rifleBlack), { pos: [0, 0.1, -0.016] }));
     parts.push(place(chamferBox(0.004, 0.016, 0.012, 0.001, PAL.gunSlideEdge), { pos: [0, BORE_Y - 0.024, HANDGUARD_FRONT + 0.013] }));
-    // magazine ribs, stock latch, bore
-    parts.push(shade(place(chamferBox(0.0232, 0.05, 0.004, 0, PAL.rifleFde), { pos: [0, -0.1, 0.165], rot: [-0.3, 0, 0] }), 0.85));
+    // magazine ribs (none on the drum), stock latch, bore
+    if (!opts.drum) {
+      parts.push(shade(place(chamferBox(0.0232, 0.05, 0.004, 0, PAL.rifleFde), { pos: [0, -0.1, 0.165], rot: [-0.3, 0, 0] }), 0.85));
+    }
     parts.push(place(chamferBox(0.008, 0.012, 0.03, 0.002, PAL.rifleFdeDark), { pos: [0, 0.012, -0.15] }));
     parts.push(tube(6, 0.0055, MUZZLE_Z - 0.002, MUZZLE_Z + 0.0005, PAL.tire));
   }

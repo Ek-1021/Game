@@ -11,6 +11,9 @@
 export const SFX_NAMES = [
   'pistol',
   'rifle',
+  'shotgun',
+  'pump',
+  'shellIn',
   'equip',
   'reloadOut',
   'reloadIn',
@@ -56,6 +59,9 @@ export interface PlayOptions {
 export const MIX: Readonly<Record<SfxName, number>> = {
   pistol: 0.5,
   rifle: 0.52,
+  shotgun: 0.6,
+  pump: 0.4,
+  shellIn: 0.3,
   equip: 0.42,
   reloadOut: 0.34,
   reloadIn: 0.4,
@@ -90,6 +96,9 @@ export const MIX: Readonly<Record<SfxName, number>> = {
 export const MAX_VOICES: Readonly<Record<SfxName, number>> = {
   pistol: 5,
   rifle: 6,
+  shotgun: 3,
+  pump: 2,
+  shellIn: 2,
   equip: 1,
   reloadOut: 1,
   reloadIn: 1,
@@ -288,6 +297,50 @@ const rifle: Recipe = (v) => {
   tone(v, 'square', 3600 * r, t + 0.006, 0.001, 0.06, 0.015);
   burst(v, 'brown', 'lowpass', 800 * r, 0.5, t + 0.025, 0.012, 0.36, 0.5);
   return 0.6;
+};
+
+/**
+ * Pump-action 12 gauge (beta 1.0): a deep boom with a long low body and a
+ * wide street echo, heavier than the rifle's crack, then the pump racked back
+ * and forward for the next shell.
+ */
+const shotgun: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const crack = burst(v, 'white', 'bandpass', 1800 * r, 0.7, t, 0.001, 1, 0.12);
+  crack.frequency.exponentialRampToValueAtTime(600 * r, t + 0.12);
+  const body = tone(v, 'sine', 110 * r, t, 0.002, 1, 0.26);
+  body.frequency.exponentialRampToValueAtTime(34 * r, t + 0.22);
+  burst(v, 'brown', 'lowpass', 520 * r, 0.6, t, 0.004, 0.9, 0.3);
+  burst(v, 'brown', 'lowpass', 700 * r, 0.5, t + 0.04, 0.02, 0.45, 0.8);
+  rack(v, t + 0.34);
+  return 1.0;
+};
+
+/** The pump pulled back and pushed forward: two dry clacks a little apart. */
+function rack(v: Voice, start: number): void {
+  const r = v.rate;
+  const back = burst(v, 'white', 'bandpass', 2300 * r, 3, start, 0.001, 0.7, 0.05);
+  back.frequency.exponentialRampToValueAtTime(1500 * r, start + 0.05);
+  tone(v, 'square', 1300 * r, start + 0.002, 0.001, 0.12, 0.02);
+  const fwd = burst(v, 'white', 'bandpass', 2800 * r, 3.5, start + 0.13, 0.001, 0.85, 0.045);
+  fwd.frequency.exponentialRampToValueAtTime(1800 * r, start + 0.175);
+  const lock = tone(v, 'sine', 260 * r, start + 0.13, 0.001, 0.5, 0.05);
+  lock.frequency.exponentialRampToValueAtTime(130 * r, start + 0.18);
+}
+
+/** The pump racked on its own, once the tube is loaded and a shell goes into the chamber. */
+const pump: Recipe = (v) => {
+  rack(v, v.t);
+  return 0.32;
+};
+
+/** One shell pushed into the tube: a soft brass click and a low knock. */
+const shellIn: Recipe = (v) => {
+  const { t, rate: r } = v;
+  burst(v, 'white', 'bandpass', 3600 * r, 5, t, 0.001, 0.55, 0.02);
+  const knock = tone(v, 'sine', 300 * r, t + 0.01, 0.001, 0.45, 0.04);
+  knock.frequency.exponentialRampToValueAtTime(170 * r, t + 0.05);
+  return 0.12;
 };
 
 /** Charging handle: pulled back with a scrape, released with the bolt slamming home. */
@@ -675,6 +728,9 @@ const loot: Recipe = (v) => {
 export const RECIPES: Readonly<Record<SfxName, Recipe>> = {
   pistol,
   rifle,
+  shotgun,
+  pump,
+  shellIn,
   equip,
   reloadOut,
   reloadIn,

@@ -162,6 +162,17 @@ export const PAL = {
   rifleBlack: 0x232427,
   rifleFde: 0x8c7654,
   rifleFdeDark: 0x6c5b41,
+  // ── shotgun (Combat Shotgun, beta 1.0) ──────────────────
+  // All black, as in Eren's reference picture: a blued steel receiver and
+  // barrel, black polymer stock and pump, the pump's grooves darker.
+  shotgunSteel: 0x1f2023,
+  shotgunPolymer: 0x2a2b2e,
+  shotgunPolymerDark: 0x18191b,
+  shotgunBead: 0xb9b4a6,
+  // ── military drum (M4A1 attachment, beta 1.0) ───────────
+  // Black polymer drum with a smoked window, as in Eren's reference picture.
+  drumBlack: 0x1c1d20,
+  drumEdge: 0x34363a,
 
   // ── supply crate and loot (U2) ──────────────────────────
   // Olive-drab wood with darker frame boards and a stencil-yellow star, as in

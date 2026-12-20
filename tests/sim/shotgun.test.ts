@@ -154,7 +154,7 @@ describe('the Combat Shotgun: loading shell by shell', () => {
     expect(count(fired, 'shot')).toBe(SHOTGUN.magazine);
     expect(p.ammo).toBe(0);
     expect(fired.filter((e) => e.type === 'reloadStart')).toEqual([
-      { type: 'reloadStart', sec: SHOTGUN.reloadSec * SHOTGUN.magazine },
+      { type: 'reloadStart', sec: SHOTGUN.reloadSec * SHOTGUN.magazine, weapon: 'shotgun' },
     ]);
     const half = play(run, SHOTGUN.reloadSec * 3 + 0.02, HOLD);
     expect(count(half, 'shellLoaded')).toBe(3);

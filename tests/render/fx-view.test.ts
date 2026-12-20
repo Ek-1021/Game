@@ -51,8 +51,9 @@ describe('FxView', () => {
     };
     const pistol = sizes('pistol');
     const rifle = sizes('rifle');
-    expect(FX.muzzle.rifleScale).toBeGreaterThan(1);
-    expect(rifle.reduce((a, b) => a + b) / rifle.length).toBeCloseTo((pistol.reduce((a, b) => a + b) / pistol.length) * FX.muzzle.rifleScale, 1);
+    expect(FX.muzzle.scale.rifle).toBeGreaterThan(1);
+    expect(FX.muzzle.scale.shotgun).toBeGreaterThan(FX.muzzle.scale.rifle);
+    expect(rifle.reduce((a, b) => a + b) / rifle.length).toBeCloseTo((pistol.reduce((a, b) => a + b) / pistol.length) * FX.muzzle.scale.rifle, 1);
   });
 
   it('fades a round out where it ran out of range', () => {

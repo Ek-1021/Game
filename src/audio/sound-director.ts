@@ -96,7 +96,8 @@ export class SoundDirector {
     switch (ev.type) {
       case 'shot': {
         const hand = ev.hand === 'left' ? SOUND.offhandPitch : 1;
-        this.emit(ev.weapon === 'rifle' ? 'rifle' : 'pistol', { pitch: hand * this.vary(0.04) });
+        // Each gun its own shot: the Glock, the M4A1, the shotgun's boom and pump (beta 1.0).
+        this.emit(ev.weapon, { pitch: hand * this.vary(0.04) });
         break;
       }
       case 'weaponChange':
@@ -104,10 +105,15 @@ export class SoundDirector {
         this.emit('equip', { pitch: this.vary(0.03) });
         break;
       case 'reloadStart':
-        this.emit('reloadOut', { pitch: this.vary(0.03) });
+        // A magazine drops out; a gun loaded shell by shell has no magazine: its shells make the sound.
+        if (ev.weapon !== 'shotgun') this.emit('reloadOut', { pitch: this.vary(0.03) });
+        break;
+      case 'shellLoaded':
+        this.emit('shellIn', { pitch: this.vary(0.05) });
         break;
       case 'reloadEnd':
-        this.emit('reloadIn', { pitch: this.vary(0.03) });
+        // A fresh magazine seated; for the shotgun, the pump racked to chamber a shell.
+        this.emit(ev.weapon === 'shotgun' ? 'pump' : 'reloadIn', { pitch: this.vary(0.03) });
         break;
       case 'offhandReloadStart':
         this.emit('reloadOut', { pitch: SOUND.offhandPitch * this.vary(0.03) });

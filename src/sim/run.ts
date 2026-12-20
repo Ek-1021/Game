@@ -344,7 +344,7 @@ export class Run {
         const wasReloading = p.reloadLeft > 0;
         p.ammo = drum;
         p.reloadLeft = 0;
-        if (wasReloading) this.emit({ type: 'reloadEnd' });
+        if (wasReloading) this.emit({ type: 'reloadEnd', weapon: p.weapon });
       }
     }
     this.emit({ type: 'attachmentGained', id });
@@ -596,7 +596,7 @@ export class Run {
     const wasReloading = p.reloadLeft > 0;
     p.ammo = p.stats.magazine;
     p.reloadLeft = 0;
-    if (wasReloading) this.emit({ type: 'reloadEnd' });
+    if (wasReloading) this.emit({ type: 'reloadEnd', weapon: p.weapon });
     const o = p.offhand;
     const offWasReloading = o.reloadLeft > 0;
     o.ammo = WEAPONS.pistol.magazine;

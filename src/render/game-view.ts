@@ -10,7 +10,7 @@
  */
 import { Color, Matrix4, PointLight, type Scene, Vector3 } from 'three';
 import type { AppSystem, FrameContext } from '../app/app';
-import { RUN } from '../config/balance';
+import { RUN, type WeaponId } from '../config/balance';
 import { PAL } from '../config/palette';
 import { headingOf } from '../core/vec2';
 import { dualPistolsInHands } from '../sim/attachments';
@@ -23,7 +23,9 @@ import { createFlatMaterial, flashPatch, ghostPatch } from './art/material';
 import { buildExploderRig } from './art/models/exploder';
 import { buildRunnerRig } from './art/models/runner';
 import { buildSpitterRig } from './art/models/spitter';
-import { buildSurvivorRig, stowGun, withDualPistols } from './art/models/survivor';
+import { buildSurvivorRig, stowGun, withDualPistols, withGunInHand } from './art/models/survivor';
+import { isLongGun } from './art/models/guns';
+import { attachmentActive, ownedGuns } from '../sim/stats';
 import { buildTankRig } from './art/models/tank';
 import { buildWalkerRig } from './art/models/walker';
 import { CrowdRenderer } from './crowd';
@@ -132,11 +134,11 @@ export class GameView implements AppSystem {
   private aimLeft = 0;
   private readonly survivorPose: Pose;
   /**
-   * The pistol alone; the pistol with the rifle on the back; the rifle with
-   * the pistol holstered (U8); and the same three once the dual pistols are
-   * taken (X7): a Glock in each hand, or both holstered with the rifle out.
+   * Every survivor rig the game can show, by `survivorLook`: the gun in the
+   * hands, the gun put away (U8; beta 1.0: any long gun on the back), with or
+   * without the dual pistols (X7), the M4A1 with or without its drum (Z4).
    */
-  private readonly survivorRigs: Record<SurvivorLook, RigDef>;
+  private readonly survivorRigs: ReadonlyMap<string, RigDef>;
   private readonly walkerPose: Pose;
   private readonly spitterPose: Pose;
   private readonly runnerPose: Pose;
@@ -173,19 +175,11 @@ export class GameView implements AppSystem {
     this.exploderPose = createPose(exploderRig);
 
     const survivorRig = buildSurvivorRig('pistol');
-    const rifleRig = buildSurvivorRig('rifle');
-    const dualRig = withDualPistols(survivorRig, 'pistol');
     // Every build up front: swapping guns at a level-up or mid-fight must not
-    // stall a frame. Putting a gun away bakes nothing again (stowGun), and
-    // the dual pistols bake only the left hand and thigh again.
-    this.survivorRigs = {
-      pistol: survivorRig,
-      pistolRifleOnBack: stowGun(survivorRig, 'pistol', 'rifle'),
-      rifle: stowGun(rifleRig, 'rifle', 'pistol'),
-      dual: dualRig,
-      dualRifleOnBack: stowGun(dualRig, 'pistol', 'rifle', true),
-      rifleDual: stowGun(withDualPistols(rifleRig, 'rifle'), 'rifle', 'pistol', true),
-    };
+    // stall a frame. Putting a gun away bakes nothing again (stowGun), the
+    // dual pistols bake only the left hand and thigh again, and another gun
+    // held the same way only the right hand (withGunInHand).
+    this.survivorRigs = buildSurvivorRigs(survivorRig);
     this.survivor = new RigView(survivorRig, createFlatMaterial(), quality.shadows);
     this.survivor.name = 'survivor';
     this.survivorPose = createPose(survivorRig);
@@ -289,7 +283,9 @@ export class GameView implements AppSystem {
     const moveRel = speed > 0.05 ? wrap(headingOf(p.vx, p.vz) - this.playerFacing) : 0;
     const aimRel = p.aiming ? clamp(wrap(headingOf(p.aimX, p.aimZ) - this.playerFacing), -V.maxAimTwist, V.maxAimTwist) : 0;
     const weapon = p.stats.weapon;
-    this.survivor.useRig(this.survivorRigs[survivorLook(weapon, p.levels.rifle > 0, p.attachments.dualPistols)]);
+    const stowed = ownedGuns(p.levels).find((g) => g !== weapon) ?? null;
+    const drum = attachmentActive('militaryDrum', p.levels, p.attachments);
+    this.survivor.useRig(this.survivorRigs.get(survivorLook(weapon, stowed, p.attachments.dualPistols, drum))!);
     // The left pistol points where it aims; idle, it follows the right one.
     const leftRel = p.offhand.aiming
       ? clamp(wrap(headingOf(p.offhand.aimX, p.offhand.aimZ) - this.playerFacing), -V.maxAimTwist, V.maxAimTwist)
@@ -410,11 +406,57 @@ export function runnerHidden(run: Run, e: Enemy): boolean {
   return run.cheats.runnerStealth && e.kind === 'runner' && e.alive && e.state === 'chase';
 }
 
-/** Which survivor rig is drawn: the gun in the hands, and what else he owns (U8, X7). */
-export type SurvivorLook = 'pistol' | 'pistolRifleOnBack' | 'rifle' | 'dual' | 'dualRifleOnBack' | 'rifleDual';
+/** A gun as the survivor rig shows it: the M4A1 with its drum is a look of its own (Z4). */
+export type GunLook = 'pistol' | 'rifle' | 'rifleDrum' | 'shotgun';
 
-export function survivorLook(weapon: 'pistol' | 'rifle', ownsRifle: boolean, dualPistols: boolean): SurvivorLook {
-  if (weapon === 'rifle') return dualPistols ? 'rifleDual' : 'rifle';
-  if (dualPistols) return ownsRifle ? 'dualRifleOnBack' : 'dual';
-  return ownsRifle ? 'pistolRifleOnBack' : 'pistol';
+function gunLook(gun: WeaponId, drum: boolean): GunLook {
+  return gun === 'rifle' && drum ? 'rifleDrum' : gun;
+}
+
+/**
+ * Which survivor rig is drawn: the gun in the hands, the gun put away (null
+ * for none), whether the dual pistols are taken (X7) and whether the M4A1
+ * has its drum (Z4), as one key: "hands|stowed|dual".
+ */
+export function survivorLook(weapon: WeaponId, stowed: WeaponId | null, dualPistols: boolean, drum = false): string {
+  return `${gunLook(weapon, drum)}|${stowed ? gunLook(stowed, drum) : 'none'}|${dualPistols ? 'dual' : 'single'}`;
+}
+
+/**
+ * Every rig `survivorLook` can name, built from the pistol rig: the rifle rig
+ * is baked once, the drum and the shotgun swap only its right hand, and
+ * every rig with a gun put away shares all its other parts.
+ */
+function buildSurvivorRigs(pistolRig: RigDef): Map<string, RigDef> {
+  const rifleRig = buildSurvivorRig('rifle');
+  const inHands: Record<GunLook, RigDef> = {
+    pistol: pistolRig,
+    rifle: rifleRig,
+    rifleDrum: withGunInHand(rifleRig, 'rifle', { drum: true }),
+    shotgun: withGunInHand(rifleRig, 'shotgun'),
+  };
+  const guns: Record<GunLook, { gun: WeaponId; drum: boolean }> = {
+    pistol: { gun: 'pistol', drum: false },
+    rifle: { gun: 'rifle', drum: false },
+    rifleDrum: { gun: 'rifle', drum: true },
+    shotgun: { gun: 'shotgun', drum: false },
+  };
+  const out = new Map<string, RigDef>();
+  for (const hands of Object.keys(inHands) as GunLook[]) {
+    const { gun, drum } = guns[hands];
+    for (const dual of [false, true]) {
+      const base = dual ? withDualPistols(inHands[hands], gun) : inHands[hands];
+      // The other slot's gun: a long gun goes on the back with the pistol out, the pistol into the holster otherwise.
+      const stowable: GunLook[] = isLongGun(gun) ? ['pistol'] : ['rifle', 'rifleDrum', 'shotgun'];
+      out.set(survivorLook(gun, null, dual, drum), base);
+      for (const other of stowable) {
+        const o = guns[other];
+        // The drum belongs to the M4A1 wherever it is: in the hands or on the back.
+        if (o.gun === 'rifle' && gun === 'rifle') continue;
+        const withDrum = drum || o.drum;
+        out.set(survivorLook(gun, o.gun, dual, withDrum), stowGun(base, gun, o.gun, dual, { drum: withDrum }));
+      }
+    }
+  }
+  return out;
 }

@@ -3,7 +3,7 @@
  * sizes in metres, times in seconds, light intensities in candela. Tuned
  * from screenshots; colours come from PAL.
  */
-import { EXPLODER_BLAST, PISTOL, SPITTER, TANK_SLAM } from '../../config/balance';
+import { EXPLODER_BLAST, PISTOL, SPITTER, TANK_SLAM, type WeaponId } from '../../config/balance';
 
 export const FX = {
   /** Muzzle height while aiming (the simulation's bullets fly at it). */
@@ -13,8 +13,11 @@ export const FX = {
   muzzle: {
     life: 0.06,
     size: 0.42,
-    /** The rifle's flash is this much bigger: a longer barrel, a heavier round. */
-    rifleScale: 1.3,
+    /**
+     * Each gun's flash against the pistol's: the rifle's bigger (a longer
+     * barrel, a heavier round), the shotgun's biggest (a 12-gauge shell).
+     */
+    scale: { pistol: 1, rifle: 1.3, shotgun: 1.6 } satisfies Record<WeaponId, number>,
     light: { intensity: 16, distance: 9, decay: 1.6 },
   },
   /** Sparks where a bullet hits a wall, car or the ground. */
