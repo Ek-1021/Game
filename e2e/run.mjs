@@ -1209,21 +1209,39 @@ async function cheats(browser) {
     `+2: ${up.pct} ("${upText}"), damage ${base} → ${up.dmg}; −3: ${down} ("${downText}")`,
   );
 
-  // Holding a + keeps adding (Y3): after the first step it repeats, a few a second.
+  // Holding a + keeps adding (Y3): one step at the press, the next after HOLD_REPEAT.delaySec (0.4 s), then 8 a
+  // second, and none after the release. Each step's time is taken in the page as the value changes, so the check
+  // reads the pacing itself: on the CI machine, which draws the game in software, a long frame can hold a timer back,
+  // and a fixed wall-clock window would count the machine's speed instead of the button's behaviour.
   const held0 = await run(() => window.__app.run.cheats.damagePct);
+  await run(() => {
+    const out = document.querySelector('[data-cheat="damage"] .step-value');
+    window.__holdTimes = [];
+    window.__holdObserver = new MutationObserver(() => window.__holdTimes.push(performance.now()));
+    window.__holdObserver.observe(out, { childList: true, characterData: true, subtree: true });
+  });
   await page.hover('[data-cheat="damage"] .step-btn.up');
   await page.mouse.down();
-  await page.waitForTimeout(1300);
+  const repeated = await until(page, () => window.__holdTimes.length >= 6, null, 15000);
   await page.mouse.up();
+  const releasedAt = await run(() => window.__holdTimes.length);
+  await page.waitForTimeout(600);
+  const hold = await run(() => {
+    window.__holdObserver.disconnect();
+    const t = window.__holdTimes;
+    return { count: t.length, gaps: t.slice(1).map((v, i) => Math.round(v - t[i])) };
+  });
   const held = await run(() => window.__app.run.cheats.damagePct);
   const steps = Math.round((held - held0) / 0.5);
   // Back to where it was, so the play below is the same as before (a bigger damage kills, and levels, faster).
   for (let i = 0; i < steps; i++) await page.click('[data-cheat="damage"] .step-btn.down');
   const restored = await run(() => window.__app.run.cheats.damagePct);
+  // Timers fire no sooner than asked (a few ms of rounding aside): 400 ms before the first repeat, 125 ms after.
+  const paced = hold.gaps.length > 0 && hold.gaps[0] >= 390 && hold.gaps.slice(1).every((g) => g >= 115);
   check(
     'cheats: holding + keeps adding, a step at a time (0.9v)',
-    steps >= 5 && steps <= 20 && Math.abs(restored - held0) < 1e-9,
-    `${steps} steps in 1.3 s, back to ${restored}`,
+    repeated && paced && hold.count === releasedAt && steps === hold.count && Math.abs(restored - held0) < 1e-9,
+    `${steps} steps, gaps ${hold.gaps.join('/')} ms; ${hold.count - releasedAt} after the release; back to ${restored}`,
   );
 
   // The groups open and close (Y4): the Game group's speed, a zombie's stat, the Runners' stealth.
