@@ -197,7 +197,11 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
   `dispose()` ile klavye dinleyicilerini kaldırır (testler her örneği atar).
 - Bot ölçümü (Normal): ortalama ölüm 345 → 348 sn, ortanca 384 → 340; denge ayarı gerekmedi.
 - Kararlar Z-1 … Z-19 görev dosyasında (Eren'e son raporda listelenecek; beğenmediğini sonra değiştirecek).
-- **Durum:** kod ve testler bitti (npm test 1138/1138, tsc ve derleme temiz); E2E ve yayın sırada.
+- **Durum:** bitti ve yayında (main `ec4d235`, Pages yayını başarılı). npm test 1138/1138, tsc ve derleme temiz, E2E 105/105
+  (Chromium + WebKit; yeni `guns` denetimi: tambur, değiştirme sorusu, oyunda pompalı; ekran denetimine değiştirme soruları).
+- E2E'de öğrenilenler: gece ölçümü Kerem'i önce 22 m içinde lamba ve yangın olmayan en yakın yere taşır (lambalar gece kendi
+  ışığını verir; WebKit koşusunda arkadaki noktaların yarısı lamba ışığına denk gelmişti). Birim testlerde her `UiSystem` ve
+  `LevelUpView` test sonunda `dispose()` edilir; yoksa önceki testin pencere dinleyicisi tuşu önce yakalar.
 
 ### 0.9v (2026-12-19): `docs/handover/tasks-2026-12-19b.md`
 
