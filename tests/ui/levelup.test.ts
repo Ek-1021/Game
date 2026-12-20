@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CARD_RARITY, HEAL_FRACTION, PASSIVES, PISTOL_LEVELS, RIFLE, RIFLE_LEVELS } from '../../src/config/balance';
 import type { WeaponId } from '../../src/config/balance';
 import { stringsFor } from '../../src/config/strings';
@@ -142,8 +142,14 @@ describe('cardModel', () => {
 describe('LevelUpView', () => {
   let parent: HTMLElement;
   let clock: number;
+  /** Every view a test builds, taken down after it so no keyboard listener outlives its test. */
+  const built: LevelUpView[] = [];
+  const track = (v: LevelUpView): LevelUpView => (built.push(v), v);
   const make = (thumbnail?: (gun: WeaponId) => string | null) =>
-    new LevelUpView(parent, { now: () => clock, armDelayMs: 300, ...(thumbnail ? { thumbnail } : {}) });
+    track(new LevelUpView(parent, { now: () => clock, armDelayMs: 300, ...(thumbnail ? { thumbnail } : {}) }));
+  afterEach(() => {
+    for (const v of built.splice(0)) v.dispose();
+  });
 
   beforeEach(() => {
     document.body.innerHTML = '';
@@ -193,6 +199,17 @@ describe('LevelUpView', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2' }));
     expect(picks).toEqual([2, 0]);
     expect(v.el.hidden).toBe(true);
+  });
+
+  it('stops listening to the keyboard and leaves the page once disposed', () => {
+    const v = new LevelUpView(parent, { now: () => clock, armDelayMs: 300 });
+    const picks: number[] = [];
+    v.show([pistol12, hpNew, move34], (i) => picks.push(i));
+    clock += 400;
+    v.dispose();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1' }));
+    expect(picks).toEqual([]);
+    expect(parent.contains(v.el)).toBe(false);
   });
 
   it('ignores a number key with no card under it', () => {
@@ -278,7 +295,7 @@ describe('LevelUpView', () => {
 
   it('labels each card with its rarity, in the language in use', () => {
     let lang: 'en' | 'tr' = 'en';
-    const v = new LevelUpView(document.body, { armDelayMs: 0, text: () => stringsFor(lang) });
+    const v = track(new LevelUpView(document.body, { armDelayMs: 0, text: () => stringsFor(lang) }));
     v.show([newRifle, pistol12, hpNew], () => undefined);
     const cards = [...v.el.querySelectorAll<HTMLElement>('button.card')];
     expect(cards.map((c) => c.dataset.rarity)).toEqual(['legendary', 'common', CARD_RARITY.hp]);

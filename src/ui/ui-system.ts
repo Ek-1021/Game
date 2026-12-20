@@ -99,6 +99,8 @@ export class UiSystem implements AppSystem {
   private loadingShown = false;
   private readonly loadingText: HTMLElement;
   private lang: Lang;
+  /** Removes the window listeners (`dispose`). */
+  private readonly listening = new AbortController();
 
   constructor(
     root: HTMLElement,
@@ -170,11 +172,16 @@ export class UiSystem implements AppSystem {
       this.levelUp.relabel();
     });
 
-    window.addEventListener('keydown', (e) => {
-      if (e.code !== 'Escape' || e.repeat) return;
-      this.escape();
-    });
-    window.addEventListener('keydown', (e) => this.weaponKey(e));
+    const { signal } = this.listening;
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.code !== 'Escape' || e.repeat) return;
+        this.escape();
+      },
+      { signal },
+    );
+    window.addEventListener('keydown', (e) => this.weaponKey(e), { signal });
     // The app starts on its first screen without announcing it.
     this.onScreen(host.screen);
   }
@@ -287,6 +294,13 @@ export class UiSystem implements AppSystem {
     if (!id || id === p.weapon) return;
     e.preventDefault();
     this.host.switchWeapon(id);
+  }
+
+  /** Stops listening to the keyboard and takes the interface out of the page. */
+  dispose(): void {
+    this.listening.abort();
+    this.levelUp.dispose();
+    this.el.remove();
   }
 
   private escape(): void {

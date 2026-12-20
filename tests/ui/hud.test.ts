@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { stringsFor } from '../../src/config/strings';
 import { xpToNext } from '../../src/sim/leveling';
 import { initialLevels } from '../../src/sim/stats';
-import { Hud, MARKER_INSET, MARKER_LIFT, TOAST_SEC, type HudSource } from '../../src/ui/hud';
+import { Hud, MARKER_INSET, MARKER_LIFT, reloadProgress, TOAST_SEC, type HudSource } from '../../src/ui/hud';
 
 const STR = stringsFor('en');
 
@@ -127,6 +127,42 @@ describe('Hud', () => {
     expect(ammo().classList.contains('low')).toBe(false);
     hud.update(source({ player: { ...source().player, ammo: 4 } }), feet);
     expect(ammo().classList.contains('low')).toBe(true);
+  });
+
+  it('loads the shotgun shell by shell: LOADING until the first shell is in, then the count, the bar over the whole tube (beta 1.0)', () => {
+    const ammo = () => hud.el.querySelector<HTMLElement>('.ammo')!;
+    const shotgun = (ammo: number, reloadLeft: number) =>
+      source({
+        player: {
+          ...source().player,
+          weapon: 'shotgun',
+          levels: { ...initialLevels(), shotgun: 1 },
+          ammo,
+          reloadLeft,
+          stats: { magazine: 8, reloadSec: 0.5, reload: 'shells' },
+        },
+      });
+    // Empty, the first shell half in.
+    hud.update(shotgun(0, 0.25), feet);
+    expect(ammo().classList.contains('reloading')).toBe(true);
+    expect(ammo().querySelector('.ammo-num')?.textContent).toBe(STR.hud.loading);
+    expect(scaleX(ammo().querySelector('.ammo-fill'))).toBeCloseTo(0.5 / 8, 3);
+    // Three in and the fourth going: the count shows, ready to fire in manual aim.
+    hud.update(shotgun(3, 0.125), feet);
+    expect(ammo().querySelector('.ammo-num')?.textContent).toBe('3/8');
+    expect(scaleX(ammo().querySelector('.ammo-fill'))).toBeCloseTo(3.75 / 8, 3);
+    hud.update(shotgun(8, 0), feet);
+    expect(ammo().classList.contains('reloading')).toBe(false);
+    expect(ammo().querySelector('.ammo-num')?.textContent).toBe('8/8');
+  });
+
+  it('works out a reload’s progress: the magazine by its time, the shells over the tube', () => {
+    expect(reloadProgress(0, 17, 1.05, 1.4, false)).toBeCloseTo(0.25, 9);
+    expect(reloadProgress(5, 17, 0.35, 1.4, false)).toBeCloseTo(0.75, 9);
+    expect(reloadProgress(0, 8, 0.5, 0.5, true)).toBe(0);
+    expect(reloadProgress(4, 8, 0.25, 0.5, true)).toBeCloseTo(4.5 / 8, 9);
+    expect(reloadProgress(7, 8, 0, 0.5, true)).toBe(1);
+    expect(reloadProgress(3, 8, 0.1, 0, true)).toBe(1);
   });
 
   it('shows the reload filling up while the magazine is changed', () => {

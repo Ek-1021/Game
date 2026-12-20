@@ -244,6 +244,8 @@ export class LevelUpView {
   private readonly swap: HTMLElement;
   /** The card the swap question is about, or -1 when none is asked. */
   private swapIndex = -1;
+  /** Removes the window listeners (`dispose`). */
+  private readonly listening = new AbortController();
 
   constructor(
     parent: HTMLElement,
@@ -279,26 +281,34 @@ export class LevelUpView {
     this.el.hidden = true;
     parent.append(this.el);
     this.relabel();
-    window.addEventListener('keydown', (e) => {
-      if (this.el.hidden || e.repeat) return;
-      if (this.swapIndex >= 0) {
-        // While the swap question is asked only its own buttons answer; Escape says no.
-        if (e.code === 'Escape') {
-          e.preventDefault();
-          this.closeSwap();
-        }
-        return;
-      }
-      if (e.code === 'KeyR') {
+    window.addEventListener('keydown', (e) => this.onKey(e), { signal: this.listening.signal });
+  }
+
+  /** The number keys pick a card, R rerolls; while the swap question is asked only Escape (no) answers. */
+  private onKey(e: KeyboardEvent): void {
+    if (this.el.hidden || e.repeat) return;
+    if (this.swapIndex >= 0) {
+      if (e.code === 'Escape') {
         e.preventDefault();
-        this.doReroll();
-        return;
+        this.closeSwap();
       }
-      const i = KEY_INDEX[e.code];
-      if (i === undefined) return;
+      return;
+    }
+    if (e.code === 'KeyR') {
       e.preventDefault();
-      this.pick(i);
-    });
+      this.doReroll();
+      return;
+    }
+    const i = KEY_INDEX[e.code];
+    if (i === undefined) return;
+    e.preventDefault();
+    this.pick(i);
+  }
+
+  /** Stops listening to the keyboard and takes the view out of the page. */
+  dispose(): void {
+    this.listening.abort();
+    this.el.remove();
   }
 
   private get t(): Strings {

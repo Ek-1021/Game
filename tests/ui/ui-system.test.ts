@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FrameContext, Screen } from '../../src/app/app';
 import { stringsFor } from '../../src/config/strings';
 import { GAME_VERSION } from '../../src/config/version';
@@ -107,6 +107,16 @@ describe('UiSystem', () => {
   let root: HTMLElement;
   let host: ReturnType<typeof fakeHost>;
   let ui: UiSystem;
+  /** Every interface a test builds, taken down after it so no keyboard listener outlives its test. */
+  const built: UiSystem[] = [];
+  const make = (...args: ConstructorParameters<typeof UiSystem>): UiSystem => {
+    const made = new UiSystem(...args);
+    built.push(made);
+    return made;
+  };
+  afterEach(() => {
+    for (const u of built.splice(0)) u.dispose();
+  });
   let sounds: string[];
   let loading: boolean;
 
@@ -117,7 +127,7 @@ describe('UiSystem', () => {
     host = fakeHost();
     sounds = [];
     loading = false;
-    ui = new UiSystem(root, host, { sfx: { play: (n) => void sounds.push(n) }, loading: () => loading });
+    ui = make(root, host, { sfx: { play: (n) => void sounds.push(n) }, loading: () => loading });
     host.ui = ui;
   });
 
@@ -299,7 +309,7 @@ describe('UiSystem', () => {
 
     const dbgRoot = document.createElement('div');
     document.body.append(dbgRoot);
-    const dbg = new UiSystem(dbgRoot, host, { debug: true });
+    const dbg = make(dbgRoot, host, { debug: true });
     // a struggling device: animation dt is clamped to 0.1 s, the readout must still tell the truth
     for (let i = 0; i < 8; i++) dbg.frame({ ...ctx('playing'), dt: 0.1, frameSec: 1 / 8 } as FrameContext);
     const el = dbgRoot.querySelector<HTMLElement>('.fps')!;
@@ -353,7 +363,7 @@ describe('UiSystem', () => {
     document.body.append(root);
     root.append(canvas);
     host = fakeHost();
-    ui = new UiSystem(root, host, { canvas });
+    ui = make(root, host, { canvas });
     host.ui = ui;
     expect(document.documentElement.lang).toBe('en');
     expect(canvas.getAttribute('aria-label')).toBe(STR.a11y.gameCanvas);
@@ -440,6 +450,27 @@ describe('UiSystem', () => {
       key('Numpad2');
       // The second 2 finds the rifle already in the hands.
       expect(host.calls).toEqual(['switch:pistol', 'switch:rifle', 'switch:pistol', 'switch:rifle', 'switch:pistol', 'switch:rifle']);
+    });
+
+    it('2 and Q take out the shotgun when it holds the heavy slot (beta 1.0: 1 the light gun, 2 the heavy one)', () => {
+      host.run.player.levels = { ...initialLevels(), rifle: 0, shotgun: 2 };
+      host.run.player.weapon = 'pistol';
+      host.go('playing');
+      key('Digit2');
+      key('KeyQ');
+      key('KeyQ');
+      key('Digit1');
+      expect(host.calls).toEqual(['switch:shotgun', 'switch:pistol', 'switch:shotgun', 'switch:pistol']);
+    });
+
+    it('stop once the interface is disposed', () => {
+      armRifle('rifle');
+      host.go('playing');
+      ui.dispose();
+      key('KeyQ');
+      key('Escape');
+      expect(host.calls).toEqual([]);
+      expect(root.contains(ui.el)).toBe(false);
     });
 
     it('does nothing with one gun, outside play, held down, with a modifier or in a text field', () => {

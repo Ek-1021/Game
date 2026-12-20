@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { stringsFor } from '../../src/config/strings';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings/settings';
-import { CHEATS, PLAYER, RIFLE } from '../../src/config/balance';
+import { CHEATS, PLAYER, RIFLE, SHOTGUN } from '../../src/config/balance';
 import { noCheats } from '../../src/sim/cheats';
 import { Run } from '../../src/sim/run';
 import { chunksWith } from '../sim/prop-scene';
@@ -415,6 +415,19 @@ describe('Menus', () => {
       expect(li.querySelector('.ladder')).toBeNull();
       // Last, after the upgrades.
       expect(menus.el.querySelector('.upgrade-list')!.lastElementChild).toBe(li);
+    });
+
+    it('lists the drum as resting while the rifle is not owned, and working once it is (beta 1.0, Q2)', () => {
+      const S = stringsFor('en');
+      const withDrum = { ...RUN.player, attachments: { dualPistols: false, militaryDrum: true } };
+      menus.showStats({ ...RUN, player: withDrum }, () => {});
+      const resting = menus.el.querySelector<HTMLElement>('[data-attachment="militaryDrum"]')!;
+      expect(resting.classList.contains('resting')).toBe(true);
+      expect(resting.querySelector('.upgrade-effect')?.textContent).toBe(S.stats.attachmentResting('M4A1 Carbine'));
+      menus.showStats({ ...RUN, player: { ...withDrum, levels: { ...withDrum.levels, rifle: 1 } } }, () => {});
+      const working = menus.el.querySelector<HTMLElement>('[data-attachment="militaryDrum"]')!;
+      expect(working.classList.contains('resting')).toBe(false);
+      expect(working.querySelector('.upgrade-effect')?.textContent).toBe(S.attachments.militaryDrum.desc);
     });
 
     it('lists every upgrade taken with its level and what it has added, and nothing never picked (V2)', () => {
@@ -1017,6 +1030,45 @@ describe('Menus', () => {
         expect(tile('rifle').disabled).toBe(true);
         expect(tile('rifle').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.owned);
         expect(calls).toContain('sound');
+      });
+
+      it('asks before a gun for a full slot throws the gun there away; No keeps everything (beta 1.0, Z3)', () => {
+        const run = openRun();
+        run.cheatGun('rifle');
+        openGuns(run);
+        tile('shotgun').click();
+        expect(menus.el.querySelector('.menu-cheat-swap')).not.toBeNull();
+        expect(menus.el.querySelector('.swap-question')?.textContent).toBe(STR.levelUp.swapQuestion('Combat Shotgun', 'M4A1 Carbine'));
+        expect(menus.el.querySelectorAll('.swap-table tbody tr').length).toBeGreaterThan(0);
+        expect(document.activeElement?.getAttribute('data-key')).toBe('swap:no');
+        menus.el.querySelector<HTMLButtonElement>('[data-key="swap:no"]')!.click();
+        expect(run.player.levels.rifle).toBe(1);
+        expect(run.player.levels.shotgun).toBe(0);
+        expect(menus.el.querySelector('h2')?.textContent).toBe(STR.cheats.gunsTitle);
+      });
+
+      it('Yes gives the gun at level 1 and throws away the gun in its slot', () => {
+        const run = openRun();
+        run.cheatGun('rifle');
+        openGuns(run);
+        tile('shotgun').click();
+        menus.el.querySelector<HTMLButtonElement>('[data-key="swap:yes"]')!.click();
+        expect(run.player.levels.shotgun).toBe(1);
+        expect(run.player.levels.rifle).toBe(0);
+        expect(run.player.weapon).toBe('shotgun');
+        expect(run.player.ammo).toBe(SHOTGUN.magazine);
+        expect(tile('shotgun').disabled).toBe(true);
+        expect(tile('rifle').disabled).toBe(false);
+      });
+
+      it('Escape on the swap question goes back to the list, nothing changed', () => {
+        const run = openRun();
+        run.cheatGun('rifle');
+        openGuns(run);
+        tile('shotgun').click();
+        expect(menus.escape()).toBe(true);
+        expect(menus.el.querySelector('h2')?.textContent).toBe(STR.cheats.gunsTitle);
+        expect(run.player.levels.rifle).toBe(1);
       });
 
       it('Back and Escape go back to the cheat panel', () => {
