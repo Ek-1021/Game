@@ -184,6 +184,11 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 - Y8: sürüm 0.9v; bot ölçümü (Kolay 413, Normal 345, Zor 258, Kâbus 198 sn ortalama ölüm; gece 346); wiki "Zorluklar ve gece"
   bölümüyle; E2E'ye harita, gece (Chromium + WebKit), basılı tutma ve hile grupları denetimleri.
 - Kararlar Y-1 … Y-35 görev dosyasında (Eren'e son raporda listelendi; beğenmediğini sonra değiştirecek).
+- **Durum:** bitti ve yayında (main `6c0bfee`, Pages yayını başarılı). npm test 1069/1069, tsc ve derleme temiz, E2E 93/93
+  (Chromium + WebKit; gece denetimi ekran görüntüsünden ölçer: önde ~70, arkada ~12–17 parlaklık).
+- E2E'de öğrenilenler: `window.__app` yalnızca `?debug` ile var; sayfada bir rAF içinde atılan hata `page.evaluate`'i sonsuza
+  kadar bekletir (artık zaman sınırı var); gece ölçümünde arkadaki tek nokta bir sokak lambasının ışık havuzuna denk gelebilir
+  (lambalar karanlıkta da parlar), bu yüzden birkaç noktanın ortancası alınır.
 
 ### 0.8v (2026-12-19 gecesi): `docs/handover/tasks-2026-12-19.md`
 
