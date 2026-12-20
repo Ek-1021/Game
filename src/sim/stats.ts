@@ -9,6 +9,7 @@ import {
   NIGHT,
   PASSIVES,
   PLAYER,
+  SPEEDLOADER,
   STARTING_GUN,
   WEAPON_IDS,
   WEAPON_LEVELS,
@@ -39,7 +40,7 @@ export interface PlayerStats {
   magazine: number;
   /** How it reloads: the whole magazine at once, or shell by shell (the shotgun, Z1). */
   reload: 'magazine' | 'shells';
-  /** Seconds a reload takes: the magazine's, or one shell's (no upgrade changes it). */
+  /** Seconds a reload takes: the magazine's, or one shell's (only the Speedloader changes it, A1). */
   reloadSec: number;
   /** Metres a round flies. */
   range: number;
@@ -64,6 +65,10 @@ export interface PlayerStats {
   xpGain: number;
   /** Health healed per second while no hit has landed for a while (Y2: Regeneration). */
   regen: number;
+  /** Chance, 0..1, that a blow that can be dodged misses the survivor (beta 1.1, A2). */
+  dodge: number;
+  /** Chance, 0..1, that a round or pellet that strikes deals CRIT.multiplier times its damage (A3). */
+  critChance: number;
 }
 
 export function initialLevels(): UpgradeLevels {
@@ -79,6 +84,9 @@ export function initialLevels(): UpgradeLevels {
     pickup: 0,
     xpGain: 0,
     regen: 0,
+    range: 0,
+    crit: 0,
+    dodge: 0,
   };
 }
 
@@ -114,13 +122,23 @@ export function gunMaxLevel(gun: WeaponId): number {
   return Math.min(MAX_UPGRADE_LEVEL, 1 + WEAPON_LEVELS[gun].length);
 }
 
-/** True when an attachment is in force: taken, and its gun owned (Q2: it rests while the gun is gone). */
+/**
+ * True when an attachment is in force: taken, and its gun owned (Q2: it rests
+ * while the gun is gone). One that fits no gun (Revive) is in force once taken;
+ * whether a Revive is spent is the Run's to keep.
+ */
 export function attachmentActive(
   id: AttachmentId,
   levels: UpgradeLevels,
   attachments: Readonly<Record<AttachmentId, boolean>>,
 ): boolean {
-  return attachments[id] === true && levels[ATTACHMENTS[id].gun] > 0;
+  const gun = ATTACHMENTS[id].gun;
+  return attachments[id] === true && (gun === null || levels[gun] > 0);
+}
+
+/** A chance kept within 0..1. */
+function chance(p: number): number {
+  return Math.max(0, Math.min(1, p));
 }
 
 /** User rule: percentages are summed first, then applied once to the base value. */
@@ -210,6 +228,10 @@ export interface CheatBonus {
   regen: number;
   /** beta 1.0 (Z2): a share of the gun's aim turn rate. */
   turnPct: number;
+  /** beta 1.1 (A2-A4): a share of the gun's base range, and points (of 1) of dodge and crit chance. */
+  rangePct: number;
+  dodge: number;
+  critChance: number;
 }
 
 export const NO_CHEAT: Readonly<CheatBonus> = {
@@ -221,6 +243,9 @@ export const NO_CHEAT: Readonly<CheatBonus> = {
   xpGainPct: 0,
   regen: 0,
   turnPct: 0,
+  rangePct: 0,
+  dodge: 0,
+  critChance: 0,
 };
 
 /**
@@ -262,8 +287,12 @@ export function computeStats(
     magazine:
       id === 'rifle' && attachmentActive('militaryDrum', levels, attachments) ? MILITARY_DRUM.magazine : def.magazine,
     reload: def.reload,
-    reloadSec: def.reloadSec,
-    range: def.range * (1 + weapon.rangePct),
+    reloadSec: def.reloadSec * (1 - speedloaderCut(id, levels, attachments)),
+    // The gun's own range levels and the Range card are one sum (the user rule above).
+    range: Math.max(
+      def.range * CHEATS.minRangeFactor,
+      def.range * (1 + weapon.rangePct + PASSIVES.rangePct * clampLevel(levels.range) + cheat.rangePct),
+    ),
     pellets: def.pellets + weapon.pellets,
     spread: (def.spreadDeg * Math.PI) / 180,
     knockback: def.knockback,
@@ -282,5 +311,16 @@ export function computeStats(
       1 + PASSIVES.xpGainPct * clampLevel(levels.xpGain) + cheat.xpGainPct + (night ? NIGHT.xpBonusPct : 0),
     ),
     regen: Math.max(CHEATS.minRegen, regenAt(levels.regen) + cheat.regen),
+    dodge: chance(PLAYER.dodge + PASSIVES.dodgePct * clampLevel(levels.dodge) + cheat.dodge),
+    critChance: chance(PLAYER.critChance + PASSIVES.critPct * clampLevel(levels.crit) + cheat.critChance),
   };
+}
+
+/** The share the Speedloader takes off each shell's loading time (A1): only for the shotgun that has it. */
+export function speedloaderCut(
+  gun: WeaponId,
+  levels: UpgradeLevels,
+  attachments: Readonly<Record<AttachmentId, boolean>>,
+): number {
+  return gun === 'shotgun' && attachmentActive('speedloader', levels, attachments) ? SPEEDLOADER.reloadCut : 0;
 }

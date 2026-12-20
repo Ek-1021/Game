@@ -52,6 +52,7 @@ function shootRow(kinds: EnemyKind[], pierce: number, range: number = RIFLE.rang
     pierce,
     hits: [],
     knockback: 0.25,
+    critChance: 0,
     shot: { struck: false },
   });
   const events: RunEvent[] = [];

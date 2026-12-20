@@ -1,4 +1,5 @@
 import {
+  ATTACHMENTS,
   CHEATS,
   ENEMIES,
   ENEMY_KINDS,
@@ -98,6 +99,10 @@ export interface RunTally {
   hits: number;
   /** Supply crates broken open. */
   cratesOpened: number;
+  /** Blows the survivor dodged (A2). */
+  dodges: number;
+  /** Blows of rounds and pellets that were critical hits (A3). */
+  crits: number;
 }
 
 export interface SpawnOptions {
@@ -130,7 +135,7 @@ export class Run {
 
   time = 0;
   kills = 0;
-  readonly tally: RunTally = { damageDealt: 0, damageTaken: 0, xpCollected: 0, shotsFired: 0, hits: 0, cratesOpened: 0 };
+  readonly tally: RunTally = { damageDealt: 0, damageTaken: 0, xpCollected: 0, shotsFired: 0, hits: 0, cratesOpened: 0, dodges: 0, crits: 0 };
   state: RunState = 'playing';
   choices: UpgradeChoice[] = [];
   boss: Enemy | null = null;
@@ -171,6 +176,10 @@ export class Run {
   private readonly lootRng: Rng;
   /** Where each shotgun pellet goes within the cone (Z1). */
   readonly pelletRng: Rng;
+  /** Whether a blow that can be dodged is dodged (A2). */
+  readonly dodgeRng: Rng;
+  /** Whether a round's blow is a critical hit (A3). */
+  readonly critRng: Rng;
   private flowTimer = 0;
   private flowCellX = Number.NaN;
   private flowCellZ = Number.NaN;
@@ -184,6 +193,8 @@ export class Run {
     this.lootRng = root.fork(3);
     this.crates = new CrateDirector(root.fork(4));
     this.pelletRng = root.fork(5);
+    this.dodgeRng = root.fork(6);
+    this.critRng = root.fork(7);
     this.aimMode = opts.aimMode;
     this.difficulty = opts.difficulty ?? 'normal';
     this.timeOfDay = opts.timeOfDay ?? 'day';
@@ -202,6 +213,8 @@ export class Run {
       maxHp: stats.maxHp,
       iframes: 0,
       regenWait: 0,
+      reviveShield: 0,
+      reviveUsed: false,
       facing: Math.PI,
       aimX: 0,
       aimZ: -1,
@@ -335,6 +348,9 @@ export class Run {
       o.reloadLeft = 0;
       o.fireCooldown = p.stats.fireInterval / 2;
       o.aiming = false;
+    } else if (id === 'speedloader') {
+      // Shells load faster from the next one on (A1).
+      this.refreshStats();
     } else if (id === 'militaryDrum') {
       // The drum goes on full (Z4): a reload of the rifle under way is dropped.
       this.refreshStats();
@@ -363,7 +379,10 @@ export class Run {
       this.refreshStats();
       p.rounds.rifle = Math.min(p.rounds.rifle, WEAPONS.rifle.magazine);
       if (p.weapon === 'rifle') p.ammo = Math.min(p.ammo, p.stats.magazine);
+    } else if (id === 'speedloader') {
+      this.refreshStats();
     }
+    // A Revive taken back stays spent if it was used (A5): `reviveUsed` keeps its card out of the deal.
   }
 
   /**
@@ -658,6 +677,25 @@ export class Run {
   }
 
   /**
+   * Whether the Attachments cheat (beta 1.1) can give this attachment now: not
+   * taken, its gun owned (one that fits no gun needs none), and a Revive not
+   * used up this run (A5). The survivor's level does not matter to a cheat.
+   */
+  canCheatAttachment(id: AttachmentId): boolean {
+    const p = this.player;
+    const gun = ATTACHMENTS[id].gun;
+    if (p.attachments[id] || (id === 'revive' && p.reviveUsed)) return false;
+    return gun === null || p.levels[gun] > 0;
+  }
+
+  /** The Attachments cheat (beta 1.1): takes an attachment as its card does. False, and nothing changes, when it cannot be had now. */
+  cheatAttachment(id: AttachmentId): boolean {
+    if (!this.canCheatAttachment(id)) return false;
+    this.gainAttachment(id);
+    return true;
+  }
+
+  /**
    * Moves one kind of zombie's cheat one step (Y4). Speed, damage and attack
    * speed are read as they are used, so the zombies already out change at
    * once; a health step scales their health and max health by the same share,
@@ -806,7 +844,11 @@ export class Run {
 
   private rollCards(): UpgradeChoice[] {
     const p = this.player;
-    return rollChoices(p.levels, this.cardRng, { playerLevel: p.xp.level, attachments: p.attachments });
+    return rollChoices(p.levels, this.cardRng, {
+      playerLevel: p.xp.level,
+      attachments: p.attachments,
+      spent: { revive: p.reviveUsed },
+    });
   }
 
   /** Victory beats defeat, defeat beats a level-up, all in the same step. */

@@ -5,7 +5,7 @@
 //
 // Flows: desktop (menu → start → move → level-up card by key → pick → play on,
 // tab hidden → paused, Escape → resume, extra info off → no health bar,
-// stats screen from the pause (sections, value blocks, shot count, wheel scroll, Escape back),
+// stats screen from the pause (sections, value rows and their details, shot count, wheel scroll, Escape back),
 // round counter (reload shown, then a full magazine), the M4A1 swap (30-round counter, weapon row,
 // six upgrades), a supply crate (debug P: banner and marker, auto aim breaks it, the loot applies),
 // slow frames → lower resolution),
@@ -179,7 +179,7 @@ async function desktop(browser) {
     const r = el?.getBoundingClientRect();
     return { text: el?.textContent, bottomLeft: !!r && r.left < 80 && r.bottom > window.innerHeight - 60 && r.height > 0 };
   });
-  check('desktop: the version label sits small in the bottom-left corner (beta 1.0)', version.text === 'beta 1.0' && version.bottomLeft, `"${version.text}"`);
+  check('desktop: the version label sits small in the bottom-left corner (beta 1.1)', version.text === 'beta 1.1' && version.bottomLeft, `"${version.text}"`);
 
   await page.click('.menus .btn.primary');
   await page.waitForSelector('.menus .map-card');
@@ -282,7 +282,9 @@ async function desktop(browser) {
   const stats = await page.evaluate(() => ({
     title: document.querySelector('.menus h2')?.textContent,
     sections: [...document.querySelectorAll('.stats-heading')].map((e) => e.textContent).join(' / '),
-    blocks: document.querySelectorAll('.stat-block').length,
+    // beta 1.1 (A6): the values are rows, each with its trend against the gun's base.
+    blocks: document.querySelectorAll('.menu-stats .stat-line').length,
+    trends: [...document.querySelectorAll('.menu-stats .stat-line')].every((e) => ['better', 'worse', 'same'].includes(e.dataset.trend ?? '')),
     upgrades: document.querySelectorAll('.upgrade').length,
     // Only the upgrades taken are listed (V2): as many rows as levels above zero, none at "LV 0".
     owned: Object.values(window.__app.run.player.levels).filter((v) => v > 0).length,
@@ -290,6 +292,25 @@ async function desktop(browser) {
     shown: Number(document.querySelector('[data-tally="shotsFired"] dd')?.textContent?.replace(/,/g, '')),
     shots: window.__app.run.tally.shotsFired,
   }));
+  // A tap on a value's row opens its details under it, a second tap closes them (A6).
+  await page.click('.menu-stats .stat-line[data-stat="damage"] .stat-line-head');
+  const opened = await page.evaluate(() => {
+    const line = document.querySelector('.menu-stats .stat-line[data-stat="damage"]');
+    const head = line?.querySelector('.stat-line-head');
+    const detail = line?.querySelector('.stat-detail');
+    return { expanded: head?.getAttribute('aria-expanded'), shown: !!detail && !detail.hidden && detail.getBoundingClientRect().height > 0, rows: detail?.querySelectorAll('dt').length ?? 0 };
+  });
+  await page.click('.menu-stats .stat-line[data-stat="damage"] .stat-line-head');
+  const closed = await page.evaluate(() => {
+    const line = document.querySelector('.menu-stats .stat-line[data-stat="damage"]');
+    return { expanded: line?.querySelector('.stat-line-head')?.getAttribute('aria-expanded'), hidden: line?.querySelector('.stat-detail')?.hidden };
+  });
+  check(
+    'desktop: a stats row opens its details on a tap and closes on the next (beta 1.1)',
+    opened.expanded === 'true' && opened.shown && opened.rows >= 2 && closed.expanded === 'false' && closed.hidden === true,
+    `${JSON.stringify(opened)} then ${JSON.stringify(closed)}`,
+  );
+
   // The mouse wheel scrolls the screen down to its last rows.
   await page.mouse.move(640, 360);
   await page.mouse.wheel(0, 3000);
@@ -317,8 +338,10 @@ async function desktop(browser) {
     'desktop: the stats screen opens from the pause, and Escape backs out to it',
     stats.title === 'STATS' &&
       stats.sections === 'This run / Values / Upgrades' &&
-      // The Glock's values: damage, fire rate, turn speed (beta 1.0), move speed, health, range, magazine, reload, pickup range.
-      stats.blocks === 9 &&
+      // The Glock's values: damage, crit chance (beta 1.1), fire rate, turn speed (beta 1.0), range, magazine, reload,
+      // health, dodge (beta 1.1), move speed, pickup range.
+      stats.blocks === 11 &&
+      stats.trends &&
       stats.upgrades === stats.owned &&
       !stats.levelZero &&
       stats.shots > 0 &&
@@ -1089,6 +1112,11 @@ async function layouts(browser, engine) {
       await page.click('[data-key="swap:no"]');
       await page.waitForSelector('.menu-cheat-guns');
       await press('BACK');
+      // The Attachments cheat list (beta 1.1).
+      await page.click('.cheat-attachments-open');
+      await page.waitForSelector('.menu-cheat-attachments');
+      await examine('cheat-attachments');
+      await press('BACK');
       await press('BACK');
       await page.evaluate(() => {
         window.__app.run.cheatLevel(1);
@@ -1119,7 +1147,7 @@ async function layouts(browser, engine) {
     }
     check(
       `layout (${engine}, ${label}): every screen starts in reach, fits, takes taps and scrolls to its end`,
-      problems.length === 0 && seen.length === 12,
+      problems.length === 0 && seen.length === 13,
       problems.length ? problems.slice(0, 4).join(' | ') : `${seen.length} screens`,
     );
     check(`layout (${engine}, ${label}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
@@ -1404,6 +1432,40 @@ async function guns(browser, engine) {
     stats.keys.includes('pellets') && stats.keys.includes('shellTime') && stats.keys.includes('turnSpeed') && !stats.keys.includes('reloadTime') && stats.drumResting === true,
     JSON.stringify(stats),
   );
+
+  // Eren's screen recording (A7): picking another gun in the list sent the screen back to the top and left the
+  // phone's picker beside a list that was no longer there. Now the screen stays where it was scrolled to and the
+  // list is the same element, with only the values changed. Scrolled the way a player does (scrollToEnd), the
+  // gun picked with the real select (selectOption does not scroll the page).
+  await scrollToEnd(page, null, '.menu-stats', engine === 'webkit');
+  const beforePick = await run(() => {
+    const sc = document.querySelector('.menu-stats');
+    const sel = document.querySelector('.menu-stats .gun-select');
+    if (sel) sel.dataset.e2eMark = 'kept';
+    return { top: Math.round(sc?.scrollTop ?? -1), max: sc ? sc.scrollHeight - sc.clientHeight : -1, gun: sel?.value };
+  });
+  await page.selectOption('.menu-stats .gun-select', 'pistol');
+  await page.waitForTimeout(300);
+  const afterPick = await run(() => {
+    const sc = document.querySelector('.menu-stats');
+    const sel = document.querySelector('.menu-stats .gun-select');
+    return {
+      top: Math.round(sc?.scrollTop ?? -1),
+      kept: sel?.dataset.e2eMark === 'kept',
+      gun: sel?.value,
+      keys: [...document.querySelectorAll('.menu-stats [data-stat]')].map((e) => e.dataset.stat),
+    };
+  });
+  check(
+    `guns (${engine}): picking another gun in the stats keeps the screen where it was and the same list (A7)`,
+    beforePick.gun === 'shotgun' &&
+      afterPick.gun === 'pistol' &&
+      afterPick.kept &&
+      Math.abs(afterPick.top - beforePick.top) <= 1 &&
+      !afterPick.keys.includes('pellets') &&
+      afterPick.keys.includes('reloadTime'),
+    `before ${JSON.stringify(beforePick)}; after ${JSON.stringify(afterPick)}`,
+  );
   await page.click('.menus button:has-text("BACK")');
   await page.click('.menus button:has-text("RESUME")');
   await until(page, () => window.__app.screen === 'playing');
@@ -1431,6 +1493,60 @@ async function guns(browser, engine) {
     `guns (${engine}): the shotgun fires in play and reloads shell by shell, the count showing as the shells go in`,
     after.shots > shots0 && loadingSeen && countWhileLoading,
     `${after.shots - shots0} shots, ${after.hits} hits, ${Math.round(after.dealt)} damage; LOADING ${loadingSeen}, count while loading ${countWhileLoading}`,
+  );
+
+  // The Attachments cheat (beta 1.1): the Speedloader halves the shotgun's shell time and its tile turns to owned;
+  // the Revive brings Kerem back at zero health with 50 health and its shield.
+  await run(() => window.__app.pause());
+  await until(page, () => window.__app.screen === 'paused');
+  await page.click('.menus button:has-text("CHEATS")');
+  await page.click('.cheat-attachments-open');
+  await page.waitForSelector('.menu-cheat-attachments');
+  const shell0 = await run(() => window.__app.run.player.stats.reloadSec);
+  await page.click('.attachment-tile[data-attachment="speedloader"]');
+  await page.click('.attachment-tile[data-attachment="revive"]');
+  await page.waitForTimeout(150);
+  const fitted = await run(() => ({
+    speedloader: window.__app.run.player.attachments.speedloader,
+    revive: window.__app.run.player.attachments.revive,
+    shell: window.__app.run.player.stats.reloadSec,
+    tiles: [...document.querySelectorAll('.attachment-tile')].map((e) => `${e.dataset.attachment}:${e.classList.contains('owned') ? 'owned' : e.classList.contains('locked') ? 'locked' : 'get'}`),
+  }));
+  await page.click('.menus button:has-text("BACK")');
+  await page.click('.menus button:has-text("BACK")');
+  await page.click('.menus button:has-text("RESUME")');
+  await until(page, () => window.__app.screen === 'playing');
+  // One health left and a ring of walkers close by: the shotgun kills one a shot, so another strikes first
+  // (a dodge only delays it). god mode was never switched on in this run; invulnerable stays false.
+  await run(() => {
+    const r = window.__app.run;
+    r.invulnerable = false;
+    r.player.iframes = 0;
+    r.player.hp = 1;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      r.spawnEnemy('walker', r.player.x + Math.cos(a) * 0.8, r.player.z + Math.sin(a) * 0.8);
+    }
+  });
+  const revived = await until(page, () => window.__app.run.player.reviveUsed === true, null, 10000);
+  const afterRevive = await run(() => ({
+    screen: window.__app.screen,
+    hp: window.__app.run.player.hp,
+    shield: window.__app.run.player.reviveShield,
+    banner: document.querySelector('.banner')?.textContent ?? '',
+  }));
+  check(
+    `guns (${engine}): the Attachments cheat fits the Speedloader (half the shell time) and the Revive, which brings Kerem back once`,
+    fitted.speedloader === true &&
+      fitted.revive === true &&
+      Math.abs(fitted.shell - shell0 * 0.5) < 1e-9 &&
+      fitted.tiles.includes('speedloader:owned') &&
+      fitted.tiles.includes('revive:owned') &&
+      revived &&
+      afterRevive.screen === 'playing' &&
+      afterRevive.hp > 0 &&
+      afterRevive.banner.includes('REVIVED'),
+    `shell ${shell0} → ${fitted.shell}; ${fitted.tiles.join(', ')}; revived ${revived} ${JSON.stringify(afterRevive)}`,
   );
   check(`guns (${engine}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();

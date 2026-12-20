@@ -25,6 +25,16 @@
  * The level and kill checks only make sure the bot really plays. The shorter
  * pistol (T4) halves the time a zombie spends in reach, so a three-minute
  * run now ends around level 2 with ~50 kills instead of level 3 with ~80.
+ *
+ * Beta 1.1 (dodge, crits, three more cards; docs/handover/tasks-2026-12-21.md),
+ * measured on 480 seeds (1–24, 101–124, 201–296, 301–396 and 401–640) with the
+ * code before and after: 16 early deaths each (3.3%); with the new code but no
+ * base dodge or crit, 12 of seeds 401–640 against 11 before. Survivors kill a
+ * median of about 42 by 3:00, but about one run in two hundred, old code or
+ * new, meets so few zombies by then that it kills under 26 (8 at the lowest,
+ * seed 555 on the old code; 23 for seed 7 on the new). One such run is chance,
+ * not a bot that stopped playing, so the kill check is on the 48 as a whole:
+ * their median, and at most two of them under 26.
  */
 import { describe, expect, it } from 'vitest';
 import { Run } from '../../src/sim/run';
@@ -44,6 +54,9 @@ describe('balance (slow)', () => {
     const alive = results.filter((r) => r.outcome !== 'defeat');
     const levels = alive.map((r) => r.level).sort((a, b) => a - b);
     expect(levels[Math.floor(levels.length / 2)]).toBeGreaterThanOrEqual(2);
-    for (const r of alive) expect(r.kills, `seed ${r.seed}`).toBeGreaterThan(25);
+    const kills = alive.map((r) => r.kills).sort((a, b) => a - b);
+    expect(kills[Math.floor(kills.length / 2)]).toBeGreaterThanOrEqual(35);
+    const few = alive.filter((r) => r.kills <= 25);
+    expect(few.length, `few kills: ${few.map((r) => `seed ${r.seed}: ${r.kills}`).join(', ')}`).toBeLessThanOrEqual(2);
   }, 180_000);
 });

@@ -16,8 +16,13 @@ export const ICON_NAMES = [
   'pickup',
   'xpGain',
   'regen',
+  'range',
+  'crit',
+  'dodge',
   'dualPistols',
   'militaryDrum',
+  'speedloader',
+  'revive',
   'reroll',
   'heal',
   'pause',
@@ -162,6 +167,30 @@ const PATHS: Readonly<Record<IconName, string>> = {
   regen:
     'M12 20.6 L2.8 11.2 V6.8 L6 3.6 H9.2 L12 6.4 L14.8 3.6 H18 L21.2 6.8 V11.2 Z ' +
     'M10.8 7.6 H13.2 V10.3 H15.9 V12.7 H13.2 V15.4 H10.8 V12.7 H8.1 V10.3 H10.8 Z',
+  // A double-headed arrow over a ruler's three ticks: reaching farther (beta 1.1, A4).
+  range:
+    'M1.2 10.5 L5 6.9 V9.5 H19 V6.9 L22.8 10.5 L19 14.1 V11.5 H5 V14.1 Z ' +
+    'M5.3 16 H6.9 V20.6 H5.3 Z M11.2 16 H12.8 V20.6 H11.2 Z M17.1 16 H18.7 V20.6 H17.1 Z',
+  // A faceted target, its ring cut out, a diamond in the bull: a hit that lands right (A3).
+  crit:
+    'M8 2 H16 L22 8 V16 L16 22 H8 L2 16 V8 Z ' +
+    'M9 4.6 L4.6 9 V15 L9 19.4 H15 L19.4 15 V9 L15 4.6 Z ' +
+    'M12 7.4 L16.6 12 L12 16.6 L7.4 12 Z',
+  // An arrow stepping aside round the blow (the square) it slips past (A2).
+  dodge:
+    'M1.6 16.4 H7.4 L11.4 8.4 H17.6 V5.4 L22.4 9.8 L17.6 14.2 V11.2 H13.2 L9.2 19.2 H1.6 Z ' +
+    'M15.4 16 H20 V20.6 H15.4 Z',
+  // Four shotgun shells, brass bases down, held in a loader strip (A1).
+  speedloader:
+    'M3 3.6 H6.6 V14.2 H3 Z M2.6 14.8 H7 V17.6 H2.6 Z ' +
+    'M8.2 3.6 H11.8 V14.2 H8.2 Z M7.8 14.8 H12.2 V17.6 H7.8 Z ' +
+    'M13.4 3.6 H17 V14.2 H13.4 Z M13 14.8 H17.4 V17.6 H13 Z ' +
+    'M18.6 3.6 H22.2 V14.2 H18.6 Z M18.2 14.8 H22.6 V17.6 H18.2 Z ' +
+    'M1.6 18.6 H23.4 L22.6 21 H2.4 Z',
+  // The health heart with a rising arrow cut out: back on one's feet (A5).
+  revive:
+    'M12 20.6 L2.8 11.2 V6.8 L6 3.6 H9.2 L12 6.4 L14.8 3.6 H18 L21.2 6.8 V11.2 Z ' +
+    'M12 7.8 L16.4 12.2 H13.4 V17 H10.6 V12.2 H7.6 Z',
   // Two Glocks, one in each hand: the left one mirrored and lower (X7).
   dualPistols: `${transformPath(PISTOL_PATH, 0.6, 0.6, 0.2, 1.2)} ${transformPath(PISTOL_PATH, -0.6, 0.6, 23.8, 9.6)}`,
   // Two arrows chasing each other round: deal the cards again (X2).

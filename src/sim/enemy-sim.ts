@@ -5,7 +5,7 @@ import { blockAlong } from './colliders';
 import { pushOutOfCrate } from './crate-sim';
 import type { Enemy } from './entities';
 import { Spit } from './entities';
-import { hurtPlayer } from './player-sim';
+import { hurtPlayer, strikePlayer } from './player-sim';
 import type { Run } from './run';
 import { spitFlight } from './spit-arc';
 import { compact } from './weapon-sim';
@@ -357,12 +357,15 @@ export function updateSpits(run: Run, dt: number): void {
     if (crate && crate.alive) wallT = Math.min(wallT, blockAlong(crate.collider, s.x, s.z, ex, ez, flight));
     const wallDist = wallT === Infinity ? Infinity : wallT * len;
 
-    if ((cx - p.x) ** 2 + (cz - p.z) ** 2 <= hitR * hitR && along <= wallDist) {
+    // A spit the survivor dodged (A2) flies on past them and can no longer hit them.
+    const touches = !s.dodged && (cx - p.x) ** 2 + (cz - p.z) ** 2 <= hitR * hitR && along <= wallDist;
+    if (touches && strikePlayer(run, s.damage, cx - s.dirX, cz - s.dirZ, 'spit') === 'dodged') {
+      s.dodged = true;
+    } else if (touches) {
       s.x = cx;
       s.z = cz;
       s.traveled += along;
       s.alive = false;
-      hurtPlayer(run, s.damage, s.x - s.dirX, s.z - s.dirZ, 'spit');
       run.emit({ type: 'spitLanded', x: s.x, z: s.z, hitPlayer: true });
       continue;
     }

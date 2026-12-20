@@ -9,8 +9,22 @@ export type HurtSource = 'melee' | 'boss' | 'spit' | 'slam' | 'blast';
 export type RunEvent =
   /** Muzzle position, unit direction and gun of a shot; `hand` is 'left' for the second pistol (X7). */
   | { type: 'shot'; x: number; z: number; dirX: number; dirZ: number; weapon: WeaponId; hand: 'right' | 'left' }
-  /** enemyId is null when the bullet hit a wall or a car; damage is the round's (dealt only to a zombie). */
-  | { type: 'bulletHit'; x: number; z: number; dirX: number; dirZ: number; enemyId: number | null; killed: boolean; damage: number }
+  /**
+   * enemyId is null when the bullet hit a wall or a car; damage is the round's
+   * (dealt only to a zombie); `crit` when it rolled a critical hit (A3) and dealt
+   * CRIT.multiplier times its damage (always false off a zombie).
+   */
+  | {
+      type: 'bulletHit';
+      x: number;
+      z: number;
+      dirX: number;
+      dirZ: number;
+      enemyId: number | null;
+      killed: boolean;
+      damage: number;
+      crit: boolean;
+    }
   /** A round reached the end of its range without hitting anything: it fades out here. */
   | { type: 'bulletExpired'; x: number; z: number; dirX: number; dirZ: number }
   /** The magazine ran empty: an automatic reload of `sec` seconds begins (every shell's, for a gun loaded shell by shell). */
@@ -28,6 +42,10 @@ export type RunEvent =
   | { type: 'weaponChange'; weapon: WeaponId }
   | { type: 'enemyDied'; id: number; kind: EnemyKind; x: number; z: number; dirX: number; dirZ: number }
   | { type: 'playerHurt'; amount: number; hp: number; fromX: number; fromZ: number; source: HurtSource }
+  /** The survivor dodged a blow from (fromX, fromZ) (A2): no damage. */
+  | { type: 'playerDodged'; fromX: number; fromZ: number; source: HurtSource }
+  /** The Revive saved the survivor (A5): health is back to `hp`, untouchable for `sec` seconds. */
+  | { type: 'revived'; hp: number; sec: number }
   | { type: 'walkerWindup'; id: number }
   /** A Runner at (x, z) springs at the survivor (X4). */
   | { type: 'runnerPounce'; id: number; x: number; z: number }
@@ -61,8 +79,8 @@ export type RunEvent =
   | { type: 'surge'; count: number }
   /** A supply crate dropped here. */
   | { type: 'crateDropped'; x: number; z: number }
-  /** A round struck the crate at (x, z); `broken` when this blow broke it. */
-  | { type: 'crateHit'; x: number; z: number; dirX: number; dirZ: number; damage: number; broken: boolean }
+  /** A round struck the crate at (x, z); `broken` when this blow broke it; `crit` when it was a critical hit (A3). */
+  | { type: 'crateHit'; x: number; z: number; dirX: number; dirZ: number; damage: number; broken: boolean; crit: boolean }
   /** The crate broke at (x, z) and left loot of the kind rolled just now. */
   | { type: 'crateBroken'; x: number; z: number; kind: LootKind }
   /** The survivor took loot: health healed, XP given, or the boost's share. */

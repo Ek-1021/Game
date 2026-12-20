@@ -249,7 +249,8 @@ export class UiSystem implements AppSystem {
     const extra = this.host.settings.get().extraInfo;
     // One number per zombie per frame: a shotgun's pellets that strike it
     // together show as one total, where it was last struck (beta 1.0).
-    const struck = new Map<number, { x: number; z: number; damage: number; killed: boolean }>();
+    // A merged number is a critical hit's when any of its pellets was (beta 1.1, A3).
+    const struck = new Map<number, { x: number; z: number; damage: number; killed: boolean; crit: boolean }>();
     for (const ev of events) {
       if (ev.type === 'bossSpawned') this.hud.warn(() => this.t.boss.incoming, ctx.run.time);
       else if (ev.type === 'bulletHit' && ev.enemyId !== null && extra) {
@@ -259,15 +260,23 @@ export class UiSystem implements AppSystem {
           hit.z = ev.z;
           hit.damage += ev.damage;
           hit.killed ||= ev.killed;
-        } else struck.set(ev.enemyId, { x: ev.x, z: ev.z, damage: ev.damage, killed: ev.killed });
-      } else if (ev.type === 'crateHit' && extra) this.damage.spawn(ev.x, ev.z, ev.damage, ev.broken, ctx.run.time);
+          hit.crit ||= ev.crit;
+        } else struck.set(ev.enemyId, { x: ev.x, z: ev.z, damage: ev.damage, killed: ev.killed, crit: ev.crit });
+      } else if (ev.type === 'crateHit' && extra) this.damage.spawn(ev.x, ev.z, ev.damage, ev.broken, ctx.run.time, ev.crit);
+      // A dodge (A2) rises over the survivor like a number, with the numbers.
+      else if (ev.type === 'playerDodged' && extra) {
+        const p = ctx.run.player;
+        this.damage.spawnWord(p.x, p.z, this.t.hud.dodged, ctx.run.time);
+      }
+      // The Revive (A5) is news whatever the setting: a banner, as the Giant's coming is.
+      else if (ev.type === 'revived') this.hud.warn(() => this.t.hud.revived, ctx.run.time, 'revive');
       else if (ev.type === 'crateDropped') this.hud.warn(() => this.t.supply.dropped, ctx.run.time, 'supply');
       else if (ev.type === 'lootCollected') {
         const { kind, amount } = ev;
         this.hud.toast(() => this.t.supply.got[kind](amount), ctx.run.time);
       }
     }
-    for (const hit of struck.values()) this.damage.spawn(hit.x, hit.z, hit.damage, hit.killed, ctx.run.time);
+    for (const hit of struck.values()) this.damage.spawn(hit.x, hit.z, hit.damage, hit.killed, ctx.run.time, hit.crit);
   }
 
   frame(ctx: FrameContext): void {

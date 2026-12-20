@@ -14,6 +14,11 @@ import {
   ENEMIES,
   REROLL,
   ATTACHMENTS,
+  PLAYER,
+  SPEEDLOADER,
+  REVIVE,
+  CRIT,
+  DODGE,
 } from '../../src/config/balance';
 import { GAME_VERSION } from '../../src/config/version';
 import { Rng } from '../../src/core/rng';
@@ -136,17 +141,31 @@ describe('wiki data: the level-up deal', () => {
     expect(dealScenario('rifleOwned').pool).toContain('upgrade:rifle');
     // Every gun owned is upgraded, in the hands or not (Y1).
     expect(dealScenario('rifleOwned').pool).toContain('upgrade:pistol');
+    // Piercing comes with the shotgun too, and the Speedloader only with it (beta 1.1).
+    expect(dealScenario('shotgunOwned').pool).toContain('upgrade:piercing');
+    expect(dealScenario('shotgunOwned').pool).toContain('attachment:speedloader');
+    expect(dealScenario('rifleOwned').pool).not.toContain('attachment:speedloader');
+    expect(dealScenario('newGun').pool).toContain('attachment:revive');
+    expect(dealScenario('start').pool).not.toContain('attachment:revive');
   });
 
   it('sorts every card under its rarity with the rarity’s weight', () => {
     const rows = rarityRows();
     expect(rows.map((r) => r.weight)).toEqual(rows.map((r) => RARITY_WEIGHT[r.id]));
     expect(rows.find((r) => r.id === CARD_RARITY.damage)?.cards).toContain('upgrade:damage');
-    expect(rows.find((r) => r.id === 'legendary')?.cards).toEqual(['weapon:rifle', 'attachment:dualPistols', 'attachment:militaryDrum']);
+    expect(rows.find((r) => r.id === 'legendary')?.cards).toEqual([
+      'weapon:rifle',
+      'attachment:dualPistols',
+      'attachment:militaryDrum',
+      'attachment:revive',
+    ]);
     // The combat shotgun comes as a very rare card; its own level cards are uncommon (beta 1.0).
     expect(rows.find((r) => r.id === 'veryRare')?.cards).toContain('weapon:shotgun');
     expect(rows.find((r) => r.id === 'uncommon')?.cards).toContain('upgrade:shotgun');
-    expect(rows.find((r) => r.id === 'epic')?.cards).toEqual(['upgrade:piercing']);
+    expect(rows.find((r) => r.id === 'epic')?.cards).toEqual(['upgrade:piercing', 'attachment:speedloader']);
+    // beta 1.1 (A2–A4): Range and Critical hit are rare, Dodge very rare.
+    expect(rows.find((r) => r.id === 'rare')?.cards).toEqual(expect.arrayContaining(['upgrade:range', 'upgrade:crit']));
+    expect(rows.find((r) => r.id === 'veryRare')?.cards).toContain('upgrade:dodge');
     expect(rows.find((r) => r.id === 'common')?.cards).toContain('heal');
   });
 });
@@ -217,6 +236,8 @@ describe('wiki data: values', () => {
     expect(d.attachments).toEqual([
       { id: 'dualPistols', ...ATTACHMENTS.dualPistols },
       { id: 'militaryDrum', ...ATTACHMENTS.militaryDrum },
+      { id: 'speedloader', ...ATTACHMENTS.speedloader },
+      { id: 'revive', ...ATTACHMENTS.revive },
     ]);
   });
 
@@ -236,13 +257,36 @@ describe('wiki data: values', () => {
     }
   });
 
-  it('gives Piercing to the rifle only, one zombie a level', () => {
+  it('gives Piercing to the rifle and to each shotgun pellet (beta 1.1), never the pistol, one zombie a level', () => {
     const rows = pierceLevels();
     expect(rows).toHaveLength(MAX_UPGRADE_LEVEL);
     rows.forEach((r, i) => {
       expect(r.highCaliber).toBe((i + 1) * PASSIVES.piercePerLevel);
+      expect(r.shotgun).toBe((i + 1) * PASSIVES.piercePerLevel);
       expect(r.pistol).toBe(0);
     });
+  });
+
+  it('lists the beta 1.1 passives the way the game adds them up (A2–A4)', () => {
+    const range = passiveLevels('range');
+    expect(range.at(-1)?.total).toBeCloseTo(PASSIVES.rangePct * MAX_UPGRADE_LEVEL, 9);
+    expect(range.at(-1)?.value).toBeCloseTo(WEAPONS.pistol.range * (1 + PASSIVES.rangePct * MAX_UPGRADE_LEVEL), 9);
+    const crit = passiveLevels('crit');
+    expect(crit.at(-1)?.total).toBeCloseTo(PASSIVES.critPct * MAX_UPGRADE_LEVEL, 9);
+    expect(crit.at(-1)?.value).toBeCloseTo(PLAYER.critChance + PASSIVES.critPct * MAX_UPGRADE_LEVEL, 9);
+    const dodge = passiveLevels('dodge');
+    expect(dodge.at(-1)?.total).toBeCloseTo(PASSIVES.dodgePct * MAX_UPGRADE_LEVEL, 9);
+    expect(dodge.at(-1)?.value).toBeCloseTo(PLAYER.dodge + PASSIVES.dodgePct * MAX_UPGRADE_LEVEL, 9);
+  });
+
+  it('works out the Speedloader on the shotgun and reads the other beta 1.1 numbers from the game', () => {
+    const d = wikiData();
+    expect(d.speedloader.shellSec).toBeCloseTo(WEAPONS.shotgun.reloadSec, 9);
+    expect(d.speedloader.shellSecWith).toBeCloseTo(WEAPONS.shotgun.reloadSec * (1 - SPEEDLOADER.reloadCut), 9);
+    expect(d.speedloader.tubeSecWith).toBeCloseTo(d.speedloader.shellSecWith * WEAPONS.shotgun.magazine, 9);
+    expect(d.revive).toEqual(REVIVE);
+    expect(d.crit).toEqual({ base: PLAYER.critChance, multiplier: CRIT.multiplier });
+    expect(d.dodge).toEqual({ base: PLAYER.dodge, unavoidable: DODGE.unavoidable });
   });
 
   it('deals the dual pistols from their level, with the pistol in the hands or put away', () => {

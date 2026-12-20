@@ -55,6 +55,17 @@ describe('SoundDirector', () => {
     expect(r.calls.map((c) => c.name)).toEqual(['pistol', 'spitCharge', 'spitFire', 'acidSizzle', 'hurt', 'death', 'levelUp', 'bossRoar', 'victory']);
   });
 
+  it('rings a tick over a critical hit, swishes on a dodge and plays the Revive (beta 1.1)', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    d.handle([{ type: 'bulletHit', x: 1, z: 0, dirX: 1, dirZ: 0, enemyId: 3, killed: false, damage: 20, crit: true }], 0);
+    d.handle([{ type: 'bulletHit', x: 1, z: 0, dirX: 1, dirZ: 0, enemyId: 3, killed: false, damage: 10, crit: false }], 1);
+    d.handle([{ type: 'crateHit', x: 2, z: 0, dirX: 1, dirZ: 0, damage: 20, broken: false, crit: true }], 2);
+    d.handle([{ type: 'playerDodged', fromX: 1, fromZ: 0, source: 'melee' }], 3);
+    d.handle([{ type: 'revived', hp: 50, sec: 3 }], 4);
+    expect(r.calls.map((c) => c.name)).toEqual(['hit', 'crit', 'hit', 'woodHit', 'crit', 'dodge', 'revive']);
+  });
+
   it('fires the rifle with its own sound and racks the charging handle when it is taken', () => {
     const r = recorder();
     const d = new SoundDirector(r);
@@ -67,7 +78,7 @@ describe('SoundDirector', () => {
     const r = recorder();
     const d = new SoundDirector(r);
     d.handle([{ type: 'crateDropped', x: 10, z: 0 }], 0);
-    d.handle([{ type: 'crateHit', x: 10, z: 0, dirX: 1, dirZ: 0, damage: 10, broken: false }], 1);
+    d.handle([{ type: 'crateHit', x: 10, z: 0, dirX: 1, dirZ: 0, damage: 10, broken: false, crit: false }], 1);
     d.handle([{ type: 'crateBroken', x: 10, z: 0, kind: 'xp' }], 2);
     d.handle([{ type: 'lootCollected', kind: 'xp', amount: 30, x: 10, z: 0 }], 3);
     expect(r.calls.map((c) => c.name)).toEqual(['radio', 'woodHit', 'woodBreak', 'loot']);
@@ -168,7 +179,7 @@ describe('SoundDirector', () => {
   it('thins out a hail of hits and deaths in one frame', () => {
     const r = recorder();
     const d = new SoundDirector(r);
-    const hits: RunEvent[] = Array.from({ length: 30 }, (_, i) => ({ type: 'bulletHit', x: i, z: 0, dirX: 1, dirZ: 0, enemyId: i, killed: false, damage: 10 }));
+    const hits: RunEvent[] = Array.from({ length: 30 }, (_, i) => ({ type: 'bulletHit', x: i, z: 0, dirX: 1, dirZ: 0, enemyId: i, killed: false, damage: 10, crit: false }));
     d.handle(hits, 0);
     expect(r.calls.filter((c) => c.name === 'hit').length).toBeLessThanOrEqual(SOUND.maxPerFrame);
   });

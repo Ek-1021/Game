@@ -41,13 +41,15 @@ bir adım atar; basılı tutulunca kısa bir beklemeden sonra hızlanarak adım 
 - **Karakter**
   - **Seviye** + / −: + bir seviye kazandırır, kartı oyuna dönünce gelir; − en son seviyeyi ve
     o kartın geliştirmesini geri alır.
-  - **Hasar** (±%50), **Atış hızı** (±%25), **Dönüş hızı** (±%25), **Hareket hızı** (±%25), **Maksimum can** (±25),
-    **Toplama menzili** (±%25), **XP kazancı** (±%25), **Yenilenme** (±0,5 can/sn): eksi eklenenleri
-    geri alır ve sıfırın altına da iner.
+  - **Hasar** (±%50), **Atış hızı** (±%25), **Dönüş hızı** (±%25), **Menzil** (±%25), **Kritik şansı** (±5 puan),
+    **Hareket hızı** (±%25), **Maksimum can** (±25), **Kaçınma** (±5 puan), **Toplama menzili** (±%25),
+    **XP kazancı** (±%25), **Yenilenme** (±0,5 can/sn): eksi eklenenleri geri alır ve sıfırın altına da iner.
   - **Canı doldur**, **Ölümsüzlük**, **Sınırsız mermi** (şarjör hiç bitmez).
   - **Silahlar** satırındaki **+ EDİN** oyundaki bütün silahların listesini açar: birine dokununca
     o silah 1. seviyeden doğrudan ele gelir. Zaten sahip olunan silah soluk görünür, "Sahipsin"
     yazar ve seçilemez. Silahın yuvası doluysa önce kartlardaki gibi kıyaslı değiştirme sorusu açılır.
+  - **Eklentiler** satırındaki **+ EDİN** bütün eklentileri açar: birine dokununca hemen takılır. Takılı olan
+    soluktur; silahı alınmamış olan o silah alınana kadar kilitlidir; kullanılmış bir Diriliş yeniden alınamaz.
 - **Oyun**: **Oyun hızı** 1×, 1,5×, 2×, 3×; **Sandık sıklığı** (±%25).
 - **Zombiler**: her zombinin kendi grubu; can, hasar, hareket hızı, saldırı hızı (±%25, değişiklik
   sahadaki zombilere de işler). Koşucu **Gizlilik** (koşarken saldırana kadar neredeyse şeffaf),
@@ -66,7 +68,8 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
 - 5. seviyeden sonra kartlarda **Combat Shotgun** da çıkabilir (çok nadir): 8 fişek, her atışta 9 saçma bir
   koniye yayılır; kısa menzilli ve yavaş ateş eder, ama yakından çok sert vurur. Fişekleri tek tek doldurur:
   otomatik nişanda tüp dolana kadar doldurur, elle nişanda ateşe basınca dolum durur ve içerideki fişeklerle
-  ateş eder. Seviye atladıkça hasarı çok, saçma sayısı biraz, menzili çok az artar. Delme pompalıda işlemez.
+  ateş eder. Seviye atladıkça hasarı çok, saçma sayısı biraz, menzili çok az artar. Delme pompalıda da işler:
+  her saçma ayrı deler.
 - **İki yuva:** Kerem en fazla bir hafif (tabanca) ve bir ağır silah (tüfek ya da pompalı) taşır. Yuvası
   dolu yeni silahın kartı da gelir ama daha seyrek; seçilince önce iki silahı yan yana kıyaslayan bir soru
   açılır (iyi değerler yeşil, kötüler kırmızı). Evet derse eski silah atılır: kendi seviyesi silinir,
@@ -80,15 +83,27 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
 - Kartlarda sahip olunan her silahın geliştirmesi çıkar, elde olsun olmasın; kılıftaki silahın kartında silahın nerede olduğu yazar.
 - Beğenmediğin kartları kartların altındaki dairesel oklu düğmeyle (ya da R) yenileyebilirsin: her oyunda 3 hak var,
   aynı kart yine gelebilir.
-- **Delme** (epik): tüfek alındıktan sonra çıkar; her seviye mermiyi bir zombinin daha içinden geçirir (en fazla 10).
-  Tabancada işlemez; mermi menzilin sonunda biter, Tank ve Dev mermiyi durdurur.
+- **Delme** (epik): tüfek ya da pompalı alındıktan sonra çıkar; her seviye mermiyi (pompalıda her saçmayı) bir zombinin
+  daha içinden geçirir (en fazla 10). Tabancada işlemez; mermi menzilin sonunda biter, Tank ve Dev mermiyi durdurur.
 - **Çift Tabanca** (efsanevi tabanca eklentisi): 5. seviyeden sonra tabanca sahipken çıkar, bir kez alınır. Sol eline
   ikinci bir Glock gelir: kendi şarjörü, dolumu ve hedefi olur; mermi sayacı ikiye ayrılır.
 - **Askerî Tambur** (efsanevi tüfek eklentisi): 5. seviyeden sonra tüfek sahipken çıkar, bir kez alınır. Tüfeğin
   şarjörü 30'dan 100'e çıkar, dolum süresi aynı kalır.
+- **Hızlı Doldurucu** (epik pompalı eklentisi): 5. seviyeden sonra pompalı sahipken çıkar, bir kez alınır. Fişek başına
+  dolum süresini %50 kısaltır (dolu hazne 4 sn yerine 2 sn).
+- **Diriliş** (efsanevi eklenti, silaha bağlı değil): 5. seviyeden sonra çıkar, bir kez alınır. Can sıfıra inince Kerem
+  50 canla ayağa kalkar ve 3 saniye hasar almaz; bir kez işe yarar, sonra kart bir daha gelmez.
+- **Kaçınma:** Kerem'e vuran her darbe önce zar atar; tutarsa hiç hasar almaz. Başta %5; **Kaçınma** kartı (çok nadir)
+  seviye başına +%4. Tank'ın yer yumruğu ve Patlayan'ın patlaması kaçınılmazdır.
+- **Kritik vuruş:** her mermi ve her saçma isabette zar atar; tutarsa son hasarın 2 katını verir (bütün bonuslardan
+  sonra). Başta %5; **Kritik vuruş** kartı (nadir) seviye başına +%5.
+- **Menzil** kartı (nadir): her silahın menzili seviye başına +%3 (10. seviyede +%30).
 - Pasif kartlar: hasar, atış hızı, can, hareket hızı, **Toplama menzili** (sıradan; XP kürelerinin
   çekildiği mesafe), **XP kazancı** (sıra dışı; küre başına XP), **Yenilenme** (nadir; saniyede biraz
-  can, her darbeden sonra kısa bir süre durur).
+  can, her darbeden sonra kısa bir süre durur), **Menzil**, **Kritik vuruş**, **Kaçınma**.
+- **İstatistik ekranı:** değerler satır satır; silahın taban değerinden iyi olan yeşil, kötü olan kırmızı. Bir satıra
+  dokununca altında ayrıntısı açılır (taban, her kaynağın katkısı, toplam). Üstteki listeden silah seçince yalnızca
+  değerler değişir, ekran kaydırıldığı yerde kalır.
 - Kartların nadirliği: sıradan, sıra dışı, nadir, çok nadir, epik, efsanevi. Nadir kart daha
   seyrek çıkar.
 - İlk askerî ikmal sandığı 1–1,5 dakikada, sonrakiler bir öncekinin kırılmasından 1–1,5 dakika
@@ -114,7 +129,7 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   yanına girince ya da vurulunca patlar, diğer zombilere zarar vermez; **Tank** (5. dakikadan) yavaş ama çok
   güçlüdür ve zamanla güçlenir, yumruklarını yere vurup çevresine hasar verir; vuracağı yer kırmızı halkayla
   görünür. Dev her zaman Tank'tan güçlüdür.
-- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an beta 1.0).
+- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an beta 1.1).
 
 **Oyun wikisi**
 
@@ -168,7 +183,8 @@ Kendi makinende bir kez `npm i -D playwright && npx playwright install chromium`
 Betik masaüstü akışını (başla → hareket → kart → seçim → duraklat → devam, ekstra bilgiler,
 istatistik ekranı, şarjör değiştirme, tüfek ve silah değiştirme, ikmal sandığı, yavaş karede otomatik kalite), telefonda dokunmatik joystick'i, ana ekrana ekleme bilgilerini (manifest,
 simgeler), internetsiz açılışı, hileleri, her ekranın (silah değiştirme sorusu dahil) telefon, tablet ve masaüstünde ulaşılır
-ve kaydırılabilir olmasını, model laboratuvarını ve beta 1.0 silahlarını (tambur, değiştirme sorusu, oyunda pompalı) dener; her sayfada konsol hatası sıfır
+ve kaydırılabilir olmasını, model laboratuvarını, beta 1.0 silahlarını (tambur, değiştirme sorusu, oyunda pompalı) ve beta 1.1'i
+(istatistik satırının açılması, silah seçince kaydırmanın yerinde kalması, Eklentiler hilesi, Hızlı Doldurucu, Diriliş) dener; her sayfada konsol hatası sıfır
 olmalıdır. Hepsi geçerse çıkış kodu 0'dır. `--webkit` aynı ekran denetimini, gece ve silah denetimlerini Safari'nin motoru
 WebKit'te iPhone ve iPad biçimleriyle de yapar (`npx playwright install webkit` ister);
 `--shots <klasör>` her ekranın görüntüsünü kaydeder. GitHub'da `E2E` işi (`.github/workflows/e2e.yml`)

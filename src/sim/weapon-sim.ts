@@ -1,4 +1,4 @@
-import { AIM_TURN, CRATE, DAMAGE_FALLOFF, DUAL_PISTOLS, ENEMIES, PISTOL } from '../config/balance';
+import { AIM_TURN, CRATE, CRIT, DAMAGE_FALLOFF, DUAL_PISTOLS, ENEMIES, PISTOL } from '../config/balance';
 import { angleDelta, headingOf } from '../core/vec2';
 import { dualPistolsInHands } from './attachments';
 import { level, segmentSpan } from './colliders';
@@ -268,6 +268,7 @@ function fireGun(run: Run, g: GunState, fire: boolean, side: number, hand: 'righ
       pierce: s.pierce,
       hits: [],
       knockback: s.knockback / n,
+      critChance: s.critChance,
       shot,
     });
   }
@@ -281,6 +282,17 @@ function fireGun(run: Run, g: GunState, fire: boolean, side: number, hand: 'righ
     const sec = s.reload === 'shells' ? s.reloadSec * s.magazine : s.reloadSec;
     run.emit(hand === 'right' ? { type: 'reloadStart', sec, weapon: s.weapon } : { type: 'offhandReloadStart', sec });
   }
+}
+
+/**
+ * Rolls a critical hit for one blow of a round (A3), on the run's own crit
+ * stream so a run stays the same from its seed. Every blow rolls once: a
+ * pellet, and each zombie a piercing round passes through.
+ */
+function rollCrit(run: Run, b: Bullet): boolean {
+  const crit = b.critChance > 0 && run.critRng.next() < b.critChance;
+  if (crit) run.tally.crits++;
+  return crit;
 }
 
 /** A round's damage where it is now: it falls off as it flies (Z7), to −DAMAGE_FALLOFF.atMaxRange at the end of its range. */
@@ -364,7 +376,9 @@ function flySegment(run: Run, b: Bullet, len: number): number {
   if (crateDist < hitDist && crateDist <= wallDist && crate) {
     advance(b, crateDist);
     b.alive = false;
-    run.crates.damage(run, crate, damageAt(b), b.x, b.z, b.dirX, b.dirZ);
+    // Eren (A3): "Verilen her hasar, kurşunlarla verilen her bir ayrı hasar için zar atılsın": the crate's too.
+    const crit = rollCrit(run, b);
+    run.crates.damage(run, crate, damageAt(b) * (crit ? CRIT.multiplier : 1), b.x, b.z, b.dirX, b.dirZ, crit);
     return 0;
   }
 
@@ -379,9 +393,11 @@ function flySegment(run: Run, b: Bullet, len: number): number {
     b.hits.push(e.id);
     // Decided before the blow: a zombie that dies of it still stopped the round if it stops rounds.
     const passes = b.pierce > 0 && !ENEMIES[e.kind].stopsRounds;
-    const damage = damageAt(b);
+    // A crit doubles the damage the round deals here, after every boost and the falloff (A3).
+    const crit = rollCrit(run, b);
+    const damage = damageAt(b) * (crit ? CRIT.multiplier : 1);
     const killed = run.damageEnemy(e, damage, b.dirX, b.dirZ, b.knockback);
-    run.emit({ type: 'bulletHit', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, enemyId: e.id, killed, damage });
+    run.emit({ type: 'bulletHit', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, enemyId: e.id, killed, damage, crit });
     if (!passes) {
       b.alive = false;
       return 0;
@@ -392,7 +408,7 @@ function flySegment(run: Run, b: Bullet, len: number): number {
   if (wallDist !== Infinity) {
     advance(b, wallDist);
     b.alive = false;
-    run.emit({ type: 'bulletHit', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, enemyId: null, killed: false, damage: damageAt(b) });
+    run.emit({ type: 'bulletHit', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, enemyId: null, killed: false, damage: damageAt(b), crit: false });
     return 0;
   }
   advance(b, len);

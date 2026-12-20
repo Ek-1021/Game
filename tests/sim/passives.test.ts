@@ -31,7 +31,8 @@ function take(run: Run, id: 'pickup' | 'xpGain' | 'regen', level: number): void 
 
 describe('the three new cards (Y2)', () => {
   it('come after the earlier passives, at the rarities Eren named', () => {
-    expect(UPGRADE_IDS.slice(-3)).toEqual(['pickup', 'xpGain', 'regen']);
+    // Before the three of beta 1.1 (A2-A4).
+    expect(UPGRADE_IDS.slice(-6, -3)).toEqual(['pickup', 'xpGain', 'regen']);
     expect(CARD_RARITY.pickup).toBe('common');
     expect(CARD_RARITY.xpGain).toBe('uncommon');
     expect(CARD_RARITY.regen).toBe('rare');

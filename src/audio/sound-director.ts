@@ -123,7 +123,11 @@ export class SoundDirector {
         break;
       case 'bulletHit':
         if (ev.enemyId === null) this.emit('ricochet', this.at(ev.x, ev.z, this.vary(0.12)));
-        else this.emit('hit', this.at(ev.x, ev.z, this.vary(0.1)));
+        else {
+          this.emit('hit', this.at(ev.x, ev.z, this.vary(0.1)));
+          // A critical hit (beta 1.1, A3) rings a tick over it.
+          if (ev.crit) this.emit('crit', this.at(ev.x, ev.z, this.vary(0.05)));
+        }
         break;
       case 'enemyDied':
         this.emit('death', this.at(ev.x, ev.z, ev.kind === 'boss' ? 0.55 : this.vary(0.15)));
@@ -142,6 +146,12 @@ export class SoundDirector {
         break;
       case 'playerHurt':
         this.emit('hurt', { pitch: ev.source === 'boss' ? 0.8 : this.vary(0.06) });
+        break;
+      case 'playerDodged':
+        this.emit('dodge', { pitch: this.vary(0.08) });
+        break;
+      case 'revived':
+        this.emit('revive', {});
         break;
       case 'xpCollected': {
         const steps = now - this.lastXp < SOUND.xpChainGap ? Math.min(SOUND.xpMaxSteps, this.xpSteps + 1) : 0;
@@ -188,6 +198,7 @@ export class SoundDirector {
         break;
       case 'crateHit':
         this.emit('woodHit', this.at(ev.x, ev.z, this.vary(0.1)));
+        if (ev.crit) this.emit('crit', this.at(ev.x, ev.z, this.vary(0.05)));
         break;
       case 'crateBroken':
         this.emit('woodBreak', this.at(ev.x, ev.z, this.vary(0.05)));

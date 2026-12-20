@@ -7,6 +7,7 @@ import { noCheats } from '../../src/sim/cheats';
 import { Run } from '../../src/sim/run';
 import { chunksWith } from '../sim/prop-scene';
 import { Menus, type CheatSource, type MenuActions, type ResultSource, type StatsSource } from '../../src/ui/menus';
+import { attachmentDesc } from '../../src/ui/levelup';
 
 const STR = stringsFor('en');
 
@@ -18,13 +19,13 @@ const RUN: CheatSource = {
   time: 192,
   kills: 54,
   player: {
-    levels: { pistol: 4, rifle: 0, shotgun: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 },
+    levels: { pistol: 4, rifle: 0, shotgun: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 },
     weapon: 'pistol',
     xp: { level: 9 },
     hp: 100,
     maxHp: 165,
   },
-  tally: { damageDealt: 1234.4, damageTaken: 60, xpCollected: 130, shotsFired: 300, hits: 210, cratesOpened: 2 },
+  tally: { damageDealt: 1234.4, damageTaken: 60, xpCollected: 130, shotsFired: 300, hits: 210, cratesOpened: 2, dodges: 0, crits: 0 },
   boosts: { damage: 0, attackSpeed: 0 },
   cheats: noCheats(),
   invulnerable: false,
@@ -34,6 +35,8 @@ const RUN: CheatSource = {
   setGodMode: () => {},
   setInfiniteAmmo: () => {},
   cheatGun: () => false,
+  canCheatAttachment: () => false,
+  cheatAttachment: () => false,
   cheatHeal: () => {},
   cheatEnemyStep: () => 0,
   cheatSpecialStep: () => 0,
@@ -47,14 +50,19 @@ function result(state: string, time: number, kills: number, level: number): Resu
 }
 
 /** [row kind, label, value] of every line in one value block of the stats screen. */
+/**
+ * A value's row on the stats screen (A6): the rows of its details (base,
+ * each source, total), then ['value', the value in play] as the row shows it.
+ */
 function statRows(el: Element, stat: string): string[][] {
-  const block = el.querySelector(`[data-stat="${stat}"]`);
-  if (!block) throw new Error(`no block for ${stat}`);
-  return [...block.querySelectorAll<HTMLElement>('.stat-row')].map((r) => [
+  const line = el.querySelector(`[data-stat="${stat}"]`);
+  if (!line) throw new Error(`no row for ${stat}`);
+  const detail = [...line.querySelectorAll<HTMLElement>('.stat-row')].map((r) => [
     r.dataset.row ?? '',
     r.querySelector('dt')?.textContent ?? '',
     r.querySelector('dd')?.textContent ?? '',
   ]);
+  return [...detail, ['value', line.querySelector('.stat-value')?.textContent ?? '']];
 }
 
 function fakeSettings(initial: Partial<Settings> = {}) {
@@ -340,7 +348,7 @@ describe('Menus', () => {
         ['base', 'Base', '10'],
         ['source', 'Glock 17 LV 4', '+50%'],
         ['total', 'Total boost', '+50%'],
-        ['current', 'Current', '15'],
+        ['value', '15'],
       ]);
     });
 
@@ -351,7 +359,7 @@ describe('Menus', () => {
         ['source', 'Glock 17 LV 4', '+50%'],
         ['source', 'Damage LV 2', '+20%'],
         ['total', 'Total boost', '+70%'],
-        ['current', 'Current', '17'],
+        ['value', '17'],
       ]);
       // 1.6 shots a second, +26% from the Glock, +8% from one attack speed pick.
       expect(statRows(menus.el, 'fireRate')).toEqual([
@@ -359,14 +367,14 @@ describe('Menus', () => {
         ['source', 'Glock 17 LV 4', '+26%'],
         ['source', 'Attack Speed LV 1', '+8%'],
         ['total', 'Total boost', '+34%'],
-        ['current', 'Current', '2.14/s'],
+        ['value', '2.14/s'],
       ]);
       // Health adds points, not a percentage: 20 + 20 + 25.
       expect(statRows(menus.el, 'maxHp')).toEqual([
         ['base', 'Base', '100'],
         ['source', 'Health LV 3', '+65'],
         ['total', 'Total boost', '+65'],
-        ['current', 'Current', '165'],
+        ['value', '165'],
       ]);
     });
 
@@ -375,43 +383,44 @@ describe('Menus', () => {
       expect(statRows(menus.el, 'moveSpeed')).toEqual([
         ['base', 'Base', '5 m/s'],
         ['none', 'Boost', 'none'],
-        ['current', 'Current', '5 m/s'],
+        ['value', '5 m/s'],
       ]);
       expect(statRows(menus.el, 'range')).toEqual([
         ['base', 'Base', '9 m'],
         ['none', 'Boost', 'none'],
-        ['current', 'Current', '9 m'],
+        ['value', '9 m'],
       ]);
       // The magazine and the reload: no upgrade changes them.
       expect(statRows(menus.el, 'magazine')).toEqual([
         ['base', 'Base', '17 rounds'],
         ['none', 'Boost', 'none'],
-        ['current', 'Current', '17 rounds'],
+        ['value', '17 rounds'],
       ]);
       expect(statRows(menus.el, 'reloadTime')).toEqual([
         ['base', 'Base', '1.4 s'],
         ['none', 'Boost', 'none'],
-        ['current', 'Current', '1.4 s'],
+        ['value', '1.4 s'],
       ]);
       // The aim turn speed: the Glock turns at the base rate, and nothing raises it.
       expect(statRows(menus.el, 'turnSpeed')).toEqual([
         ['base', 'Base', '688°/s'],
         ['none', 'Boost', 'none'],
-        ['current', 'Current', '688°/s'],
+        ['value', '688°/s'],
       ]);
-      expect(menus.el.querySelectorAll('[data-stat]').length).toBe(9);
+      // Nine values, and from beta 1.1 the survivor's crit chance and dodge (A2, A3): eleven rows.
+      expect(menus.el.querySelectorAll('[data-stat]').length).toBe(11);
     });
 
     it('lists the dual pistols under the upgrades once taken, as taken once, and never before (X7)', () => {
       menus.showStats(RUN, () => {});
       expect(menus.el.querySelector('[data-attachment]')).toBeNull();
-      menus.showStats({ ...RUN, player: { ...RUN.player, attachments: { dualPistols: true, militaryDrum: false } } }, () => {});
+      menus.showStats({ ...RUN, player: { ...RUN.player, attachments: { dualPistols: true, militaryDrum: false, speedloader: false, revive: false } } }, () => {});
       const li = menus.el.querySelector<HTMLElement>('.upgrade-list [data-attachment="dualPistols"]')!;
       const S = stringsFor('en');
       expect(li.querySelector('.upgrade-name')?.textContent).toBe(S.attachments.dualPistols.name);
       expect(li.querySelector('.upgrade-kind')?.textContent).toBe(S.attachments.dualPistols.kind);
       expect(li.querySelector('.upgrade-level')?.textContent).toBe(S.levelUp.once);
-      expect(li.querySelector('.upgrade-effect')?.textContent).toBe(S.attachments.dualPistols.desc);
+      expect(li.querySelector('.upgrade-effect')?.textContent).toBe(attachmentDesc(S, 'dualPistols'));
       expect(li.querySelector('.ladder')).toBeNull();
       // Last, after the upgrades.
       expect(menus.el.querySelector('.upgrade-list')!.lastElementChild).toBe(li);
@@ -419,7 +428,7 @@ describe('Menus', () => {
 
     it('lists the drum as resting while the rifle is not owned, and working once it is (beta 1.0, Q2)', () => {
       const S = stringsFor('en');
-      const withDrum = { ...RUN.player, attachments: { dualPistols: false, militaryDrum: true } };
+      const withDrum = { ...RUN.player, attachments: { dualPistols: false, militaryDrum: true, speedloader: false, revive: false } };
       menus.showStats({ ...RUN, player: withDrum }, () => {});
       const resting = menus.el.querySelector<HTMLElement>('[data-attachment="militaryDrum"]')!;
       expect(resting.classList.contains('resting')).toBe(true);
@@ -427,7 +436,7 @@ describe('Menus', () => {
       menus.showStats({ ...RUN, player: { ...withDrum, levels: { ...withDrum.levels, rifle: 1 } } }, () => {});
       const working = menus.el.querySelector<HTMLElement>('[data-attachment="militaryDrum"]')!;
       expect(working.classList.contains('resting')).toBe(false);
-      expect(working.querySelector('.upgrade-effect')?.textContent).toBe(S.attachments.militaryDrum.desc);
+      expect(working.querySelector('.upgrade-effect')?.textContent).toBe(attachmentDesc(S, 'militaryDrum'));
     });
 
     it('lists every upgrade taken with its level and what it has added, and nothing never picked (V2)', () => {
@@ -447,7 +456,7 @@ describe('Menus', () => {
     });
 
     it('at the start of a run lists only the Glock', () => {
-      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, shotgun: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 } } }, () => {});
+      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, shotgun: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 } } }, () => {});
       expect([...menus.el.querySelectorAll<HTMLElement>('.upgrade')].map((li) => li.dataset.upgrade)).toEqual(['pistol']);
     });
 
@@ -460,7 +469,9 @@ describe('Menus', () => {
     describe('the gun list over the values (W1)', () => {
       const BOTH: StatsSource = { ...RUN, player: { ...RUN.player, weapon: 'pistol', levels: { ...RUN.player.levels, rifle: 2 } } };
       const select = () => menus.el.querySelector<HTMLSelectElement>('select.gun-select')!;
+      /** Picks as a player does: the list takes the focus, then its value changes. */
       const pick = (id: string) => {
+        select().focus();
         select().value = id;
         select().dispatchEvent(new Event('change'));
       };
@@ -492,7 +503,7 @@ describe('Menus', () => {
           ['source', 'M4A1 Carbine LV 2', '+23%'],
           ['source', 'Damage LV 2', '+20%'],
           ['total', 'Total boost', '+43%'],
-          ['current', 'Current', '20'],
+          ['value', '20'],
         ]);
         expect(statRows(menus.el, 'magazine')[0]).toEqual(['base', 'Base', '30 rounds']);
         expect(document.activeElement).toBe(select());
@@ -501,6 +512,114 @@ describe('Menus', () => {
         settings.update({ lang: 'tr' });
         expect(select().value).toBe('rifle');
         expect(statRows(menus.el, 'magazine')[0]![2]).toBe('30 mermi');
+      });
+
+      it('picking a gun changes only the values: the list, the rest of the screen and its scroll stay (A7)', () => {
+        menus.showStats(BOTH, () => {});
+        const screen = menus.el.querySelector<HTMLElement>('.screen')!;
+        const list = select();
+        const tally = menus.el.querySelector('[data-tally="weapon"]');
+        const upgrades = menus.el.querySelector('.upgrade-list');
+        screen.scrollTop = 240;
+        const scrolled = screen.scrollTop;
+        pick('rifle');
+        // The very same list element: a phone's picker stays beside it (Eren's recording).
+        expect(select()).toBe(list);
+        expect(menus.el.querySelector('.screen')).toBe(screen);
+        expect(menus.el.querySelector('[data-tally="weapon"]')).toBe(tally);
+        expect(menus.el.querySelector('.upgrade-list')).toBe(upgrades);
+        expect(screen.scrollTop).toBe(scrolled);
+        expect(statRows(menus.el, 'damage')[0]).toEqual(['base', 'Base', '14']);
+        pick('pistol');
+        expect(select()).toBe(list);
+        expect(statRows(menus.el, 'damage')[0]).toEqual(['base', 'Base', '10']);
+      });
+    });
+
+    describe('values as rows (A6)', () => {
+      const line = (stat: string) => menus.el.querySelector<HTMLElement>(`[data-stat="${stat}"]`)!;
+      const head = (stat: string) => line(stat).querySelector<HTMLButtonElement>('.stat-line-head')!;
+      const detail = (stat: string) => line(stat).querySelector<HTMLElement>('.stat-detail')!;
+
+      it('each row is the name and the value in play, its details closed until tapped', () => {
+        menus.showStats(RUN, () => {});
+        expect(head('damage').querySelector('.stat-name')?.textContent).toBe(S.names.damage);
+        expect(head('damage').querySelector('.stat-value')?.textContent).toBe('17');
+        expect(detail('damage').hidden).toBe(true);
+        expect(head('damage').getAttribute('aria-expanded')).toBe('false');
+        expect(head('damage').getAttribute('aria-controls')).toBe(detail('damage').id);
+        head('damage').click();
+        expect(calls).toContain('sound');
+        expect(detail('damage').hidden).toBe(false);
+        expect(head('damage').getAttribute('aria-expanded')).toBe('true');
+        expect(line('damage').classList.contains('open')).toBe(true);
+        head('damage').click();
+        expect(detail('damage').hidden).toBe(true);
+        expect(head('damage').getAttribute('aria-expanded')).toBe('false');
+      });
+
+      it('a row opened stays open when another gun is picked and when the screen is drawn again', () => {
+        const both: StatsSource = { ...RUN, player: { ...RUN.player, levels: { ...RUN.player.levels, rifle: 2 } } };
+        menus.showStats(both, () => {});
+        head('damage').click();
+        const sel = menus.el.querySelector<HTMLSelectElement>('select.gun-select')!;
+        sel.value = 'rifle';
+        sel.dispatchEvent(new Event('change'));
+        expect(detail('damage').hidden).toBe(false);
+        settings.update({ lang: 'tr' });
+        expect(detail('damage').hidden).toBe(false);
+        expect(detail('fireRate').hidden).toBe(true);
+      });
+
+      it('colours a value green above its base and red below it, and the other way round for a reload (data-trend)', () => {
+        menus.showStats(RUN, () => {});
+        // The Glock at level 4 with two damage picks: better than its base.
+        expect(line('damage').dataset.trend).toBe('better');
+        expect(line('damage').classList.contains('better')).toBe(true);
+        // Nothing raises the move speed: as its base.
+        expect(line('moveSpeed').dataset.trend).toBe('same');
+        // A cheat that takes damage away: worse.
+        const cheats = noCheats();
+        cheats.damagePct = -1;
+        menus.showStats({ ...RUN, cheats }, () => {});
+        expect(line('damage').dataset.trend).toBe('worse');
+      });
+
+      it('a shell loaded faster by the Speedloader is better: less is better for a loading time', () => {
+        const shotgun: StatsSource = {
+          ...RUN,
+          player: {
+            ...RUN.player,
+            weapon: 'shotgun',
+            levels: { ...RUN.player.levels, shotgun: 1 },
+            attachments: { dualPistols: false, militaryDrum: false, speedloader: true, revive: false },
+          },
+        };
+        menus.showStats(shotgun, () => {});
+        expect(line('shellTime').dataset.trend).toBe('better');
+        expect(statRows(menus.el, 'shellTime')).toEqual([
+          ['base', 'Base', '0.5 s a shell'],
+          ['source', 'Speedloader', '\u22120.25 s'],
+          ['total', 'Total boost', '\u22120.25 s'],
+          ['value', '0.25 s a shell'],
+        ]);
+      });
+
+      it('lists crit chance and dodge from the start, as percentages, with a card as a point source', () => {
+        menus.showStats({ ...RUN, player: { ...RUN.player, levels: { ...RUN.player.levels, crit: 2, dodge: 1 } } }, () => {});
+        expect(statRows(menus.el, 'critChance')).toEqual([
+          ['base', 'Base', '5%'],
+          ['source', 'Critical Hit LV 2', '+10%'],
+          ['total', 'Total boost', '+10%'],
+          ['value', '15%'],
+        ]);
+        expect(statRows(menus.el, 'dodge')).toEqual([
+          ['base', 'Base', '5%'],
+          ['source', 'Dodge LV 1', '+4%'],
+          ['total', 'Total boost', '+4%'],
+          ['value', '9%'],
+        ]);
+        expect(menus.el.querySelector('[data-upgrade="crit"] .upgrade-effect')?.textContent).toBe('Crit chance +10%');
       });
     });
 
@@ -517,7 +636,7 @@ describe('Menus', () => {
           ['base', 'Base', '0 zombies'],
           ['source', 'Piercing LV 2', '+2'],
           ['total', 'Total boost', '+2'],
-          ['current', 'Current', '2 zombies'],
+          ['value', '2 zombies'],
         ]);
         menus.showStats({ ...pierced, player: { ...pierced.player, weapon: 'pistol' } }, () => {});
         expect(menus.el.querySelector('[data-stat="pierce"]')).toBeNull();
@@ -539,7 +658,7 @@ describe('Menus', () => {
           ['source', 'M4A1 Carbine LV 4', '+75%'],
           ['source', 'Damage LV 2', '+20%'],
           ['total', 'Total boost', '+95%'],
-          ['current', 'Current', '27.3'],
+          ['value', '27.3'],
         ]);
         expect(statRows(menus.el, 'range')[0]).toEqual(['base', 'Base', '12 m']);
         expect(statRows(menus.el, 'magazine')[0]).toEqual(['base', 'Base', '30 rounds']);
@@ -585,7 +704,7 @@ describe('Menus', () => {
     });
 
     it('notes that the starting Glock has added nothing yet', () => {
-      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, shotgun: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 } } }, () => {});
+      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, shotgun: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 } } }, () => {});
       const pistol = menus.el.querySelector('[data-upgrade="pistol"]')!;
       expect(pistol.querySelector('.upgrade-effect')?.textContent).toBe(S.noBoostYet);
     });
@@ -610,6 +729,8 @@ describe('Menus', () => {
         hits: [S.hits, '210'],
         accuracy: [S.accuracy, '70%'],
         cratesOpened: [S.cratesOpened, '2'],
+        dodges: [S.dodges, '0'],
+        crits: [S.crits, '0'],
       });
     });
 
@@ -621,7 +742,7 @@ describe('Menus', () => {
         ['source', 'Damage LV 2', '+20%'],
         ['source', 'Supply boost 12 s', '+50%'],
         ['total', 'Total boost', '+120%'],
-        ['current', 'Current', '22'],
+        ['value', '22'],
       ]);
       expect(statRows(menus.el, 'fireRate').some(([, label]) => label?.startsWith('Supply'))).toBe(false);
     });
@@ -652,9 +773,9 @@ describe('Menus', () => {
         ['source', 'Glock 17 SV 4', '+%50'],
         ['source', 'Hasar SV 2', '+%20'],
         ['total', 'Toplam artış', '+%70'],
-        ['current', 'Şu an', '17'],
+        ['value', '17'],
       ]);
-      expect(statRows(menus.el, 'fireRate').at(-1)).toEqual(['current', 'Şu an', '2,14/sn']);
+      expect(statRows(menus.el, 'fireRate').at(-1)).toEqual(['value', '2,14/sn']);
       expect(menus.el.querySelector('[data-tally="damageDealt"] dd')?.textContent).toBe('1.234');
       expect(menus.el.querySelector('[data-tally="accuracy"] dd')?.textContent).toBe('%70');
     });
@@ -733,8 +854,11 @@ describe('Menus', () => {
         'damage',
         'fireRate',
         'turnSpeed',
+        'range',
+        'crit',
         'moveSpeed',
         'maxHp',
+        'dodge',
         'pickup',
         'xpGain',
         'regen',
@@ -742,6 +866,7 @@ describe('Menus', () => {
         'heal',
         'infiniteAmmo',
         'guns',
+        'attachments',
         // Game
         'gameSpeed',
         'crateRate',
@@ -1106,6 +1231,68 @@ describe('Menus', () => {
       });
     });
 
+    describe('the Attachments list (beta 1.1)', () => {
+      const tile = (id: string) => menus.el.querySelector<HTMLButtonElement>(`[data-attachment="${id}"]`)!;
+      const openList = (run: Run) => {
+        settings.update({ cheats: true });
+        menus.showCheats(run, () => calls.push('back-to-pause'));
+        cheatRow('attachments').querySelector<HTMLButtonElement>('button')!.click();
+      };
+
+      it('opens from the Attachments row with a tile for every attachment: icon, name, state', () => {
+        openList(openRun());
+        expect(menus.el.querySelector('h2')?.textContent).toBe(STR.cheats.attachmentsTitle);
+        expect([...menus.el.querySelectorAll<HTMLElement>('.attachment-tile')].map((e) => e.dataset.attachment)).toEqual([
+          'dualPistols',
+          'militaryDrum',
+          'speedloader',
+          'revive',
+        ]);
+        expect(tile('revive').querySelector('.gun-tile-name')?.textContent).toBe(STR.attachments.revive.name);
+        expect(tile('revive').querySelector('.gun-tile-art svg')).not.toBeNull();
+      });
+
+      it('a gun\u2019s attachment waits for its gun; one for no gun can be taken at once', () => {
+        openList(openRun());
+        expect(tile('dualPistols').disabled).toBe(false);
+        expect(tile('dualPistols').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.get);
+        expect(tile('militaryDrum').disabled).toBe(true);
+        expect(tile('militaryDrum').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.needsGun('M4A1 Carbine'));
+        expect(tile('speedloader').disabled).toBe(true);
+        expect(tile('speedloader').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.needsGun('Combat Shotgun'));
+        expect(tile('revive').disabled).toBe(false);
+      });
+
+      it('a tap takes it as its card would; the tile then says it is taken', () => {
+        const run = openRun();
+        openList(run);
+        tile('revive').click();
+        expect(run.player.attachments.revive).toBe(true);
+        expect(calls).toContain('sound');
+        expect(tile('revive').disabled).toBe(true);
+        expect(tile('revive').classList.contains('owned')).toBe(true);
+        expect(tile('revive').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.owned);
+      });
+
+      it('a Revive used up cannot be taken again', () => {
+        const run = openRun();
+        run.applyUpgrade({ kind: 'attachment', id: 'revive' });
+        run.player.reviveUsed = true;
+        run.player.attachments.revive = false;
+        openList(run);
+        expect(tile('revive').disabled).toBe(true);
+        expect(tile('revive').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.used);
+      });
+
+      it('a gun taken opens its attachment', () => {
+        const run = openRun();
+        run.cheatGun('shotgun');
+        openList(run);
+        tile('speedloader').click();
+        expect(run.player.attachments.speedloader).toBe(true);
+      });
+    });
+
     it('the stats screen lists a cheat as its own source, with its sign', () => {
       settings.update({ cheats: true });
       const run = openRun();
@@ -1115,7 +1302,7 @@ describe('Menus', () => {
         ['base', 'Base', '10'],
         ['source', STR.cheats.source, '\u221250%'],
         ['total', 'Total boost', '\u221250%'],
-        ['current', 'Current', '5'],
+        ['value', '5'],
       ]);
     });
 

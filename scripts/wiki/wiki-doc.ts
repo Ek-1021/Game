@@ -110,6 +110,8 @@ function overview(d: WikiData, t: Strings, w: WikiText): Section {
           [w.overview.moveSpeed, u.metresPerSec(d.player.moveSpeed)],
           [w.overview.pickupRadius, u.metres(d.player.pickupRadius)],
           [w.overview.iframes, u.seconds(d.player.iframesSec)],
+          [w.overview.dodge, w.pct(d.dodge.base)],
+          [w.overview.crit, w.pct(d.crit.base)],
           [w.overview.startGun, `${t.upgrades.pistol.name} (${t.upgrades.pistol.kind})`],
           [w.overview.bossTime, w.clock(d.run.bossTimeSec)],
         ],
@@ -207,7 +209,7 @@ function cards(d: WikiData, t: Strings, w: WikiText): Section {
     blocks.push({
       type: 'facts',
       rows: [
-        [w.cards.when, w.cards.attachmentWhen(a.minPlayerLevel, t.upgrades[a.gun].name)],
+        [w.cards.when, a.gun ? w.cards.attachmentWhen(a.minPlayerLevel, t.upgrades[a.gun].name) : w.cards.attachmentWhenAny(a.minPlayerLevel)],
         [w.cards.takes, w.cards.takesOnce],
         [w.cards.says, m.desc],
       ],
@@ -218,6 +220,11 @@ function cards(d: WikiData, t: Strings, w: WikiText): Section {
       if (!rifle) throw new Error('wiki: the drum needs the rifle');
       blocks.push({ type: 'p', text: w.cards.drumHow(rifle.magazine, d.militaryDrum.magazine) });
     }
+    if (a.id === 'speedloader') {
+      const sl = d.speedloader;
+      blocks.push({ type: 'p', text: w.cards.speedloaderHow(sl.reloadCut, sl.shellSec, sl.shellSecWith, sl.tubeSec, sl.tubeSecWith) });
+    }
+    if (a.id === 'revive') blocks.push({ type: 'p', text: w.cards.reviveHow(d.revive.hp, d.revive.shieldSec) });
   }
   const heal = cardModel({ kind: 'heal' }, t);
   blocks.push({ type: 'h3', text: heal.name, sub: w.cards.kindRarity(heal.kind, t.rarity[heal.rarity]) });
@@ -309,6 +316,7 @@ function passives(d: WikiData, w: WikiText): Section {
   for (const id of PASSIVE_IDS) {
     const rows = d.passives[id];
     // Health and regeneration add flat amounts (health; health a second); the rest add shares.
+    // Critical hits and dodging add points of a chance, shown as percentages too.
     const added = (v: number): string => {
       if (id === 'hp') return `+${u.count(v)}`;
       if (id === 'regen') return `+${u.perSec(v)}`;
@@ -318,8 +326,9 @@ function passives(d: WikiData, w: WikiText): Section {
       if (id === 'damage') return w.num(v, 1);
       if (id === 'attackSpeed' || id === 'regen') return u.perSec(v);
       if (id === 'move') return u.metresPerSec(v);
-      if (id === 'pickup') return u.metres(v);
+      if (id === 'pickup' || id === 'range') return u.metres(v);
       if (id === 'xpGain') return u.times(v);
+      if (id === 'crit' || id === 'dodge') return w.pct(v);
       return u.count(v);
     };
     blocks.push({ type: 'h3', text: w.passives.name[id] });
@@ -333,17 +342,41 @@ function passives(d: WikiData, w: WikiText): Section {
     if (id === 'hp') blocks.push({ type: 'note', text: w.passives.hpNote });
     if (id === 'xpGain') blocks.push({ type: 'note', text: w.passives.xpGainNote(d.night.xpBonusPct) });
     if (id === 'regen') blocks.push({ type: 'note', text: w.passives.regenNote(d.passiveStep.regenPauseSec) });
+    if (id === 'range') blocks.push({ type: 'note', text: w.passives.rangeNote });
+    if (id === 'crit') blocks.push({ type: 'note', text: w.passives.critNote(d.crit.base) });
+    if (id === 'dodge') blocks.push({ type: 'note', text: w.passives.dodgeNote(d.dodge.base) });
   }
   blocks.push({ type: 'h3', text: w.passives.pierceTitle });
   blocks.push({
     type: 'table',
     head: w.passives.pierceHead,
-    rows: d.pierce.map((r) => [u.count(r.level), u.count(r.highCaliber), u.count(r.pistol)]),
-    widths: [1, 3, 1.5],
-    align: ['c', 'r', 'r'],
+    rows: d.pierce.map((r) => [u.count(r.level), u.count(r.highCaliber), u.count(r.shotgun), u.count(r.pistol)]),
+    widths: [1, 2, 2.4, 1.3],
+    align: ['c', 'r', 'r', 'r'],
   });
   blocks.push({ type: 'note', text: w.passives.pierceNote });
   return { id: 'passives', title: w.passives.title, blocks };
+}
+
+/** Dodging and critical hits (beta 1.1, A2–A3): how each roll works. */
+function combat(d: WikiData, w: WikiText): Section {
+  return {
+    id: 'combat',
+    title: w.combat.title,
+    blocks: [
+      { type: 'h3', text: w.combat.dodgeTitle },
+      { type: 'p', text: w.combat.dodge(d.dodge.base) },
+      {
+        type: 'facts',
+        rows: [
+          [w.combat.dodgeable, w.combat.dodgeableList],
+          [w.combat.unavoidable, w.combat.unavoidableList],
+        ],
+      },
+      { type: 'h3', text: w.combat.critTitle },
+      { type: 'p', text: w.combat.crit(d.crit.base, d.crit.multiplier) },
+    ],
+  };
 }
 
 function xp(d: WikiData, w: WikiText): Section {
@@ -622,8 +655,12 @@ function cheats(d: WikiData, t: Strings, w: WikiText): Section {
           [{ text: C.level, bold: true }, w.cheats.levelStep, w.cheats.levelLimit],
           [{ text: C.damage, bold: true }, `±${w.pct(c.damageStepPct)}`, w.cheats.pctLimit(c.maxPct)],
           [{ text: C.fireRate, bold: true }, `±${w.pct(c.attackSpeedStepPct)}`, w.cheats.pctLimit(c.maxPct)],
+          [{ text: C.turnSpeed, bold: true }, `±${w.pct(c.turnStepPct)}`, w.cheats.pctLimit(c.maxPct)],
+          [{ text: C.range, bold: true }, `±${w.pct(c.rangeStepPct)}`, w.cheats.pctLimit(c.maxPct)],
+          [{ text: C.crit, bold: true }, w.cheats.chanceStep(c.critStep), w.cheats.chanceLimit(c.maxChance)],
           [{ text: C.moveSpeed, bold: true }, `±${w.pct(c.moveStepPct)}`, w.cheats.pctLimit(c.maxPct)],
           [{ text: C.maxHp, bold: true }, `±${w.units.count(c.hpStep)}`, w.cheats.flatLimit(c.maxHpFlat)],
+          [{ text: C.dodge, bold: true }, w.cheats.chanceStep(c.dodgeStep), w.cheats.chanceLimit(c.maxChance)],
           [{ text: C.pickup, bold: true }, `±${w.pct(c.pickupStepPct)}`, w.cheats.pctLimit(c.maxPct)],
           [{ text: C.xpGain, bold: true }, `±${w.pct(c.xpGainStepPct)}`, w.cheats.pctLimit(c.maxPct)],
           [{ text: C.regen, bold: true }, w.cheats.regenStep(c.regenStep), w.cheats.flatLimit(c.maxRegenFlat)],
@@ -633,7 +670,8 @@ function cheats(d: WikiData, t: Strings, w: WikiText): Section {
       },
       { type: 'p', text: w.cheats.toggles },
       { type: 'p', text: w.cheats.guns },
-      { type: 'note', text: w.cheats.floorNote(c.minFireRateFactor, c.minMaxHp) },
+      { type: 'p', text: w.cheats.attachments },
+      { type: 'note', text: w.cheats.floorNote(c.minFireRateFactor, c.minMaxHp, c.minTurnFactor, c.minRangeFactor) },
       { type: 'h3', text: w.cheats.gameTitle },
       { type: 'p', text: w.cheats.gameSpeed(w.list(c.gameSpeeds.map((v) => t.cheats.gameSpeedValue(v)))) },
       { type: 'p', text: w.cheats.crateRate(c.specialStepPct, 1 + c.specialMinPct, 1 + c.specialMaxPct) },
@@ -665,6 +703,7 @@ export function wikiDocument(lang: Lang, meta: WikiMeta, data: WikiData = wikiDa
       cards(data, t, w),
       weapons(data, t, w),
       passives(data, w),
+      combat(data, w),
       xp(data, w),
       enemies(data, w),
       difficulty(data, w),

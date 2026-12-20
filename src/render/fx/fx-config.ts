@@ -38,6 +38,25 @@ export const FX = {
   orb: { height: 0.5, bob: 0.08, bobRate: 3.4, spin: 2.2, size: 0.17, maxGrow: 1.8, glowRadius: 0.42, glowStrength: 0.42 },
   /** Light-green glints when XP is picked up. */
   pickup: { count: 6, speed: [1, 2.4], life: [0.25, 0.45], size: [0.04, 0.07] },
+  /** A critical hit (beta 1.1, A3): a bright hot glint over the blood, outward along the round. */
+  crit: { count: 7, speed: [4, 9], life: [0.08, 0.18], size: [0.05, 0.08], stretch: 0.05 },
+  /** A dodge (A2): a few pale streaks whipping off the survivor's side, at chest height. */
+  dodge: { count: 8, height: 1.1, speed: [3, 6], life: [0.1, 0.2], size: [0.03, 0.05], stretch: 0.06 },
+  /**
+   * The Revive (A5): a green burst rising from the survivor, then green motes
+   * drifting up off them (`auraPerSec`) for as long as the shield lasts.
+   */
+  revive: {
+    burst: 46,
+    speed: [2, 5.5],
+    life: [0.5, 1.1],
+    size: [0.05, 0.1],
+    auraPerSec: 22,
+    auraRadius: 0.45,
+    auraSpeed: [0.6, 1.4],
+    auraLife: [0.35, 0.7],
+    auraSize: [0.035, 0.06],
+  },
   /**
    * Supply crate: drops in from `dropHeight` over `dropSec` (falling, then a
    * small settle), blinks `flash` bright when hit and leans away from the

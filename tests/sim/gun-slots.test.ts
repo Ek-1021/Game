@@ -80,9 +80,12 @@ describe('two slots: taking a gun for a full slot', () => {
     expect(after.shotgun).toBe(1);
     expect(after.pistol).toBe(4);
     expect(after.damage).toBe(2);
-    // Piercing rests on record (Q2): no gun of its kind is owned, so it is not dealt.
+    // Piercing stays on record (Q2), and the shotgun's pellets pierce too (A1), so it is still dealt.
     expect(after.piercing).toBe(3);
-    expect(availableUpgrades(after)).not.toContain('piercing');
+    expect(availableUpgrades(after)).toContain('piercing');
+    // With only the pistol left it rests: no gun it works for is owned.
+    const pistolOnly = levelsWith({ pistol: 4, piercing: 3 });
+    expect(availableUpgrades(pistolOnly)).not.toContain('piercing');
     expect(gunInSlot(after, 'heavy')).toBe('shotgun');
   });
 

@@ -4,7 +4,7 @@ import { CARD_RARITY, HEAL_FRACTION, PASSIVES, PISTOL_LEVELS, RIFLE, RIFLE_LEVEL
 import type { WeaponId } from '../../src/config/balance';
 import { stringsFor } from '../../src/config/strings';
 import type { UpgradeChoice } from '../../src/sim/upgrades';
-import { cardModel, LevelUpView } from '../../src/ui/levelup';
+import { attachmentDesc, cardModel, LevelUpView } from '../../src/ui/levelup';
 
 const STR = stringsFor('en');
 
@@ -34,12 +34,13 @@ describe('cardModel', () => {
     expect(first.rarity).toBe('epic');
     expect(first.icon).toBe('piercing');
     expect(first.desc).toBe(STR.upgrades.piercing.desc(PASSIVES.piercePerLevel));
-    expect(first.desc).toBe('Rifle rounds and heavier pass through 1 zombie. Not the pistol.');
+    // Beta 1.1 (A1): the shotgun's pellets pierce too.
+    expect(first.desc).toBe('Rifle rounds and shotgun pellets pass through 1 zombie. Not the pistol.');
     expect(cardModel({ kind: 'upgrade', id: 'piercing', from: 3, to: 4 }).desc).toBe(
-      'Rifle rounds and heavier pass through 4 zombies. Not the pistol.',
+      'Rifle rounds and shotgun pellets pass through 4 zombies. Not the pistol.',
     );
     expect(cardModel({ kind: 'upgrade', id: 'piercing', from: 1, to: 2 }, stringsFor('tr')).desc).toBe(
-      'Tüfek ve daha ağır silahların mermisi 2 zombinin içinden geçer. Tabancada işlemez.',
+      'Tüfek mermisi ve pompalı saçmaları 2 zombinin içinden geçer. Tabancada işlemez.',
     );
   });
 
@@ -120,7 +121,7 @@ describe('cardModel', () => {
     const m = cardModel({ kind: 'attachment', id: 'dualPistols' });
     expect(m.name).toBe(STR.attachments.dualPistols.name);
     expect(m.kind).toBe(STR.attachments.dualPistols.kind);
-    expect(m.desc).toBe(STR.attachments.dualPistols.desc);
+    expect(m.desc).toBe(attachmentDesc(STR, 'dualPistols'));
     expect(m.level).toBe(STR.levelUp.once);
     expect(m.rarity).toBe('legendary');
     expect(m.icon).toBe('dualPistols');
@@ -333,3 +334,36 @@ describe('LevelUpView', () => {
   });
 });
 
+
+describe('cardModel: the cards of beta 1.1', () => {
+  const EN = stringsFor('en');
+
+  it('describes Range, Critical Hit and Dodge with what each level adds', () => {
+    const range = cardModel({ kind: 'upgrade', id: 'range', from: 0, to: 1 });
+    expect(range.rarity).toBe('rare');
+    expect(range.icon).toBe('range');
+    expect(range.desc).toBe('Every gun reaches 3% farther.');
+    const crit = cardModel({ kind: 'upgrade', id: 'crit', from: 2, to: 3 });
+    expect(crit.rarity).toBe('rare');
+    expect(crit.desc).toBe('Critical hit chance +5%. A critical hit deals 2× damage.');
+    const dodge = cardModel({ kind: 'upgrade', id: 'dodge', from: 0, to: 1 });
+    expect(dodge.rarity).toBe('veryRare');
+    expect(dodge.desc).toBe(EN.upgrades.dodge.desc(0.04));
+    expect(cardModel({ kind: 'upgrade', id: 'dodge', from: 0, to: 1 }, stringsFor('tr')).desc).toBe(
+      "Kaçınma şansı +%4. Kaçınılan vuruş hasar vermez. Tank'ın yumruğu ve patlamalar kaçınılmaz.",
+    );
+  });
+
+  it('shows the Speedloader as an epic attachment and Revive as a legendary one, each taken once', () => {
+    const sl = cardModel({ kind: 'attachment', id: 'speedloader' });
+    expect(sl.rarity).toBe('epic');
+    expect(sl.name).toBe('Speedloader');
+    expect(sl.level).toBe(EN.levelUp.once);
+    expect(sl.icon).toBe('speedloader');
+    const rv = cardModel({ kind: 'attachment', id: 'revive' });
+    expect(rv.rarity).toBe('legendary');
+    expect(rv.name).toBe('Revive');
+    expect(rv.desc).toBe(attachmentDesc(EN, 'revive'));
+    expect(cardModel({ kind: 'attachment', id: 'revive' }, stringsFor('tr')).name).toBe('Diriliş');
+  });
+});

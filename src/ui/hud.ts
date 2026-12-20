@@ -100,7 +100,8 @@ export interface HudOptions {
   viewport?: () => Viewport;
 }
 
-export type BannerTone = 'danger' | 'supply';
+/** The banner's colour: danger red, supply yellow, or the XP green of a Revive (beta 1.1, A5). */
+export type BannerTone = 'danger' | 'supply' | 'revive';
 
 export class Hud {
   readonly el: HTMLElement;

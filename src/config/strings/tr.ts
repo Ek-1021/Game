@@ -2,6 +2,7 @@
  * Turkish. Must match the English table's shape (`satisfies Strings`); the
  * tests check line counts, empty texts and that both languages stay in step.
  */
+import type { AttachmentValues } from './en';
 import type { Strings } from './types';
 
 const pct = (v: number): string => `%${Math.round(v * 100)}`;
@@ -67,6 +68,9 @@ export const tr = {
     hits: 'İsabet',
     accuracy: 'İsabet oranı',
     cratesOpened: 'Açılan sandık',
+    dodges: 'Kaçınılan vuruş',
+    crits: 'Kritik vuruş',
+    valuesHint: 'Nereden geldiğini görmek için bir değere dokun.',
     names: {
       damage: 'Hasar',
       pellets: 'Saçma',
@@ -82,6 +86,8 @@ export const tr = {
       pierce: 'Delme',
       xpGain: 'XP kazancı',
       regen: 'Yenilenme',
+      critChance: 'Kritik şansı',
+      dodge: 'Kaçınma',
     },
     values: {
       damage: (v: number): string => num(v, 1),
@@ -98,6 +104,8 @@ export const tr = {
       pierce: (v: number): string => `${num(v, 0)} zombi`,
       xpGain: (v: number): string => pct(v),
       regen: (v: number): string => `${num(v, 2)} can/sn`,
+      critChance: (v: number): string => pct(v),
+      dodge: (v: number): string => pct(v),
     },
     base: 'Temel',
     boost: 'Artış',
@@ -108,10 +116,12 @@ export const tr = {
     weapon: 'Silah',
     gunPick: 'Silah seç',
     attachmentResting: (gun: string): string => `${gun} yeniden elinde olunca çalışmak üzere saklanıyor.`,
+    attachmentUsed: 'Kullanıldı: bu oyunda seni bir kez geri getirdi.',
     noBoostYet: 'Henüz artış yok',
     levelOf: (level: number, max: number): string => `SV ${level}/${max}`,
     pctBoost: (v: number): string => `${v < 0 ? '\u2212' : '+'}${pct(Math.abs(v))}`,
     flatBoost: (v: number): string => `${v < 0 ? '\u2212' : '+'}${num(Math.abs(v), 1)}`,
+    secondsBoost: (v: number): string => `${v < 0 ? '\u2212' : '+'}${num(Math.abs(v), 2)} sn`,
     percent: (v: number): string => pct(v),
     num,
   },
@@ -153,7 +163,7 @@ export const tr = {
     qualityLow: 'Düşük',
     showFps: 'Kare hızını göster',
     extraInfo: 'Ekstra bilgiler',
-    extraInfoHint: 'Can çubuğu ve hasar sayıları',
+    extraInfoHint: 'Can çubuğu, hasar sayıları ve kaçınmalar',
     on: 'Açık',
     off: 'Kapalı',
     cheats: 'Hileler',
@@ -172,8 +182,11 @@ export const tr = {
     damage: 'Hasar',
     fireRate: 'Atış hızı',
     turnSpeed: 'Dönüş hızı',
+    range: 'Menzil',
+    crit: 'Kritik şansı',
     moveSpeed: 'Hareket hızı',
     maxHp: 'Maksimum can',
+    dodge: 'Kaçınma',
     pickup: 'Toplama menzili',
     xpGain: 'XP kazancı',
     regen: 'Yenilenme',
@@ -188,6 +201,14 @@ export const tr = {
     owned: 'Sahipsin',
     gunGet: (name: string): string => `${name} edin`,
     gunOwned: (name: string): string => `${name}, sahipsin`,
+    attachments: 'Eklentiler',
+    attachmentsTitle: 'EKLENTİLER',
+    attachmentsHint: 'Bir eklentiye dokununca hemen alınır. Bir silahın eklentisi için o silah sende olmalı.',
+    needsGun: (gun: string): string => `${gun} gerekir`,
+    used: 'Kullanıldı',
+    attachmentGet: (name: string): string => `${name} al`,
+    attachmentOwned: (name: string): string => `${name}, alındı`,
+    attachmentLocked: (name: string, why: string): string => `${name}: ${why}`,
     infiniteAmmo: 'Sınırsız mermi',
     groups: { character: 'Karakter', game: 'Oyun', zombies: 'Zombiler' },
     gameSpeed: 'Oyun hızı',
@@ -207,6 +228,8 @@ export const tr = {
 
   hud: {
     levelShort: 'SV',
+    dodged: 'KAÇINDI',
+    revived: 'DİRİLDİN',
     pause: 'Duraklat',
     health: 'Can',
     kills: 'Öldürülen',
@@ -298,7 +321,7 @@ export const tr = {
     piercing: {
       name: 'Delme',
       kind: 'Pasif',
-      desc: (n: number): string => `Tüfek ve daha ağır silahların mermisi ${n} zombinin içinden geçer. Tabancada işlemez.`,
+      desc: (n: number): string => `Tüfek mermisi ve pompalı saçmaları ${n} zombinin içinden geçer. Tabancada işlemez.`,
     },
     pickup: {
       name: 'Toplama Menzili',
@@ -316,18 +339,45 @@ export const tr = {
       desc: (perSec: number, pauseSec: number): string =>
         `Saniyede ${num(perSec, 2)} can yeniler. Hasar alınca ${num(pauseSec, 0)} sn durur.`,
     },
+    range: {
+      name: 'Menzil',
+      kind: 'Pasif',
+      desc: (p: number): string => `Her silahın menzili +${pct(p)}.`,
+    },
+    crit: {
+      name: 'Kritik Vuruş',
+      kind: 'Pasif',
+      desc: (p: number, mult: number): string => `Kritik vuruş şansı +${pct(p)}. Kritik vuruş ${num(mult, 0)} kat hasar verir.`,
+    },
+    dodge: {
+      name: 'Kaçınma',
+      kind: 'Pasif',
+      desc: (p: number): string =>
+        `Kaçınma şansı +${pct(p)}. Kaçınılan vuruş hasar vermez. Tank'ın yumruğu ve patlamalar kaçınılmaz.`,
+    },
   },
 
   attachments: {
     dualPistols: {
       name: 'Çift Tabanca',
       kind: 'Tabanca eklentisi',
-      desc: 'Sol eline ikinci bir Glock, kendi şarjörü ve kendi şarjör değiştirmesiyle. Her tabanca kendi hedefini seçer.',
+      desc: (): string => 'Sol eline ikinci bir Glock, kendi şarjörü ve kendi şarjör değiştirmesiyle. Her tabanca kendi hedefini seçer.',
     },
     militaryDrum: {
       name: 'Askerî Tambur',
       kind: 'Tüfek eklentisi',
-      desc: 'M4A1 için 100 mermilik tambur şarjör. Şarjör değiştirme süresi aynı kalır.',
+      desc: (v: AttachmentValues): string => `M4A1 için ${v.drumRounds} mermilik tambur şarjör. Şarjör değiştirme süresi aynı kalır.`,
+    },
+    speedloader: {
+      name: 'Hızlı Doldurucu',
+      kind: 'Pompalı eklentisi',
+      desc: (v: AttachmentValues): string => `Combat Shotgun'a her fişeği doldurmak ${pct(v.reloadCut)} daha kısa sürer.`,
+    },
+    revive: {
+      name: 'Diriliş',
+      kind: 'Eklenti',
+      desc: (v: AttachmentValues): string =>
+        `Can sıfıra inince ${v.reviveHp} canla geri dönersin, ${v.reviveSec} saniye hiçbir şey sana zarar veremez. Oyun başına bir kez.`,
     },
   },
 

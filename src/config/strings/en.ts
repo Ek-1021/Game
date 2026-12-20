@@ -15,6 +15,15 @@ const signed = (v: number): string => `${v < 0 ? '\u2212' : '+'}${pct(Math.abs(v
 /** A number with at most `digits` decimals, grouped the English way (1,234.5). */
 const num = (v: number, digits: number): string => v.toLocaleString('en-US', { maximumFractionDigits: digits });
 
+/** The numbers an attachment's card text names, read from balance.ts by the caller (attachmentDesc). */
+export interface AttachmentValues {
+  drumRounds: number;
+  /** The share of a shell's loading time the Speedloader cuts. */
+  reloadCut: number;
+  reviveHp: number;
+  reviveSec: number;
+}
+
 export const en = {
   /** The brand: the same in every language. */
   gameTitle: 'SON NÖBET',
@@ -81,6 +90,10 @@ export const en = {
     hits: 'Hits',
     accuracy: 'Accuracy',
     cratesOpened: 'Crates opened',
+    dodges: 'Blows dodged',
+    crits: 'Critical hits',
+    /** Under the Values heading (A6): each row opens on a tap. */
+    valuesHint: 'Tap a value for where it comes from.',
     names: {
       damage: 'Damage',
       pellets: 'Pellets',
@@ -96,6 +109,8 @@ export const en = {
       pierce: 'Piercing',
       xpGain: 'XP gain',
       regen: 'Regeneration',
+      critChance: 'Crit chance',
+      dodge: 'Dodge',
     } satisfies Record<StatKey, string>,
     /** Each value with its unit. */
     values: {
@@ -115,6 +130,8 @@ export const en = {
       /** What an orb's XP counts for: 100% as dropped. */
       xpGain: (v: number): string => pct(v),
       regen: (v: number): string => `${num(v, 2)} HP/s`,
+      critChance: (v: number): string => pct(v),
+      dodge: (v: number): string => pct(v),
     } satisfies Record<StatKey, (v: number) => string>,
     base: 'Base',
     boost: 'Boost',
@@ -129,11 +146,15 @@ export const en = {
     gunPick: 'Show weapon',
     /** An attachment whose gun is not carried now (beta 1.0, Q2): it is kept for when the gun comes back. */
     attachmentResting: (gun: string): string => `Kept for when you carry the ${gun} again.`,
+    /** A Revive that has saved the survivor (A5). */
+    attachmentUsed: 'Used: it brought you back once this run.',
     noBoostYet: 'No boost yet',
     levelOf: (level: number, max: number): string => `LV ${level}/${max}`,
     /** A boost with its sign; only a cheat can be negative. */
     pctBoost: (v: number): string => `${v < 0 ? '\u2212' : '+'}${pct(Math.abs(v))}`,
     flatBoost: (v: number): string => `${v < 0 ? '\u2212' : '+'}${num(Math.abs(v), 1)}`,
+    /** Seconds added or taken off a time (the Speedloader's, beta 1.1). */
+    secondsBoost: (v: number): string => `${v < 0 ? '\u2212' : '+'}${num(Math.abs(v), 2)} s`,
     percent: (v: number): string => pct(v),
     num,
   },
@@ -175,7 +196,7 @@ export const en = {
     qualityLow: 'Low',
     showFps: 'Show frame rate',
     extraInfo: 'Extra info',
-    extraInfoHint: 'Health bar and damage numbers',
+    extraInfoHint: 'Health bar, damage numbers and dodges',
     on: 'On',
     off: 'Off',
     cheats: 'Cheats',
@@ -197,8 +218,11 @@ export const en = {
     damage: 'Damage',
     fireRate: 'Fire rate',
     turnSpeed: 'Turn speed',
+    range: 'Range',
+    crit: 'Crit chance',
     moveSpeed: 'Move speed',
     maxHp: 'Max health',
+    dodge: 'Dodge',
     pickup: 'Pickup range',
     xpGain: 'XP gain',
     regen: 'Regeneration',
@@ -214,6 +238,17 @@ export const en = {
     owned: 'Owned',
     gunGet: (name: string): string => `Get the ${name}`,
     gunOwned: (name: string): string => `${name}, owned`,
+    /** The Attachments cheat (beta 1.1): one row, a button to the list of every attachment. */
+    attachments: 'Attachments',
+    attachmentsTitle: 'ATTACHMENTS',
+    attachmentsHint: "Tap an attachment to take it at once. A gun's attachment needs that gun owned.",
+    /** An attachment whose gun is not owned. */
+    needsGun: (gun: string): string => `Needs the ${gun}`,
+    /** A Revive that has already brought the survivor back. */
+    used: 'Used',
+    attachmentGet: (name: string): string => `Take ${name}`,
+    attachmentOwned: (name: string): string => `${name}, taken`,
+    attachmentLocked: (name: string, why: string): string => `${name}: ${why}`,
     infiniteAmmo: 'Endless magazine',
     /** The panel's groups (Y4), each opening and closing like a toggle. */
     groups: { character: 'Character', game: 'Game', zombies: 'Zombies' },
@@ -235,6 +270,10 @@ export const en = {
 
   hud: {
     levelShort: 'LV',
+    /** Rises over the survivor when a blow was dodged (beta 1.1, A2). */
+    dodged: 'DODGE',
+    /** The banner when the Revive brings the survivor back (A5). */
+    revived: 'REVIVED',
     pause: 'Pause',
     health: 'Health',
     kills: 'Kills',
@@ -348,7 +387,7 @@ export const en = {
       kind: 'Passive',
       /** `n` = zombies a round passes through at this level. */
       desc: (n: number): string =>
-        `Rifle rounds and heavier pass through ${n} ${n === 1 ? 'zombie' : 'zombies'}. Not the pistol.`,
+        `Rifle rounds and shotgun pellets pass through ${n} ${n === 1 ? 'zombie' : 'zombies'}. Not the pistol.`,
     },
     pickup: {
       name: 'Pickup Range',
@@ -367,6 +406,23 @@ export const en = {
       desc: (perSec: number, pauseSec: number): string =>
         `Heals ${num(perSec, 2)} health a second. Stops for ${num(pauseSec, 0)} s after a hit.`,
     },
+    range: {
+      name: 'Range',
+      kind: 'Passive',
+      desc: (p: number): string => `Every gun reaches ${pct(p)} farther.`,
+    },
+    crit: {
+      name: 'Critical Hit',
+      kind: 'Passive',
+      /** `p` = chance added; `mult` = what a crit multiplies the damage by. */
+      desc: (p: number, mult: number): string => `Critical hit chance +${pct(p)}. A critical hit deals ${num(mult, 0)}× damage.`,
+    },
+    dodge: {
+      name: 'Dodge',
+      kind: 'Passive',
+      desc: (p: number): string =>
+        `Dodge chance +${pct(p)}. A dodged blow does no damage. The Tank's slam and blasts cannot be dodged.`,
+    },
   } satisfies Record<UpgradeId, { name: string; kind: string; desc: (...a: number[]) => string; flavor?: string }>,
 
   /** Attachments (X7): no levels, each taken once, for one gun. */
@@ -374,14 +430,25 @@ export const en = {
     dualPistols: {
       name: 'Dual Wielding',
       kind: 'Pistol attachment',
-      desc: 'A second Glock in the left hand, with its own magazine and reload. Each gun picks its own target.',
+      desc: (): string => 'A second Glock in the left hand, with its own magazine and reload. Each gun picks its own target.',
     },
     militaryDrum: {
       name: 'Military Drum',
       kind: 'Rifle attachment',
-      desc: 'A 100-round drum for the M4A1. The reload takes as long as ever.',
+      desc: (v: AttachmentValues): string => `A ${v.drumRounds}-round drum for the M4A1. The reload takes as long as ever.`,
     },
-  } satisfies Record<AttachmentId, { name: string; kind: string; desc: string }>,
+    speedloader: {
+      name: 'Speedloader',
+      kind: 'Shotgun attachment',
+      desc: (v: AttachmentValues): string => `Loading each shell into the Combat Shotgun takes ${pct(v.reloadCut)} less time.`,
+    },
+    revive: {
+      name: 'Revive',
+      kind: 'Attachment',
+      desc: (v: AttachmentValues): string =>
+        `At zero health you come back with ${v.reviveHp} health, untouchable for ${v.reviveSec} seconds. Once a run.`,
+    },
+  } satisfies Record<AttachmentId, { name: string; kind: string; desc: (v: AttachmentValues) => string }>,
 
   heal: {
     name: 'First Aid',

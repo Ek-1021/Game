@@ -98,6 +98,9 @@ export class FxView implements AppSystem {
   /** Warning ring slot of each Tank whose fists are up. */
   private readonly warningOf = new Map<number, number>();
   private blastAge = Infinity;
+  /** Motes owed to the Revive's aura (A5), carried from frame to frame so the rate holds at any frame rate. */
+  private auraDue = 0;
+  private readonly fxRng = new Rng(0x5eed);
 
   constructor(
     scene: Scene,
@@ -185,6 +188,8 @@ export class FxView implements AppSystem {
     const landed = this.crates.sync(run.crate, run.loot, run.time);
     if (landed) this.crateDust(landed.x, landed.z);
     this.spit.sync(run.spits, a, run.time);
+    if (p.reviveShield > 0 && dt > 0) this.reviveAura(px, pz, dt);
+    else this.auraDue = 0;
     this.glow.update(dt);
     this.solid.update(dt);
     this.blood.update(dt);
@@ -241,8 +246,15 @@ export class FxView implements AppSystem {
         const y = groundHeightAt(run.player.x, run.player.z) + FX.gunHeight;
         if (ev.enemyId === null) this.sparks(ev.x, y, ev.z, -ev.dirX, -ev.dirZ);
         else this.bloodSpray(ev.x, y, ev.z, ev.dirX, ev.dirZ);
+        if (ev.crit) this.critGlint(ev.x, y, ev.z, ev.dirX, ev.dirZ);
         break;
       }
+      case 'playerDodged':
+        this.dodgeStreaks(run.player.x, run.player.z, ev.fromX, ev.fromZ);
+        break;
+      case 'revived':
+        this.reviveBurst(run.player.x, run.player.z);
+        break;
       case 'crateHit':
         this.crateChips(ev.x, ev.z, ev.dirX, ev.dirZ);
         break;
@@ -540,6 +552,97 @@ export class FxView implements AppSystem {
       color: PAL.dust,
       colorEnd: PAL.dust,
     });
+  }
+
+  /** A critical hit's glint (A3): hot, fast, short, flying on along the round. */
+  private critGlint(x: number, y: number, z: number, dirX: number, dirZ: number): void {
+    const C = FX.crit;
+    this.glow.emit({
+      x,
+      y,
+      z,
+      count: C.count,
+      dir: [dirX, 0.3, dirZ],
+      spread: 0.8,
+      speed: C.speed,
+      life: C.life,
+      size: C.size,
+      stretch: C.stretch,
+      color: PAL.blastCore,
+      colorEnd: PAL.muzzle,
+    });
+  }
+
+  /** A dodge (A2): pale streaks off the survivor's side, away from the blow. */
+  private dodgeStreaks(x: number, z: number, fromX: number, fromZ: number): void {
+    const D = FX.dodge;
+    let dx = x - fromX;
+    let dz = z - fromZ;
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len;
+    dz /= len;
+    // Sideways to the blow: the survivor slipped past it, not away from it.
+    this.glow.emit({
+      x,
+      y: groundHeightAt(x, z) + D.height,
+      z,
+      count: D.count,
+      dir: [-dz, 0.1, dx],
+      spread: 1.6,
+      speed: D.speed,
+      life: D.life,
+      size: D.size,
+      stretch: D.stretch,
+      color: PAL.tracer,
+      colorEnd: PAL.tracer,
+    });
+  }
+
+  /** The Revive (A5): a green burst rising from the survivor. */
+  private reviveBurst(x: number, z: number): void {
+    const R = FX.revive;
+    this.glow.emit({
+      x,
+      y: groundHeightAt(x, z) + 0.3,
+      z,
+      count: R.burst,
+      dir: [0, 1, 0],
+      spread: 1.4,
+      speed: R.speed,
+      life: R.life,
+      size: R.size,
+      stretch: 0.03,
+      color: PAL.xpCore,
+      colorEnd: PAL.xp,
+      gravity: -1,
+      drag: 2,
+    });
+  }
+
+  /** While the Revive's shield lasts (A5): green motes drifting up off the survivor. */
+  private reviveAura(x: number, z: number, dt: number): void {
+    const R = FX.revive;
+    this.auraDue += R.auraPerSec * dt;
+    const ground = groundHeightAt(x, z);
+    while (this.auraDue >= 1) {
+      this.auraDue -= 1;
+      const a = this.fxRng.range(0, Math.PI * 2);
+      const r = this.fxRng.range(0, R.auraRadius);
+      this.glow.emit({
+        x: x + Math.sin(a) * r,
+        y: ground + this.fxRng.range(0.1, 1.6),
+        z: z + Math.cos(a) * r,
+        count: 1,
+        dir: [0, 1, 0],
+        spread: 0.3,
+        speed: R.auraSpeed,
+        life: R.auraLife,
+        size: R.auraSize,
+        color: PAL.xp,
+        colorEnd: PAL.xpCore,
+        drag: 1,
+      });
+    }
   }
 
   private lootSparkle(x: number, z: number, kind: LootKind): void {

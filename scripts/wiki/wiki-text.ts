@@ -65,6 +65,8 @@ export const wikiEn = {
     moveSpeed: 'Move speed',
     pickupRadius: 'Orbs are pulled in from',
     iframes: 'Safe time after a hit',
+    dodge: 'Chance to dodge a blow',
+    crit: 'Chance of a critical hit',
     bossTime: 'The Giant arrives at',
     startGun: 'Starting gun',
   },
@@ -82,6 +84,7 @@ export const wikiEn = {
       start: (unlock: number): string => `Start of the run (levels 1–${unlock - 1}, pistol in hand)`,
       newGun: (unlock: number): string => `From level ${unlock} on, before taking a heavy gun or the dual pistols (pistol in hand)`,
       rifleOwned: (_unlock: number): string => 'With the rifle owned (either gun in hand): the shotgun’s card would replace it',
+      shotgunOwned: (_unlock: number): string => 'With the combat shotgun owned (either gun in hand): the rifle’s card would replace it',
     } satisfies Record<DealScenarioId, (unlock: number) => string>,
     cardHead: ['Card', 'Rarity', 'Chance to be dealt'],
     rarityHead: ['Rarity', 'At least one card of it'],
@@ -100,17 +103,24 @@ export const wikiEn = {
       `from level ${unlock} on, while this gun is not owned. It goes in the ${slot}; if that slot holds another gun, the card says which, comes ${pctEn(1 - fullWeight)} less often, and taking it asks first whether to throw that gun away.`,
     healWhen: 'only when fewer than three upgrades are left to raise',
     pistolWhen: 'Kerem starts the run with it, at level 1.',
-    piercingWhen: 'Comes up only once a high-calibre gun (the rifle) is owned; it does nothing for the pistol.',
+    piercingWhen:
+      'Comes up only once a high-calibre gun (the rifle or the combat shotgun) is owned; it does nothing for the pistol.',
     rerollTitle: 'Rerolling the cards',
     reroll: (n: number): string =>
       `Each run has ${n} rerolls. The round arrow button under the cards (or R on a keyboard) deals three new cards by the same rules, so a card may come back. A reroll used is gone for the run.`,
     attachmentWhen: (level: number, gun: string): string => `from level ${level} on, while the ${gun} is owned (in the hands or put away), until it is taken`,
+    attachmentWhenAny: (level: number): string =>
+      `from level ${level} on, whatever guns are owned, until it is taken; once used it never comes again in that run`,
     takes: 'Taken',
     takesOnce: 'once, for good; it has no levels',
     dualHow: (side: number): string =>
       `A second Glock in the left hand, with its own magazine, reload and fire timing; the two fire in turn, half a shot apart. In auto aim the right pistol shoots the nearest zombie and the left one the next nearest; with one zombie in view both shoot it. Each shot starts ${n(side, 2)} m to its own side. With the rifle out, both pistols wait in thigh holsters and keep their rounds.`,
     drumHow: (from: number, to: number): string =>
       `A round drum under the M4A1 in place of its magazine: ${n(from, 0)} rounds become ${n(to, 0)}, and the reload takes as long as before. If the rifle is thrown away the drum is kept, resting, and works again once the rifle is taken back.`,
+    speedloaderHow: (cut: number, shell: number, shellWith: number, tube: number, tubeWith: number): string =>
+      `Cuts the combat shotgun’s loading time by ${pctEn(cut)}: one shell takes ${n(shellWith, 2)} s instead of ${n(shell, 2)} s, a full tube ${n(tubeWith, 1)} s instead of ${n(tube, 1)} s. The tube’s size, the damage and the fire rate stay as they are. If the shotgun is thrown away it is kept, resting, and works again once the shotgun is taken back.`,
+    reviveHow: (hp: number, sec: number): string =>
+      `When health reaches zero, Kerem gets back up with ${n(hp, 0)} health (never more than his max health) and cannot be hurt for ${n(sec, 0)} s, a green glow around him; then everything is as before. It works once: after that the card never comes again in that run.`,
   },
 
   weapons: {
@@ -143,7 +153,7 @@ export const wikiEn = {
       'Damage/s is damage × pellets × fire rate while the magazine lasts, with every round striking and none losing damage to distance; reloading is not counted.',
     carryTitle: 'Carrying guns',
     carry: (fullWeight: number): string =>
-      `Kerem carries two guns at most: one light gun (the pistol) and one heavy gun (the rifle or the combat shotgun). A new gun’s card still comes when its slot is taken, ${pctEn(1 - fullWeight)} less often, and says which gun it would replace. Picking it asks first, with the two guns side by side; yes throws the old gun away. The thrown-away gun’s own levels are lost: taken again, it starts at level 1. Its attachment (the military drum) and the upgrades that act on it (Piercing) are kept, resting, and work again when the gun comes back. Kerem’s own upgrades (damage, attack speed, health and the others) never change. On a keyboard, 1 takes out the light gun, 2 the heavy one and Q the other one.`,
+      `Kerem carries two guns at most: one light gun (the pistol) and one heavy gun (the rifle or the combat shotgun). A new gun’s card still comes when its slot is taken, ${pctEn(1 - fullWeight)} less often, and says which gun it would replace. Picking it asks first, with the two guns side by side; yes throws the old gun away. The thrown-away gun’s own levels are lost: taken again, it starts at level 1. Its attachment (the military drum, the Speedloader) and the upgrades that act on it (Piercing) are kept, resting, and work again when the gun comes back. Kerem’s own upgrades (damage, attack speed, health and the others) never change. On a keyboard, 1 takes out the light gun, 2 the heavy one and Q the other one.`,
     turnTitle: 'Turn speed',
     turn: (base: number): string =>
       `When a zombie dies the gun turns onto the next one and fires once it points at it. The turn rate starts from ${n(base, 0)}°/s and depends on the gun’s size and weight: the pistol turns the fastest, the shotgun a little slower and the rifle the slowest. The stats screen shows it, and the cheats can raise or lower it.`,
@@ -163,6 +173,9 @@ export const wikiEn = {
       pickup: 'Pickup range',
       xpGain: 'XP gain',
       regen: 'Regeneration',
+      range: 'Range',
+      crit: 'Critical hit',
+      dodge: 'Dodge',
     } satisfies Record<PassiveId, string>,
     valueHead: {
       damage: 'Pistol damage',
@@ -172,6 +185,9 @@ export const wikiEn = {
       pickup: 'Orbs pulled in from',
       xpGain: 'XP per orb',
       regen: 'Health a second',
+      range: 'Pistol range',
+      crit: 'Crit chance',
+      dodge: 'Dodge chance',
     } satisfies Record<PassiveId, string>,
     head: (value: string): string[] => ['Level', 'This level', 'Total', value],
     hpNote: 'A health card also heals by the amount it adds.',
@@ -179,10 +195,30 @@ export const wikiEn = {
       `Every orb’s XP is multiplied by this. At night the night’s ${pctEn(night)} is added to it, as one sum.`,
     regenNote: (pause: number): string =>
       `Health comes back a little every moment, never above the max. It stops for ${n(pause, 0)} s after each hit, so it helps between fights, not in the middle of one.`,
+    rangeNote:
+      'Every gun’s range grows by the same share, added to the gun’s own range bonus; a round still loses its damage over distance up to the new range.',
+    critNote: (base: number): string =>
+      `Each card adds points to the chance, on top of the ${pctEn(base)} Kerem starts with. See Dodging and critical hits.`,
+    dodgeNote: (base: number): string =>
+      `Each card adds points to the chance, on top of the ${pctEn(base)} Kerem starts with. See Dodging and critical hits.`,
     pierceTitle: 'Piercing',
-    pierceHead: ['Level', 'Zombies passed through: rifle', 'Pistol'],
+    pierceHead: ['Level', 'Passed through: rifle', 'Shotgun, each pellet', 'Pistol'],
     pierceNote:
-      'A round hits every zombie it passes through for full damage, never the same one twice, and still ends at the gun’s range, on a wall or on a crate. The Tank and the Giant stop it.',
+      'A round hits every zombie it passes through for full damage, never the same one twice, and still ends at the gun’s range, on a wall or on a crate. Each pellet of a shotgun shot pierces on its own. The Tank and the Giant stop it.',
+  },
+
+  combat: {
+    title: 'Dodging and critical hits',
+    dodgeTitle: 'Dodging',
+    dodge: (base: number): string =>
+      `Every blow that would hurt Kerem first rolls against his dodge chance (${pctEn(base)} at the start; the Dodge card raises it). A dodge means no damage at all and no safe time after it, so the next blow rolls again; a dodged spit flies on past him. A blow that is not dodged does its full damage. With Extra info on, DODGE shows above Kerem.`,
+    dodgeable: 'Can be dodged',
+    dodgeableList: 'a zombie’s strike from close by (the Giant’s too) and a spitter’s spit',
+    unavoidable: 'Cannot be dodged',
+    unavoidableList: 'the Tank’s ground slam and an Exploder’s blast, which hit an area',
+    critTitle: 'Critical hits',
+    crit: (base: number, mult: number): string =>
+      `Every round, and every pellet of a shotgun shot, rolls on its own each time it strikes a zombie or a crate (${pctEn(base)} at the start; the Critical hit card raises it). A critical hit does ${n(mult, 0)} times the damage the round would do there: after every bonus (cards, supply boosts, cheats) and after the loss over distance. With Extra info on, it shows as a bigger orange number.`,
   },
 
   xp: {
@@ -305,10 +341,14 @@ export const wikiEn = {
     levelLimit: 'Level 1',
     pctLimit: (max: number): string => `±${pctEn(max)}`,
     flatLimit: (max: number): string => `±${n(max, 0)}`,
-    floorNote: (fireFloor: number, hpFloor: number): string =>
-      `Whatever the cheats, damage and move speed never go below zero, fire rate never below ${pctEn(fireFloor)} of the gun’s base and max health never below ${n(hpFloor, 0)}.`,
+    floorNote: (fireFloor: number, hpFloor: number, turnFloor: number, rangeFloor: number): string =>
+      `Whatever the cheats, damage and move speed never go below zero, fire rate never below ${pctEn(fireFloor)} of the gun’s base, turn speed never below ${pctEn(turnFloor)}, range never below ${pctEn(rangeFloor)} and max health never below ${n(hpFloor, 0)}. Crit and dodge chances stay between 0% and 100%.`,
+    chanceStep: (step: number): string => `±${n(step * 100, 0)} points of the chance`,
+    chanceLimit: (max: number): string => `±${n(max * 100, 0)} points`,
     toggles: 'Switches: God mode, Endless magazine. FILL HEALTH fills health at once.',
     guns: 'Guns: + GET opens every gun; a tap gives that gun at level 1, straight into the hands. A gun already owned is faded and cannot be picked.',
+    attachments:
+      'Attachments: + GET opens every attachment; a tap fits it at once. One already fitted is faded; one whose gun is not owned is locked until that gun is taken; a Revive already used cannot be taken again.',
     regenStep: (v: number): string => `±${n(v, 1)} health a second`,
     gameTitle: 'Game',
     gameSpeed: (values: string): string => `Game speed: ${values}. The game runs faster with the same rules.`,
@@ -366,6 +406,8 @@ export const wikiTr: WikiText = {
     moveSpeed: 'Hareket hızı',
     pickupRadius: 'Kürelerin çekildiği mesafe',
     iframes: 'Hasar aldıktan sonra korunma süresi',
+    dodge: 'Bir darbeden kaçınma şansı',
+    crit: 'Kritik vuruş şansı',
     bossTime: 'Dev’in gelişi',
     startGun: 'Başlangıç silahı',
   },
@@ -383,6 +425,7 @@ export const wikiTr: WikiText = {
       start: (unlock: number): string => `Oyunun başı (1–${unlock - 1}. seviye, elde tabanca)`,
       newGun: (unlock: number): string => `${unlock}. seviyeden sonra, ağır silah ve çift tabanca alınmadan (elde tabanca)`,
       rifleOwned: (_unlock: number): string => 'Tüfek alındıktan sonra (elde hangi silah olursa olsun): pompalının kartı onun yerine geçer',
+      shotgunOwned: (_unlock: number): string => 'Pompalı alındıktan sonra (elde hangi silah olursa olsun): tüfeğin kartı onun yerine geçer',
     },
     cardHead: ['Kart', 'Nadirlik', 'Gelme şansı'],
     rarityHead: ['Nadirlik', 'O nadirlikten en az bir kart'],
@@ -401,17 +444,23 @@ export const wikiTr: WikiText = {
       `${unlock}. seviyeden itibaren, bu silah alınmamışken. Girdiği yer: ${slot}. O yuvada başka bir silah varsa kart hangisi olduğunu yazar, ${pctTr(1 - fullWeight)} daha seyrek gelir ve alınırken önce o silahın atılıp atılmayacağı sorulur.`,
     healWhen: 'yalnızca yükseltilecek geliştirme üçten az kaldığında',
     pistolWhen: 'Kerem oyuna onunla, 1. seviyede başlar.',
-    piercingWhen: 'Yalnızca yüksek kalibreli bir silah (tüfek) alındıktan sonra gelir; tabancada işe yaramaz.',
+    piercingWhen: 'Yalnızca yüksek kalibreli bir silah (tüfek ya da pompalı) alındıktan sonra gelir; tabancada işe yaramaz.',
     rerollTitle: 'Kartları yenileme',
     reroll: (n: number): string =>
       `Her oyunda ${nTr(n, 0)} yenileme hakkı vardır. Kartların altındaki dairesel oklu düğme (klavyede R) aynı kurallarla üç yeni kart çeker, yani aynı kart yeniden gelebilir. Kullanılan hak o oyun için gider.`,
     attachmentWhen: (level: number, gun: string): string => `${level}. seviyeden itibaren, ${gun} sahipken (elde ya da üstte), alınana kadar`,
+    attachmentWhenAny: (level: number): string =>
+      `${level}. seviyeden itibaren, hangi silahlar olursa olsun, alınana kadar; bir kez kullanılınca o oyunda bir daha gelmez`,
     takes: 'Alınır',
     takesOnce: 'bir kez, kalıcı olarak; seviyesi yoktur',
     dualHow: (side: number): string =>
       `Sol elde kendi şarjörü, dolumu ve atış zamanlaması olan ikinci bir Glock. İkisi yarım atış arayla sırayla ateş eder. Otomatik nişanda sağ tabanca en yakın zombiye, sol tabanca ikinci en yakına ateş eder; görüşte tek zombi varsa ikisi de ona ateş eder. Her atış kendi yanında ${nTr(side, 2)} m’den başlar. Tüfek elindeyken iki tabanca uyluk kılıflarında bekler ve mermilerini korur.`,
     drumHow: (from: number, to: number): string =>
       `M4A1’in şarjörünün yerine altına takılan yuvarlak bir tambur: ${nTr(from, 0)} mermi ${nTr(to, 0)} olur, dolum süresi değişmez. Tüfek atılırsa tambur saklanır, bekler ve tüfek yeniden alınınca yine çalışır.`,
+    speedloaderHow: (cut: number, shell: number, shellWith: number, tube: number, tubeWith: number): string =>
+      `Pompalının doldurma süresini ${pctTr(cut)} kısaltır: bir fişek ${nTr(shell, 2)} sn yerine ${nTr(shellWith, 2)} sn, dolu bir hazne ${nTr(tube, 1)} sn yerine ${nTr(tubeWith, 1)} sn sürer. Haznenin büyüklüğü, hasar ve atış hızı değişmez. Pompalı atılırsa saklanır, bekler ve pompalı yeniden alınınca yine çalışır.`,
+    reviveHow: (hp: number, sec: number): string =>
+      `Can sıfıra inince Kerem ${nTr(hp, 0)} canla ayağa kalkar (maksimum canından fazla değil) ve ${nTr(sec, 0)} sn boyunca hasar almaz, çevresinde yeşil bir ışık olur; sonra her şey eskisi gibidir. Bir kez işe yarar: ondan sonra kart o oyunda bir daha gelmez.`,
   },
 
   weapons: {
@@ -444,7 +493,7 @@ export const wikiTr: WikiText = {
       'Hasar/sn, şarjör bitene kadar hasar × saçma sayısı × atış hızıdır; her merminin isabet ettiği ve mesafeden hasar kaybetmediği varsayılır. Dolum süresi sayılmadı.',
     carryTitle: 'Silah taşıma',
     carry: (fullWeight: number): string =>
-      `Kerem en fazla iki silah taşır: bir hafif silah (tabanca) ve bir ağır silah (tüfek ya da pompalı). Yuvası dolu olsa da yeni silahın kartı gelir; ${pctTr(1 - fullWeight)} daha seyrek gelir ve hangi silahın yerine geçeceğini yazar. Seçince önce iki silahı yan yana gösteren bir soru açılır; Evet eski silahı atar. Atılan silahın kendi seviyeleri silinir: yeniden alınırsa 1. seviyeden başlar. Eklentisi (askerî tambur) ve ona işleyen geliştirmeler (Delme) saklanır, bekler ve silah geri gelince yine çalışır. Kerem’in kendi geliştirmeleri (hasar, saldırı hızı, can ve diğerleri) hiç değişmez. Klavyede 1 hafif silahı, 2 ağır silahı, Q diğerini ele alır.`,
+      `Kerem en fazla iki silah taşır: bir hafif silah (tabanca) ve bir ağır silah (tüfek ya da pompalı). Yuvası dolu olsa da yeni silahın kartı gelir; ${pctTr(1 - fullWeight)} daha seyrek gelir ve hangi silahın yerine geçeceğini yazar. Seçince önce iki silahı yan yana gösteren bir soru açılır; Evet eski silahı atar. Atılan silahın kendi seviyeleri silinir: yeniden alınırsa 1. seviyeden başlar. Eklentisi (askerî tambur, Hızlı Doldurucu) ve ona işleyen geliştirmeler (Delme) saklanır, bekler ve silah geri gelince yine çalışır. Kerem’in kendi geliştirmeleri (hasar, saldırı hızı, can ve diğerleri) hiç değişmez. Klavyede 1 hafif silahı, 2 ağır silahı, Q diğerini ele alır.`,
     turnTitle: 'Dönüş hızı',
     turn: (base: number): string =>
       `Bir zombi ölünce silah bir sonrakine döner ve ona doğrulunca ateş eder. Dönüş hızı ${nTr(base, 0)}°/sn’den başlar ve silahın büyüklüğüne ve ağırlığına göre değişir: en hızlı tabanca döner, pompalı biraz daha yavaş, tüfek en yavaş. İstatistik ekranında görünür; hilelerle artırılıp azaltılabilir.`,
@@ -464,6 +513,9 @@ export const wikiTr: WikiText = {
       pickup: 'Toplama menzili',
       xpGain: 'XP kazancı',
       regen: 'Yenilenme',
+      range: 'Menzil',
+      crit: 'Kritik vuruş',
+      dodge: 'Kaçınma',
     },
     valueHead: {
       damage: 'Tabanca hasarı',
@@ -473,6 +525,9 @@ export const wikiTr: WikiText = {
       pickup: 'Kürelerin çekildiği mesafe',
       xpGain: 'Küre başına XP',
       regen: 'Saniyede can',
+      range: 'Tabanca menzili',
+      crit: 'Kritik şansı',
+      dodge: 'Kaçınma şansı',
     },
     head: (value: string): string[] => ['Seviye', 'Bu seviye', 'Toplam', value],
     hpNote: 'Can kartı, eklediği kadar canı da doldurur.',
@@ -480,10 +535,30 @@ export const wikiTr: WikiText = {
       `Her kürenin XP’si bununla çarpılır. Gece, gecenin ${pctTr(night)} bonusu buna eklenir, ikisi tek bir toplam olur.`,
     regenNote: (pause: number): string =>
       `Can her an biraz geri gelir, maksimumu hiç geçmez. Her darbeden sonra ${nTr(pause, 0)} sn durur; yani çatışmanın ortasında değil, çatışmalar arasında işe yarar.`,
+    rangeNote:
+      'Her silahın menzili aynı oranda artar; bu artış silahın kendi menzil bonusuna eklenir. Mermi yeni menzilin sonuna kadar yine mesafeyle hasar kaybeder.',
+    critNote: (base: number): string =>
+      `Her kart, Kerem’in başta sahip olduğu ${pctTr(base)} şansın üstüne puan ekler. Ayrıntı: Kaçınma ve kritik vuruş.`,
+    dodgeNote: (base: number): string =>
+      `Her kart, Kerem’in başta sahip olduğu ${pctTr(base)} şansın üstüne puan ekler. Ayrıntı: Kaçınma ve kritik vuruş.`,
     pierceTitle: 'Delme',
-    pierceHead: ['Seviye', 'İçinden geçilen zombi: tüfek', 'Tabanca'],
+    pierceHead: ['Seviye', 'İçinden geçilen: tüfek', 'Pompalı, her saçma', 'Tabanca'],
     pierceNote:
-      'Mermi içinden geçtiği her zombiye tam hasar verir, aynı zombiye iki kez değmez, yine de silahın menzilinin sonunda, duvarda ya da sandıkta durur. Tank ve Dev mermiyi durdurur.',
+      'Mermi içinden geçtiği her zombiye tam hasar verir, aynı zombiye iki kez değmez, yine de silahın menzilinin sonunda, duvarda ya da sandıkta durur. Pompalı atışının her saçması ayrı ayrı deler. Tank ve Dev mermiyi durdurur.',
+  },
+
+  combat: {
+    title: 'Kaçınma ve kritik vuruş',
+    dodgeTitle: 'Kaçınma',
+    dodge: (base: number): string =>
+      `Kerem’e hasar verecek her darbe önce onun kaçınma şansına karşı zar atar (başta ${pctTr(base)}; Kaçınma kartı artırır). Kaçınınca hiç hasar alınmaz ve ardından korunma süresi başlamaz, yani sonraki darbe yine zar atar; kaçınılan tükürük Kerem’in yanından geçip uçmaya devam eder. Kaçınılamayan darbe tam hasarını verir. Ek bilgi açıkken Kerem’in üstünde KAÇINDI yazar.`,
+    dodgeable: 'Kaçınılabilir',
+    dodgeableList: 'bir zombinin yakından vuruşu (Dev’inki de) ve Tükürgen’in tükürüğü',
+    unavoidable: 'Kaçınılamaz',
+    unavoidableList: 'alana vuran Tank’ın yer yumruğu ve Patlayan’ın patlaması',
+    critTitle: 'Kritik vuruş',
+    crit: (base: number, mult: number): string =>
+      `Her mermi ve pompalı atışının her saçması, bir zombiye ya da sandığa her değişinde ayrı ayrı zar atar (başta ${pctTr(base)}; Kritik vuruş kartı artırır). Kritik vuruş, merminin orada vereceği hasarın ${nTr(mult, 0)} katını verir: bütün bonuslardan (kartlar, sandık güçlendirmeleri, hileler) ve mesafeyle hasar kaybından sonra. Ek bilgi açıkken daha büyük, turuncu bir sayı olarak görünür.`,
   },
 
   xp: {
@@ -606,10 +681,14 @@ export const wikiTr: WikiText = {
     levelLimit: '1. seviye',
     pctLimit: (max: number): string => `±${pctTr(max)}`,
     flatLimit: (max: number): string => `±${nTr(max, 0)}`,
-    floorNote: (fireFloor: number, hpFloor: number): string =>
-      `Hileler ne olursa olsun hasar ve hareket hızı sıfırın altına, atış hızı silahın taban değerinin ${pctTr(fireFloor)} kadarının altına, maksimum can ${nTr(hpFloor, 0)} değerinin altına inmez.`,
+    floorNote: (fireFloor: number, hpFloor: number, turnFloor: number, rangeFloor: number): string =>
+      `Hileler ne olursa olsun hasar ve hareket hızı sıfırın altına, atış hızı silahın taban değerinin ${pctTr(fireFloor)} kadarının altına, dönüş hızı ${pctTr(turnFloor)} altına, menzil ${pctTr(rangeFloor)} altına, maksimum can ${nTr(hpFloor, 0)} değerinin altına inmez. Kritik ve kaçınma şansı %0 ile %100 arasında kalır.`,
+    chanceStep: (step: number): string => `şansa ±${nTr(step * 100, 0)} puan`,
+    chanceLimit: (max: number): string => `±${nTr(max * 100, 0)} puan`,
     toggles: 'Aç/kapa hileler: Ölümsüzlük, Sınırsız mermi. CANI DOLDUR canı hemen doldurur.',
     guns: 'Silahlar: + EDİN tüm silahları açar; birine dokununca o silah 1. seviyeden doğrudan ele gelir. Zaten sahip olunan silah soluktur ve seçilemez.',
+    attachments:
+      'Eklentiler: + EDİN tüm eklentileri açar; birine dokununca hemen takılır. Takılı olan soluktur; silahı alınmamış olan, o silah alınana kadar kilitlidir; kullanılmış bir Diriliş yeniden alınamaz.',
     regenStep: (v: number): string => `saniyede ±${nTr(v, 1)} can`,
     gameTitle: 'Oyun',
     gameSpeed: (values: string): string => `Oyun hızı: ${values}. Oyun aynı kurallarla daha hızlı akar.`,

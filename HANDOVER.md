@@ -2,15 +2,15 @@
 
 > Sohbet geçmişi olmayan yeni bir Claude Code oturumu bu belgeyle işi kaldığı yerden
 > sürdürebilsin diye yazıldı. Her kilometre taşında güncellenir.
-> Son güncelleme: 2026-12-20 — U1–U8, V1–V3, W1–W5, 0.8v (X1–X8), 0.9v (Y1–Y8) ve beta 1.0 (Z0–Z7) bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
-> Oyunun sürümü: **beta 1.0** (`src/config/version.ts`; her ekranın sol alt köşesinde). Yeni bir sürümde Eren'e sor, burayı da güncelle.
+> Son güncelleme: 2026-12-21 — U1–U8, V1–V3, W1–W5, 0.8v (X1–X8), 0.9v (Y1–Y8), beta 1.0 (Z0–Z7) ve beta 1.1 (A1–A9) bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
+> Oyunun sürümü: **beta 1.1** (`src/config/version.ts`; her ekranın sol alt köşesinde). Yeni bir sürümde Eren'e sor, burayı da güncelle.
 > Oyun wikisi (PDF, koddan üretilir): https://ek-1021.github.io/Game/wiki/son-nobet-wiki-tr.pdf
 
 ---
 
 ## 0. İlk 10 dakika: başlangıç kontrol listesi (sırayla yap)
 
-1. **Dalı al.** Güncel iş `main`'de (V1–V3, W1–W5, 0.8v, 0.9v ve beta 1.0 `claude/project-thread-hlx19q` dalında yapılıp main'e alındı; ondan önce
+1. **Dalı al.** Güncel iş `main`'de (V1–V3, W1–W5, 0.8v, 0.9v, beta 1.0 ve beta 1.1 `claude/project-thread-hlx19q` dalında yapılıp main'e alındı; ondan önce
    U1–U8 `claude/bold-goldberg-222li8`, Task 1–11 `claude/determined-maxwell-3chxag` dalındaydı).
    ```bash
    git fetch origin main
@@ -21,7 +21,7 @@
    Aynı geçmişi sürdürürsün. `main`'e push yok, PR yok (Eren istemedikçe).
 2. **Kurulum ve doğrulama.** Hepsi temiz olmalı:
    - `npm ci`
-   - `npm test`: **1138 test geçmeli** (denge testi ~30 sn sürer)
+   - `npm test`: **1191 test geçmeli** (denge testi ~30 sn sürer)
    - `npx tsc --noEmit`
    - `npx vite build`
 3. **Kayıt defterini geri koy.** `.superpowers/` git dışıdır; kopyası depoda:
@@ -62,7 +62,8 @@
   şey gizlenmez.
 - **Bağlı her şeyi güncelle (2026-12-20, kalıcı):** her yeni özellik ya da değişiklikte ona bağlı her şey de güncellenir: hile
   paneli ve hile ayarları, istatistik ekranı (yeni değer varsa yeni satır), wiki, kart metinleri, HUD, nasıl oynanır, iki dil,
-  e2e, README ve bu belge. Eren'in sözüyle: "Oyuna eklediğim her yeni şeyler eski özellikleri ve kurulumları veya bağlantılı
+  e2e, README ve bu belge. Kart metnindeki sayılar metne elle yazılmaz, `balance.ts`'ten parametre olarak gelir
+  (ör. eklentiler için `attachmentDesc`). Eren'in sözüyle: "Oyuna eklediğim her yeni şeyler eski özellikleri ve kurulumları veya bağlantılı
   şeyleri unutma. Onları da güncelle."
 - **Dil (2026-12-20, Eren):** her dosya daha önce hangi dilde yazıldıysa öyle devam eder ("daha öncekiler hangi dilde
   yapıldıysa öyle devam etsin"): belgeler (HANDOVER, README, görev dosyaları) Türkçe; kod açıklamaları ve commit mesajları
@@ -173,6 +174,26 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 `?debug` ile sol altta kare hızı ve G/B/T/K/I/C/P tuşları açılır (C: çarpışma şekillerini çizer, P: yakına ikmal sandığı düşürür). Grafik ayarı Otomatik iken kare hızı 3 sn 50'nin altında kalırsa çözünürlük, sonra kalite düşer. Planın 17 görevi bitti.
 
 ## 4. Şu anki iş
+
+### beta 1.1 (2026-12-21): `docs/handover/tasks-2026-12-21.md`
+
+- A1: Delme pompalıda da işler (`SHOTGUN.highCaliber = true`, her saçma ayrı deler); pompalıya epik eklenti Hızlı Doldurucu
+  (`SPEEDLOADER`, fişek başına dolum −%50; `speedloaderCut` `src/sim/stats.ts`).
+- A2: kaçınma (`PLAYER.dodge` %5, kart çok nadir +%4/seviye). Zar `strikePlayer`'da (`src/sim/player-sim.ts`, ayrı akış
+  `run.dodgeRng`); Tank yumruğu ve patlama kaçınılmaz (`DODGE.unavoidable`); kaçınınca korunma süresi başlamaz, kaçınılan
+  tükürük uçmaya devam eder; `playerDodged` olayı ("KAÇINDI" yazısı Ek bilgi açıkken, ses, efekt).
+- A3: kritik vuruş (`PLAYER.critChance` %5, kart nadir +%5/seviye, `CRIT.multiplier` 2). Zar her mermi/saçma isabetinde
+  (`rollCrit`, `run.critRng`), sandığa da; `bulletHit`/`crateHit` olaylarında `crit` (büyük turuncu sayı, ses, parıltı).
+- A4: Menzil kartı (nadir, +%3/seviye; silahın kendi menzil bonusuyla aynı toplamda). · A5: Diriliş (efsanevi, silaha bağlı
+  değil, `REVIVE` 50 can / 3 sn koruma, `player.reviveShield`, `reviveUsed`; kullanılınca kart bir daha gelmez:
+  `availableAttachments(..., spent)`); yeşil ışık, "DİRİLDİN" yazısı.
+- A6: istatistik ekranı satır satır (`Menus.statLines`): yeşil/kırmızı (`statTrend`, dolum süresinde kısa olan iyi), satıra
+  dokununca ayrıntı (`aria-expanded`). A7: silah seçimi ekranı baştan kurmaz, yalnızca değerleri yeniler (kaydırma ve liste
+  yerinde kalır; iOS seçicisi kaymaz).
+- A8: hileler (menzil, kritik, kaçınma; yeni "Eklentiler" listesi `showCheatAttachments`), wiki ("Kaçınma ve kritik vuruş"
+  bölümü, pompalı alındıktan sonraki kart olasılıkları, pompalının delme sütunu, hile tablosu), sürüm "beta 1.1".
+- Kararlar A-1 … A-11 görev dosyasında (Eren'e son raporda listelenir).
+- **Durum:** kod bitti; npm test 1191/1191, tsc ve derleme temiz. E2E ve main bekliyor (görev dosyasının İlerleme bölümüne bak).
 
 ### beta 1.0 (2026-12-20): `docs/handover/tasks-2026-12-20.md`
 

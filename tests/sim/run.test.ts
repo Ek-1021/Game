@@ -266,7 +266,7 @@ describe('Run: boss and time', () => {
 
 describe('Run: tally for the stats screen', () => {
   it('starts at zero', () => {
-    expect(quietRun().tally).toEqual({ damageDealt: 0, damageTaken: 0, xpCollected: 0, shotsFired: 0, hits: 0, cratesOpened: 0 });
+    expect(quietRun().tally).toEqual({ damageDealt: 0, damageTaken: 0, xpCollected: 0, shotsFired: 0, hits: 0, cratesOpened: 0, dodges: 0, crits: 0 });
   });
 
   it('counts shots, hits and the health a round really took', () => {

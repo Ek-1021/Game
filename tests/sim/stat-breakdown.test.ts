@@ -4,14 +4,14 @@ import { shownStatKeys, STAT_KEYS, statBreakdown, upgradeSummary } from '../../s
 import { computeStats, hpBonus, initialLevels, pistolBonus, weaponBonus, type UpgradeLevels } from '../../src/sim/stats';
 
 /** A run four picks in: Glock 4, two damage passives, one of each other. */
-const SAMPLE: UpgradeLevels = { pistol: 4, rifle: 0, shotgun: 0, damage: 2, attackSpeed: 1, hp: 3, move: 2, piercing: 0, pickup: 0, xpGain: 0, regen: 0 };
+const SAMPLE: UpgradeLevels = { pistol: 4, rifle: 0, shotgun: 0, damage: 2, attackSpeed: 1, hp: 3, move: 2, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 };
 
 const SHAPES: UpgradeLevels[] = [
   initialLevels(),
   SAMPLE,
-  { pistol: 10, rifle: 0, shotgun: 0, damage: 10, attackSpeed: 10, hp: 10, move: 10, piercing: 0, pickup: 0, xpGain: 0, regen: 0 },
-  { pistol: 1, rifle: 0, shotgun: 0, damage: 0, attackSpeed: 5, hp: 0, move: 7, piercing: 0, pickup: 0, xpGain: 0, regen: 0 },
-  { pistol: 4, rifle: 6, shotgun: 0, damage: 2, attackSpeed: 1, hp: 3, move: 2, piercing: 0, pickup: 0, xpGain: 0, regen: 0 },
+  { pistol: 10, rifle: 0, shotgun: 0, damage: 10, attackSpeed: 10, hp: 10, move: 10, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 },
+  { pistol: 1, rifle: 0, shotgun: 0, damage: 0, attackSpeed: 5, hp: 0, move: 7, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 },
+  { pistol: 4, rifle: 6, shotgun: 0, damage: 2, attackSpeed: 1, hp: 3, move: 2, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 },
 ];
 
 /** The same run after taking the M4A1 Carbine at Glock level 4. */
@@ -21,21 +21,24 @@ const PISTOL_ROWS = UPGRADE_IDS.filter((id) => SAMPLE[id] > 0);
 
 describe('statBreakdown', () => {
   it('lists every value the stats screen shows, in its order', () => {
+    // Beta 1.1 (A6): the gun's values first, then the survivor's.
     expect(STAT_KEYS).toEqual([
       'damage',
+      'critChance',
       'pellets',
       'fireRate',
       'turnSpeed',
-      'moveSpeed',
-      'maxHp',
       'range',
       'magazine',
       'reloadTime',
       'shellTime',
+      'pierce',
+      'maxHp',
+      'regen',
+      'dodge',
+      'moveSpeed',
       'pickupRadius',
       'xpGain',
-      'regen',
-      'pierce',
     ]);
     expect(Object.keys(statBreakdown(SAMPLE)).sort()).toEqual([...STAT_KEYS].sort());
   });
@@ -106,7 +109,7 @@ describe('statBreakdown', () => {
     const b = statBreakdown(initialLevels());
     for (const key of STAT_KEYS) expect(b[key].sources).toEqual([]);
     expect(b.damage.total).toBe(0);
-    // Nothing raises range or pickup radius yet.
+    // None of these levels raises range or pickup radius (no Range or Pickup Range card taken).
     const max = statBreakdown(SHAPES[2]!);
     expect(max.range.sources).toEqual([]);
     expect(max.pickupRadius.sources).toEqual([]);
@@ -143,7 +146,7 @@ describe('upgradeSummary', () => {
 
   it('lists only the upgrades taken: one never picked does not give the card away (V2)', () => {
     expect(upgradeSummary(initialLevels()).map((u) => u.id)).toEqual(['pistol']);
-    const some: UpgradeLevels = { pistol: 2, rifle: 0, shotgun: 0, damage: 0, attackSpeed: 3, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0 };
+    const some: UpgradeLevels = { pistol: 2, rifle: 0, shotgun: 0, damage: 0, attackSpeed: 3, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 };
     expect(upgradeSummary(some).map((u) => u.id)).toEqual(['pistol', 'attackSpeed']);
     for (const u of upgradeSummary(some)) expect(u.level).toBeGreaterThan(0);
   });

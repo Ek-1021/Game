@@ -88,6 +88,11 @@ export interface RollOptions {
   playerLevel?: number;
   /** Attachments already taken: they are not dealt again (X7). */
   attachments?: Readonly<Record<AttachmentId, boolean>>;
+  /**
+   * Attachments used up (Revive, A5): not dealt again either, even if the level
+   * cheat took the card back (Eren: "kullanıldıktan sonra da zaten tekrar çıkmasın").
+   */
+  spent?: Readonly<Partial<Record<AttachmentId, boolean>>>;
 }
 
 type Entry =
@@ -104,18 +109,20 @@ export function cardRarity(choice: UpgradeChoice | Entry): Rarity {
 }
 
 /**
- * Attachments that can be dealt now: not taken yet, for a gun owned (in the
- * hands or put away, as upgrades are: Y1), and the survivor at the level it
- * asks for.
+ * Attachments that can be dealt now: not taken yet and not used up, for a gun
+ * owned (in the hands or put away, as upgrades are: Y1; one that fits no gun
+ * needs none), and the survivor at the level it asks for.
  */
 export function availableAttachments(
   levels: UpgradeLevels,
   playerLevel: number,
   taken: Readonly<Record<AttachmentId, boolean>> | undefined,
+  spent?: Readonly<Partial<Record<AttachmentId, boolean>>>,
 ): AttachmentId[] {
   return ATTACHMENT_IDS.filter((id) => {
     const a = ATTACHMENTS[id];
-    return !taken?.[id] && levels[a.gun] > 0 && playerLevel >= a.minPlayerLevel;
+    if (taken?.[id] || spent?.[id]) return false;
+    return (a.gun === null || levels[a.gun] > 0) && playerLevel >= a.minPlayerLevel;
   });
 }
 
@@ -137,7 +144,7 @@ export function rollChoices(levels: UpgradeLevels, rng: Rng, opts: RollOptions =
   const count = opts.count ?? 3;
   const pool: Entry[] = availableUpgrades(levels).map((id) => ({ kind: 'upgrade', id }));
   for (const g of availableNewGuns(levels, opts.playerLevel ?? 1)) pool.push({ kind: 'weapon', ...g });
-  for (const id of availableAttachments(levels, opts.playerLevel ?? 1, opts.attachments)) {
+  for (const id of availableAttachments(levels, opts.playerLevel ?? 1, opts.attachments, opts.spent)) {
     pool.push({ kind: 'attachment', id });
   }
   const out: UpgradeChoice[] = [];

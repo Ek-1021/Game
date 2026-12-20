@@ -29,6 +29,7 @@ import {
   NO_CHEAT,
   NO_SUPPLY,
   regenAt,
+  speedloaderCut,
   weaponBonus,
   type CheatBonus,
   type SupplyBonus,
@@ -49,25 +50,51 @@ export type StatKey =
   | 'pickupRadius'
   | 'xpGain'
   | 'regen'
-  | 'pierce';
+  | 'pierce'
+  | 'critChance'
+  | 'dodge';
 
 /** The values in the order the screen lists them. */
 export const STAT_KEYS: readonly StatKey[] = [
   'damage',
+  'critChance',
   'pellets',
   'fireRate',
   'turnSpeed',
-  'moveSpeed',
-  'maxHp',
   'range',
   'magazine',
   'reloadTime',
   'shellTime',
+  'pierce',
+  'maxHp',
+  'regen',
+  'dodge',
+  'moveSpeed',
   'pickupRadius',
   'xpGain',
-  'regen',
-  'pierce',
 ];
+
+/**
+ * Which way is better for a value (A6): the stats screen shows a value above its
+ * base in green and below it in red, the other way round where less is better
+ * (a reload that takes less time).
+ */
+export const LOWER_IS_BETTER: ReadonlySet<StatKey> = new Set<StatKey>(['reloadTime', 'shellTime']);
+
+/** How a value stands against its base (A6): better, worse, or the same. */
+export type StatTrend = 'better' | 'worse' | 'same';
+
+/**
+ * Whether a value in play is better or worse than its base (A6): above it is
+ * better, below worse, the other way round for LOWER_IS_BETTER. A difference
+ * under a millionth of the base (sums of shares that come back to zero) is the same.
+ */
+export function statTrend(key: StatKey, line: Pick<StatLine, 'base' | 'value'>): StatTrend {
+  const diff = line.value - line.base;
+  if (Math.abs(diff) <= 1e-6 * Math.max(1, Math.abs(line.base))) return 'same';
+  const up = diff > 0;
+  return up !== LOWER_IS_BETTER.has(key) ? 'better' : 'worse';
+}
 
 /**
  * The values the stats screen lists for a gun: all of them, but piercing only
@@ -172,8 +199,12 @@ export function statBreakdown(
       { id: 'hp', level: lv('hp'), amount: hpBonus(lv('hp')) },
       { id: 'cheat', level: 0, amount: cheat.maxHp },
     ]),
-    // The shotgun's levels lengthen its range a little (Q3); nothing else changes it.
-    range: line('pct', def.range, stats.range, [{ id: gun, level: lv(gun), amount: weapon.rangePct }]),
+    // The shotgun's levels lengthen its range a little (Q3), the Range card every gun's (A4).
+    range: line('pct', def.range, stats.range, [
+      { id: gun, level: lv(gun), amount: weapon.rangePct },
+      { id: 'range', level: lv('range'), amount: PASSIVES.rangePct * lv('range') },
+      { id: 'cheat', level: 0, amount: cheat.rangePct },
+    ]),
     magazine: line('flat', def.magazine, stats.magazine, [
       {
         id: 'militaryDrum',
@@ -181,9 +212,12 @@ export function statBreakdown(
         amount: gun === 'rifle' && attachmentActive('militaryDrum', levels, attachments) ? MILITARY_DRUM.magazine - def.magazine : 0,
       },
     ]),
-    // No upgrade changes these; one of the two is listed, by how the gun reloads.
+    // One of the two is listed, by how the gun reloads; no upgrade changes a
+    // magazine's time, the Speedloader a shell's (A1), in seconds taken off.
     reloadTime: line('flat', def.reloadSec, stats.reloadSec, []),
-    shellTime: line('flat', def.reloadSec, stats.reloadSec, []),
+    shellTime: line('flat', def.reloadSec, stats.reloadSec, [
+      { id: 'speedloader', level: 0, amount: -def.reloadSec * speedloaderCut(gun, levels, attachments) },
+    ]),
     pickupRadius: line('pct', PLAYER.pickupRadius, stats.pickupRadius, [
       { id: 'pickup', level: lv('pickup'), amount: PASSIVES.pickupPct * lv('pickup') },
       { id: 'cheat', level: 0, amount: cheat.pickupPct },
@@ -201,6 +235,15 @@ export function statBreakdown(
     // Zombies a round passes through: only the Piercing card adds any, and only for a high-calibre gun.
     pierce: line('flat', 0, stats.pierce, [
       { id: 'piercing', level: lv('piercing'), amount: def.highCaliber ? PASSIVES.piercePerLevel * lv('piercing') : 0 },
+    ]),
+    // Chances (A2, A3): points of 1 added to the survivor's own.
+    critChance: line('flat', PLAYER.critChance, stats.critChance, [
+      { id: 'crit', level: lv('crit'), amount: PASSIVES.critPct * lv('crit') },
+      { id: 'cheat', level: 0, amount: cheat.critChance },
+    ]),
+    dodge: line('flat', PLAYER.dodge, stats.dodge, [
+      { id: 'dodge', level: lv('dodge'), amount: PASSIVES.dodgePct * lv('dodge') },
+      { id: 'cheat', level: 0, amount: cheat.dodge },
     ]),
   };
 }

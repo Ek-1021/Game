@@ -65,12 +65,13 @@ describe('the Combat Shotgun: its values', () => {
     expect(top.range).toBeLessThan(PISTOL.range);
   });
 
-  it('fires 9 pellets of 00 buckshot over a cone, loaded shell by shell, and Piercing does not work with it', () => {
+  it('fires 9 pellets of 00 buckshot over a cone, loaded shell by shell, and Piercing works with it (beta 1.1, A1)', () => {
     expect(SHOTGUN.pellets).toBe(9);
     expect(SHOTGUN.spreadDeg).toBeGreaterThan(0);
     expect(SHOTGUN.reload).toBe('shells');
-    expect(SHOTGUN.highCaliber).toBe(false);
-    expect(computeStats(levelsWith({ shotgun: 1, piercing: 5 }), undefined, 'shotgun').pierce).toBe(0);
+    // Eren changed his mind (A1): "Başta olmasın demiştim ama fikir değiştirdim, artık olsun."
+    expect(SHOTGUN.highCaliber).toBe(true);
+    expect(computeStats(levelsWith({ shotgun: 1, piercing: 5 }), undefined, 'shotgun').pierce).toBe(5);
   });
 });
 

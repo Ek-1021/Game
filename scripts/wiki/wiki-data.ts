@@ -14,10 +14,12 @@ import {
   CARD_RARITY,
   CHEATS,
   CRATE,
+  CRIT,
   DAMAGE_FALLOFF,
   DIFFICULTY,
   DIFFICULTY_IDS,
   DIFFICULTY_MODES,
+  DODGE,
   DUAL_PISTOLS,
   ENEMIES,
   EXPLODER_BLAST,
@@ -36,8 +38,10 @@ import {
   RARITIES,
   RARITY_WEIGHT,
   REROLL,
+  REVIVE,
   NEW_GUN_UNLOCK,
   RUN,
+  SPEEDLOADER,
   SPITTER,
   SURGE,
   TANK_SLAM,
@@ -62,7 +66,7 @@ import { GAME_VERSION } from '../../src/config/version';
 import { Rng } from '../../src/core/rng';
 import { BLOCK_KINDS, BLOCK_KIND_WEIGHTS, CHUNK_SIZE, type BlockKind } from '../../src/sim/city-layout';
 import { xpToNext } from '../../src/sim/leveling';
-import { computeStats, gunMaxLevel, initialLevels, NO_SUPPLY, type UpgradeLevels } from '../../src/sim/stats';
+import { computeStats, gunMaxLevel, initialLevels, NO_ATTACHMENTS, NO_SUPPLY, type UpgradeLevels } from '../../src/sim/stats';
 import { availableUpgrades, cardRarity, rollChoices, type RollOptions, type UpgradeChoice } from '../../src/sim/upgrades';
 import { WORLD_MAX, WORLD_MIN } from '../../src/sim/world-bounds';
 
@@ -131,7 +135,7 @@ export function dealOutcomes(levels: UpgradeLevels, opts: RollOptions): { cards:
 }
 
 /** A moment of the run whose level-up deal the wiki works out. */
-export type DealScenarioId = 'start' | 'newGun' | 'rifleOwned';
+export type DealScenarioId = 'start' | 'newGun' | 'rifleOwned' | 'shotgunOwned';
 
 export interface DealScenario {
   id: DealScenarioId;
@@ -153,6 +157,12 @@ function scenarioInput(id: DealScenarioId): { levels: UpgradeLevels; opts: RollO
     case 'rifleOwned':
       return {
         levels: { ...levels, rifle: NEW_GUN_LEVEL },
+        opts: { playerLevel: NEW_GUN_UNLOCK.minPlayerLevel },
+      };
+    // beta 1.1: the Speedloader's card comes only with the shotgun owned.
+    case 'shotgunOwned':
+      return {
+        levels: { ...levels, shotgun: NEW_GUN_LEVEL },
         opts: { playerLevel: NEW_GUN_UNLOCK.minPlayerLevel },
       };
   }
@@ -181,7 +191,7 @@ export function dealScenario(id: DealScenarioId): DealScenario {
   return { id, pool, cardChance, rarityChance };
 }
 
-export const DEAL_SCENARIOS: readonly DealScenarioId[] = ['start', 'newGun', 'rifleOwned'];
+export const DEAL_SCENARIOS: readonly DealScenarioId[] = ['start', 'newGun', 'rifleOwned', 'shotgunOwned'];
 
 export interface RarityRow {
   id: Rarity;
@@ -286,13 +296,29 @@ export function weaponInfo(id: WeaponId): WeaponInfo {
   };
 }
 
-export type PassiveId = 'damage' | 'attackSpeed' | 'hp' | 'move' | 'pickup' | 'xpGain' | 'regen';
-export const PASSIVE_IDS: readonly PassiveId[] = ['damage', 'attackSpeed', 'hp', 'move', 'pickup', 'xpGain', 'regen'];
+export type PassiveId = 'damage' | 'attackSpeed' | 'hp' | 'move' | 'pickup' | 'xpGain' | 'regen' | 'range' | 'crit' | 'dodge';
+export const PASSIVE_IDS: readonly PassiveId[] = [
+  'damage',
+  'attackSpeed',
+  'hp',
+  'move',
+  'pickup',
+  'xpGain',
+  'regen',
+  // beta 1.1 (A2–A4)
+  'range',
+  'crit',
+  'dodge',
+];
 
 export interface PierceRow {
   level: number;
-  /** Zombies a round passes through with this level of Piercing, for a high-calibre gun and for the pistol. */
+  /**
+   * Zombies a round passes through with this level of Piercing: for the rifle,
+   * for each pellet of the combat shotgun (beta 1.1, A1) and for the pistol.
+   */
   highCaliber: number;
+  shotgun: number;
   pistol: number;
 }
 
@@ -300,10 +326,11 @@ export interface PierceRow {
 export function pierceLevels(): PierceRow[] {
   const rows: PierceRow[] = [];
   for (let level = 1; level <= MAX_UPGRADE_LEVEL; level++) {
-    const levels = levelsWith({ piercing: level, rifle: NEW_GUN_LEVEL });
+    const levels = levelsWith({ piercing: level, rifle: NEW_GUN_LEVEL, shotgun: NEW_GUN_LEVEL });
     rows.push({
       level,
       highCaliber: computeStats(levels, NO_SUPPLY, 'rifle').pierce,
+      shotgun: computeStats(levels, NO_SUPPLY, 'shotgun').pierce,
       pistol: computeStats(levels, NO_SUPPLY, 'pistol').pierce,
     });
   }
@@ -314,7 +341,8 @@ export interface PassiveLevelRow {
   level: number;
   /**
    * What this level adds: a share for damage, fire rate, move speed, pickup
-   * range and XP gain; health for hp; health a second for regeneration.
+   * range, XP gain and range; health for hp; health a second for regeneration;
+   * a chance (0..1) for critical hits and dodging.
    */
   step: number;
   /** What all levels so far add up to, in the same unit. */
@@ -322,7 +350,8 @@ export interface PassiveLevelRow {
   /**
    * The value in play with only this upgrade raised: pistol damage, pistol fire
    * rate, max health, move speed, the range orbs are pulled in from (m), the XP
-   * an orb gives as a multiple, health a second.
+   * an orb gives as a multiple, health a second, the pistol's range (m), the
+   * chance of a critical hit, the chance to dodge.
    */
   value: number;
 }
@@ -369,6 +398,20 @@ export function passiveLevels(id: PassiveId): PassiveLevelRow[] {
         break;
       case 'regen':
         rows.push({ level, step: s.regen - prev.regen, total: s.regen - base.regen, value: s.regen });
+        break;
+      case 'range':
+        rows.push({
+          level,
+          step: s.range / base.range - prev.range / base.range,
+          total: s.range / base.range - 1,
+          value: s.range,
+        });
+        break;
+      case 'crit':
+        rows.push({ level, step: s.critChance - prev.critChance, total: s.critChance - base.critChance, value: s.critChance });
+        break;
+      case 'dodge':
+        rows.push({ level, step: s.dodge - prev.dodge, total: s.dodge - base.dodge, value: s.dodge });
         break;
     }
     prev = s;
@@ -529,6 +572,20 @@ export function mapInfo(): MapInfo {
   };
 }
 
+/** The Speedloader's effect on the combat shotgun, as the game's stats work it out. */
+function speedloaderInfo(): WikiData['speedloader'] {
+  const levels = levelsWith({ shotgun: NEW_GUN_LEVEL });
+  const plain = computeStats(levels, NO_SUPPLY, 'shotgun', undefined, false, NO_ATTACHMENTS);
+  const fitted = computeStats(levels, NO_SUPPLY, 'shotgun', undefined, false, { ...NO_ATTACHMENTS, speedloader: true });
+  return {
+    reloadCut: SPEEDLOADER.reloadCut,
+    shellSec: plain.reloadSec,
+    shellSecWith: fitted.reloadSec,
+    tubeSec: plain.reloadSec * plain.magazine,
+    tubeSecWith: fitted.reloadSec * fitted.magazine,
+  };
+}
+
 export interface AttachmentInfo extends AttachmentDef {
   id: AttachmentId;
 }
@@ -555,6 +612,14 @@ export interface WikiData {
   attachments: AttachmentInfo[];
   dualPistols: typeof DUAL_PISTOLS;
   militaryDrum: typeof MILITARY_DRUM;
+  /** The Speedloader (beta 1.1, A1): the share it cuts, and one shell's and a full tube's time without and with it. */
+  speedloader: { reloadCut: number; shellSec: number; shellSecWith: number; tubeSec: number; tubeSecWith: number };
+  /** Revive (A5): the health it gives back and the shield's seconds. */
+  revive: typeof REVIVE;
+  /** Critical hits (A3): the chance at the start and the damage multiple. */
+  crit: { base: number; multiplier: number };
+  /** Dodging (A2): the chance at the start and the blows that cannot be dodged. */
+  dodge: { base: number; unavoidable: readonly string[] };
   /** The two slots (beta 1.0, Z3): a new gun's card for a full slot weighs this much of its rarity's weight. */
   inventory: typeof INVENTORY;
   /** Damage lost with distance (Z7): this share at the gun's full range. */
@@ -600,6 +665,10 @@ export function wikiData(): WikiData {
     attachments: ATTACHMENT_IDS.map((id) => ({ id, ...ATTACHMENTS[id] })),
     dualPistols: DUAL_PISTOLS,
     militaryDrum: MILITARY_DRUM,
+    speedloader: speedloaderInfo(),
+    revive: REVIVE,
+    crit: { base: PLAYER.critChance, multiplier: CRIT.multiplier },
+    dodge: { base: PLAYER.dodge, unavoidable: DODGE.unavoidable },
     inventory: INVENTORY,
     falloff: DAMAGE_FALLOFF,
     aimTurnDegPerSec: (AIM_TURN.baseRate * 180) / Math.PI,

@@ -74,13 +74,16 @@ export class CrateDirector {
     return crate;
   }
 
-  /** Deals a round's damage to the crate; at zero it breaks and its loot is rolled now. */
-  damage(run: Run, crate: Crate, amount: number, hitX: number, hitZ: number, dirX: number, dirZ: number): boolean {
+  /**
+   * Deals a round's damage to the crate (already doubled when `crit`, A3); at
+   * zero it breaks and its loot is rolled now.
+   */
+  damage(run: Run, crate: Crate, amount: number, hitX: number, hitZ: number, dirX: number, dirZ: number, crit = false): boolean {
     if (!crate.alive) return false;
     crate.hp = Math.max(0, crate.hp - amount);
     crate.flash = 1;
     const broken = crate.hp <= 0;
-    run.emit({ type: 'crateHit', x: hitX, z: hitZ, dirX, dirZ, damage: amount, broken });
+    run.emit({ type: 'crateHit', x: hitX, z: hitZ, dirX, dirZ, damage: amount, broken, crit });
     if (!broken) return false;
     crate.alive = false;
     if (run.crate === crate) run.crate = null;

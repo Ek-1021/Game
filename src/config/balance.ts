@@ -24,7 +24,10 @@ export type UpgradeId =
   | 'piercing'
   | 'pickup'
   | 'xpGain'
-  | 'regen';
+  | 'regen'
+  | 'range'
+  | 'crit'
+  | 'dodge';
 export type EnemyKind = 'walker' | 'spitter' | 'runner' | 'tank' | 'exploder' | 'boss';
 /** Every kind of zombie, in the order they first come in a run (the cheat panel lists them so). */
 export const ENEMY_KINDS: readonly EnemyKind[] = ['walker', 'spitter', 'runner', 'exploder', 'tank', 'boss'];
@@ -32,7 +35,8 @@ export const ENEMY_KINDS: readonly EnemyKind[] = ['walker', 'spitter', 'runner',
 /**
  * Card order. A gun's level card is offered only while it is owned (its own
  * card brings it first, from NEW_GUN_UNLOCK); piercing only once a high-calibre
- * gun is owned (X3). The three passives of 0.9v (Y2) come last.
+ * gun is owned (X3). The three passives of 0.9v (Y2) come next, then the three
+ * of beta 1.1 (A2-A4).
  */
 export const UPGRADE_IDS: readonly UpgradeId[] = [
   'pistol',
@@ -46,6 +50,9 @@ export const UPGRADE_IDS: readonly UpgradeId[] = [
   'pickup',
   'xpGain',
   'regen',
+  'range',
+  'crit',
+  'dodge',
 ];
 
 export const RUN = {
@@ -65,7 +72,31 @@ export const PLAYER = {
   collectRadius: 0.55,
   /** Invulnerability after taking damage. */
   iframesSec: 0.4,
+  /**
+   * The survivor's own chance to dodge a blow (beta 1.1, A2), before any card.
+   * Eren: "base dodge yüzdeliği bulunacak %5 veya %1". 5%: a dodge now and then
+   * from the first minute, so the mechanic is seen before its card comes.
+   */
+  dodge: 0.05,
+  /** The survivor's own chance of a critical hit (A3), before any card: 5%, as dodge, for the same reason. */
+  critChance: 0.05,
 } as const;
+
+/**
+ * Critical hits (beta 1.1, A3). Eren: "her bir ayrı hasar için zar atılsın ...
+ * eğer tutarsa normalde vereceği hasarın 2 katını versin. Son hasarın 2 katından
+ * bahsediyorum." Each round or pellet that strikes rolls on its own; a crit
+ * doubles the damage it deals there, after every boost and the falloff.
+ */
+export const CRIT = { multiplier: 2 } as const;
+
+/**
+ * Dodging (A2): which blows can be dodged. Eren: "Tank'ın ve Exploder'ın verdiği
+ * hasarlar kaçınılmaz olacak. Çünkü onlar alan hasarı ve patlama hasarı üzerine
+ * kurulu." So the Tank's slam and an Exploder's blast always land; a zombie's
+ * swing (the Giant's too) and spit can be dodged.
+ */
+export const DODGE = { unavoidable: ['slam', 'blast'] as readonly string[] } as const;
 
 /** What sets one gun apart from another. */
 export interface WeaponDef {
@@ -260,8 +291,12 @@ export const SHOTGUN = {
   /** Shouldered like the rifle, a longer gun held more bladed: where the posed model's muzzle is (tests/render/shotgun.test.ts). */
   muzzleForward: 0.97,
   muzzleSide: 0.16,
-  /** Piercing does not work with it (Eren: "piercing geliştirmesi bu silahla uyumlu olmayacak"). */
-  highCaliber: false,
+  /**
+   * Its pellets pierce with the Piercing card, each on its own (beta 1.1, A1).
+   * Eren first ruled it out ("piercing geliştirmesi bu silahla uyumlu olmayacak"),
+   * then changed his mind: "Başta olmasın demiştim ama fikir değiştirdim, artık olsun."
+   */
+  highCaliber: true,
 } as const;
 
 /**
@@ -359,6 +394,28 @@ export const PASSIVES = {
   regenPerLevel: [0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.3, 1.6, 2.0] as readonly number[],
   /** Regeneration stops for this long after a hit, so it never outheals a zombie in melee. */
   regenPauseSec: 3,
+  /**
+   * Range (beta 1.1, A4): every gun's range grows by this share of its base per
+   * level, +30% at level 10, summed with the shotgun's own range levels. Eren:
+   * "çok abartma ... Bir anda combat shotgun sniper'a dönmesin ... %40, %50 belki.
+   * Emin değilim". At +30% the shotgun reaches about 9.2 m at level 10, the
+   * pistol's base reach and still its shortest gun; +40% would take it to 9.9 m,
+   * past the pistol's, and the rifle's rounds to 16.8 m, far off the screen.
+   */
+  rangePct: 0.03,
+  /**
+   * Critical hit chance per level (A3): +5 points, 55% in all at level 10. A crit
+   * doubles the damage after every percentage is summed, so unlike the Damage
+   * card it does not thin out as the other boosts pile up: rare, a rank above
+   * Damage (uncommon), as Eren first thought ("Rare olarak düşünüyorum").
+   */
+  critPct: 0.05,
+  /**
+   * Dodge chance per level (A2): +4 points, 45% in all at level 10. Very rare, as
+   * Eren asked. Still under Brotato's 60% cap: the Tank's slam and the blasts
+   * always land, so a survivor is never untouchable.
+   */
+  dodgePct: 0.04,
 } as const;
 
 export const MAX_UPGRADE_LEVEL = 10;
@@ -369,9 +426,9 @@ export type Rarity = (typeof RARITIES)[number];
 
 /**
  * Relative chance of a card of each rarity in a level-up draw: a card's
- * weight comes from its rarity alone. Very rare holds no card yet (ruling
- * U7-2): it waits for the weapons and upgrades still to come. Epic holds
- * Piercing (X3); legendary the new gun and the Dual Pistols (X7).
+ * weight comes from its rarity alone. Very rare holds the shotgun (Z1) and
+ * Dodge (A2); epic Piercing (X3) and the Speedloader (A1); legendary the rifle,
+ * the Dual Pistols (X7), the Military Drum (Z4) and Revive (A5).
  */
 export const RARITY_WEIGHT: Readonly<Record<Rarity, number>> = {
   common: 30,
@@ -398,6 +455,12 @@ export const CARD_RARITY: Readonly<Record<UpgradeId, Rarity>> = {
   pickup: 'common',
   xpGain: 'uncommon',
   regen: 'rare',
+  /** Eren (A4): "Bunun nadirliğini de rare olarak düşünüyorum." */
+  range: 'rare',
+  /** Eren (A3): "Rare olarak düşünüyorum ama pek emin değilim." Kept rare (PASSIVES.critPct). */
+  crit: 'rare',
+  /** Eren (A2): "Very rare nadirliğinde olacak". */
+  dodge: 'veryRare',
 };
 
 /**
@@ -414,12 +477,16 @@ export const REROLL = { perRun: 3 } as const;
  * for one gun. Eren: "Eklentilerin belli bir level progressing'i yok.
  * Eklentiler sadece bir defa alınabilir."
  */
-export type AttachmentId = 'dualPistols' | 'militaryDrum';
-export const ATTACHMENT_IDS: readonly AttachmentId[] = ['dualPistols', 'militaryDrum'];
+export type AttachmentId = 'dualPistols' | 'militaryDrum' | 'speedloader' | 'revive';
+export const ATTACHMENT_IDS: readonly AttachmentId[] = ['dualPistols', 'militaryDrum', 'speedloader', 'revive'];
 
 export interface AttachmentDef {
-  /** The gun it fits: its card is dealt only with that gun in the hands. */
-  gun: WeaponId;
+  /**
+   * The gun it fits: its card is dealt only while that gun is owned (Y1), and it
+   * rests while the gun is gone (Q2). Null for one that fits the survivor, not a
+   * gun (Revive, A5).
+   */
+  gun: WeaponId | null;
   rarity: Rarity;
   /** Dealt from this survivor level on (ruling X-7). */
   minPlayerLevel: number;
@@ -430,7 +497,35 @@ export const ATTACHMENTS: Readonly<Record<AttachmentId, AttachmentDef>> = {
   dualPistols: { gun: 'pistol', rarity: 'legendary', minPlayerLevel: 5 },
   /** The M4A1's drum magazine (beta 1.0, Z4): 100 rounds; dealt once the rifle is owned, like Dual Pistols from level 5. */
   militaryDrum: { gun: 'rifle', rarity: 'legendary', minPlayerLevel: 5 },
+  /**
+   * The shotgun's Speedloader (beta 1.1, A1). Eren: "epik nadirliğinde bir pompalı
+   * eklentisi. İsim olarak biraz sana bırakıyorum ama reloader gibi bir şey olabilir."
+   * Dealt once the shotgun is owned, from level 5, as the other gun attachments.
+   */
+  speedloader: { gun: 'shotgun', rarity: 'epic', minPlayerLevel: 5 },
+  /**
+   * Revive (A5): a second life, used once. Eren: "Sadece bir kere alınabiliyor.
+   * Bir kere alındıktan sonra tekrar çıkmasın. Ve kullanıldıktan sonra da zaten
+   * tekrar çıkmasın." From level 5, as the other legendary attachments.
+   */
+  revive: { gun: null, rarity: 'legendary', minPlayerLevel: 5 },
 };
+
+/**
+ * The Speedloader (A1): each shell goes into the shotgun this share faster.
+ * Eren: "%50 bile olabilir veya %100 ... aşırı güçlü olmasın". A cut of 100%
+ * would load the tube at once; half keeps loading a thing to time: 0.25 s a
+ * shell, 2 s for all eight (the rifle's magazine takes 1.6 s).
+ */
+export const SPEEDLOADER = { reloadCut: 0.5 } as const;
+
+/**
+ * Revive (A5). Eren: "Canı sıfıra inip öldüğünde 50 can yenileyip birkaç
+ * saniyeliğine ölümsüz oluyor. Sonra tekrardan her şey normale dönüyor." The 50
+ * is his; never more than max health (a cheat can push that under 50).
+ * "Birkaç saniye": 3 s, long enough to break out of a ring of zombies.
+ */
+export const REVIVE = { hp: 50, shieldSec: 3 } as const;
 
 /**
  * The military drum (Z4). Eren: "İşlevi magazine kapasitesini 30'dan 100'e
@@ -909,6 +1004,12 @@ export const CHEATS = {
   turnStepPct: 0.25,
   /** One step of the max health cheat (flat). */
   hpStep: 25,
+  /** beta 1.1 (A2-A4): one step of the dodge and crit chance cheats (points of 100%) and of the range cheat (a share of the base). */
+  dodgeStep: 0.05,
+  critStep: 0.05,
+  rangeStepPct: 0.25,
+  /** The dodge and crit cheats stay within ± this (a chance is 0..1, so ±1 always reaches both ends). */
+  maxChance: 1,
   /** Y3: one step of the pickup range and XP gain cheats (shares of the base), and of the regeneration cheat (health per second). */
   pickupStepPct: 0.25,
   xpGainStepPct: 0.25,
@@ -950,6 +1051,8 @@ export const CHEATS = {
   minPickupRadius: 0,
   minXpGain: 0,
   minRegen: 0,
+  /** A gun's range never drops under this share of its base (a gun that reaches nothing could never fire). */
+  minRangeFactor: 0.1,
 } as const;
 
 /**

@@ -4,7 +4,20 @@
  * after the cards appear swallows a tap meant for the play field, and each
  * showing accepts exactly one pick.
  */
-import { HEAL_FRACTION, MAX_UPGRADE_LEVEL, PASSIVES, WEAPON_LEVELS, WEAPONS, type Rarity, type WeaponId } from '../config/balance';
+import {
+  CRIT,
+  HEAL_FRACTION,
+  MAX_UPGRADE_LEVEL,
+  MILITARY_DRUM,
+  PASSIVES,
+  REVIVE,
+  SPEEDLOADER,
+  WEAPON_LEVELS,
+  WEAPONS,
+  type AttachmentId,
+  type Rarity,
+  type WeaponId,
+} from '../config/balance';
 import { DEFAULT_LANG, stringsFor, type Strings } from '../config/strings';
 import { cardRarity, type UpgradeChoice } from '../sim/upgrades';
 import { stowedAt } from '../sim/stat-breakdown';
@@ -63,6 +76,16 @@ export interface CardSpec {
  * One card's texts in the language `t` (English by default). `held` is the gun
  * in the hands: an upgrade card for the other gun says where that gun is.
  */
+/** An attachment's card text, with the numbers it names read from balance.ts (never written into the strings). */
+export function attachmentDesc(t: Strings, id: AttachmentId): string {
+  return t.attachments[id].desc({
+    drumRounds: MILITARY_DRUM.magazine,
+    reloadCut: SPEEDLOADER.reloadCut,
+    reviveHp: REVIVE.hp,
+    reviveSec: REVIVE.shieldSec,
+  });
+}
+
 export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT_LANG), held: WeaponId | null = null): CardModel {
   if (choice.kind === 'heal') {
     return {
@@ -119,7 +142,7 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       name: a.name,
       kind: a.kind,
       level: t.levelUp.once,
-      desc: a.desc,
+      desc: attachmentDesc(t, choice.id),
       from: 0,
       to: 0,
       weapon: false,
@@ -172,6 +195,15 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
     case 'regen':
       // The table is the rate at each level, so the card says what the new level heals.
       desc = t.upgrades.regen.desc(regenAt(to), PASSIVES.regenPauseSec);
+      break;
+    case 'range':
+      desc = t.upgrades.range.desc(PASSIVES.rangePct);
+      break;
+    case 'crit':
+      desc = t.upgrades.crit.desc(PASSIVES.critPct, CRIT.multiplier);
+      break;
+    case 'dodge':
+      desc = t.upgrades.dodge.desc(PASSIVES.dodgePct);
       break;
   }
   return {

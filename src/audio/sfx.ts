@@ -42,6 +42,9 @@ export const SFX_NAMES = [
   'woodHit',
   'woodBreak',
   'loot',
+  'dodge',
+  'crit',
+  'revive',
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -90,6 +93,9 @@ export const MIX: Readonly<Record<SfxName, number>> = {
   woodHit: 0.34,
   woodBreak: 0.5,
   loot: 0.38,
+  dodge: 0.34,
+  crit: 0.3,
+  revive: 0.55,
 };
 
 /** Copies of one sound that may ring at once; extra requests are dropped. */
@@ -127,6 +133,9 @@ export const MAX_VOICES: Readonly<Record<SfxName, number>> = {
   woodHit: 3,
   woodBreak: 1,
   loot: 2,
+  dodge: 2,
+  crit: 4,
+  revive: 1,
 };
 
 /** Shared noise for one AudioContext. */
@@ -725,6 +734,36 @@ const loot: Recipe = (v) => {
   return 0.45;
 };
 
+/** A blow dodged (beta 1.1, A2): a quick airy swish rising past, no thud. */
+const dodge: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const swish = burst(v, 'white', 'bandpass', 700 * r, 1.8, t, 0.02, 0.8, 0.16);
+  swish.frequency.exponentialRampToValueAtTime(3200 * r, t + 0.16);
+  const air = burst(v, 'white', 'highpass', 4200 * r, 0.7, t + 0.03, 0.01, 0.25, 0.1);
+  air.frequency.exponentialRampToValueAtTime(6000 * r, t + 0.13);
+  return 0.22;
+};
+
+/** A critical hit (A3): a bright metallic tick over the plain hit, so it is heard among many. */
+const crit: Recipe = (v) => {
+  const { t, rate: r } = v;
+  tone(v, 'triangle', 1760 * r, t, 0.001, 0.55, 0.09);
+  tone(v, 'sine', 2637 * r, t, 0.001, 0.3, 0.12);
+  burst(v, 'white', 'bandpass', 3800 * r, 3, t, 0.001, 0.4, 0.03);
+  return 0.16;
+};
+
+/** The Revive (A5): a rising major arpeggio over a soft shimmer, life coming back. */
+const revive: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const notes = [392.0, 493.88, 587.33, 783.99];
+  notes.forEach((n, i) => pad(v, 'triangle', n * r, t + i * 0.09, 0.5 - i * 0.05, 0.7, 0.28));
+  pad(v, 'sine', 1567.98 * r, t + 0.3, 0.5, 0.9, 0.08);
+  const rise = burst(v, 'white', 'bandpass', 1200 * r, 2, t, 0.05, 0.18, 0.6);
+  rise.frequency.exponentialRampToValueAtTime(5200 * r, t + 0.6);
+  return 1.6;
+};
+
 export const RECIPES: Readonly<Record<SfxName, Recipe>> = {
   pistol,
   rifle,
@@ -759,4 +798,7 @@ export const RECIPES: Readonly<Record<SfxName, Recipe>> = {
   woodHit,
   woodBreak,
   loot,
+  dodge,
+  crit,
+  revive,
 };

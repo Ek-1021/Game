@@ -29,7 +29,7 @@ describe('FxView', () => {
   it('flashes the muzzle on a shot and draws a tracer per bullet in flight', () => {
     const { view, run, ctx, step } = setup();
     view.onEvents([{ type: 'shot', x: 0.75, z: 0, dirX: 1, dirZ: 0, weapon: 'pistol', hand: 'right' }], ctx());
-    run.bullets.push({ x: 3, z: 0, prevX: 2.4, prevZ: 0, dirX: 1, dirZ: 0, traveled: 3, damage: 10, speed: 34, range: 9, alive: true, pierce: 0, hits: [], knockback: 0.25, shot: { struck: false } });
+    run.bullets.push({ x: 3, z: 0, prevX: 2.4, prevZ: 0, dirX: 1, dirZ: 0, traveled: 3, damage: 10, speed: 34, range: 9, alive: true, pierce: 0, hits: [], knockback: 0.25, critChance: 0, shot: { struck: false } });
     step(0);
     expect(view.muzzle.flash.visible).toBe(true);
     expect(view.muzzle.light.intensity).toBeGreaterThan(0);
@@ -67,11 +67,11 @@ describe('FxView', () => {
 
   it('throws sparks off walls and dark green blood off zombies', () => {
     const { view, ctx, step } = setup();
-    view.onEvents([{ type: 'bulletHit', x: 4, z: 0, dirX: 1, dirZ: 0, enemyId: null, killed: false, damage: 10 }], ctx());
+    view.onEvents([{ type: 'bulletHit', x: 4, z: 0, dirX: 1, dirZ: 0, enemyId: null, killed: false, damage: 10, crit: false }], ctx());
     step(0);
     expect(view.glow.alive).toBeGreaterThan(0);
     expect(view.solid.alive).toBe(0);
-    view.onEvents([{ type: 'bulletHit', x: 4, z: 0, dirX: 1, dirZ: 0, enemyId: 7, killed: false, damage: 10 }], ctx());
+    view.onEvents([{ type: 'bulletHit', x: 4, z: 0, dirX: 1, dirZ: 0, enemyId: 7, killed: false, damage: 10, crit: false }], ctx());
     step(0);
     expect(view.solid.alive).toBeGreaterThan(0);
   });
@@ -186,7 +186,7 @@ describe('FxView', () => {
 
   it('chips wood off a hit crate and bursts it into planks when it breaks', () => {
     const { view, ctx, step } = setup();
-    view.onEvents([{ type: 'crateHit', x: 4, z: 0, dirX: 1, dirZ: 0, damage: 10, broken: false }], ctx());
+    view.onEvents([{ type: 'crateHit', x: 4, z: 0, dirX: 1, dirZ: 0, damage: 10, broken: false, crit: false }], ctx());
     step(0);
     const chips = view.solid.alive;
     expect(chips).toBeGreaterThan(0);
@@ -212,7 +212,7 @@ describe('FxView', () => {
 
   it('freezes particles while the run is paused', () => {
     const { view, ctx, step } = setup();
-    view.onEvents([{ type: 'bulletHit', x: 4, z: 0, dirX: 1, dirZ: 0, enemyId: null, killed: false, damage: 10 }], ctx());
+    view.onEvents([{ type: 'bulletHit', x: 4, z: 0, dirX: 1, dirZ: 0, enemyId: null, killed: false, damage: 10, crit: false }], ctx());
     step(0);
     const n = view.glow.alive;
     for (let i = 0; i < 60; i++) step(0);
@@ -250,5 +250,43 @@ describe('litSpotsOf', () => {
     }
     expect(streets).toBeGreaterThan(0);
     expect(fires).toBeGreaterThan(0);
+  });
+});
+
+describe('FxView: beta 1.1', () => {
+  it('a critical hit adds a hot glint over the blood (A3)', () => {
+    const plain = setup();
+    plain.view.onEvents([{ type: 'bulletHit', x: 2, z: 0, dirX: 1, dirZ: 0, enemyId: 1, killed: false, damage: 10, crit: false }], plain.ctx());
+    const crit = setup();
+    crit.view.onEvents([{ type: 'bulletHit', x: 2, z: 0, dirX: 1, dirZ: 0, enemyId: 1, killed: false, damage: 20, crit: true }], crit.ctx());
+    expect(crit.view.glow.alive - plain.view.glow.alive).toBe(FX.crit.count);
+  });
+
+  it('a dodge whips a few pale streaks off the survivor (A2)', () => {
+    const { view, ctx } = setup();
+    view.onEvents([{ type: 'playerDodged', fromX: 1, fromZ: 0, source: 'melee' }], ctx());
+    expect(view.glow.alive).toBe(FX.dodge.count);
+  });
+
+  it('the Revive bursts green at once (A5)', () => {
+    const { view, ctx } = setup();
+    view.onEvents([{ type: 'revived', hp: 50, sec: 3 }], ctx());
+    expect(view.glow.alive).toBe(FX.revive.burst);
+  });
+
+  it('while the Revive shield lasts the survivor gives off motes at the aura rate, and none after (A5)', () => {
+    const { view, run, step } = setup();
+    run.player.reviveShield = 3;
+    // The motes live at least auraLife[0] seconds, so none fades inside that span:
+    // what is alive then is exactly what the aura emitted at its rate.
+    const sec = FX.revive.auraLife[0] * 0.9;
+    let t = 0;
+    while (t < sec) { step(); t += 1 / 60; }
+    const expected = FX.revive.auraPerSec * t;
+    expect(view.glow.alive).toBeGreaterThanOrEqual(Math.floor(expected) - 1);
+    expect(view.glow.alive).toBeLessThanOrEqual(Math.ceil(expected));
+    run.player.reviveShield = 0;
+    for (let i = 0; i < 120; i++) step();
+    expect(view.glow.alive).toBe(0);
   });
 });

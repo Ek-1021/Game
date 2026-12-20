@@ -59,8 +59,28 @@ export class DamageNumbers {
     return n;
   }
 
-  /** A hit of `amount` at ground point (x, z) at run time `time`. */
-  spawn(x: number, z: number, amount: number, killed: boolean, time: number): void {
+  /**
+   * A hit of `amount` at ground point (x, z) at run time `time`; `crit` for a
+   * critical hit (beta 1.1, A3), drawn larger in its own colour.
+   */
+  spawn(x: number, z: number, amount: number, killed: boolean, time: number, crit = false): void {
+    const slot = this.take(x, z, time);
+    slot.text.data = String(Math.round(amount));
+    slot.el.classList.toggle('kill', killed);
+    slot.el.classList.toggle('crit', crit);
+    slot.el.classList.remove('word');
+  }
+
+  /** A word rising like a number at (x, z): the survivor's dodge (A2). */
+  spawnWord(x: number, z: number, word: string, time: number): void {
+    const slot = this.take(x, z, time);
+    slot.text.data = word;
+    slot.el.classList.remove('kill', 'crit');
+    slot.el.classList.add('word');
+  }
+
+  /** A free slot, or the oldest one, placed at (x, z) and born now. */
+  private take(x: number, z: number, time: number): Num {
     let slot = this.nums.find((m) => !m.alive);
     if (!slot) {
       slot = this.nums[0] as Num;
@@ -71,8 +91,7 @@ export class DamageNumbers {
     slot.born = time;
     slot.alive = true;
     slot.offset = (SPREAD[this.spread++ % SPREAD.length] as number) * DAMAGE_NUMBERS.spreadPx;
-    slot.text.data = String(Math.round(amount));
-    slot.el.classList.toggle('kill', killed);
+    return slot;
   }
 
   clear(): void {

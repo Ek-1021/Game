@@ -20,7 +20,7 @@ function fakeRun(): UiRun {
     time: 125,
     kills: 9,
     player: { x: 0, z: 0, prevX: 0, prevZ: 0, hp: 90, maxHp: 100, levels: initialLevels(), weapon: 'pistol', rounds: { pistol: 17, rifle: 30, shotgun: 8 }, xp: { level: 2, xp: 1 }, ammo: 17, reloadLeft: 0, stats: { magazine: 17, reloadSec: 1.4 } },
-    tally: { damageDealt: 0, damageTaken: 10, xpCollected: 5, shotsFired: 20, hits: 12, cratesOpened: 0 },
+    tally: { damageDealt: 0, damageTaken: 10, xpCollected: 5, shotsFired: 20, hits: 12, cratesOpened: 0, dodges: 0, crits: 0 },
     boosts: { damage: 0, attackSpeed: 0 },
     crate: null,
     boss: null,
@@ -33,6 +33,8 @@ function fakeRun(): UiRun {
     setGodMode: () => {},
     setInfiniteAmmo: () => {},
     cheatGun: () => false,
+    canCheatAttachment: () => false,
+    cheatAttachment: () => false,
     cheatHeal: () => {},
     cheatEnemyStep: () => 0,
     cheatSpecialStep: () => 0,
@@ -157,7 +159,7 @@ describe('UiSystem', () => {
       expect(v?.textContent).toBe(GAME_VERSION);
       expect(v?.hidden).toBe(false);
     }
-    expect(GAME_VERSION).toBe('beta 1.0');
+    expect(GAME_VERSION).toBe('beta 1.1');
   });
 
   it('shows the HUD in play and keeps it current every frame', () => {
@@ -171,8 +173,8 @@ describe('UiSystem', () => {
   it('pops a damage number where a round hits a zombie, not where it hits a wall', () => {
     host.go('playing');
     const c = ctx('playing');
-    ui.onEvents([{ type: 'bulletHit', x: 1, z: 1, dirX: 1, dirZ: 0, enemyId: 4, killed: false, damage: 11.5 }], c);
-    ui.onEvents([{ type: 'bulletHit', x: 2, z: 1, dirX: 1, dirZ: 0, enemyId: null, killed: false, damage: 10 }], c);
+    ui.onEvents([{ type: 'bulletHit', x: 1, z: 1, dirX: 1, dirZ: 0, enemyId: 4, killed: false, damage: 11.5, crit: false }], c);
+    ui.onEvents([{ type: 'bulletHit', x: 2, z: 1, dirX: 1, dirZ: 0, enemyId: null, killed: false, damage: 10, crit: false }], c);
     ui.frame(c);
     const nums = [...root.querySelectorAll<HTMLElement>('.dmg')].filter((e) => !e.hidden);
     expect(nums.map((e) => e.textContent)).toEqual(['12']);
@@ -182,7 +184,7 @@ describe('UiSystem', () => {
     host.go('playing');
     const c = ctx('playing');
     const pellet = (enemyId: number, damage: number, killed = false) =>
-      ({ type: 'bulletHit', x: enemyId, z: 1, dirX: 1, dirZ: 0, enemyId, killed, damage }) as const;
+      ({ type: 'bulletHit', x: enemyId, z: 1, dirX: 1, dirZ: 0, enemyId, killed, damage, crit: false }) as const;
     ui.onEvents([pellet(4, 6), pellet(4, 6), pellet(7, 6), pellet(4, 6, true)], c);
     ui.frame(c);
     const nums = [...root.querySelectorAll<HTMLElement>('.dmg')].filter((e) => !e.hidden);
@@ -190,17 +192,52 @@ describe('UiSystem', () => {
     expect(nums.filter((e) => e.classList.contains('kill')).map((e) => e.textContent)).toEqual(['18']);
   });
 
+  it('draws a critical hit\u2019s number in its own style, also when one of a shot\u2019s pellets crit (beta 1.1, A3)', () => {
+    host.go('playing');
+    const c = ctx('playing');
+    const pellet = (enemyId: number, damage: number, crit: boolean) =>
+      ({ type: 'bulletHit', x: enemyId, z: 1, dirX: 1, dirZ: 0, enemyId, killed: false, damage, crit }) as const;
+    ui.onEvents([pellet(4, 6, false), pellet(4, 12, true), pellet(7, 6, false)], c);
+    ui.frame(c);
+    const nums = [...root.querySelectorAll<HTMLElement>('.dmg')].filter((e) => !e.hidden);
+    expect(nums.filter((e) => e.classList.contains('crit')).map((e) => e.textContent)).toEqual(['18']);
+    expect(nums.filter((e) => !e.classList.contains('crit')).map((e) => e.textContent)).toEqual(['6']);
+  });
+
+  it('a dodge rises over the survivor as a word, with the numbers (A2)', () => {
+    host.go('playing');
+    const c = ctx('playing');
+    ui.onEvents([{ type: 'playerDodged', fromX: 1, fromZ: 0, source: 'melee' }], c);
+    ui.frame(c);
+    const words = [...root.querySelectorAll<HTMLElement>('.dmg.word')].filter((e) => !e.hidden);
+    expect(words.map((e) => e.textContent)).toEqual([STR.hud.dodged]);
+    host.settings.update({ extraInfo: false });
+    ui.onEvents([{ type: 'playerDodged', fromX: 1, fromZ: 0, source: 'spit' }], c);
+    ui.frame(c);
+    expect([...root.querySelectorAll<HTMLElement>('.dmg')].filter((e) => !e.hidden)).toHaveLength(0);
+  });
+
+  it('the Revive bringing the survivor back is a green banner, whatever the setting (A5)', () => {
+    host.go('playing');
+    host.settings.update({ extraInfo: false });
+    ui.onEvents([{ type: 'revived', hp: 50, sec: 3 }], ctx('playing'));
+    const banner = root.querySelector<HTMLElement>('.banner')!;
+    expect(banner.textContent).toBe(STR.hud.revived);
+    expect(banner.dataset.tone).toBe('revive');
+    expect(visible('.banner')).toBe(true);
+  });
+
   it('with extra info off: no health bar and no damage numbers', () => {
     host.go('playing');
     const c = ctx('playing');
-    ui.onEvents([{ type: 'bulletHit', x: 1, z: 1, dirX: 1, dirZ: 0, enemyId: 4, killed: false, damage: 10 }], c);
+    ui.onEvents([{ type: 'bulletHit', x: 1, z: 1, dirX: 1, dirZ: 0, enemyId: 4, killed: false, damage: 10, crit: false }], c);
     ui.frame(c);
     host.settings.update({ extraInfo: false });
     ui.frame(c);
     const shownDmg = () => [...root.querySelectorAll<HTMLElement>('.dmg')].filter((e) => !e.hidden).length;
     expect(shownDmg()).toBe(0);
     expect(visible('.hpbar')).toBe(false);
-    ui.onEvents([{ type: 'bulletHit', x: 1, z: 1, dirX: 1, dirZ: 0, enemyId: 4, killed: true, damage: 10 }], c);
+    ui.onEvents([{ type: 'bulletHit', x: 1, z: 1, dirX: 1, dirZ: 0, enemyId: 4, killed: true, damage: 10, crit: false }], c);
     ui.frame(c);
     expect(shownDmg()).toBe(0);
     host.settings.update({ extraInfo: true });
@@ -404,7 +441,7 @@ describe('UiSystem', () => {
   it('pops a damage number where a round hits the crate, only with extra info on', () => {
     host.go('playing');
     const c = ctx('playing');
-    const hit = { type: 'crateHit', x: 3, z: 1, dirX: 1, dirZ: 0, damage: 14, broken: false } as const;
+    const hit = { type: 'crateHit', x: 3, z: 1, dirX: 1, dirZ: 0, damage: 14, broken: false, crit: false } as const;
     ui.onEvents([hit], c);
     ui.frame(c);
     const shown = () => [...root.querySelectorAll<HTMLElement>('.dmg')].filter((e) => !e.hidden).map((e) => e.textContent);

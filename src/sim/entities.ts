@@ -24,6 +24,10 @@ export interface Player {
   iframes: number;
   /** Seconds until regeneration (Y2) heals again after the last hit. */
   regenWait: number;
+  /** Seconds left of the untouchable spell a Revive gives (A5); 0 otherwise. */
+  reviveShield: number;
+  /** True once the Revive has saved the survivor: it never comes again this run (A5). */
+  reviveUsed: boolean;
   /** Body heading (radians, 0 = +Z). */
   facing: number;
   /** Last direction the pistol pointed (unit). */
@@ -149,6 +153,8 @@ export interface Bullet {
   hits: number[];
   /** Metres it pushes a (non-boss) zombie back: the shot's knockback shared among its pellets. */
   knockback: number;
+  /** Chance, 0..1, that each blow it strikes is a critical hit (A3): the survivor's when it was fired. */
+  critChance: number;
   /**
    * The shot it belongs to, shared by every pellet of one shotgun shot (Z1), so
    * accuracy counts shots that struck, not pellets: it stays within 100%.
@@ -166,6 +172,8 @@ export class Spit {
   prevZ: number;
   traveled = 0;
   alive = true;
+  /** True once the survivor dodged it (A2): it flies on past and can hit them no more. */
+  dodged = false;
 
   constructor(
     public x: number,

@@ -181,7 +181,7 @@ describe('Hud', () => {
       source({
         player: {
           ...source().player,
-          attachments: { dualPistols: true, militaryDrum: false },
+          attachments: { dualPistols: true, militaryDrum: false, speedloader: false, revive: false },
           offhand: { ammo: 11, reloadLeft: 0 },
           ...over,
         },
@@ -219,7 +219,7 @@ describe('Hud', () => {
     });
 
     it('shows one count without the attachment', () => {
-      hud.update(dual({ attachments: { dualPistols: false, militaryDrum: false } }), feet);
+      hud.update(dual({ attachments: { dualPistols: false, militaryDrum: false, speedloader: false, revive: false } }), feet);
       expect(left().hidden).toBe(true);
     });
   });

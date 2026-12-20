@@ -1,4 +1,4 @@
-import { PASSIVES, PLAYER, SIM } from '../config/balance';
+import { DODGE, PASSIVES, PLAYER, REVIVE, SIM } from '../config/balance';
 import { headingOf } from '../core/vec2';
 import { pushOutOfCrate } from './crate-sim';
 import type { HurtSource } from './events';
@@ -13,6 +13,7 @@ export function updatePlayer(run: Run, dt: number, input: InputState): void {
   p.prevX = p.x;
   p.prevZ = p.z;
   if (p.iframes > 0) p.iframes = Math.max(0, p.iframes - dt);
+  if (p.reviveShield > 0) p.reviveShield = Math.max(0, p.reviveShield - dt);
   regenerate(p, dt);
 
   let mx = input.move.x;
@@ -53,19 +54,44 @@ export function regenerate(p: Player, dt: number): void {
   p.hp = Math.min(p.maxHp, p.hp + p.stats.regen * left);
 }
 
+/** True when a blow from this source can be dodged (A2): not the Tank's slam nor a blast. */
+export function canDodge(source: HurtSource): boolean {
+  return !DODGE.unavoidable.includes(source);
+}
+
 /**
- * Applies damage unless the player is inside the post-hit grace window.
- * Returns true if the hit landed.
+ * Applies damage unless the player is inside the post-hit grace window. Returns
+ * true if the hit landed (see strikePlayer).
  */
-export function hurtPlayer(
+export function hurtPlayer(run: Run, amount: number, fromX: number, fromZ: number, source: HurtSource): boolean {
+  return strikePlayer(run, amount, fromX, fromZ, source) === 'hit';
+}
+
+/** How a blow at the survivor ended: it landed, they dodged it, or nothing could hurt them then. */
+export type StrikeResult = 'hit' | 'dodged' | 'blocked';
+
+/**
+ * A blow at the survivor. Nothing happens inside the post-hit grace window, the
+ * Revive's shield (A5) or god mode ('blocked'). A blow that can be dodged rolls
+ * the survivor's dodge chance first (A2), on the run's own dodge stream: dodged,
+ * it deals nothing and starts no grace window, so the next blow rolls again. A
+ * blow that takes the last health with an unused Revive taken brings the
+ * survivor back instead.
+ */
+export function strikePlayer(
   run: Run,
   amount: number,
   fromX: number,
   fromZ: number,
   source: HurtSource,
-): boolean {
+): StrikeResult {
   const p = run.player;
-  if (run.invulnerable || p.iframes > 0 || p.hp <= 0) return false;
+  if (run.invulnerable || p.iframes > 0 || p.reviveShield > 0 || p.hp <= 0) return 'blocked';
+  if (canDodge(source) && p.stats.dodge > 0 && run.dodgeRng.next() < p.stats.dodge) {
+    run.tally.dodges++;
+    run.emit({ type: 'playerDodged', fromX, fromZ, source });
+    return 'dodged';
+  }
   const before = p.hp;
   p.hp = Math.max(0, p.hp - amount);
   run.tally.damageTaken += before - p.hp;
@@ -73,5 +99,19 @@ export function hurtPlayer(
   p.regenWait = PASSIVES.regenPauseSec;
   onHurtAtNight(run, fromX, fromZ);
   run.emit({ type: 'playerHurt', amount, hp: p.hp, fromX, fromZ, source });
-  return true;
+  if (p.hp <= 0 && p.attachments.revive && !p.reviveUsed) revive(run);
+  return 'hit';
+}
+
+/**
+ * The Revive (A5): back to REVIVE.hp (never above max health) and untouchable
+ * for REVIVE.shieldSec, once a run. Eren: "Canı sıfıra inip öldüğünde 50 can
+ * yenileyip birkaç saniyeliğine ölümsüz oluyor. Sonra tekrardan her şey normale dönüyor."
+ */
+function revive(run: Run): void {
+  const p = run.player;
+  p.reviveUsed = true;
+  p.hp = Math.min(REVIVE.hp, p.maxHp);
+  p.reviveShield = REVIVE.shieldSec;
+  run.emit({ type: 'revived', hp: p.hp, sec: REVIVE.shieldSec });
 }

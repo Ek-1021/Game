@@ -46,10 +46,19 @@ import {
   type EnemyCheatStat,
   type SpecialCheat,
 } from '../sim/cheats';
-import { shownStatKeys, statBreakdown, upgradeSummary, type BoostKind, type StatKey } from '../sim/stat-breakdown';
+import {
+  shownStatKeys,
+  statBreakdown,
+  statTrend,
+  upgradeSummary,
+  type BoostKind,
+  type StatBreakdown,
+  type StatKey,
+} from '../sim/stat-breakdown';
 import { attachmentActive, gunInSlot, noAttachments, supplyBonus, type UpgradeLevels } from '../sim/stats';
 import { swapPreview } from '../sim/upgrades';
 import { swapContent } from './swap-confirm';
+import { attachmentDesc } from './levelup';
 
 const isAttachmentId = (id: string): id is AttachmentId => id in ATTACHMENTS;
 import { clear, h } from './dom';
@@ -82,6 +91,8 @@ export interface StatsSource {
     xp: { level: number };
     /** Attachments taken (X7); absent counts as none. */
     attachments?: Readonly<Record<AttachmentId, boolean>>;
+    /** True once the Revive has brought the survivor back (A5); absent counts as not. */
+    reviveUsed?: boolean;
   };
   tally: Readonly<RunTally>;
   /** Seconds left of each supply boost (0 = not in force). */
@@ -107,6 +118,9 @@ export interface CheatSource extends StatsSource {
   setGodMode(on: boolean): void;
   setInfiniteAmmo(on: boolean): void;
   cheatGun(id: WeaponId): boolean;
+  /** beta 1.1: the Attachments cheat. */
+  canCheatAttachment(id: AttachmentId): boolean;
+  cheatAttachment(id: AttachmentId): boolean;
   cheatHeal(): void;
   /** Y4: the Game and Zombies groups. */
   cheatEnemyStep(kind: EnemyKind, stat: EnemyCheatStat, dir: 1 | -1): number;
@@ -153,6 +167,8 @@ export class Menus {
   private lang: Lang;
   /** Which cheat groups are open, for each run (Y4): kept while the run lasts, fresh for the next one. */
   private readonly cheatGroupsOpen = new WeakMap<object, Set<CheatGroup>>();
+  /** Which stats rows are opened to their details, for each run (A6): kept while the run lasts. */
+  private readonly statsOpen = new WeakMap<object, Set<StatKey>>();
 
   constructor(
     parent: HTMLElement,
@@ -368,7 +384,6 @@ export class Menus {
   showStats(run: StatsSource, back: () => void, gun: WeaponId = run.player.weapon): void {
     const t = this.t;
     const S = t.stats;
-    const boost = (kind: BoostKind, amount: number) => (kind === 'pct' ? S.pctBoost(amount) : S.flatBoost(amount));
     const count = (v: number) => S.num(Math.round(v), 0);
 
     const { tally } = run;
@@ -384,55 +399,26 @@ export class Menus {
       ['hits', S.hits, count(tally.hits)],
       ['accuracy', S.accuracy, S.percent(tally.shotsFired > 0 ? tally.hits / tally.shotsFired : 0)],
       ['cratesOpened', S.cratesOpened, count(tally.cratesOpened)],
+      ['dodges', S.dodges, count(tally.dodges)],
+      ['crits', S.crits, count(tally.crits)],
     ];
 
-    const row = (kind: string, label: (Node | string)[], value: string) =>
-      h('div', { class: `stat-row ${kind}`, 'data-row': kind }, [h('dt', {}, label), h('dd', {}, value)]);
-    const lv = (level: number) => h('span', { class: 'stat-lv' }, `${t.hud.levelShort} ${level}`);
     const owned = WEAPON_IDS.filter((id) => run.player.levels[id] > 0);
-    const shown = owned.includes(gun) ? gun : run.player.weapon;
+    // The gun whose values are shown: changed in place by the list (A7), kept for a redraw.
+    let shown = owned.includes(gun) ? gun : run.player.weapon;
     const attachmentsTaken = run.player.attachments ?? noAttachments();
-    const breakdown = statBreakdown(
-      run.player.levels,
-      supplyBonus(run.boosts),
-      shown,
-      cheatBonus(run.cheats),
-      run.timeOfDay === 'night',
-      attachmentsTaken,
-    );
-    /** Which boost a value's supply source is: damage, or fire rate for the fire rate. */
-    const supplyLeft = (key: StatKey) => (key === 'fireRate' ? run.boosts.attackSpeed : run.boosts.damage);
-    const blocks = shownStatKeys(run.player.levels, shown, breakdown).map((key) => {
-      const line = breakdown[key];
-      const fmt = S.values[key];
-      const rows = [row('base', [S.base], fmt(line.base))];
-      if (line.sources.length === 0) rows.push(row('none', [S.boost], S.none));
-      for (const src of line.sources) {
-        const label =
-          src.id === 'supply'
-            ? [t.supply.source, ' ', h('span', { class: 'stat-lv' }, t.supply.secondsLeft(supplyLeft(key)))]
-            : src.id === 'cheat'
-              ? [t.cheats.source]
-              : src.id === 'night'
-                ? [t.maps.times.night]
-                : isAttachmentId(src.id)
-                  ? [t.attachments[src.id].name]
-                  : [t.upgrades[src.id].name, ' ', lv(src.level)];
-        rows.push(row('source', label, boost(line.kind, src.amount)));
-      }
-      if (line.sources.length > 0) rows.push(row('total', [S.totalBoost], boost(line.kind, line.total)));
-      rows.push(row('current', [S.current], fmt(line.value)));
-      return h('section', { class: 'stat-block', 'data-stat': key }, [
-        h('h4', { class: 'stat-name' }, S.names[key]),
-        h('dl', { class: 'stat-rows' }, rows),
-      ]);
-    });
+    const statList = h('ul', { class: 'stat-list' });
+    const fillValues = () => {
+      clear(statList);
+      statList.append(...this.statLines(run, shown, attachmentsTaken));
+    };
+    fillValues();
 
     // Only the upgrades taken (V2): a card never picked is not given away.
     const upgrades = upgradeSummary(run.player.levels, run.player.weapon).map((u) => {
       const U = t.upgrades[u.id];
       const effect =
-        u.effects.length === 0 ? S.noBoostYet : u.effects.map((e) => `${S.names[e.stat]} ${boost(e.kind, e.amount)}`).join(', ');
+        u.effects.length === 0 ? S.noBoostYet : u.effects.map((e) => `${S.names[e.stat]} ${statBoostText(S, e.stat, e.kind, e.amount)}`).join(', ');
       const pips = Array.from({ length: u.max }, (_, i) => h('i', { class: i < u.level ? 'pip on' : 'pip' }));
       const stowed = u.slot !== null && u.slot !== 'hands';
       return h('li', { class: `upgrade${stowed ? ' stowed' : ''}`, 'data-upgrade': u.id }, [
@@ -446,15 +432,20 @@ export class Menus {
     });
 
     // Attachments taken (X7) under the upgrades: taken once, so no level ladder.
-    // An attachment whose gun was thrown away rests on record until the gun is back (Q2), and says so.
+    // An attachment whose gun was thrown away rests on record until the gun is back (Q2), and says so;
+    // a Revive that has brought the survivor back says it was used (A5).
     const attachments = ATTACHMENT_IDS.filter((id) => attachmentsTaken[id]).map((id) => {
       const A = t.attachments[id];
+      const gunOf = ATTACHMENTS[id].gun;
       const resting = !attachmentActive(id, run.player.levels, attachmentsTaken);
-      return h('li', { class: `upgrade attachment${resting ? ' resting' : ''}`, 'data-attachment': id }, [
+      const used = id === 'revive' && run.player.reviveUsed === true;
+      const effect = used ? S.attachmentUsed : resting && gunOf ? S.attachmentResting(t.upgrades[gunOf].name) : attachmentDesc(t, id);
+      const state = used ? ' used' : resting ? ' resting' : '';
+      return h('li', { class: `upgrade attachment${state}`, 'data-attachment': id }, [
         h('span', { class: 'upgrade-name' }, A.name),
         h('span', { class: 'upgrade-kind' }, A.kind),
         h('span', { class: 'upgrade-level' }, t.levelUp.once),
-        h('p', { class: 'upgrade-effect' }, resting ? S.attachmentResting(t.upgrades[ATTACHMENTS[id].gun].name) : A.desc),
+        h('p', { class: 'upgrade-effect' }, effect),
       ]);
     });
 
@@ -470,7 +461,19 @@ export class Menus {
             h('div', { 'data-tally': key }, [h('dt', {}, label), h('dd', {}, value)]),
           )),
         ),
-        section(S.valuesTitle, h('div', { class: 'stat-values' }, [this.gunPick(owned, shown, (id) => this.showStats(run, back, id)), h('div', { class: 'stat-grid' }, blocks)])),
+        section(
+          S.valuesTitle,
+          h('div', { class: 'stat-values' }, [
+            h('p', { class: 'hint stat-hint' }, S.valuesHint),
+            // Picking a gun fills the list again in place (A7): the screen stays where it was
+            // scrolled to and the list itself stays, so the phone's picker stays beside it.
+            this.gunPick(owned, shown, (id) => {
+              shown = id;
+              fillValues();
+            }),
+            statList,
+          ]),
+        ),
         section(S.upgrades, h('ul', { class: 'upgrade-list' }, [...upgrades, ...attachments])),
         h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
       ]),
@@ -480,8 +483,99 @@ export class Menus {
   }
 
   /**
-   * The list of guns owned above the Values (W1). Picking one redraws the
-   * screen with that gun's values and keeps the focus on the list.
+   * The stats screen's values as rows (A6, like Brotato's list): the name and
+   * the value in play, green above its base and red below it (the other way
+   * round where less is better), a tap away from its details: the base, every
+   * boost by its source and the total. Rows opened stay open while the run lasts,
+   * also when another gun is picked.
+   */
+  private statLines(
+    run: StatsSource,
+    gun: WeaponId,
+    attachments: Readonly<Record<AttachmentId, boolean>>,
+  ): HTMLElement[] {
+    const t = this.t;
+    const S = t.stats;
+    const breakdown: StatBreakdown = statBreakdown(
+      run.player.levels,
+      supplyBonus(run.boosts),
+      gun,
+      cheatBonus(run.cheats),
+      run.timeOfDay === 'night',
+      attachments,
+    );
+    let open = this.statsOpen.get(run);
+    if (!open) {
+      open = new Set();
+      this.statsOpen.set(run, open);
+    }
+    const opened = open;
+    const row = (kind: string, label: (Node | string)[], value: string) =>
+      h('div', { class: `stat-row ${kind}`, 'data-row': kind }, [h('dt', {}, label), h('dd', {}, value)]);
+    const lv = (level: number) => h('span', { class: 'stat-lv' }, `${t.hud.levelShort} ${level}`);
+    /** Which boost a value's supply source is: damage, or fire rate for the fire rate. */
+    const supplyLeft = (key: StatKey) => (key === 'fireRate' ? run.boosts.attackSpeed : run.boosts.damage);
+    return shownStatKeys(run.player.levels, gun, breakdown).map((key) => {
+      const line = breakdown[key];
+      const fmt = S.values[key];
+      const boost = (amount: number) => statBoostText(S, key, line.kind, amount);
+      const rows = [row('base', [S.base], fmt(line.base))];
+      if (line.sources.length === 0) rows.push(row('none', [S.boost], S.none));
+      for (const src of line.sources) {
+        const label =
+          src.id === 'supply'
+            ? [t.supply.source, ' ', h('span', { class: 'stat-lv' }, t.supply.secondsLeft(supplyLeft(key)))]
+            : src.id === 'cheat'
+              ? [t.cheats.source]
+              : src.id === 'night'
+                ? [t.maps.times.night]
+                : isAttachmentId(src.id)
+                  ? [t.attachments[src.id].name]
+                  : [t.upgrades[src.id].name, ' ', lv(src.level)];
+        rows.push(row('source', label, boost(src.amount)));
+      }
+      if (line.sources.length > 0) rows.push(row('total', [S.totalBoost], boost(line.total)));
+      const trend = statTrend(key, line);
+      const detailId = `stat-detail-${key}`;
+      const isOpen = opened.has(key);
+      const detail = h('dl', { class: 'stat-rows stat-detail', id: detailId }, rows);
+      detail.hidden = !isOpen;
+      const head = h(
+        'button',
+        {
+          class: 'stat-line-head',
+          type: 'button',
+          'aria-expanded': String(isOpen),
+          'aria-controls': detailId,
+          'data-key': `stat:${key}`,
+        },
+        [
+          h('span', { class: 'stat-name' }, S.names[key]),
+          h('span', { class: 'stat-value' }, fmt(line.value)),
+          h('span', { class: 'stat-chevron', 'aria-hidden': 'true' }),
+        ],
+      );
+      const li = h('li', { class: `stat-line ${trend}${isOpen ? ' open' : ''}`, 'data-stat': key, 'data-trend': trend }, [
+        head,
+        detail,
+      ]);
+      head.addEventListener('click', () => {
+        this.deps.actions.sound?.();
+        const now = !opened.has(key);
+        if (now) opened.add(key);
+        else opened.delete(key);
+        detail.hidden = !now;
+        head.setAttribute('aria-expanded', String(now));
+        li.classList.toggle('open', now);
+      });
+      return li;
+    });
+  }
+
+  /**
+   * The list of guns owned above the Values (W1). Picking one changes only the
+   * values under it (A7): the list itself, the focus on it and the scroll of
+   * the screen all stay as they are.
    */
   private gunPick(owned: readonly WeaponId[], shown: WeaponId, onPick: (id: WeaponId) => void): HTMLElement {
     const t = this.t;
@@ -494,7 +588,6 @@ export class Menus {
     select.addEventListener('change', () => {
       this.deps.actions.sound?.();
       onPick(select.value as WeaponId);
-      this.el.querySelector<HTMLElement>('[data-key="stats:gun"]')?.focus({ preventScroll: true });
     });
     return h('label', { class: 'gun-pick' }, [h('span', { class: 'gun-pick-label' }, t.stats.gunPick), h('span', { class: 'gun-select-wrap cut' }, select)]);
   }
@@ -623,8 +716,11 @@ export class Menus {
       damage: C.damage,
       fireRate: C.fireRate,
       turnSpeed: C.turnSpeed,
+      range: C.range,
+      crit: C.crit,
       moveSpeed: C.moveSpeed,
       maxHp: C.maxHp,
+      dodge: C.dodge,
       pickup: C.pickup,
       xpGain: C.xpGain,
       regen: C.regen,
@@ -660,6 +756,9 @@ export class Menus {
     // One row for every gun (W2): it opens the list of guns to get.
     const guns = this.button(C.gunsOpen, () => this.showCheatGuns(run, () => this.showCheats(run, back)));
     guns.classList.add('cheat-guns-open');
+    // The same for every attachment (beta 1.1): one row, one list.
+    const attachmentsOpen = this.button(C.gunsOpen, () => this.showCheatAttachments(run, () => this.showCheats(run, back)));
+    attachmentsOpen.classList.add('cheat-attachments-open');
 
     // ── Game ──────────────────────────────────────────────
     const speeds = CHEATS.gameSpeeds.map((v) => [String(v), C.gameSpeedValue(v)] as const);
@@ -728,6 +827,7 @@ export class Menus {
             h('div', { class: 'row cheat-health-row', 'data-cheat': 'heal' }, [health, h('div', { class: 'row-controls' }, [heal])]),
             row(C.infiniteAmmo, 'infiniteAmmo', ammo.el),
             row(C.guns, 'guns', guns),
+            row(C.attachments, 'attachments', attachmentsOpen),
           ]),
           this.cheatGroup(run, 'game', C.groups.game, [
             row(C.gameSpeed, 'gameSpeed', gameSpeed.el),
@@ -833,6 +933,61 @@ export class Menus {
     ]);
     this.back = back;
     this.redrawOpen = () => this.showCheatGuns(run, back);
+  }
+
+  /**
+   * The Attachments cheat's list (beta 1.1), built like the Guns list (W2): a
+   * tile per attachment, its icon over its name. A tap takes it at once, as its
+   * card would. One taken is faded and says so; one whose gun is not owned, or a
+   * Revive used up (A5), is faded and says why.
+   */
+  showCheatAttachments(run: CheatSource, back: () => void): void {
+    if (!this.deps.settings.get().cheats) return;
+    const t = this.t;
+    const C = t.cheats;
+    const taken = run.player.attachments ?? noAttachments();
+    const tiles = ATTACHMENT_IDS.map((id) => {
+      const A = t.attachments[id];
+      const gun = ATTACHMENTS[id].gun;
+      const isTaken = taken[id];
+      const usedUp = id === 'revive' && run.player.reviveUsed === true;
+      const can = run.canCheatAttachment(id);
+      const state = isTaken ? C.owned : usedUp ? C.used : !can && gun ? C.needsGun(t.upgrades[gun].name) : C.get;
+      const label = isTaken ? C.attachmentOwned(A.name) : can ? C.attachmentGet(A.name) : C.attachmentLocked(A.name, state);
+      const tile = h(
+        'button',
+        {
+          type: 'button',
+          class: `gun-tile attachment-tile cut ${ATTACHMENTS[id].rarity}${isTaken ? ' owned' : !can ? ' locked' : ''}`,
+          'data-attachment': id,
+          'data-key': `cheat-attachment:${id}`,
+          'aria-label': label,
+        },
+        [
+          h('span', { class: 'gun-tile-art' }, icon(id)),
+          h('span', { class: 'gun-tile-name' }, A.name),
+          h('span', { class: 'gun-tile-state' }, state),
+        ],
+      );
+      tile.disabled = !can;
+      tile.addEventListener('click', () => {
+        if (!run.cheatAttachment(id)) return;
+        this.deps.actions.sound?.();
+        // The tile taken takes no more taps, so the focus goes where the screen puts it (Back).
+        this.showCheatAttachments(run, back);
+      });
+      return tile;
+    });
+    this.open('menu-cheat-attachments', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, C.attachmentsTitle),
+        h('p', { class: 'hint' }, C.attachmentsHint),
+        h('div', { class: 'gun-tiles' }, tiles),
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
+      ]),
+    ]);
+    this.back = back;
+    this.redrawOpen = () => this.showCheatAttachments(run, back);
   }
 
   /** Gives a gun through the cheat and shows the list again, the focus on its tile. */
@@ -1017,4 +1172,15 @@ function toggle(t: Strings, label: string, onFlip: () => void, named = false): {
       if (!named) text.textContent = on ? t.settings.on : t.settings.off;
     },
   };
+}
+
+/**
+ * A boost as the stats screen writes it: a share of the base as a percentage,
+ * a flat amount in units, and a chance (crit, dodge: A2/A3) in percentage points.
+ */
+export function statBoostText(S: Strings['stats'], key: StatKey, kind: BoostKind, amount: number): string {
+  if (kind === 'pct' || key === 'critChance' || key === 'dodge') return S.pctBoost(amount);
+  // A time in seconds to the hundredth, as the times themselves are shown.
+  if (key === 'reloadTime' || key === 'shellTime') return S.secondsBoost(amount);
+  return S.flatBoost(amount);
 }

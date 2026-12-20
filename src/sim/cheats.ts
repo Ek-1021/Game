@@ -12,16 +12,31 @@ import type { CheatBonus } from './stats';
 
 /**
  * The numeric cheats, each a +/− row of the panel (pickup, XP gain and regen for
- * the passives of 0.9v, Y3; turn speed for the aim turn rate of beta 1.0, Z2).
+ * the passives of 0.9v, Y3; turn speed for the aim turn rate of beta 1.0, Z2;
+ * range, crit and dodge for the passives of beta 1.1, A2-A4).
  */
-export type CheatStat = 'damage' | 'fireRate' | 'turnSpeed' | 'moveSpeed' | 'maxHp' | 'pickup' | 'xpGain' | 'regen';
+export type CheatStat =
+  | 'damage'
+  | 'fireRate'
+  | 'turnSpeed'
+  | 'range'
+  | 'crit'
+  | 'moveSpeed'
+  | 'maxHp'
+  | 'dodge'
+  | 'pickup'
+  | 'xpGain'
+  | 'regen';
 
 export const CHEAT_STATS: readonly CheatStat[] = [
   'damage',
   'fireRate',
   'turnSpeed',
+  'range',
+  'crit',
   'moveSpeed',
   'maxHp',
+  'dodge',
   'pickup',
   'xpGain',
   'regen',
@@ -41,6 +56,11 @@ export interface CheatState {
   regen: number;
   /** beta 1.0 (Z2): a share of the gun's aim turn rate. */
   turnPct: number;
+  /** beta 1.1 (A4): a share of the gun's base range. */
+  rangePct: number;
+  /** beta 1.1 (A2, A3): points (of 1) added to the dodge and crit chances. */
+  dodge: number;
+  critChance: number;
   /** The magazine never empties, so the gun never reloads. */
   infiniteAmmo: boolean;
   /** Y4: simulation speed, one of CHEATS.gameSpeeds (1 = as normal). */
@@ -94,6 +114,9 @@ export function noCheats(): CheatState {
     xpGainPct: 0,
     regen: 0,
     turnPct: 0,
+    rangePct: 0,
+    dodge: 0,
+    critChance: 0,
     infiniteAmmo: false,
     gameSpeed: 1,
     crateRatePct: 0,
@@ -118,13 +141,27 @@ function stepWithin(value: number, steps: number, step: number, min: number, max
   return Object.is(next, -0) ? 0 : next;
 }
 
-type NumericField = 'damagePct' | 'attackSpeedPct' | 'turnPct' | 'movePct' | 'maxHp' | 'pickupPct' | 'xpGainPct' | 'regen';
+type NumericField =
+  | 'damagePct'
+  | 'attackSpeedPct'
+  | 'turnPct'
+  | 'rangePct'
+  | 'critChance'
+  | 'movePct'
+  | 'maxHp'
+  | 'dodge'
+  | 'pickupPct'
+  | 'xpGainPct'
+  | 'regen';
 
 /** The field of CheatState a numeric cheat moves, its step and its limit. */
 const STAT_FIELD: Readonly<Record<CheatStat, { field: NumericField; step: number; limit: number }>> = {
   damage: { field: 'damagePct', step: CHEATS.damageStepPct, limit: CHEATS.maxPct },
   fireRate: { field: 'attackSpeedPct', step: CHEATS.attackSpeedStepPct, limit: CHEATS.maxPct },
   turnSpeed: { field: 'turnPct', step: CHEATS.turnStepPct, limit: CHEATS.maxPct },
+  range: { field: 'rangePct', step: CHEATS.rangeStepPct, limit: CHEATS.maxPct },
+  crit: { field: 'critChance', step: CHEATS.critStep, limit: CHEATS.maxChance },
+  dodge: { field: 'dodge', step: CHEATS.dodgeStep, limit: CHEATS.maxChance },
   moveSpeed: { field: 'movePct', step: CHEATS.moveStepPct, limit: CHEATS.maxPct },
   maxHp: { field: 'maxHp', step: CHEATS.hpStep, limit: CHEATS.maxHpFlat },
   pickup: { field: 'pickupPct', step: CHEATS.pickupStepPct, limit: CHEATS.maxPct },
@@ -137,7 +174,10 @@ export function cheatAmount(c: Readonly<CheatState>, stat: CheatStat): number {
   return c[STAT_FIELD[stat].field];
 }
 
-/** True when the numeric cheat is a share of the base (shown as a percentage). */
+/**
+ * True when the numeric cheat is shown as a percentage: a share of the base, or
+ * points of a chance (crit and dodge, A2/A3).
+ */
 export function isPctCheat(stat: CheatStat): boolean {
   return stat !== 'maxHp' && stat !== 'regen';
 }
@@ -206,6 +246,9 @@ export function cheatBonus(c: Readonly<CheatState>): CheatBonus {
     xpGainPct: c.xpGainPct,
     regen: c.regen,
     turnPct: c.turnPct,
+    rangePct: c.rangePct,
+    dodge: c.dodge,
+    critChance: c.critChance,
   };
 }
 

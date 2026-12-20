@@ -355,6 +355,11 @@
   color: var(--c-supply);
 }
 
+/* Back on one's feet (A5): the green of life coming back, as XP and health gained read. */
+.banner[data-tone='revive'] {
+  color: var(--c-xp);
+}
+
 @keyframes banner-in {
   0% {
     opacity: 0;
@@ -818,6 +823,23 @@
   font-weight: 700;
   font-size: 21px;
   margin-top: -20px;
+}
+
+/* A critical hit (beta 1.1, A3): bigger again, in the warm sodium orange, so it stands out from a kill. */
+.dmg.crit {
+  font-weight: 700;
+  font-size: 24px;
+  margin-top: -22px;
+  color: var(--c-warm);
+}
+
+/* A word in place of a number (the survivor's dodge, A2): wider, smaller, letter-spaced, in the plain text colour. */
+.dmg.word {
+  width: 120px;
+  margin-left: -60px;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  color: var(--c-text-dim);
 }
 
 .loading {
@@ -1464,7 +1486,8 @@
 .menus .menu-stats.screen,
 .menus .menu-settings.screen,
 .menus .menu-cheats.screen,
-.menus .menu-cheat-guns.screen {
+.menus .menu-cheat-guns.screen,
+.menus .menu-cheat-attachments.screen {
   padding-bottom: 0;
 }
 
@@ -1525,29 +1548,97 @@
   font-variant-numeric: tabular-nums;
 }
 
-.stat-grid {
+/*
+ * The values as rows (beta 1.1, A6, like Brotato's list): name left, value right,
+ * green when better than its base and red when worse. A tap opens the row's sum
+ * under it: base, the boosts, a rule, the total.
+ */
+.stat-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
-  gap: 10px;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-/* Each value reads like a sum: base, the boosts, a rule, the total, the result. */
-.stat-block {
-  --cut: 10px;
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  padding: 12px 14px 10px;
+.stat-hint {
+  margin: 0;
+}
+
+.stat-line {
+  --cut: 8px;
   background: var(--c-panel);
   clip-path: var(--chamfer);
 }
 
+.stat-line-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.stat-line-head:focus-visible {
+  outline: 2px solid var(--c-warm);
+  outline-offset: -2px;
+}
+
 .stat-name {
-  margin: 0 0 2px;
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 19px;
+  line-height: 1.15;
+}
+
+.stat-value {
+  flex: none;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 20px;
-  line-height: 1.1;
+  font-size: 21px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Better than the base in the XP green, worse in the health red; the name takes the colour too, as in Brotato. */
+.stat-line.better .stat-name,
+.stat-line.better .stat-value {
+  color: var(--c-xp);
+}
+
+.stat-line.worse .stat-name,
+.stat-line.worse .stat-value {
+  color: var(--c-hp);
+}
+
+/* A chevron drawn with two borders, turning down when the row is open. */
+.stat-chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: 2px;
+  border-right: 2px solid var(--c-text-faint);
+  border-bottom: 2px solid var(--c-text-faint);
+  transform: rotate(-45deg);
+  transition: transform 120ms ease-out;
+}
+
+.stat-line.open .stat-chevron {
+  transform: rotate(45deg);
+}
+
+.stat-detail {
+  padding: 0 14px 10px;
 }
 
 .stat-rows {
@@ -1598,18 +1689,6 @@
   border-top: 1px solid var(--c-line-strong);
 }
 
-.stat-row.current {
-  align-items: last baseline;
-  margin-top: 2px;
-}
-
-.stat-row.current dd {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 28px;
-  line-height: 1;
-  color: var(--c-text);
-}
 
 .upgrade-list {
   display: grid;
@@ -1696,13 +1775,19 @@
   color: var(--c-text-dim);
 }
 
-/* An attachment whose gun is gone (beta 1.0, Q2): kept, resting, read quietly until the gun comes back. */
+/*
+ * An attachment whose gun is gone (beta 1.0, Q2): kept, resting, read quietly until
+ * the gun comes back. A Revive that was used (beta 1.1, A5) reads the same way.
+ */
 .upgrade.attachment.resting .upgrade-name,
-.upgrade.attachment.resting .upgrade-level {
+.upgrade.attachment.resting .upgrade-level,
+.upgrade.attachment.used .upgrade-name,
+.upgrade.attachment.used .upgrade-level {
   color: var(--c-text-faint);
 }
 
-.upgrade.attachment.resting .upgrade-effect {
+.upgrade.attachment.resting .upgrade-effect,
+.upgrade.attachment.used .upgrade-effect {
   font-style: italic;
   color: var(--c-text-faint);
 }
@@ -1714,7 +1799,8 @@
 .menu-stats .actions,
 .menu-settings .actions,
 .menu-cheats .actions,
-.menu-cheat-guns .actions {
+.menu-cheat-guns .actions,
+.menu-cheat-attachments .actions {
   position: sticky;
   bottom: 0;
   z-index: 1;
@@ -1728,7 +1814,8 @@
 .menu-stats .actions .btn,
 .menu-settings .actions .btn,
 .menu-cheats .actions .btn,
-.menu-cheat-guns .actions .btn {
+.menu-cheat-guns .actions .btn,
+.menu-cheat-attachments .actions .btn {
   width: min(100%, 20rem);
 }
 
@@ -1872,6 +1959,34 @@
 
 .gun-tile.owned .gun-tile-state {
   color: var(--c-text-dim);
+}
+
+/*
+ * The Attachments cheat's list (beta 1.1): the same tiles, an attachment's icon in
+ * its rarity's colour. One that cannot be taken now (its gun not owned, or a
+ * Revive used) is faded like an owned one and says why.
+ */
+.gun-tile.attachment-tile .gun-tile-art {
+  height: 72px;
+}
+
+.gun-tile.attachment-tile.legendary .gun-tile-art {
+  color: var(--c-rarity-legendary);
+}
+
+.gun-tile.attachment-tile.epic .gun-tile-art {
+  color: var(--c-rarity-epic);
+}
+
+.gun-tile.locked {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.gun-tile.locked .gun-tile-state {
+  color: var(--c-text-dim);
+  text-transform: none;
+  letter-spacing: 0.02em;
 }
 
 /* The pause menu's way in: brass, so it never reads as part of the plain game. */
@@ -2624,24 +2739,34 @@
   .menu-stats .actions,
   .menu-settings .actions,
   .menu-cheats .actions,
-  .menu-cheat-guns .actions {
+  .menu-cheat-guns .actions,
+  .menu-cheat-attachments .actions {
     padding-bottom: calc(var(--safe-b) + 22px);
   }
 
   .menu-stats .actions .btn,
   .menu-settings .actions .btn,
   .menu-cheats .actions .btn,
-  .menu-cheat-guns .actions .btn {
+  .menu-cheat-guns .actions .btn,
+  .menu-cheat-attachments .actions .btn {
     width: 100%;
   }
 
-  .stat-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+  .stat-line-head {
+    min-height: 44px;
+    padding: 7px 12px;
   }
 
-  .stat-block {
-    padding: 10px 11px 8px;
+  .stat-name {
+    font-size: 17px;
+  }
+
+  .stat-value {
+    font-size: 19px;
+  }
+
+  .stat-detail {
+    padding: 0 12px 8px;
   }
 
   .stat-row {
@@ -2704,7 +2829,8 @@
   .menu-stats .actions,
   .menu-settings .actions,
   .menu-cheats .actions,
-  .menu-cheat-guns .actions {
+  .menu-cheat-guns .actions,
+  .menu-cheat-attachments .actions {
     padding-top: 12px;
     padding-bottom: calc(var(--safe-b) + 14px);
   }

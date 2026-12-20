@@ -49,11 +49,13 @@ describe('the dual pistols: the card', () => {
   it('is dealt from level 5, with the pistol in the hands or put away (Y1), and only until it is taken', () => {
     const pistol = initialLevels();
     const both = { ...initialLevels(), rifle: 1 };
-    expect(availableAttachments(pistol, 5, { dualPistols: false, militaryDrum: false })).toEqual(['dualPistols']);
-    expect(availableAttachments(pistol, 4, { dualPistols: false, militaryDrum: false })).toEqual([]);
+    const none = { dualPistols: false, militaryDrum: false, speedloader: false, revive: false };
+    // Revive (A5) fits no gun, so it is dealt beside it from the same level.
+    expect(availableAttachments(pistol, 5, none)).toEqual(['dualPistols', 'revive']);
+    expect(availableAttachments(pistol, 4, none)).toEqual([]);
     // The rifle in the hands, the pistol on the belt: still dealt (beside the rifle's drum, Z4).
-    expect(availableAttachments(both, 9, { dualPistols: false, militaryDrum: true })).toEqual(['dualPistols']);
-    expect(availableAttachments(pistol, 9, { dualPistols: true, militaryDrum: false })).toEqual([]);
+    expect(availableAttachments(both, 9, { ...none, militaryDrum: true })).toContain('dualPistols');
+    expect(availableAttachments(pistol, 9, { ...none, dualPistols: true })).not.toContain('dualPistols');
   });
 
   it('turns up in the draw once it can be dealt, and never once taken', () => {
@@ -61,8 +63,9 @@ describe('the dual pistols: the card', () => {
       const rng = new Rng(3);
       let seen = 0;
       for (let i = 0; i < 400; i++) {
-        const cards = rollChoices(initialLevels(), rng, { playerLevel, attachments: { dualPistols: taken, militaryDrum: false } });
-        if (cards.some((c) => c.kind === 'attachment')) seen++;
+        const attachments = { dualPistols: taken, militaryDrum: false, speedloader: false, revive: false };
+        const cards = rollChoices(initialLevels(), rng, { playerLevel, attachments });
+        if (cards.some((c) => c.kind === 'attachment' && c.id === 'dualPistols')) seen++;
       }
       return seen;
     };
