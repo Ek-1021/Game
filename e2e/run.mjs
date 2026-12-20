@@ -317,7 +317,8 @@ async function desktop(browser) {
     'desktop: the stats screen opens from the pause, and Escape backs out to it',
     stats.title === 'STATS' &&
       stats.sections === 'This run / Values / Upgrades' &&
-      stats.blocks === 8 &&
+      // The Glock's values: damage, fire rate, turn speed (beta 1.0), move speed, health, range, magazine, reload, pickup range.
+      stats.blocks === 9 &&
       stats.upgrades === stats.owned &&
       !stats.levelZero &&
       stats.shots > 0 &&
@@ -417,7 +418,8 @@ async function desktop(browser) {
   const kept = await page.evaluate(() => window.__app.run.player.rounds.pistol);
   const buttons = await page.evaluate(() => ({
     shown: !document.querySelector('.weapons')?.hidden,
-    count: document.querySelectorAll('.weapons .weapon-btn').length,
+    // One button for each gun owned (beta 1.0: the buttons of the guns not owned are there, hidden).
+    count: [...document.querySelectorAll('.weapons .weapon-btn')].filter((b) => !b.hidden).length,
     held: document.querySelector('.weapon-btn[aria-pressed="true"]')?.dataset.weapon,
   }));
   await page.keyboard.press('KeyQ');
@@ -1218,7 +1220,8 @@ async function cheats(browser) {
     `game ${closed}→${opened}, speed ${speed}, walker health ${zombies.hp}, stealth ${zombies.stealth}`,
   );
 
-  // The Guns row opens the list of guns (W2): the pistol is owned and faded, the M4A1 is got at level 1.
+  // The Guns row opens the list of guns (W2): the pistol is owned and faded, the M4A1 is got at level 1 (the heavy slot
+  // is empty, so no swap question); the combat shotgun (beta 1.0) is listed to get.
   await page.click('[data-cheat="guns"] button');
   const tiles = await page.$$eval('.gun-tile', (els) =>
     els.map((e) => ({ gun: e.dataset.gun, disabled: e.disabled, state: e.querySelector('.gun-tile-state')?.textContent })),
@@ -1232,6 +1235,7 @@ async function cheats(browser) {
       JSON.stringify([
         { gun: 'pistol', disabled: true, state: 'Owned' },
         { gun: 'rifle', disabled: false, state: 'Get' },
+        { gun: 'shotgun', disabled: false, state: 'Get' },
       ]) &&
       got.level === 1 &&
       got.weapon === 'rifle' &&
@@ -1464,6 +1468,32 @@ async function night(browser, engine) {
     stored: JSON.parse(localStorage.getItem('son-nobet.settings.v1') ?? '{}').timeOfDay,
   }));
   check(`night (${engine}): the run is played at night`, started, JSON.stringify(startState));
+  // The measure below is of the cone, not of the city's lamps: street lamps and fires light their own pools at night,
+  // as they should, so where Kerem stands decides how many of the spots behind him fall in one. Kerem is moved to the
+  // walkable spot nearest the start that has no lamp or fire within 22 m (a street lamp's light reaches 13 m, its pool
+  // 6.5 m), so every spot measured, 9 m out at most, is out of any lamp's reach and only the cone can light it.
+  const placed = await page.evaluate(() => {
+    const app = window.__app;
+    const r = app.run;
+    const p = r.player;
+    const lights = [];
+    for (let cx = -8; cx <= 8; cx++) for (let cz = -8; cz <= 8; cz++) for (const l of r.map.chunk(cx, cz).lights) if (l.on) lights.push(l);
+    const clear = (x, z) => lights.every((l) => Math.hypot(l.x - x, l.z - z) > 22);
+    let best = null;
+    for (let x = -150; x <= 190; x += 2) {
+      for (let z = -150; z <= 190; z += 2) {
+        if (!r.map.isWalkable(x, z) || !clear(x, z)) continue;
+        const d = Math.hypot(x - p.x, z - p.z);
+        if (!best || d < best.d) best = { x, z, d };
+      }
+    }
+    if (!best) return { found: false, lights: lights.length };
+    p.x = p.prevX = best.x;
+    p.z = p.prevZ = best.z;
+    app.cameraRig.snap(best.x, best.z);
+    return { found: true, x: best.x, z: best.z, moved: Math.round(best.d), lights: lights.length };
+  });
+  check(`night (${engine}): a spot clear of every lamp is found for the measure`, placed.found, JSON.stringify(placed));
   // Let a few frames draw, then hold still: pause freezes the run and its drawn heading.
   await page.waitForTimeout(1500);
   await page.keyboard.press('Escape');
