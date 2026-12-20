@@ -179,7 +179,7 @@ async function desktop(browser) {
     const r = el?.getBoundingClientRect();
     return { text: el?.textContent, bottomLeft: !!r && r.left < 80 && r.bottom > window.innerHeight - 60 && r.height > 0 };
   });
-  check('desktop: the version label sits small in the bottom-left corner (0.9v)', version.text === '0.9v' && version.bottomLeft, `"${version.text}"`);
+  check('desktop: the version label sits small in the bottom-left corner (beta 1.0)', version.text === 'beta 1.0' && version.bottomLeft, `"${version.text}"`);
 
   await page.click('.menus .btn.primary');
   await page.waitForSelector('.menus .map-card');
@@ -1078,6 +1078,14 @@ async function layouts(browser, engine) {
       await examine('cheats');
       await press('+ GET');
       await examine('cheat-guns');
+      // The swap question (beta 1.0, Z3): the M4A1 fills the empty heavy slot, then the shotgun asks to take its place.
+      await page.click('.gun-tile[data-gun="rifle"]');
+      await page.waitForTimeout(150);
+      await page.click('.gun-tile[data-gun="shotgun"]');
+      await page.waitForSelector('.menu-cheat-swap [data-key="swap:no"]');
+      await examine('cheat-swap');
+      await page.click('[data-key="swap:no"]');
+      await page.waitForSelector('.menu-cheat-guns');
       await press('BACK');
       await press('BACK');
       await page.evaluate(() => {
@@ -1086,6 +1094,16 @@ async function layouts(browser, engine) {
       });
       await page.waitForFunction(() => window.__app.screen === 'levelup', null, { timeout: 5000 });
       await examine('levelup', '.levelup.screen');
+      // The same question on the cards: a shotgun card for the M4A1's slot, tapped once the cards take taps.
+      await page.evaluate(() => {
+        const app = window.__app;
+        app.run.choices = [{ kind: 'weapon', id: 'shotgun', level: 1, replaces: 'rifle' }, ...app.run.choices.slice(1)];
+        app.systems.find((sys) => sys && sys.levelUp && sys.menus).onScreen('levelup');
+      });
+      await page.waitForTimeout(450);
+      await page.click('.levelup button.card >> nth=0');
+      await page.waitForSelector('.levelup .swap-confirm:not([hidden]) [data-key="swap:yes"]');
+      await examine('levelup-swap', '.levelup.screen');
       await page.evaluate(() => {
         const app = window.__app;
         app.chooseCard(0);
@@ -1099,7 +1117,7 @@ async function layouts(browser, engine) {
     }
     check(
       `layout (${engine}, ${label}): every screen starts in reach, fits, takes taps and scrolls to its end`,
-      problems.length === 0 && seen.length === 10,
+      problems.length === 0 && seen.length === 12,
       problems.length ? problems.slice(0, 4).join(' | ') : `${seen.length} screens`,
     );
     check(`layout (${engine}, ${label}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
@@ -1306,6 +1324,115 @@ async function cheats(browser) {
 }
 
 /**
+ * The guns of beta 1.0 in a real browser (Chromium, and WebKit on an iPad as
+ * Eren plays): the military drum gives the M4A1 100 rounds; the Guns cheat
+ * asks before the combat shotgun takes the M4A1's slot (No keeps it, Yes
+ * swaps); the shotgun then fires in play, reloads shell by shell with the
+ * count showing as the shells go in; the stats show its pellets and the turn
+ * speed, and the drum rests while the M4A1 is gone. No console errors (the
+ * new models and sounds build and draw).
+ */
+async function guns(browser, engine) {
+  const errors = [];
+  const device = engine === 'webkit' ? devices['iPad Pro 11 landscape'] : { viewport: { width: 1280, height: 800 } };
+  const ctx = await browser.newContext({ ...device });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  const run = (fn, arg) => page.evaluate(fn, arg);
+  await page.goto(`${BASE}?debug&seed=7`);
+  await page.waitForSelector('#app[data-ready="1"]', { timeout: 30000 });
+  await run(() => {
+    const app = window.__app;
+    app.settings.update({ cheats: true });
+    app.newRun(7);
+  });
+  await until(page, () => window.__app.screen === 'playing');
+
+  // The military drum (Z4): the M4A1 at level 1, then the legendary attachment.
+  await run(() => {
+    const r = window.__app.run;
+    r.cheatGun('rifle');
+    r.applyUpgrade({ kind: 'attachment', id: 'militaryDrum' });
+  });
+  const drumShown = await until(page, () => document.querySelector('.ammo .ammo-num')?.textContent === '100/100');
+  const drum = await run(() => ({ mag: window.__app.run.player.stats.magazine, ammo: window.__app.run.player.ammo, counter: document.querySelector('.ammo .ammo-num')?.textContent }));
+  check(`guns (${engine}): the military drum gives the M4A1 100 rounds, on the counter too`, drumShown && drum.mag === 100 && drum.ammo === 100, JSON.stringify(drum));
+
+  // The Guns cheat asks before the shotgun takes the M4A1's slot (Z3).
+  await run(() => window.__app.pause());
+  await until(page, () => window.__app.screen === 'paused');
+  await page.click('.menus button:has-text("CHEATS")');
+  await page.click('[data-cheat="guns"] button');
+  await page.click('.gun-tile[data-gun="shotgun"]');
+  const asked = await until(page, () => !!document.querySelector('.menu-cheat-swap [data-key="swap:yes"]'));
+  const question = await run(() => ({
+    text: document.querySelector('.menu-cheat-swap .swap-question')?.textContent,
+    rows: [...document.querySelectorAll('.menu-cheat-swap .swap-table tbody tr')].map((tr) => `${tr.dataset.row}:${tr.dataset.trend}`),
+  }));
+  await page.click('[data-key="swap:no"]');
+  const kept = await run(() => ({ rifle: window.__app.run.player.levels.rifle, shotgun: window.__app.run.player.levels.shotgun }));
+  await page.click('.gun-tile[data-gun="shotgun"]');
+  await page.click('[data-key="swap:yes"]');
+  const swapped = await run(() => {
+    const p = window.__app.run.player;
+    return { rifle: p.levels.rifle, shotgun: p.levels.shotgun, weapon: p.weapon, ammo: p.ammo, mag: p.stats.magazine };
+  });
+  check(
+    `guns (${engine}): the Guns cheat asks before the shotgun takes the M4A1's slot, with the comparison; No keeps it, Yes swaps`,
+    asked &&
+      question.text === 'Take the Combat Shotgun and throw away the M4A1 Carbine?' &&
+      question.rows.join(',') === 'damagePerShot:up,pellets:up,fireRate:down,magazine:down,range:down,turnSpeed:up' &&
+      kept.rifle === 1 && kept.shotgun === 0 &&
+      swapped.rifle === 0 && swapped.shotgun === 1 && swapped.weapon === 'shotgun' && swapped.ammo === 8 && swapped.mag === 8,
+    `${JSON.stringify(question)}; after No ${JSON.stringify(kept)}; after Yes ${JSON.stringify(swapped)}`,
+  );
+
+  // The stats: pellets, the shell load time and the turn speed; the drum rests while the M4A1 is gone (Q2).
+  await page.click('.menus button:has-text("BACK")');
+  await page.click('.menus button:has-text("BACK")');
+  await page.click('.menus button:has-text("STATS")');
+  const stats = await run(() => ({
+    keys: [...document.querySelectorAll('.menu-stats [data-stat]')].map((e) => e.dataset.stat),
+    drumResting: document.querySelector('.menu-stats [data-attachment="militaryDrum"]')?.classList.contains('resting'),
+  }));
+  check(
+    `guns (${engine}): the stats list the pellets, the shell load time and the turn speed, and the drum resting`,
+    stats.keys.includes('pellets') && stats.keys.includes('shellTime') && stats.keys.includes('turnSpeed') && !stats.keys.includes('reloadTime') && stats.drumResting === true,
+    JSON.stringify(stats),
+  );
+  await page.click('.menus button:has-text("BACK")');
+  await page.click('.menus button:has-text("RESUME")');
+  await until(page, () => window.__app.screen === 'playing');
+
+  // In play: walkers ahead; one shell left, so the first shot empties the tube and the shells go back in one by one,
+  // the count showing as soon as one is in.
+  await run(() => {
+    const r = window.__app.run;
+    r.player.ammo = 1;
+    r.player.rounds.shotgun = 1;
+    for (let i = 0; i < 5; i++) r.spawnEnemy('walker', r.player.x + (i - 2) * 0.8, r.player.z - 4.5);
+  });
+  const shots0 = await run(() => window.__app.run.tally.shotsFired);
+  const loadingSeen = await until(page, () => {
+    const a = document.querySelector('.ammo');
+    return a?.classList.contains('reloading') && /^LOADING$/.test(a.querySelector('.ammo-num')?.textContent ?? '');
+  }, null, 8000);
+  const countWhileLoading = await until(page, () => {
+    const a = document.querySelector('.ammo');
+    return a?.classList.contains('reloading') && /^[1-7]\/8$/.test(a.querySelector('.ammo-num')?.textContent ?? '');
+  }, null, 8000);
+  const after = await run(() => ({ shots: window.__app.run.tally.shotsFired, dealt: window.__app.run.tally.damageDealt, hits: window.__app.run.tally.hits }));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/guns-${engine}-shotgun-in-play.png` });
+  check(
+    `guns (${engine}): the shotgun fires in play and reloads shell by shell, the count showing as the shells go in`,
+    after.shots > shots0 && loadingSeen && countWhileLoading,
+    `${after.shots - shots0} shots, ${after.hits} hits, ${Math.round(after.dealt)} damage; LOADING ${loadingSeen}, count while loading ${countWhileLoading}`,
+  );
+  check(`guns (${engine}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+/**
  * The night (Y7), in a real WebGL context (Chromium, and WebKit as on Eren's
  * iPhone and iPad): chosen on the map's options, it starts a night run; the
  * patched shaders compile with no error; the ground ahead of Kerem, in the
@@ -1447,6 +1574,7 @@ async function main() {
       await layouts(browser, 'chromium');
       await lab(browser);
       await night(browser, 'chromium');
+      await guns(browser, 'chromium');
     } finally {
       await browser.close();
     }
@@ -1456,6 +1584,7 @@ async function main() {
       try {
         await layouts(wk, 'webkit');
         await night(wk, 'webkit');
+        await guns(wk, 'webkit');
       } finally {
         await wk.close();
       }
