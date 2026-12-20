@@ -1696,6 +1696,17 @@
   color: var(--c-text-dim);
 }
 
+/* An attachment whose gun is gone (beta 1.0, Q2): kept, resting, read quietly until the gun comes back. */
+.upgrade.attachment.resting .upgrade-name,
+.upgrade.attachment.resting .upgrade-level {
+  color: var(--c-text-faint);
+}
+
+.upgrade.attachment.resting .upgrade-effect {
+  font-style: italic;
+  color: var(--c-text-faint);
+}
+
 /*
  * Back stays in reach of the thumb however far the list is scrolled. The
  * strip spans the panel so nothing shows beside the button as it passes.
@@ -1966,6 +1977,130 @@
      15.5rem, so without this cap three cards would hold the row 5 px past the
      edge of a tablet held upright (V1) instead of giving way. */
   max-width: 100%;
+}
+
+/*
+ * The swap question (beta 1.0, Z3). On the cards it takes the place of the
+ * title, the cards and the reroll while it is asked, in the same scrolling
+ * screen, so a short phone scrolls it like any panel; the question names both
+ * guns, so nothing it needs is hidden. In the Guns cheat it is a menu panel.
+ */
+.levelup.swapping > .levelup-head,
+.levelup.swapping > .cards,
+.levelup.swapping > .levelup-foot {
+  display: none;
+}
+
+.levelup > .swap-confirm {
+  --cut: 14px;
+  --edge: var(--c-warm);
+  --fill: var(--c-panel-solid);
+  width: min(100%, 32rem);
+  /* Centred by auto margins, like the panels: taller than the screen, it starts at the top and scrolls. */
+  margin: auto 0;
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: deal 0.24s var(--ease-out) both;
+}
+
+.levelup > .swap-confirm[hidden] {
+  display: none;
+}
+
+.swap-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(28px, 4.4vw, 40px);
+  line-height: 1;
+  color: var(--c-warm);
+}
+
+.swap-question {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--c-text);
+}
+
+.swap-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--c-text-dim);
+}
+
+/* The two guns side by side: the label, the gun thrown away, an arrow, the gun taken. */
+.swap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.swap-table thead th {
+  padding: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+  color: var(--c-text-faint);
+}
+
+.swap-table tbody th {
+  padding: 6px 10px 6px 0;
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+  color: var(--c-text-dim);
+}
+
+.swap-table td {
+  padding: 6px 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 18px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.swap-table tbody tr + tr > * {
+  border-top: 1px solid var(--c-line);
+}
+
+.swap-table .swap-drop {
+  color: var(--c-text-dim);
+}
+
+.swap-table .swap-arrow {
+  width: 2em;
+  text-align: center;
+  color: var(--c-text-faint);
+}
+
+/* Better reads green, worse red, the same plain (Eren, W1: "daha iyi olduğu özellikleri yeşille"). */
+.swap-table [data-trend='up'] .swap-take {
+  color: var(--c-xp);
+}
+
+.swap-table [data-trend='down'] .swap-take {
+  color: var(--c-hp);
+}
+
+.swap-table [data-trend='same'] .swap-take {
+  color: var(--c-text);
+}
+
+.swap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.swap-actions .btn {
+  flex: 1 1 9rem;
+  text-align: center;
 }
 
 /* The reroll sits a little under the cards, in the middle (X2); its bottom margin
@@ -2280,6 +2415,20 @@
   font-size: 15px;
   line-height: 1.45;
   color: var(--c-text-dim);
+}
+
+/* A new gun for a full slot (beta 1.0, Z3): which gun it throws away, read as a warning. */
+.card-replaces {
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 1px 8px 2px;
+  border: 1px solid var(--c-hp);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  color: var(--c-hp);
 }
 
 /* A new gun's own values (W1): short label and value lines, the value in the display face. */

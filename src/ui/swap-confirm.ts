@@ -109,8 +109,8 @@ export function swapContent(
         ),
       ])
     : null;
-  const yes = h('button', { class: 'menu-btn primary cut', type: 'button', 'data-key': 'swap:yes' }, L.swapYes);
-  const no = h('button', { class: 'menu-btn cut', type: 'button', 'data-key': 'swap:no' }, L.swapNo);
+  const yes = h('button', { class: 'btn primary cut', type: 'button', 'data-key': 'swap:yes' }, L.swapYes);
+  const no = h('button', { class: 'btn cut', type: 'button', 'data-key': 'swap:no' }, L.swapNo);
   yes.addEventListener('click', onYes);
   no.addEventListener('click', onNo);
   return [
