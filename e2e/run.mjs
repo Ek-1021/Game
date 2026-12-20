@@ -1342,31 +1342,43 @@ async function night(browser, engine) {
   await page.keyboard.press('Escape');
   await until(page, () => window.__app.screen === 'paused');
   await page.waitForTimeout(500);
-  // What the player sees: screenshots of the ground 7 m ahead of Kerem and 7 m behind him, with the pause
-  // menu hidden for the moment (it is only drawn over the canvas; the paused scene below stays still).
+  // What the player sees: screenshots of the ground ahead of Kerem and behind him, with the pause menu hidden for
+  // the moment (it is only drawn over the canvas; the paused scene below stays still). Several spots each way and
+  // their median, so one spot that falls on a street lamp's pool of light (which shines in the dark, as lamps do)
+  // or on a dark roof decides nothing.
   const spots = await page.evaluate(() => {
     const app = window.__app;
     const p = app.run.player;
     const cam = app.cameraRig.camera;
     const rect = app.renderer.renderer.domElement.getBoundingClientRect();
     const V = cam.position.constructor;
-    const at = (dist) => {
-      const v = new V(p.x + Math.sin(p.facing) * dist, 0, p.z + Math.cos(p.facing) * dist).project(cam);
+    const at = (deg, dist) => {
+      const h = p.facing + (deg * Math.PI) / 180;
+      const v = new V(p.x + Math.sin(h) * dist, 0, p.z + Math.cos(h) * dist).project(cam);
       return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
     };
     document.querySelector('.menus').style.visibility = 'hidden';
-    return { ahead: at(7), behind: at(-7) };
+    const ahead = [];
+    const behind = [];
+    for (const dist of [5, 8]) for (const deg of [-25, 0, 25]) ahead.push(at(deg, dist));
+    for (const dist of [6, 9]) for (const deg of [130, 155, 180, 205, 230]) behind.push(at(deg, dist));
+    return { ahead, behind };
   });
   await page.waitForTimeout(300);
-  const shot = async (c) => pngLuminance(await page.screenshot({ clip: { x: c.x - 14, y: c.y - 14, width: 28, height: 28 } }));
-  const light = { ahead: await shot(spots.ahead), behind: await shot(spots.behind) };
+  const shot = async (c) => pngLuminance(await page.screenshot({ clip: { x: c.x - 10, y: c.y - 10, width: 20, height: 20 } }));
+  const median = (v) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
+  const aheadL = [];
+  const behindL = [];
+  for (const c of spots.ahead) aheadL.push(await shot(c));
+  for (const c of spots.behind) behindL.push(await shot(c));
   await page.evaluate(() => {
     document.querySelector('.menus').style.visibility = '';
   });
+  const light = { ahead: median(aheadL), behind: median(behindL) };
   check(
     `night (${engine}): the cone ahead is lit and behind Kerem it is dark`,
     light.ahead > 2.5 * Math.max(1, light.behind),
-    `ahead ${light.ahead.toFixed(1)}, behind ${light.behind.toFixed(1)}`,
+    `median ahead ${light.ahead.toFixed(1)} [${aheadL.map((v) => v.toFixed(0)).join(' ')}], behind ${light.behind.toFixed(1)} [${behindL.map((v) => v.toFixed(0)).join(' ')}]`,
   );
   // What the GPU was given, for when the dark does not show: the night's strength in the view, and in each
   // compiled program whether the night's code is there and what its strength uniform holds.
