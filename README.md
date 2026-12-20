@@ -41,13 +41,13 @@ bir adım atar; basılı tutulunca kısa bir beklemeden sonra hızlanarak adım 
 - **Karakter**
   - **Seviye** + / −: + bir seviye kazandırır, kartı oyuna dönünce gelir; − en son seviyeyi ve
     o kartın geliştirmesini geri alır.
-  - **Hasar** (±%50), **Atış hızı** (±%25), **Hareket hızı** (±%25), **Maksimum can** (±25),
+  - **Hasar** (±%50), **Atış hızı** (±%25), **Dönüş hızı** (±%25), **Hareket hızı** (±%25), **Maksimum can** (±25),
     **Toplama menzili** (±%25), **XP kazancı** (±%25), **Yenilenme** (±0,5 can/sn): eksi eklenenleri
     geri alır ve sıfırın altına da iner.
   - **Canı doldur**, **Ölümsüzlük**, **Sınırsız mermi** (şarjör hiç bitmez).
   - **Silahlar** satırındaki **+ EDİN** oyundaki bütün silahların listesini açar: birine dokununca
     o silah 1. seviyeden doğrudan ele gelir. Zaten sahip olunan silah soluk görünür, "Sahipsin"
-    yazar ve seçilemez.
+    yazar ve seçilemez. Silahın yuvası doluysa önce kartlardaki gibi kıyaslı değiştirme sorusu açılır.
 - **Oyun**: **Oyun hızı** 1×, 1,5×, 2×, 3×; **Sandık sıklığı** (±%25).
 - **Zombiler**: her zombinin kendi grubu; can, hasar, hareket hızı, saldırı hızı (±%25, değişiklik
   sahadaki zombilere de işler). Koşucu **Gizlilik** (koşarken saldırana kadar neredeyse şeffaf),
@@ -63,16 +63,29 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   aynı seviyede tabancadan daha çok hasar, daha hızlı atış ve daha uzun menzil. Her silah kendi
   seviyesiyle ilerler: tüfek 1. seviyeden başlar, tabanca bacaktaki kılıfa geçer ve seviyesini korur.
   Kartında tüfeğin hasarı, atış hızı ve şarjörü kısa satırlarla yazar.
-- İki silah varken sağ alttaki silah düğmeleri (ya da Q, 1, 2) silah değiştirir. Her silah kalan
+- 5. seviyeden sonra kartlarda **Combat Shotgun** da çıkabilir (çok nadir): 8 fişek, her atışta 9 saçma bir
+  koniye yayılır; kısa menzilli ve yavaş ateş eder, ama yakından çok sert vurur. Fişekleri tek tek doldurur:
+  otomatik nişanda tüp dolana kadar doldurur, elle nişanda ateşe basınca dolum durur ve içerideki fişeklerle
+  ateş eder. Seviye atladıkça hasarı çok, saçma sayısı biraz, menzili çok az artar. Delme pompalıda işlemez.
+- **İki yuva:** Kerem en fazla bir hafif (tabanca) ve bir ağır silah (tüfek ya da pompalı) taşır. Yuvası
+  dolu yeni silahın kartı da gelir ama daha seyrek; seçilince önce iki silahı yan yana kıyaslayan bir soru
+  açılır (iyi değerler yeşil, kötüler kırmızı). Evet derse eski silah atılır: kendi seviyesi silinir,
+  eklentisi ve ona işleyen geliştirmeler (Delme) saklanır ve silah geri alınınca yine çalışır.
+- İki silah varken sağ alttaki silah düğmeleri (ya da 1 hafif, 2 ağır, Q diğeri) silah değiştirir. Her silah kalan
   mermisini saklar; şarjör değiştirirken silah değiştirilirse değiştirme, o silah yeniden ele
-  alınınca baştan başlar. Tabanca eldeyken tüfek sırtta görünür.
+  alınınca baştan başlar. Tabanca eldeyken ağır silah sırtta görünür.
+- **Dönüş hızı:** silah yeni hedefe dönerken büyüklüğüne ve ağırlığına göre döner: en hızlı tabanca, sonra
+  pompalı, en yavaş tüfek. İstatistik ekranında "Dönüş hızı" satırı var.
+- **Mesafeyle hasar:** her mermi uçtukça biraz hasar kaybeder; menzilin sonunda %15 daha az vurur.
 - Kartlarda sahip olunan her silahın geliştirmesi çıkar, elde olsun olmasın; kılıftaki silahın kartında silahın nerede olduğu yazar.
 - Beğenmediğin kartları kartların altındaki dairesel oklu düğmeyle (ya da R) yenileyebilirsin: her oyunda 3 hak var,
   aynı kart yine gelebilir.
 - **Delme** (epik): tüfek alındıktan sonra çıkar; her seviye mermiyi bir zombinin daha içinden geçirir (en fazla 10).
   Tabancada işlemez; mermi menzilin sonunda biter, Tank ve Dev mermiyi durdurur.
-- **Çift Tabanca** (efsanevi tabanca eklentisi): 5. seviyeden sonra tabanca eldeyken çıkar, bir kez alınır. Sol eline
+- **Çift Tabanca** (efsanevi tabanca eklentisi): 5. seviyeden sonra tabanca sahipken çıkar, bir kez alınır. Sol eline
   ikinci bir Glock gelir: kendi şarjörü, dolumu ve hedefi olur; mermi sayacı ikiye ayrılır.
+- **Askerî Tambur** (efsanevi tüfek eklentisi): 5. seviyeden sonra tüfek sahipken çıkar, bir kez alınır. Tüfeğin
+  şarjörü 30'dan 100'e çıkar, dolum süresi aynı kalır.
 - Pasif kartlar: hasar, atış hızı, can, hareket hızı, **Toplama menzili** (sıradan; XP kürelerinin
   çekildiği mesafe), **XP kazancı** (sıra dışı; küre başına XP), **Yenilenme** (nadir; saniyede biraz
   can, her darbeden sonra kısa bir süre durur).
@@ -101,7 +114,7 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   yanına girince ya da vurulunca patlar, diğer zombilere zarar vermez; **Tank** (5. dakikadan) yavaş ama çok
   güçlüdür ve zamanla güçlenir, yumruklarını yere vurup çevresine hasar verir; vuracağı yer kırmızı halkayla
   görünür. Dev her zaman Tank'tan güçlüdür.
-- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an 0.9v).
+- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an beta 1.0).
 
 **Oyun wikisi**
 
@@ -117,7 +130,7 @@ Wiki elle yazılmaz; oyunun kodundan üretilir ve her yayında yeniden kurulur.
 - Manuel nişanda ekran ikiye ayrılır: sol yarı hareket, sağ yarı nişan; sağda basılı
   tuttukça ateş eder.
 - Kartlara dokunarak geliştirme seçilir; sağ üstteki düğme oyunu duraklatır.
-- Tüfek alındıktan sonra sağ alttaki silah düğmelerine dokunarak silah değiştirilir.
+- İkinci silah alındıktan sonra sağ alttaki silah düğmelerine dokunarak silah değiştirilir.
 - Sekme değişir ya da ekran kilitlenirse oyun kendiliğinden duraklar.
 - Oyun İngilizce açılır. Ana menünün sağ üst köşesindeki **EN | TR** düğmesiyle ya da
   **Ayarlar → Dil** satırından Türkçe seçilebilir; seçim saklanır.
@@ -154,9 +167,9 @@ kodundan okunur, wikinin kendi metni `wiki-text.ts`'te iki dilde, sayfa düzeni 
 Kendi makinende bir kez `npm i -D playwright && npx playwright install chromium` çalıştır.
 Betik masaüstü akışını (başla → hareket → kart → seçim → duraklat → devam, ekstra bilgiler,
 istatistik ekranı, şarjör değiştirme, tüfek ve silah değiştirme, ikmal sandığı, yavaş karede otomatik kalite), telefonda dokunmatik joystick'i, ana ekrana ekleme bilgilerini (manifest,
-simgeler), internetsiz açılışı, hileleri, her ekranın telefon, tablet ve masaüstünde ulaşılır
-ve kaydırılabilir olmasını ve model laboratuvarını dener; her sayfada konsol hatası sıfır
-olmalıdır. Hepsi geçerse çıkış kodu 0'dır. `--webkit` aynı ekran denetimini Safari'nin motoru
+simgeler), internetsiz açılışı, hileleri, her ekranın (silah değiştirme sorusu dahil) telefon, tablet ve masaüstünde ulaşılır
+ve kaydırılabilir olmasını, model laboratuvarını ve beta 1.0 silahlarını (tambur, değiştirme sorusu, oyunda pompalı) dener; her sayfada konsol hatası sıfır
+olmalıdır. Hepsi geçerse çıkış kodu 0'dır. `--webkit` aynı ekran denetimini, gece ve silah denetimlerini Safari'nin motoru
 WebKit'te iPhone ve iPad biçimleriyle de yapar (`npx playwright install webkit` ister);
 `--shots <klasör>` her ekranın görüntüsünü kaydeder. GitHub'da `E2E` işi (`.github/workflows/e2e.yml`)
 `claude/` dallarına her push'ta ikisiyle birlikte çalışır ve görüntüleri eser olarak saklar.

@@ -52,6 +52,7 @@ export const wikiEn = {
     rounds: (v: number): string => `${n(v, 0)} rounds`,
     times: (v: number): string => `×${n(v, 2)}`,
     squareMetres: (v: number): string => `${n(v, 0)} m²`,
+    degPerSec: (v: number): string => `${n(v, 0)}°/s`,
     count: (v: number): string => n(v, 0),
   },
 
@@ -71,7 +72,7 @@ export const wikiEn = {
   rarity: {
     title: 'Rarities and odds',
     intro:
-      'Every level-up card has a rarity, and a card’s weight in the draw comes from its rarity alone: the higher the weight, the more often it comes. Three cards are drawn one at a time by weight, and a card never comes twice in one deal. When fewer than three upgrades are left to raise, the empty places become one First Aid card.',
+      'Every level-up card has a rarity, and a card’s weight in the draw comes from its rarity: the higher the weight, the more often it comes. One card weighs less: a new gun for a slot already taken (see Carrying guns). Three cards are drawn one at a time by weight, and a card never comes twice in one deal. When fewer than three upgrades are left to raise, the empty places become one First Aid card.',
     tableHead: ['Rarity', 'Weight', 'Cards'],
     emptyNote: (rarities: string): string => `${rarities}: no card yet, kept for the guns and upgrades still to come.`,
     oddsTitle: 'Odds in a deal',
@@ -79,8 +80,8 @@ export const wikiEn = {
       'How likely a card is depends on which cards are in the draw at that moment. The tables below come from the game’s own deal: every order in which the cards can be drawn was worked out, with its chance. They hold while no upgrade has reached its top level; a maxed upgrade leaves the draw and every other card comes a little more often.',
     scenario: {
       start: (unlock: number): string => `Start of the run (levels 1–${unlock - 1}, pistol in hand)`,
-      newGun: (unlock: number): string => `From level ${unlock} on, before taking the rifle or the dual pistols (pistol in hand)`,
-      rifleOwned: (_unlock: number): string => 'With the rifle owned (either gun in hand)',
+      newGun: (unlock: number): string => `From level ${unlock} on, before taking a heavy gun or the dual pistols (pistol in hand)`,
+      rifleOwned: (_unlock: number): string => 'With the rifle owned (either gun in hand): the shotgun’s card would replace it',
     } satisfies Record<DealScenarioId, (unlock: number) => string>,
     cardHead: ['Card', 'Rarity', 'Chance to be dealt'],
     rarityHead: ['Rarity', 'At least one card of it'],
@@ -89,24 +90,27 @@ export const wikiEn = {
   cards: {
     title: 'Level-up cards',
     intro: (max: number): string =>
-      `Each upgrade goes up to level ${max}. Every gun owned gets upgrade cards, in the hands or put away; a card for the gun put away says where it is, and the gun comes out at its new level. The text below is the text on the cards.`,
+      `Each upgrade goes up to level ${max}. Every gun owned gets upgrade cards, in the hands or put away; a card for the gun put away says where it is, and the gun comes out at its new level. A gun thrown away gets none until it is taken again. The text below is the text on the cards.`,
     levelHead: ['Level reached', 'What the card says'],
     says: 'What the card says',
     kindRarity: (kind: string, rarity: string): string => `${kind} · ${rarity}`,
     startsAt: 'Starts at level',
     when: 'Comes up',
-    rifleWhen: (unlock: number): string => `from level ${unlock} on, while the rifle has not been taken`,
+    newGunWhen: (unlock: number, slot: string, fullWeight: number): string =>
+      `from level ${unlock} on, while this gun is not owned. It goes in the ${slot}; if that slot holds another gun, the card says which, comes ${pctEn(1 - fullWeight)} less often, and taking it asks first whether to throw that gun away.`,
     healWhen: 'only when fewer than three upgrades are left to raise',
     pistolWhen: 'Kerem starts the run with it, at level 1.',
     piercingWhen: 'Comes up only once a high-calibre gun (the rifle) is owned; it does nothing for the pistol.',
     rerollTitle: 'Rerolling the cards',
     reroll: (n: number): string =>
       `Each run has ${n} rerolls. The round arrow button under the cards (or R on a keyboard) deals three new cards by the same rules, so a card may come back. A reroll used is gone for the run.`,
-    attachmentWhen: (level: number, gun: string): string => `from level ${level} on, with the ${gun} in the hands, until it is taken`,
+    attachmentWhen: (level: number, gun: string): string => `from level ${level} on, while the ${gun} is owned (in the hands or put away), until it is taken`,
     takes: 'Taken',
     takesOnce: 'once, for good; it has no levels',
     dualHow: (side: number): string =>
       `A second Glock in the left hand, with its own magazine, reload and fire timing; the two fire in turn, half a shot apart. In auto aim the right pistol shoots the nearest zombie and the left one the next nearest; with one zombie in view both shoot it. Each shot starts ${n(side, 2)} m to its own side. With the rifle out, both pistols wait in thigh holsters and keep their rounds.`,
+    drumHow: (from: number, to: number): string =>
+      `A round drum under the M4A1 in place of its magazine: ${n(from, 0)} rounds become ${n(to, 0)}, and the reload takes as long as before. If the rifle is thrown away the drum is kept, resting, and works again once the rifle is taken back.`,
   },
 
   weapons: {
@@ -114,19 +118,38 @@ export const wikiEn = {
     intro:
       'Each gun levels up on its own and starts at level 1. Percentages are added up first and applied once to the gun’s base value; the passive cards, the supply boosts and the cheats join the same sum.',
     damage: 'Damage',
+    damagePerPellet: 'Damage a pellet',
+    pellets: 'Pellets a shot',
+    pelletsValue: (pellets: number, spread: number): string => `${n(pellets, 0)}, over a ${n(spread, 0)}° cone`,
     fireRate: 'Fire rate',
     range: 'Range',
     magazine: 'Magazine',
     reload: 'Reload (automatic, upgrades do not change it)',
+    reloadShells: 'Loading one shell (automatic, upgrades do not change it)',
     bulletSpeed: 'Bullet speed',
+    turnSpeed: 'Turn speed onto a new target',
     piercing: 'Piercing',
     piercingWorks: (works: boolean): string => (works ? 'works (a high-calibre gun)' : 'does not work'),
     howToGet: 'How to get it',
+    slot: 'Slot',
+    slotName: { light: 'light slot', heavy: 'heavy slot' },
     pistolGet: 'In the hands from the start.',
-    rifleGet: (unlock: number): string =>
-      `Its card can come up from level ${unlock} on; it goes into the hands and the pistol goes on the thigh.`,
+    cardGet: (unlock: number, rarity: string): string => `On a ${rarity} card, from level ${unlock} on; it comes into the hands at level 1.`,
     levelHead: ['Level', 'Damage bonus', 'Fire rate bonus', 'Damage', 'Fire rate', 'Damage/s'],
-    dpsNote: 'Damage/s is damage × fire rate while the magazine lasts; reloading is not counted.',
+    pelletLevelHead: ['Level', 'Damage bonus', 'A pellet', 'Pellets', 'A shot', 'Range', 'Damage/s'],
+    shellsHow:
+      'It is loaded one shell at a time. In auto aim it loads until the tube is full and then fires. In manual aim, pressing fire stops the loading and fires the shells already in; the loading starts again when the tube runs dry.',
+    dpsNote:
+      'Damage/s is damage × pellets × fire rate while the magazine lasts, with every round striking and none losing damage to distance; reloading is not counted.',
+    carryTitle: 'Carrying guns',
+    carry: (fullWeight: number): string =>
+      `Kerem carries two guns at most: one light gun (the pistol) and one heavy gun (the rifle or the combat shotgun). A new gun’s card still comes when its slot is taken, ${pctEn(1 - fullWeight)} less often, and says which gun it would replace. Picking it asks first, with the two guns side by side; yes throws the old gun away. The thrown-away gun’s own levels are lost: taken again, it starts at level 1. Its attachment (the military drum) and the upgrades that act on it (Piercing) are kept, resting, and work again when the gun comes back. Kerem’s own upgrades (damage, attack speed, health and the others) never change. On a keyboard, 1 takes out the light gun, 2 the heavy one and Q the other one.`,
+    turnTitle: 'Turn speed',
+    turn: (base: number): string =>
+      `When a zombie dies the gun turns onto the next one and fires once it points at it. The turn rate starts from ${n(base, 0)}°/s and depends on the gun’s size and weight: the pistol turns the fastest, the shotgun a little slower and the rifle the slowest. The stats screen shows it, and the cheats can raise or lower it.`,
+    falloffTitle: 'Damage over distance',
+    falloff: (atMax: number): string =>
+      `Every round, from every gun, loses a little damage as it flies: it strikes for its full damage at the muzzle and ${pctEn(atMax)} less at the end of the gun’s range, evenly in between. A round goes no farther than its range.`,
   },
 
   passives: {
@@ -330,6 +353,7 @@ export const wikiTr: WikiText = {
     rounds: (v: number): string => `${nTr(v, 0)} mermi`,
     times: (v: number): string => `×${nTr(v, 2)}`,
     squareMetres: (v: number): string => `${nTr(v, 0)} m²`,
+    degPerSec: (v: number): string => `${nTr(v, 0)}°/sn`,
     count: (v: number): string => nTr(v, 0),
   },
 
@@ -349,7 +373,7 @@ export const wikiTr: WikiText = {
   rarity: {
     title: 'Nadirlikler ve olasılıklar',
     intro:
-      'Seviye atlayınca gelen her kartın bir nadirliği vardır ve kartın çekilişteki ağırlığı yalnızca nadirliğinden gelir: ağırlık ne kadar yüksekse kart o kadar sık gelir. Üç kart ağırlıklarına göre tek tek çekilir ve bir çekilişte aynı kart iki kez gelmez. Yükseltilecek geliştirme üçten azsa boş kalan yerlere tek bir İlk Yardım kartı gelir.',
+      'Seviye atlayınca gelen her kartın bir nadirliği vardır ve kartın çekilişteki ağırlığı nadirliğinden gelir: ağırlık ne kadar yüksekse kart o kadar sık gelir. Bir kart daha hafiftir: yuvası dolu yeni bir silahın kartı (bkz. Silah taşıma). Üç kart ağırlıklarına göre tek tek çekilir ve bir çekilişte aynı kart iki kez gelmez. Yükseltilecek geliştirme üçten azsa boş kalan yerlere tek bir İlk Yardım kartı gelir.',
     tableHead: ['Nadirlik', 'Ağırlık', 'Kartlar'],
     emptyNote: (rarities: string): string => `${rarities}: henüz kart yok, sonra gelecek silah ve geliştirmelere ayrıldı.`,
     oddsTitle: 'Bir çekilişteki olasılıklar',
@@ -357,8 +381,8 @@ export const wikiTr: WikiText = {
       'Bir kartın gelme şansı, o an çekilişte hangi kartların olduğuna bağlıdır. Aşağıdaki tablolar oyunun kendi çekiliş kodundan çıkarıldı: kartların çekilebileceği her sıra, şansıyla birlikte tek tek hesaplandı. Hiçbir geliştirme en üst seviyeye ulaşmamışken geçerlidir; en üst seviyedeki geliştirme çekilişten çıkar ve diğer kartlar biraz daha sık gelir.',
     scenario: {
       start: (unlock: number): string => `Oyunun başı (1–${unlock - 1}. seviye, elde tabanca)`,
-      newGun: (unlock: number): string => `${unlock}. seviyeden sonra, tüfek ve çift tabanca alınmadan (elde tabanca)`,
-      rifleOwned: (_unlock: number): string => 'Tüfek alındıktan sonra (elde hangi silah olursa olsun)',
+      newGun: (unlock: number): string => `${unlock}. seviyeden sonra, ağır silah ve çift tabanca alınmadan (elde tabanca)`,
+      rifleOwned: (_unlock: number): string => 'Tüfek alındıktan sonra (elde hangi silah olursa olsun): pompalının kartı onun yerine geçer',
     },
     cardHead: ['Kart', 'Nadirlik', 'Gelme şansı'],
     rarityHead: ['Nadirlik', 'O nadirlikten en az bir kart'],
@@ -367,24 +391,27 @@ export const wikiTr: WikiText = {
   cards: {
     title: 'Seviye atlama kartları',
     intro: (max: number): string =>
-      `Her geliştirme ${max}. seviyeye kadar çıkar. Sahip olunan her silahın geliştirme kartı gelir, elde olsun olmasın; kılıftaki silahın kartında silahın nerede olduğu yazar, silah ele alınınca yeni seviyesiyle gelir. Aşağıdaki yazılar kartların üstünde yazanlardır.`,
+      `Her geliştirme ${max}. seviyeye kadar çıkar. Sahip olunan her silahın geliştirme kartı gelir, elde olsun olmasın; kılıftaki silahın kartında silahın nerede olduğu yazar, silah ele alınınca yeni seviyesiyle gelir. Atılan silahın kartı, silah yeniden alınana kadar gelmez. Aşağıdaki yazılar kartların üstünde yazanlardır.`,
     levelHead: ['Ulaşılan seviye', 'Kartta yazan'],
     says: 'Kartta yazan',
     kindRarity: (kind: string, rarity: string): string => `${kind} · ${rarity}`,
     startsAt: 'Başladığı seviye',
     when: 'Ne zaman gelir',
-    rifleWhen: (unlock: number): string => `${unlock}. seviyeden itibaren, tüfek alınmamışken`,
+    newGunWhen: (unlock: number, slot: string, fullWeight: number): string =>
+      `${unlock}. seviyeden itibaren, bu silah alınmamışken. Girdiği yer: ${slot}. O yuvada başka bir silah varsa kart hangisi olduğunu yazar, ${pctTr(1 - fullWeight)} daha seyrek gelir ve alınırken önce o silahın atılıp atılmayacağı sorulur.`,
     healWhen: 'yalnızca yükseltilecek geliştirme üçten az kaldığında',
     pistolWhen: 'Kerem oyuna onunla, 1. seviyede başlar.',
     piercingWhen: 'Yalnızca yüksek kalibreli bir silah (tüfek) alındıktan sonra gelir; tabancada işe yaramaz.',
     rerollTitle: 'Kartları yenileme',
     reroll: (n: number): string =>
       `Her oyunda ${nTr(n, 0)} yenileme hakkı vardır. Kartların altındaki dairesel oklu düğme (klavyede R) aynı kurallarla üç yeni kart çeker, yani aynı kart yeniden gelebilir. Kullanılan hak o oyun için gider.`,
-    attachmentWhen: (level: number, gun: string): string => `${level}. seviyeden itibaren, elde ${gun} varken, alınana kadar`,
+    attachmentWhen: (level: number, gun: string): string => `${level}. seviyeden itibaren, ${gun} sahipken (elde ya da üstte), alınana kadar`,
     takes: 'Alınır',
     takesOnce: 'bir kez, kalıcı olarak; seviyesi yoktur',
     dualHow: (side: number): string =>
       `Sol elde kendi şarjörü, dolumu ve atış zamanlaması olan ikinci bir Glock. İkisi yarım atış arayla sırayla ateş eder. Otomatik nişanda sağ tabanca en yakın zombiye, sol tabanca ikinci en yakına ateş eder; görüşte tek zombi varsa ikisi de ona ateş eder. Her atış kendi yanında ${nTr(side, 2)} m’den başlar. Tüfek elindeyken iki tabanca uyluk kılıflarında bekler ve mermilerini korur.`,
+    drumHow: (from: number, to: number): string =>
+      `M4A1’in şarjörünün yerine altına takılan yuvarlak bir tambur: ${nTr(from, 0)} mermi ${nTr(to, 0)} olur, dolum süresi değişmez. Tüfek atılırsa tambur saklanır, bekler ve tüfek yeniden alınınca yine çalışır.`,
   },
 
   weapons: {
@@ -392,19 +419,38 @@ export const wikiTr: WikiText = {
     intro:
       'Her silah kendi seviyesiyle ilerler ve 1. seviyeden başlar. Yüzdeler önce toplanır, sonra silahın taban değerine bir kez uygulanır; pasif kartlar, sandık güçlendirmeleri ve hileler de aynı toplama katılır.',
     damage: 'Hasar',
+    damagePerPellet: 'Saçma başına hasar',
+    pellets: 'Atış başına saçma',
+    pelletsValue: (pellets: number, spread: number): string => `${nTr(pellets, 0)}, ${nTr(spread, 0)}° bir koniye yayılır`,
     fireRate: 'Atış hızı',
     range: 'Menzil',
     magazine: 'Şarjör',
     reload: 'Şarjör değiştirme (kendiliğinden, geliştirmeler değiştirmez)',
+    reloadShells: 'Bir fişek doldurma (kendiliğinden, geliştirmeler değiştirmez)',
     bulletSpeed: 'Mermi hızı',
+    turnSpeed: 'Yeni hedefe dönüş hızı',
     piercing: 'Delme',
     piercingWorks: (works: boolean): string => (works ? 'işler (yüksek kalibreli)' : 'işlemez'),
     howToGet: 'Nasıl edinilir',
+    slot: 'Yuva',
+    slotName: { light: 'hafif silah yuvası', heavy: 'ağır silah yuvası' },
     pistolGet: 'Oyunun başından beri elde.',
-    rifleGet: (unlock: number): string =>
-      `Kartı ${unlock}. seviyeden itibaren gelebilir; ele geçer, tabanca uyluktaki kılıfa gider.`,
+    cardGet: (unlock: number, rarity: string): string => `${rarity} bir kartla, ${unlock}. seviyeden itibaren; 1. seviyede ele gelir.`,
     levelHead: ['Seviye', 'Hasar bonusu', 'Atış hızı bonusu', 'Hasar', 'Atış hızı', 'Hasar/sn'],
-    dpsNote: 'Hasar/sn, şarjör bitene kadar hasar × atış hızıdır; şarjör değiştirme süresi sayılmadı.',
+    pelletLevelHead: ['Seviye', 'Hasar bonusu', 'Saçma', 'Saçma sayısı', 'Atış', 'Menzil', 'Hasar/sn'],
+    shellsHow:
+      'Fişekler tek tek doldurulur. Otomatik nişanda tüp dolana kadar doldurur, sonra ateş eder. Elle nişanda ateşe basınca dolum durur ve içerideki fişeklerle ateş eder; tüp boşalınca dolum yeniden başlar.',
+    dpsNote:
+      'Hasar/sn, şarjör bitene kadar hasar × saçma sayısı × atış hızıdır; her merminin isabet ettiği ve mesafeden hasar kaybetmediği varsayılır. Dolum süresi sayılmadı.',
+    carryTitle: 'Silah taşıma',
+    carry: (fullWeight: number): string =>
+      `Kerem en fazla iki silah taşır: bir hafif silah (tabanca) ve bir ağır silah (tüfek ya da pompalı). Yuvası dolu olsa da yeni silahın kartı gelir; ${pctTr(1 - fullWeight)} daha seyrek gelir ve hangi silahın yerine geçeceğini yazar. Seçince önce iki silahı yan yana gösteren bir soru açılır; Evet eski silahı atar. Atılan silahın kendi seviyeleri silinir: yeniden alınırsa 1. seviyeden başlar. Eklentisi (askerî tambur) ve ona işleyen geliştirmeler (Delme) saklanır, bekler ve silah geri gelince yine çalışır. Kerem’in kendi geliştirmeleri (hasar, saldırı hızı, can ve diğerleri) hiç değişmez. Klavyede 1 hafif silahı, 2 ağır silahı, Q diğerini ele alır.`,
+    turnTitle: 'Dönüş hızı',
+    turn: (base: number): string =>
+      `Bir zombi ölünce silah bir sonrakine döner ve ona doğrulunca ateş eder. Dönüş hızı ${nTr(base, 0)}°/sn’den başlar ve silahın büyüklüğüne ve ağırlığına göre değişir: en hızlı tabanca döner, pompalı biraz daha yavaş, tüfek en yavaş. İstatistik ekranında görünür; hilelerle artırılıp azaltılabilir.`,
+    falloffTitle: 'Mesafeyle hasar',
+    falloff: (atMax: number): string =>
+      `Her silahın her mermisi uçtukça biraz hasar kaybeder: namluda tam hasarla vurur, silahın menzilinin sonunda ${pctTr(atMax)} daha az; arada eşit olarak azalır. Mermi menzilinden öteye gitmez.`,
   },
 
   passives: {

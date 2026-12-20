@@ -6,6 +6,7 @@
  * the wiki's text in each language; build_wiki.py lays that out as a PDF.
  */
 import {
+  AIM_TURN,
   ATTACHMENTS,
   ATTACHMENT_IDS,
   BOSS,
@@ -13,6 +14,7 @@ import {
   CARD_RARITY,
   CHEATS,
   CRATE,
+  DAMAGE_FALLOFF,
   DIFFICULTY,
   DIFFICULTY_IDS,
   DIFFICULTY_MODES,
@@ -20,10 +22,12 @@ import {
   ENEMIES,
   EXPLODER_BLAST,
   HEAL_FRACTION,
+  INVENTORY,
   LOOT_KINDS,
   MAP,
   MAP_IDS,
   MAX_UPGRADE_LEVEL,
+  MILITARY_DRUM,
   NEW_GUN_LEVEL,
   NIGHT,
   NEW_WEAPON_RARITY,
@@ -47,6 +51,7 @@ import {
   type DifficultyMode,
   type DifficultyRow,
   type EnemyKind,
+  type GunSlot,
   type LootKind,
   type MapId,
   type Rarity,
@@ -57,7 +62,7 @@ import { GAME_VERSION } from '../../src/config/version';
 import { Rng } from '../../src/core/rng';
 import { BLOCK_KINDS, BLOCK_KIND_WEIGHTS, CHUNK_SIZE, type BlockKind } from '../../src/sim/city-layout';
 import { xpToNext } from '../../src/sim/leveling';
-import { computeStats, initialLevels, NO_SUPPLY, type UpgradeLevels } from '../../src/sim/stats';
+import { computeStats, gunMaxLevel, initialLevels, NO_SUPPLY, type UpgradeLevels } from '../../src/sim/stats';
 import { availableUpgrades, cardRarity, rollChoices, type RollOptions, type UpgradeChoice } from '../../src/sim/upgrades';
 import { WORLD_MAX, WORLD_MIN } from '../../src/sim/world-bounds';
 
@@ -157,7 +162,7 @@ function scenarioInput(id: DealScenarioId): { levels: UpgradeLevels; opts: RollO
 export function keyRarity(key: CardKey): Rarity {
   if (key === 'heal') return cardRarity({ kind: 'heal' });
   const [kind, id] = key.split(':') as ['upgrade' | 'weapon' | 'attachment', string];
-  if (kind === 'weapon') return cardRarity({ kind: 'weapon', id: id as 'rifle' });
+  if (kind === 'weapon') return cardRarity({ kind: 'weapon', id: id as WeaponId, level: NEW_GUN_LEVEL });
   if (kind === 'attachment') return cardRarity({ kind: 'attachment', id: id as AttachmentId });
   return cardRarity({ kind: 'upgrade', id: id as UpgradeId });
 }
@@ -208,20 +213,38 @@ export interface WeaponLevelRow {
   /** Bonus sums from the gun's own levels. */
   damageBonus: number;
   attackSpeedBonus: number;
+  /** Damage of one round (one pellet for the shotgun). */
   damage: number;
+  /** Rounds a shot: 1, or the shotgun's pellets (beta 1.0). */
+  pellets: number;
+  /** Damage of a whole shot when every round strikes (damage × pellets). */
+  damagePerShot: number;
   fireRate: number;
-  /** Damage a second while the magazine lasts (damage × fire rate). */
+  range: number;
+  /** Damage a second while the magazine lasts (damage × pellets × fire rate). */
   burstDps: number;
 }
 
 export interface WeaponInfo {
   id: WeaponId;
+  /** Which of the two slots it takes (beta 1.0, Z3). */
+  slot: GunSlot;
+  /** Its card's rarity; null for the gun the run starts with. */
+  rarity: Rarity | null;
   damage: number;
+  pellets: number;
+  /** The cone the pellets spread over (degrees; 0 for one round). */
+  spreadDeg: number;
   fireRate: number;
   range: number;
   magazine: number;
+  /** How it reloads: the whole magazine at once, or shell by shell (the shotgun). */
+  reload: 'magazine' | 'shells';
+  /** The whole magazine's time, or one shell's. */
   reloadSec: number;
   bulletSpeed: number;
+  /** How fast it turns onto a new target (degrees a second; Z2). */
+  turnDegPerSec: number;
   /** Whether Piercing works with it (X3). */
   highCaliber: boolean;
   levels: WeaponLevelRow[];
@@ -230,25 +253,34 @@ export interface WeaponInfo {
 export function weaponInfo(id: WeaponId): WeaponInfo {
   const def = WEAPONS[id];
   const levels: WeaponLevelRow[] = [];
-  for (let level = 1; level <= MAX_UPGRADE_LEVEL; level++) {
+  for (let level = 1; level <= gunMaxLevel(id); level++) {
     const s = computeStats(levelsWith({ [id]: level }), NO_SUPPLY, id);
     levels.push({
       level,
       damageBonus: s.damageBonus,
       attackSpeedBonus: s.attackSpeedBonus,
       damage: s.damage,
+      pellets: s.pellets,
+      damagePerShot: s.damage * s.pellets,
       fireRate: s.fireRate,
-      burstDps: s.damage * s.fireRate,
+      range: s.range,
+      burstDps: s.damage * s.pellets * s.fireRate,
     });
   }
   return {
     id,
+    slot: def.slot,
+    rarity: NEW_WEAPON_RARITY[id],
     damage: def.damage,
+    pellets: def.pellets,
+    spreadDeg: def.spreadDeg,
     fireRate: def.fireRate,
     range: def.range,
     magazine: def.magazine,
+    reload: def.reload,
     reloadSec: def.reloadSec,
     bulletSpeed: def.bulletSpeed,
+    turnDegPerSec: (AIM_TURN.baseRate * def.turnFactor * 180) / Math.PI,
     highCaliber: def.highCaliber,
     levels,
   };
@@ -511,7 +543,8 @@ export interface WikiData {
   topMoveSpeed: number;
   rarities: RarityRow[];
   deals: DealScenario[];
-  rifleUnlockLevel: number;
+  /** The player level from which a new gun's card can come (NEW_GUN_UNLOCK). */
+  newGunUnlockLevel: number;
   newGunLevel: number;
   maxUpgradeLevel: number;
   healFraction: number;
@@ -521,6 +554,13 @@ export interface WikiData {
   pierce: PierceRow[];
   attachments: AttachmentInfo[];
   dualPistols: typeof DUAL_PISTOLS;
+  militaryDrum: typeof MILITARY_DRUM;
+  /** The two slots (beta 1.0, Z3): a new gun's card for a full slot weighs this much of its rarity's weight. */
+  inventory: typeof INVENTORY;
+  /** Damage lost with distance (Z7): this share at the gun's full range. */
+  falloff: typeof DAMAGE_FALLOFF;
+  /** The aim's turn rate (Z2), before each gun's factor. */
+  aimTurnDegPerSec: number;
   rerollsPerRun: number;
   xp: XpRow[];
   enemies: EnemyInfo[];
@@ -549,7 +589,7 @@ export function wikiData(): WikiData {
     topMoveSpeed: computeStats(levelsWith({ move: MAX_UPGRADE_LEVEL })).moveSpeed,
     rarities: rarityRows(),
     deals: DEAL_SCENARIOS.map(dealScenario),
-    rifleUnlockLevel: NEW_GUN_UNLOCK.minPlayerLevel,
+    newGunUnlockLevel: NEW_GUN_UNLOCK.minPlayerLevel,
     newGunLevel: NEW_GUN_LEVEL,
     maxUpgradeLevel: MAX_UPGRADE_LEVEL,
     healFraction: HEAL_FRACTION,
@@ -559,6 +599,10 @@ export function wikiData(): WikiData {
     pierce: pierceLevels(),
     attachments: ATTACHMENT_IDS.map((id) => ({ id, ...ATTACHMENTS[id] })),
     dualPistols: DUAL_PISTOLS,
+    militaryDrum: MILITARY_DRUM,
+    inventory: INVENTORY,
+    falloff: DAMAGE_FALLOFF,
+    aimTurnDegPerSec: (AIM_TURN.baseRate * 180) / Math.PI,
     rerollsPerRun: REROLL.perRun,
     xp: xpRows(),
     enemies: ENEMY_IDS.map(enemyInfo),

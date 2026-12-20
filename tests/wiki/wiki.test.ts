@@ -158,12 +158,26 @@ describe('wiki data: values', () => {
       expect(g.levels).toHaveLength(MAX_UPGRADE_LEVEL);
       expect(g.levels[0]?.damage).toBeCloseTo(WEAPONS[id].damage, 9);
       expect(g.levels[0]?.fireRate).toBeCloseTo(WEAPONS[id].fireRate, 9);
+      expect(g.levels[0]?.pellets).toBe(WEAPONS[id].pellets);
+      expect(g.slot).toBe(WEAPONS[id].slot);
+      expect(g.reload).toBe(WEAPONS[id].reload);
       for (const l of g.levels) {
         const s = computeStats({ ...initialLevels(), [id]: l.level }, NO_SUPPLY, id);
         expect(l.damage).toBeCloseTo(s.damage, 9);
-        expect(l.burstDps).toBeCloseTo(s.damage * s.fireRate, 9);
+        expect(l.pellets).toBe(s.pellets);
+        expect(l.range).toBeCloseTo(s.range, 9);
+        // A whole shot's damage a second: every pellet of a shotgun shot counts.
+        expect(l.burstDps).toBeCloseTo(s.damage * s.pellets * s.fireRate, 9);
       }
     }
+    // The shotgun: 9 pellets at level 1, 14 at level 10, its range up only a little (Eren: "çok minik").
+    const shotgun = weaponInfo('shotgun');
+    expect(shotgun.levels[0]!.pellets).toBe(9);
+    expect(shotgun.levels.at(-1)!.pellets).toBe(14);
+    expect(shotgun.levels.at(-1)!.range / shotgun.levels[0]!.range).toBeCloseTo(1.09, 9);
+    // The turn speed follows each gun's size: the pistol fastest, the rifle slowest.
+    expect(weaponInfo('pistol').turnDegPerSec).toBeGreaterThan(shotgun.turnDegPerSec);
+    expect(shotgun.turnDegPerSec).toBeGreaterThan(weaponInfo('rifle').turnDegPerSec);
   });
 
   it('adds up the passive upgrades the way the game does', () => {

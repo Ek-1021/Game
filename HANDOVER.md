@@ -2,15 +2,15 @@
 
 > Sohbet geçmişi olmayan yeni bir Claude Code oturumu bu belgeyle işi kaldığı yerden
 > sürdürebilsin diye yazıldı. Her kilometre taşında güncellenir.
-> Son güncelleme: 2026-12-19 — U1–U8, V1–V3, W1–W5, 0.8v (X1–X8) ve 0.9v (Y1–Y8) bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
-> Oyunun sürümü: **0.9v** (`src/config/version.ts`; her ekranın sol alt köşesinde). Yeni bir sürümde Eren'e sor, burayı da güncelle.
+> Son güncelleme: 2026-12-20 — U1–U8, V1–V3, W1–W5, 0.8v (X1–X8), 0.9v (Y1–Y8) ve beta 1.0 (Z0–Z7) bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
+> Oyunun sürümü: **beta 1.0** (`src/config/version.ts`; her ekranın sol alt köşesinde). Yeni bir sürümde Eren'e sor, burayı da güncelle.
 > Oyun wikisi (PDF, koddan üretilir): https://ek-1021.github.io/Game/wiki/son-nobet-wiki-tr.pdf
 
 ---
 
 ## 0. İlk 10 dakika: başlangıç kontrol listesi (sırayla yap)
 
-1. **Dalı al.** Güncel iş `main`'de (V1–V3, W1–W5, 0.8v ve 0.9v `claude/project-thread-hlx19q` dalında yapılıp main'e alındı; ondan önce
+1. **Dalı al.** Güncel iş `main`'de (V1–V3, W1–W5, 0.8v, 0.9v ve beta 1.0 `claude/project-thread-hlx19q` dalında yapılıp main'e alındı; ondan önce
    U1–U8 `claude/bold-goldberg-222li8`, Task 1–11 `claude/determined-maxwell-3chxag` dalındaydı).
    ```bash
    git fetch origin main
@@ -21,7 +21,7 @@
    Aynı geçmişi sürdürürsün. `main`'e push yok, PR yok (Eren istemedikçe).
 2. **Kurulum ve doğrulama.** Hepsi temiz olmalı:
    - `npm ci`
-   - `npm test`: **1069 test geçmeli** (denge testi ~30 sn sürer)
+   - `npm test`: **1138 test geçmeli** (denge testi ~30 sn sürer)
    - `npx tsc --noEmit`
    - `npx vite build`
 3. **Kayıt defterini geri koy.** `.superpowers/` git dışıdır; kopyası depoda:
@@ -64,6 +64,9 @@
   paneli ve hile ayarları, istatistik ekranı (yeni değer varsa yeni satır), wiki, kart metinleri, HUD, nasıl oynanır, iki dil,
   e2e, README ve bu belge. Eren'in sözüyle: "Oyuna eklediğim her yeni şeyler eski özellikleri ve kurulumları veya bağlantılı
   şeyleri unutma. Onları da güncelle."
+- **Dil (2026-12-20, Eren):** her dosya daha önce hangi dilde yazıldıysa öyle devam eder ("daha öncekiler hangi dilde
+  yapıldıysa öyle devam etsin"): belgeler (HANDOVER, README, görev dosyaları) Türkçe; kod açıklamaları ve commit mesajları
+  İngilizce; oyunun ve wikinin metinleri iki dilde (`strings/en.ts` + `tr.ts`, `wiki-text.ts` içinde `wikiEn` + `wikiTr`).
 
 **İletişim ve çalışma biçimi**
 - Eren Türkçe yazar; **her zaman Türkçe yanıt ver**.
@@ -170,6 +173,31 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 `?debug` ile sol altta kare hızı ve G/B/T/K/I/C/P tuşları açılır (C: çarpışma şekillerini çizer, P: yakına ikmal sandığı düşürür). Grafik ayarı Otomatik iken kare hızı 3 sn 50'nin altında kalırsa çözünürlük, sonra kalite düşer. Planın 17 görevi bitti.
 
 ## 4. Şu anki iş
+
+### beta 1.0 (2026-12-20): `docs/handover/tasks-2026-12-20.md`
+
+- Z0: silahlar genelleşti: `WEAPON_IDS` (`pistol`, `rifle`, `shotgun`), her silahın `slot` (hafif/ağır), `reload`
+  (şarjör/fişek), `pellets`, `spreadDeg`, `knockback`, `turnFactor` alanları; HUD düğmeleri, kartlar, görünüm
+  (`src/render/art/models/guns.ts` `GUN_MODELS`, `isLongGun`, `rig/gun-hold.ts`, `poses.ts` `STANCES`), sesler ve hile
+  galerisi silah listesinden çizilir. **Yeni silah eklerken: `WEAPONS`/`WEAPON_IDS`'e ekle, `GUN_MODELS`'e modelini, uzun
+  silahsa `STANCES`'e duruşunu (sol elin yetiştiğini test ederek) koy; yüksek kalibreli mi diye Eren'e sor.**
+- Z1: Combat Shotgun (çok nadir, ağır): 8 fişek, 9 saçma × 6 hasar, 14° koni, 1 atış/sn, 6,5 m, fişek başına 0,5 sn dolum
+  (otomatikte dolana kadar, elle nişanda tetik keser). Sim: `src/sim/weapon-sim.ts` (`fireGun`, `tickGunReload`,
+  `shellLoaded` olayı). Seviyeleri hasar (dik), saçma (9 → 14) ve çok az menzil (+%9). Model `models/shotgun.ts`; duruşu
+  sayısal taramayla (gövde dönüşü 0,96): `tests/render/shotgun.test.ts`.
+- Z2: nişan dönüş hızı (`AIM_TURN`, temel 12 rad/sn; tabanca ×1, pompalı ×0,75, tüfek ×0,6), istatistik satırı "Dönüş
+  hızı", hile adımı. · Z7: mesafeyle hasar kaybı (`DAMAGE_FALLOFF`, menzil sonunda %15; `weapon-sim.ts` `damageAt`).
+- Z3: iki yuva: bir hafif, bir ağır silah. Dolu yuvaya yeni silah kartı yarı ağırlıkla gelir (`INVENTORY`), seçilince
+  kıyaslı soru (`src/ui/swap-confirm.ts`; kartlarda `LevelUpView`, Hileler'de `Menus.showCheatSwap`). Atılan silahın kendi
+  seviyesi silinir, eklentisi ve Delme saklanır (`attachmentActive`). Tuşlar 1 hafif, 2 ağır, Q diğeri.
+- Z4: Askerî Tambur (efsanevi tüfek eklentisi, `MILITARY_DRUM` 100 mermi), `buildM4A1(detail, { drum })`.
+- Z5/Z6: istatistik ekranı (saçma, fişek doldurma, dönüş hızı, bekleyen eklenti), HUD (fişek fişek dolum), hile paneli
+  (dönüş hızı, Silahlar galerisinde değiştirme sorusu), wiki (silahlar bölümü, Silah taşıma, Dönüş hızı, Mesafeyle hasar),
+  sürüm "beta 1.0". Aynı karede bir zombiye isabet eden saçmalar tek hasar sayısı olur. `UiSystem`/`LevelUpView` artık
+  `dispose()` ile klavye dinleyicilerini kaldırır (testler her örneği atar).
+- Bot ölçümü (Normal): ortalama ölüm 345 → 348 sn, ortanca 384 → 340; denge ayarı gerekmedi.
+- Kararlar Z-1 … Z-19 görev dosyasında (Eren'e son raporda listelenecek; beğenmediğini sonra değiştirecek).
+- **Durum:** kod ve testler bitti (npm test 1138/1138, tsc ve derleme temiz); E2E ve yayın sırada.
 
 ### 0.9v (2026-12-19): `docs/handover/tasks-2026-12-19b.md`
 

@@ -7,6 +7,7 @@
 import {
   MAX_UPGRADE_LEVEL,
   UPGRADE_IDS,
+  WEAPON_IDS,
   WEAPONS,
   type AttachmentId,
   type EnemyKind,
@@ -16,6 +17,7 @@ import {
 } from '../../src/config/balance';
 import { LANGS, stringsFor, type Lang, type Strings } from '../../src/config/strings';
 import { UI } from '../../src/config/palette';
+import { gunMaxLevel } from '../../src/sim/stats';
 import { cardModel } from '../../src/ui/levelup';
 import { keyRarity, PASSIVE_IDS, wikiData, type CardKey, type WikiData } from './wiki-data';
 import { wikiEn, wikiTr, type WikiText } from './wiki-text';
@@ -141,7 +143,7 @@ function rarities(d: WikiData, t: Strings, w: WikiText): Section {
     { type: 'p', text: w.rarity.oddsIntro },
   ];
   for (const s of d.deals) {
-    blocks.push({ type: 'h3', text: w.rarity.scenario[s.id](d.rifleUnlockLevel) });
+    blocks.push({ type: 'h3', text: w.rarity.scenario[s.id](d.newGunUnlockLevel) });
     blocks.push({
       type: 'table',
       head: w.rarity.cardHead,
@@ -170,7 +172,8 @@ function cards(d: WikiData, t: Strings, w: WikiText): Section {
     let kind = '';
     let rarity: Rarity = 'common';
     let flavor = '';
-    for (let from = first; from < MAX_UPGRADE_LEVEL; from++) {
+    const top = id in WEAPONS ? gunMaxLevel(id as WeaponId) : MAX_UPGRADE_LEVEL;
+    for (let from = first; from < top; from++) {
       const m = cardModel({ kind: 'upgrade', id, from, to: from + 1 }, t);
       kind = m.kind;
       rarity = m.rarity;
@@ -183,17 +186,21 @@ function cards(d: WikiData, t: Strings, w: WikiText): Section {
     blocks.push({ type: 'table', head: w.cards.levelHead, rows: steps, widths: [1.4, 6], align: ['c', 'l'] });
     if (flavor) blocks.push({ type: 'quote', text: flavor });
   }
-  const gun = cardModel({ kind: 'weapon', id: 'rifle', level: d.newGunLevel }, t);
-  blocks.push({ type: 'h3', text: gun.name, sub: w.cards.kindRarity(gun.kind, t.rarity[gun.rarity]) });
-  blocks.push({
-    type: 'facts',
-    rows: [
-      [w.cards.when, w.cards.rifleWhen(d.rifleUnlockLevel)],
-      [w.cards.startsAt, w.units.count(gun.from)],
-      ...gun.specs.map((s): [string, string] => [s.label, s.value]),
-    ],
-  });
-  blocks.push({ type: 'quote', text: gun.flavor });
+  // A new gun's card, for every gun that comes on a card (beta 1.0: the M4A1 and the combat shotgun).
+  for (const id of WEAPON_IDS) {
+    if (!d.weapons.find((g) => g.id === id)?.rarity) continue;
+    const gun = cardModel({ kind: 'weapon', id, level: d.newGunLevel }, t);
+    blocks.push({ type: 'h3', text: gun.name, sub: w.cards.kindRarity(gun.kind, t.rarity[gun.rarity]) });
+    blocks.push({
+      type: 'facts',
+      rows: [
+        [w.cards.when, w.cards.newGunWhen(d.newGunUnlockLevel, w.weapons.slotName[WEAPONS[id].slot], d.inventory.fullSlotWeight)],
+        [w.cards.startsAt, w.units.count(gun.from)],
+        ...gun.specs.map((sp): [string, string] => [sp.label, sp.value]),
+      ],
+    });
+    if (gun.flavor) blocks.push({ type: 'quote', text: gun.flavor });
+  }
   for (const a of d.attachments) {
     const m = cardModel({ kind: 'attachment', id: a.id }, t);
     blocks.push({ type: 'h3', text: m.name, sub: w.cards.kindRarity(m.kind, t.rarity[m.rarity]) });
@@ -206,6 +213,11 @@ function cards(d: WikiData, t: Strings, w: WikiText): Section {
       ],
     });
     if (a.id === 'dualPistols') blocks.push({ type: 'p', text: w.cards.dualHow(d.dualPistols.muzzleSide) });
+    if (a.id === 'militaryDrum') {
+      const rifle = d.weapons.find((g) => g.id === 'rifle');
+      if (!rifle) throw new Error('wiki: the drum needs the rifle');
+      blocks.push({ type: 'p', text: w.cards.drumHow(rifle.magazine, d.militaryDrum.magazine) });
+    }
   }
   const heal = cardModel({ kind: 'heal' }, t);
   blocks.push({ type: 'h3', text: heal.name, sub: w.cards.kindRarity(heal.kind, t.rarity[heal.rarity]) });
@@ -226,37 +238,68 @@ function weapons(d: WikiData, t: Strings, w: WikiText): Section {
   const blocks: Block[] = [{ type: 'p', text: w.weapons.intro }];
   for (const g of d.weapons) {
     const id: WeaponId = g.id;
+    const pellets = g.pellets > 1;
+    const shells = g.reload === 'shells';
     blocks.push({ type: 'h3', text: t.upgrades[id].name, sub: t.upgrades[id].kind });
-    blocks.push({
-      type: 'facts',
-      rows: [
-        [w.weapons.howToGet, id === 'pistol' ? w.weapons.pistolGet : w.weapons.rifleGet(d.rifleUnlockLevel)],
-        [w.weapons.damage, u.count(g.damage)],
-        [w.weapons.fireRate, u.perSec(g.fireRate)],
-        [w.weapons.range, u.metres(g.range)],
-        [w.weapons.magazine, u.rounds(g.magazine)],
-        [w.weapons.reload, u.seconds(g.reloadSec)],
-        [w.weapons.bulletSpeed, u.metresPerSec(g.bulletSpeed)],
-        [w.weapons.piercing, w.weapons.piercingWorks(g.highCaliber)],
-      ],
-    });
-    blocks.push({
-      type: 'table',
-      head: w.weapons.levelHead,
-      rows: g.levels.map((l) => [
-        u.count(l.level),
-        w.signedPct(l.damageBonus),
-        w.signedPct(l.attackSpeedBonus),
-        w.num(l.damage, 1),
-        u.perSec(l.fireRate),
-        w.num(l.burstDps, 1),
-      ]),
-      widths: [1, 1.6, 1.8, 1.3, 1.5, 1.4],
-      align: ['c', 'r', 'r', 'r', 'r', 'r'],
-    });
-    if (id === 'rifle' && t.upgrades.rifle.flavor) blocks.push({ type: 'quote', text: t.upgrades.rifle.flavor });
+    const rows: [string, string][] = [
+      [w.weapons.howToGet, g.rarity ? w.weapons.cardGet(d.newGunUnlockLevel, t.rarity[g.rarity]) : w.weapons.pistolGet],
+      [w.weapons.slot, w.weapons.slotName[g.slot]],
+      [pellets ? w.weapons.damagePerPellet : w.weapons.damage, u.count(g.damage)],
+    ];
+    if (pellets) rows.push([w.weapons.pellets, w.weapons.pelletsValue(g.pellets, g.spreadDeg)]);
+    rows.push(
+      [w.weapons.fireRate, u.perSec(g.fireRate)],
+      [w.weapons.range, u.metres(g.range)],
+      [w.weapons.magazine, u.rounds(g.magazine)],
+      [shells ? w.weapons.reloadShells : w.weapons.reload, u.seconds(g.reloadSec)],
+      [w.weapons.bulletSpeed, u.metresPerSec(g.bulletSpeed)],
+      [w.weapons.turnSpeed, u.degPerSec(g.turnDegPerSec)],
+      [w.weapons.piercing, w.weapons.piercingWorks(g.highCaliber)],
+    );
+    blocks.push({ type: 'facts', rows });
+    if (pellets) {
+      blocks.push({
+        type: 'table',
+        head: w.weapons.pelletLevelHead,
+        rows: g.levels.map((l) => [
+          u.count(l.level),
+          w.signedPct(l.damageBonus),
+          w.num(l.damage, 1),
+          u.count(l.pellets),
+          w.num(l.damagePerShot, 1),
+          u.metres(l.range),
+          w.num(l.burstDps, 1),
+        ]),
+        widths: [1, 1.5, 1.3, 1.1, 1.6, 1.3, 1.4],
+        align: ['c', 'r', 'r', 'r', 'r', 'r', 'r'],
+      });
+    } else {
+      blocks.push({
+        type: 'table',
+        head: w.weapons.levelHead,
+        rows: g.levels.map((l) => [
+          u.count(l.level),
+          w.signedPct(l.damageBonus),
+          w.signedPct(l.attackSpeedBonus),
+          w.num(l.damage, 1),
+          u.perSec(l.fireRate),
+          w.num(l.burstDps, 1),
+        ]),
+        widths: [1, 1.6, 1.8, 1.3, 1.5, 1.4],
+        align: ['c', 'r', 'r', 'r', 'r', 'r'],
+      });
+    }
+    if (shells) blocks.push({ type: 'p', text: w.weapons.shellsHow });
+    const named = t.upgrades[id];
+    if ('flavor' in named && named.flavor) blocks.push({ type: 'quote', text: named.flavor });
   }
   blocks.push({ type: 'note', text: w.weapons.dpsNote });
+  blocks.push({ type: 'h3', text: w.weapons.carryTitle });
+  blocks.push({ type: 'p', text: w.weapons.carry(d.inventory.fullSlotWeight) });
+  blocks.push({ type: 'h3', text: w.weapons.turnTitle });
+  blocks.push({ type: 'p', text: w.weapons.turn(d.aimTurnDegPerSec) });
+  blocks.push({ type: 'h3', text: w.weapons.falloffTitle });
+  blocks.push({ type: 'p', text: w.weapons.falloff(d.falloff.atMaxRange) });
   return { id: 'weapons', title: w.weapons.title, blocks };
 }
 
