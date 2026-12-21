@@ -2,6 +2,7 @@
 //
 //   npm run e2e            builds, serves dist/ with `vite preview`, runs the flows
 //   npm run e2e -- --no-build   reuses an existing dist/
+//   npm run e2e -- --shard <name>   runs one shard of e2e/shards.mjs (CI runs them side by side)
 //
 // Flows: desktop (menu → start → move → level-up card by key → pick → play on,
 // tab hidden → paused, Escape → resume, extra info off → no health bar,
@@ -22,6 +23,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { inflateSync } from 'node:zlib';
+import { ALL_FLOWS, checkShards, flowEngine, LAYOUT_LABELS, SHARDS } from './shards.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices, webkit } = require('playwright');
@@ -1044,8 +1046,9 @@ const MENU_SCREEN = '.menus .screen';
  * scroll area, overflow no side, take taps where it shows, and scroll to its
  * end.
  */
-async function layouts(browser, engine) {
+async function layouts(browser, engine, only = null) {
   for (const [label, device] of LAYOUT_DEVICES[engine]) {
+    if (only && !only.includes(label)) continue;
     const errors = [];
     const ctx = await browser.newContext({ ...device });
     const page = await ctx.newPage();
@@ -1236,12 +1239,21 @@ async function cheats(browser) {
   // Back to where it was, so the play below is the same as before (a bigger damage kills, and levels, faster).
   for (let i = 0; i < steps; i++) await page.click('[data-cheat="damage"] .step-btn.down');
   const restored = await run(() => window.__app.run.cheats.damagePct);
-  // Timers fire no sooner than asked (a few ms of rounding aside): 400 ms before the first repeat, 125 ms after.
-  const paced = hold.gaps.length > 0 && hold.gaps[0] >= 390 && hold.gaps.slice(1).every((g) => g >= 115);
+  // Timers fire no sooner than asked (a few ms of rounding aside). The schedule is the game's own (HOLD_REPEAT in
+  // balance.ts, nextDelayMs in hold-repeat.ts): 0.4 s before the first repeat, then 8 a second, then 16 a second once
+  // 1.5 s of steps have gone by.
+  const HOLD = { delaySec: 0.4, rate: 8, fastAfterSec: 1.5, fastRate: 16 };
+  let scheduled = 0;
+  const expected = hold.gaps.map(() => {
+    const d = scheduled <= 0 ? HOLD.delaySec * 1000 : scheduled >= HOLD.fastAfterSec * 1000 ? 1000 / HOLD.fastRate : 1000 / HOLD.rate;
+    scheduled += d;
+    return d;
+  });
+  const paced = hold.gaps.length > 0 && hold.gaps.every((g, i) => g >= expected[i] - 10);
   check(
     'cheats: holding + keeps adding, a step at a time (0.9v)',
     repeated && paced && hold.count === releasedAt && steps === hold.count && Math.abs(restored - held0) < 1e-9,
-    `${steps} steps, gaps ${hold.gaps.join('/')} ms; ${hold.count - releasedAt} after the release; back to ${restored}`,
+    `${steps} steps, gaps ${hold.gaps.join('/')} ms (at least ${expected.map((e) => Math.round(e)).join('/')}); ${hold.count - releasedAt} after the release; back to ${restored}`,
   );
 
   // The groups open and close (Y4): the Game group's speed, a zombie's stat, the Runners' stealth.
@@ -1721,7 +1733,57 @@ async function night(browser, engine) {
   await ctx.close();
 }
 
+/** Runs one flow (an id from shards.mjs) in its engine's browser. */
+function runFlow(flow, browser) {
+  const [name, engine, label] = flow.split(':');
+  switch (name) {
+    case 'desktop':
+      return desktop(browser);
+    case 'phone':
+      return phone(browser);
+    case 'install':
+      return install(browser);
+    case 'offline':
+      return offline(browser);
+    case 'language':
+      return language(browser);
+    case 'cheats':
+      return cheats(browser);
+    case 'lab':
+      return lab(browser);
+    case 'night':
+      return night(browser, engine);
+    case 'guns':
+      return guns(browser, engine);
+    case 'layout':
+      return layouts(browser, engine, [label]);
+    default:
+      throw new Error(`unknown flow "${flow}"`);
+  }
+}
+
+/**
+ * The flows to run: one shard's (`--shard <name>`, as CI runs them side by
+ * side), or every flow in order, the WebKit ones only with `--webkit`.
+ */
+function flowsToRun() {
+  checkShards();
+  for (const engine of ['chromium', 'webkit']) {
+    const labels = LAYOUT_DEVICES[engine].map(([label]) => label);
+    if (labels.join('|') !== LAYOUT_LABELS[engine].join('|')) throw new Error(`shards.mjs lists other ${engine} layout devices than run.mjs`);
+  }
+  const i = process.argv.indexOf('--shard');
+  if (i >= 0) {
+    const name = process.argv[i + 1];
+    if (!SHARDS[name]) throw new Error(`no shard "${name}"; shards: ${Object.keys(SHARDS).join(', ')}`);
+    return SHARDS[name];
+  }
+  const withWebkit = process.argv.includes('--webkit');
+  return ALL_FLOWS.filter((f) => withWebkit || flowEngine(f) === 'chromium');
+}
+
 async function main() {
+  const flows = flowsToRun();
   if (!process.argv.includes('--no-build')) {
     console.log('building…');
     const b = spawnSync('npm', ['run', 'build'], { stdio: 'inherit' });
@@ -1731,30 +1793,20 @@ async function main() {
   let code = 1;
   try {
     if (!(await waitForServer(BASE, 20000))) throw new Error(`vite preview did not answer on ${BASE}`);
-    const browser = await chromium.launch({ args: CHROMIUM_ARGS });
-    try {
-      await desktop(browser);
-      await phone(browser);
-      await install(browser);
-      await offline(browser);
-      await language(browser);
-      await cheats(browser);
-      await layouts(browser, 'chromium');
-      await lab(browser);
-      await night(browser, 'chromium');
-      await guns(browser, 'chromium');
-    } finally {
-      await browser.close();
-    }
-    // WebKit, the engine of Safari on iPhone and iPad (`--webkit`; needs Playwright's WebKit build).
-    if (process.argv.includes('--webkit')) {
-      const wk = await webkit.launch();
+    // Each engine's browser is opened only if a flow needs it: WebKit, the engine of Safari on iPhone and iPad,
+    // needs Playwright's WebKit build.
+    for (const engine of ['chromium', 'webkit']) {
+      const mine = flows.filter((f) => flowEngine(f) === engine);
+      if (mine.length === 0) continue;
+      const browser = engine === 'chromium' ? await chromium.launch({ args: CHROMIUM_ARGS }) : await webkit.launch();
       try {
-        await layouts(wk, 'webkit');
-        await night(wk, 'webkit');
-        await guns(wk, 'webkit');
+        for (const flow of mine) {
+          const t0 = Date.now();
+          await runFlow(flow, browser);
+          console.log(`     (${flow}: ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+        }
       } finally {
-        await wk.close();
+        await browser.close();
       }
     }
     const failed = results.filter((r) => !r.ok);

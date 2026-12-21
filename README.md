@@ -188,7 +188,9 @@ ve kaydırılabilir olmasını, model laboratuvarını, beta 1.0 silahlarını (
 olmalıdır. Hepsi geçerse çıkış kodu 0'dır. `--webkit` aynı ekran denetimini, gece ve silah denetimlerini Safari'nin motoru
 WebKit'te iPhone ve iPad biçimleriyle de yapar (`npx playwright install webkit` ister);
 `--shots <klasör>` her ekranın görüntüsünü kaydeder. GitHub'da `E2E` işi (`.github/workflows/e2e.yml`)
-`claude/` dallarına her push'ta ikisiyle birlikte çalışır ve görüntüleri eser olarak saklar.
+`claude/` dallarına her push'ta ikisiyle birlikte çalışır ve görüntüleri eser olarak saklar. Akışlar orada
+`e2e/shards.mjs`'teki parçalara bölünüp yan yana koşar (`--shard <ad>` tek bir parçayı koşar); her akış tam bir
+parçadadır, `shards.mjs` bunu her koşudan önce denetler.
 
 ### Hata ayıklama adresi
 

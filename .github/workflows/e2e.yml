@@ -5,15 +5,38 @@ name: E2E
 # kept as an artifact. Runs on work branches, never on main, and never blocks
 # the Pages deploy. The cloud container that writes the code may have no
 # browser of its own; this job is where the flows run then.
+#
+# The flows run in shards side by side (e2e/shards.mjs), one job each: run one
+# after another they took 16 minutes, most of it the layout checks of every
+# screen on 13 device shapes, each slow because the runner draws the game in
+# software. The plan job lists the shards from shards.mjs, which also checks
+# that every flow is in exactly one shard, so none can drop out of CI.
 on:
   push:
     branches: ['claude/**']
   workflow_dispatch:
 
 jobs:
-  e2e:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - id: list
+        run: echo "matrix=$(node e2e/shards.mjs)" >> "$GITHUB_OUTPUT"
+
+  e2e:
+    needs: plan
+    name: e2e (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -23,12 +46,25 @@ jobs:
       - run: npm ci
       # The same Playwright the flows were written against; not a project dependency.
       - run: npm install --no-save playwright@1.63.0
-      - run: npx playwright install --with-deps chromium webkit
+      # The browser builds are kept between runs; the system libraries they need are installed every time.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.63.0-${{ runner.os }}-${{ matrix.engines }}
+      - run: npx playwright install --with-deps ${{ matrix.engines }}
       - run: mkdir -p e2e-shots
-      - run: npm run e2e -- --webkit --shots e2e-shots
+      - run: npm run e2e -- --shard ${{ matrix.shard }} --shots e2e-shots
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-shots
+          name: e2e-shots-${{ matrix.shard }}
           path: e2e-shots
           retention-days: 14
+
+  # One result for the whole run: green only when every shard passed.
+  all:
+    needs: e2e
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.e2e.result }}" = success
