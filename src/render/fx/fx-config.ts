@@ -15,9 +15,16 @@ export const FX = {
     size: 0.42,
     /**
      * Each gun's flash against the pistol's: the rifle's bigger (a longer
-     * barrel, a heavier round), the shotgun's biggest (a 12-gauge shell).
+     * barrel, a heavier round), the shotgun's big (a 12-gauge shell), the
+     * sniper's biggest of the rounds (its brake throws it wide), the minigun's
+     * small (one barrel of six fires at a time), the rocket launcher's a big
+     * burst at the tube's mouth, the flamethrower's only its pilot light (its
+     * flames are the effect, beta 1.2).
      */
-    scale: { pistol: 1, rifle: 1.3, shotgun: 1.6 } satisfies Record<WeaponId, number>,
+    scale: { pistol: 1, rifle: 1.3, shotgun: 1.6, sniper: 1.9, minigun: 1.1, rocket: 2.2, flamethrower: 0.35 } satisfies Record<
+      WeaponId,
+      number
+    >,
     light: { intensity: 16, distance: 9, decay: 1.6 },
   },
   /** Sparks where a bullet hits a wall, car or the ground. */
@@ -140,6 +147,60 @@ export const FX = {
     shake: 0.75,
     shakeRange: 20,
   },
+  /**
+   * The rocket (B3): its body flies with a smoke trail left every `trailSpacing`
+   * metres and a glow at its motor; leaving the tube, a back-blast of smoke and
+   * fire out of the venturi behind Kerem.
+   */
+  rocket: {
+    max: 8,
+    trailSpacing: 0.25,
+    trail: { speed: [0.2, 0.7], life: [0.6, 1.1], size: [0.1, 0.2] },
+    motor: { perSec: 60, speed: [0.5, 1.5], life: [0.05, 0.12], size: [0.07, 0.12] },
+    backblast: {
+      /** How far behind the muzzle the venturi is: the tube's length (render/art/models/rocket.ts). */
+      behind: 0.95,
+      smoke: { count: 18, speed: [1.5, 4], life: [0.5, 1], size: [0.18, 0.36] },
+      fire: { count: 10, speed: [3, 6], life: [0.08, 0.16], size: [0.1, 0.18] },
+    },
+  },
+  /**
+   * The flamethrower's flames (B4): each puff in flight sheds flame `perSec`
+   * times a second, its size the puff's own radius, so the stream widens as
+   * it goes; a puff that ends fades in a last lick.
+   */
+  flame: {
+    perSec: 55,
+    speed: [0.4, 1.4],
+    life: [0.12, 0.26],
+    /** Of the puff's radius. */
+    size: [0.55, 0.95],
+    rise: 2.5,
+    smokeChance: 0.15,
+    smoke: { speed: [0.4, 1], life: [0.4, 0.8], size: [0.12, 0.24] },
+  },
+  /** A zombie burning (B4): flames lick up its body `perSec` times a second while it burns. */
+  burning: { perSec: 14, height: [0.5, 1.6], spread: 0.22, speed: [0.6, 1.6], life: [0.2, 0.45], size: [0.07, 0.15] },
+  /**
+   * The Napalm Rocket's fire (B3): flames over the burning ground, more on a
+   * wider fire (`perSecPerM2`), a soot mark the size of the fire, and a fire
+   * light so it lights the street at night.
+   */
+  napalm: {
+    perSecPerM2: 5,
+    speed: [0.6, 1.8],
+    life: [0.3, 0.7],
+    size: [0.12, 0.26],
+    smokeChance: 0.2,
+    smoke: { speed: [0.5, 1.2], life: [0.8, 1.5], size: [0.2, 0.4] },
+    scorchSec: 6,
+    scorchFade: 4,
+  },
+  /**
+   * A burst (B1, B3) is drawn as an Exploder's blast (above), its fire, smoke
+   * and soot grown or shrunk by its radius against the Exploder's.
+   */
+  burstShake: { rocket: 0.45, explosive: 0.15 },
   vignette: {
     /** Flare per fraction of max HP lost. */
     perDamage: 4,

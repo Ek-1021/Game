@@ -170,6 +170,14 @@ export interface WeaponDef {
   /** A flamethrower's flames (B4); null for a gun that fires none. */
   flame: FlameDef | null;
   /**
+   * Height its rounds, rocket or flames fly at (m above the ground): the muzzle
+   * on the survivor rig's aim pose. SHOT_HEIGHT for every gun held at the
+   * chest; the rocket leaves the tube on Kerem's shoulder (beta 1.2), higher.
+   * Props lower than this are shot over. Aim lines are checked at SHOT_HEIGHT
+   * for every gun, so a higher flight never meets a prop the check let through.
+   */
+  flightHeight: number;
+  /**
    * Litres one shot burns, for a gun fed from a fuel tank (the flamethrower,
    * B4): its `magazine` counts the shots a full tank holds, and the screen
    * shows litres. 0 for a gun that fires rounds from a magazine.
@@ -265,10 +273,11 @@ export const PISTOL = {
   flame: null,
   fuelPerShot: 0,
   /**
-   * Height bullets fly at (m above the ground): the muzzle on the survivor
-   * rig's aim pose. Props lower than this are shot over.
+   * Height aim lines are checked at (m above the ground), for every gun: the
+   * muzzle of a gun held at the chest on the survivor rig's aim pose.
    */
   shotHeight: 1.34,
+  flightHeight: 1.34,
 } as const;
 
 /** Bonuses gained when reaching levels 2..10 (index 0 = level 2). */
@@ -325,6 +334,7 @@ export const RIFLE = {
   blast: null,
   flame: null,
   fuelPerShot: 0,
+  flightHeight: PISTOL.shotHeight,
 } as const;
 
 /** 1.5 times the pistol's percentage at each level (Eren: "%10 ise tüfekte %15"). */
@@ -386,6 +396,7 @@ export const SHOTGUN = {
   blast: null,
   flame: null,
   fuelPerShot: 0,
+  flightHeight: PISTOL.shotHeight,
 } as const;
 
 /**
@@ -450,7 +461,7 @@ export const SNIPER = {
   turnFactor: 0.5,
   carryMovePct: -0.09,
   /** The muzzle of the shouldered sniper on the survivor rig (tests/render/new-guns.test.ts). */
-  muzzleForward: 1.17,
+  muzzleForward: 1.24,
   muzzleSide: 0.15,
   /** Its rounds pierce, with the card and with its own piercing (Eren: "Delme hasarı roket atar ve alev makinesi hariç diğer kartlarda işlensin"). */
   highCaliber: true,
@@ -460,6 +471,7 @@ export const SNIPER = {
   blast: null,
   flame: null,
   fuelPerShot: 0,
+  flightHeight: PISTOL.shotHeight,
 } as const;
 
 /**
@@ -502,15 +514,16 @@ export const MINIGUN = {
   knockback: 0.12,
   turnFactor: 0.3,
   carryMovePct: -0.18,
-  /** Held low at the hip, the barrels out front and to the right (tests/render/new-guns.test.ts). */
-  muzzleForward: 1.0,
-  muzzleSide: 0.2,
+  /** Held in both hands at the right side of the chest, the barrels out front (tests/render/new-guns.test.ts). */
+  muzzleForward: 0.8,
+  muzzleSide: 0.21,
   highCaliber: true,
   projectile: 'round',
   pierce: 0,
   blast: null,
   flame: null,
   fuelPerShot: 0,
+  flightHeight: PISTOL.shotHeight,
 } as const;
 
 /** The minigun's levels (2..10): damage +300% in all (×4) and +5% fire rate a level (+45%). */
@@ -553,8 +566,8 @@ export const ROCKET = {
   turnFactor: 0.42,
   carryMovePct: -0.12,
   /** On the right shoulder, the tube out in front (tests/render/new-guns.test.ts). */
-  muzzleForward: 0.95,
-  muzzleSide: 0.18,
+  muzzleForward: 0.87,
+  muzzleSide: 0.17,
   /** The card does not reach it (Eren: "roket atar ve alev makinesi hariç", it strikes an area anyway). */
   highCaliber: false,
   projectile: 'rocket',
@@ -563,6 +576,8 @@ export const ROCKET = {
   blast: { radius: 2.5, edgeShare: 0.5, knockback: 1.2 },
   flame: null,
   fuelPerShot: 0,
+  /** The tube rests on Kerem's right shoulder: the rocket leaves it higher than a round (tests/render/new-guns.test.ts). */
+  flightHeight: 1.56,
 } as const;
 
 /**
@@ -610,9 +625,9 @@ export const FLAMETHROWER = {
   knockback: 0,
   turnFactor: 0.36,
   carryMovePct: -0.15,
-  /** The wand held low in both hands, the nozzle out front (tests/render/new-guns.test.ts). */
-  muzzleForward: 1.05,
-  muzzleSide: 0.12,
+  /** The wand held out in front of the right side in both hands, the nozzle out front (tests/render/new-guns.test.ts). */
+  muzzleForward: 0.73,
+  muzzleSide: 0.26,
   /** Flames are not rounds: the card does not reach it (Eren). */
   highCaliber: false,
   projectile: 'flame',
@@ -621,6 +636,7 @@ export const FLAMETHROWER = {
   /** A burn of 3 s, a fifth of the burst's damage every half second: 120% of it in all. */
   flame: { radiusStart: 0.25, radiusEnd: 0.9, burnSec: 3, burnTickSec: 0.5, burnTickShare: 0.2 },
   fuelPerShot: 0.1,
+  flightHeight: PISTOL.shotHeight,
 } as const;
 
 /**

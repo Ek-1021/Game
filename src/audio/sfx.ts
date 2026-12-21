@@ -12,6 +12,12 @@ export const SFX_NAMES = [
   'pistol',
   'rifle',
   'shotgun',
+  'sniper',
+  'minigun',
+  'rocket',
+  'flamethrower',
+  'refuel',
+  'ignite',
   'pump',
   'shellIn',
   'equip',
@@ -63,6 +69,12 @@ export const MIX: Readonly<Record<SfxName, number>> = {
   pistol: 0.5,
   rifle: 0.52,
   shotgun: 0.6,
+  sniper: 0.62,
+  minigun: 0.34,
+  rocket: 0.66,
+  flamethrower: 0.42,
+  refuel: 0.36,
+  ignite: 0.5,
   pump: 0.4,
   shellIn: 0.3,
   equip: 0.42,
@@ -103,6 +115,12 @@ export const MAX_VOICES: Readonly<Record<SfxName, number>> = {
   pistol: 5,
   rifle: 6,
   shotgun: 3,
+  sniper: 2,
+  minigun: 8,
+  rocket: 2,
+  flamethrower: 3,
+  refuel: 1,
+  ignite: 2,
   pump: 2,
   shellIn: 2,
   equip: 1,
@@ -323,6 +341,94 @@ const shotgun: Recipe = (v) => {
   burst(v, 'brown', 'lowpass', 700 * r, 0.5, t + 0.04, 0.02, 0.45, 0.8);
   rack(v, t + 0.34);
   return 1.0;
+};
+
+/**
+ * Sniper shot (beta 1.2): the hardest crack of the guns, a deep thump with a
+ * long body, the brake's blast and a long rolling echo, then the bolt worked:
+ * lifted back and run home.
+ */
+const sniper: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const crack = burst(v, 'white', 'bandpass', 3600 * r, 0.7, t, 0.0006, 1, 0.1);
+  crack.frequency.exponentialRampToValueAtTime(900 * r, t + 0.1);
+  const body = tone(v, 'sine', 120 * r, t, 0.002, 1, 0.3);
+  body.frequency.exponentialRampToValueAtTime(30 * r, t + 0.28);
+  burst(v, 'brown', 'lowpass', 600 * r, 0.6, t, 0.003, 0.9, 0.35);
+  burst(v, 'brown', 'lowpass', 650 * r, 0.5, t + 0.05, 0.03, 0.5, 1.1);
+  // The bolt: up and back, then forward and down.
+  const back = burst(v, 'white', 'bandpass', 2100 * r, 3, t + 0.55, 0.001, 0.5, 0.06);
+  back.frequency.exponentialRampToValueAtTime(1400 * r, t + 0.61);
+  const home = burst(v, 'white', 'bandpass', 2600 * r, 3.5, t + 0.72, 0.001, 0.6, 0.05);
+  home.frequency.exponentialRampToValueAtTime(1700 * r, t + 0.77);
+  tone(v, 'square', 1500 * r, t + 0.72, 0.001, 0.1, 0.02);
+  return 1.3;
+};
+
+/**
+ * One round of the minigun (beta 1.2): a short, dry, low crack; at its rate
+ * they run together into a buzz. A whine of the turning barrels rides on it.
+ */
+const minigun: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const crack = burst(v, 'white', 'bandpass', 2000 * r, 0.9, t, 0.0008, 0.9, 0.045);
+  crack.frequency.exponentialRampToValueAtTime(800 * r, t + 0.045);
+  const body = tone(v, 'sine', 150 * r, t, 0.001, 0.7, 0.06);
+  body.frequency.exponentialRampToValueAtTime(60 * r, t + 0.06);
+  tone(v, 'sawtooth', 820 * r, t, 0.002, 0.05, 0.09);
+  burst(v, 'brown', 'lowpass', 700 * r, 0.5, t + 0.01, 0.005, 0.2, 0.15);
+  return 0.2;
+};
+
+/**
+ * The rocket leaves the tube (beta 1.2): a heavy blast out of the open back,
+ * a roar of the motor going away, and a hiss as it flies.
+ */
+const rocket: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const blast = tone(v, 'sine', 80 * r, t, 0.002, 1, 0.5);
+  blast.frequency.exponentialRampToValueAtTime(30 * r, t + 0.45);
+  burst(v, 'brown', 'lowpass', 900 * r, 0.6, t, 0.002, 1, 0.6);
+  burst(v, 'white', 'lowpass', 3000 * r, 0.6, t, 0.001, 0.8, 0.25);
+  const roar = burst(v, 'white', 'bandpass', 1400 * r, 0.8, t + 0.05, 0.03, 0.45, 0.9);
+  roar.frequency.exponentialRampToValueAtTime(500 * r, t + 0.95);
+  return 1.1;
+};
+
+/**
+ * A burst of flame (beta 1.2): a soft whoosh as the fuel lights, a roar that
+ * swells and dies, and a crackle in it.
+ */
+const flamethrower: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const whoosh = burst(v, 'white', 'bandpass', 600 * r, 0.6, t, 0.04, 0.9, 0.45);
+  whoosh.frequency.exponentialRampToValueAtTime(1500 * r, t + 0.2);
+  burst(v, 'brown', 'lowpass', 400 * r, 0.6, t, 0.05, 0.8, 0.45);
+  for (let i = 0; i < 4; i++) {
+    burst(v, 'white', 'bandpass', 2500 * r * (0.7 + v.rnd() * 0.6), 4, t + 0.05 + v.rnd() * 0.35, 0.001, 0.12, 0.02);
+  }
+  return 0.55;
+};
+
+/** The flamethrower's tank filled again (beta 1.2): a valve's click, a hiss of pressure, a second click. */
+const refuel: Recipe = (v) => {
+  const { t, rate: r } = v;
+  tone(v, 'square', 1200 * r, t, 0.001, 0.12, 0.02);
+  burst(v, 'white', 'highpass', 4000 * r, 0.7, t + 0.02, 0.04, 0.45, 0.5);
+  tone(v, 'square', 900 * r, t + 0.6, 0.001, 0.14, 0.02);
+  return 0.7;
+};
+
+/** A napalm fire catches (beta 1.2): a deep whump of burning fuel and a crackle that lingers. */
+const ignite: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const whump = tone(v, 'sine', 70 * r, t, 0.02, 0.9, 0.5);
+  whump.frequency.exponentialRampToValueAtTime(40 * r, t + 0.5);
+  burst(v, 'brown', 'lowpass', 500 * r, 0.6, t, 0.03, 0.9, 0.7);
+  for (let i = 0; i < 8; i++) {
+    burst(v, 'white', 'bandpass', 2200 * r * (0.7 + v.rnd() * 0.6), 4, t + 0.1 + v.rnd() * 0.9, 0.001, 0.1, 0.02);
+  }
+  return 1.1;
 };
 
 /** The pump pulled back and pushed forward: two dry clacks a little apart. */
@@ -768,6 +874,12 @@ export const RECIPES: Readonly<Record<SfxName, Recipe>> = {
   pistol,
   rifle,
   shotgun,
+  sniper,
+  minigun,
+  rocket,
+  flamethrower,
+  refuel,
+  ignite,
   pump,
   shellIn,
   equip,

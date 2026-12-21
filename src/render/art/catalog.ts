@@ -15,10 +15,11 @@ import { chamferBox, extrudeProfile, glow, hull, jitter, lathe, merge, place, pr
 import { createFlatMaterial } from './material';
 import { buildCrate, buildLoot } from './models/crate';
 import { buildGlock, type GunDetail } from './models/glock';
-import { GUN_MODELS, type GunLookOptions } from './models/guns';
+import { GUN_MODELS, gunPicture, type GunLookOptions } from './models/guns';
 import { buildSpitterRig } from './models/spitter';
 import { buildSurvivorRig } from './models/survivor';
 import { buildWalkerRig } from './models/walker';
+import { HoseView } from '../hose-view';
 
 export interface CatalogModel {
   object: Object3D;
@@ -73,7 +74,7 @@ function gun(detail: GunDetail): () => CatalogModel {
 }
 
 /** A long gun lying flat above the ground: the M4A1 (with its drum when `opts.drum`) or the shotgun. */
-function longGun(id: 'rifle' | 'shotgun', detail: GunDetail, opts: GunLookOptions = {}): () => CatalogModel {
+function longGun(id: Exclude<WeaponId, 'pistol'>, detail: GunDetail, opts: GunLookOptions = {}): () => CatalogModel {
   return () => {
     const mesh = new Mesh(place(GUN_MODELS[id].build(detail, opts), { pos: [0, 0.2, 0] }), createFlatMaterial({ roughness: 0.6 }));
     mesh.castShadow = true;
@@ -102,6 +103,12 @@ const survivor = (weapon: WeaponId, stowed: WeaponId | null = null, look: GunLoo
   const a = SURVIVOR_ANIMS[anim] ?? SURVIVOR_ANIMS.idle!;
   const rig = buildSurvivorRig(weapon, stowed, false, look);
   const view = new RigView(rig, createFlatMaterial());
+  // The flamethrower's hose from the pack to the wand (beta 1.2), as the game draws it.
+  const hose = weapon === 'flamethrower' ? new HoseView() : null;
+  if (hose) {
+    hose.mesh.visible = true;
+    view.add(hose.mesh);
+  }
   const pose = createPose(rig);
   const shotEvery = 1 / WEAPONS[weapon].fireRate;
   const update = (t: number): void => {
@@ -116,6 +123,7 @@ const survivor = (weapon: WeaponId, stowed: WeaponId | null = null, look: GunLoo
       weapon,
     });
     view.apply(pose);
+    hose?.follow(view);
   };
   update(0);
   return { object: view, update };
@@ -199,6 +207,26 @@ export const CATALOG: Record<string, CatalogEntry> = {
     note: 'Hayatta kalan — Glock elde, pompalı sırtta (beta 1.0)',
     anims: Object.keys(SURVIVOR_ANIMS),
   },
+  'survivor-sniper': {
+    build: survivor('sniper', 'pistol'),
+    note: 'Hayatta kalan — Sniper Rifle omuzda, Glock kılıfta (beta 1.2)',
+    anims: Object.keys(SURVIVOR_ANIMS),
+  },
+  'survivor-minigun': {
+    build: survivor('minigun', 'pistol'),
+    note: 'Hayatta kalan — Minigun göğüs önünde, iki elde (beta 1.2)',
+    anims: Object.keys(SURVIVOR_ANIMS),
+  },
+  'survivor-rocket': {
+    build: survivor('rocket', 'pistol'),
+    note: 'Hayatta kalan — Roketatar sağ omzun üstünde (beta 1.2)',
+    anims: Object.keys(SURVIVOR_ANIMS),
+  },
+  'survivor-flamethrower': {
+    build: survivor('flamethrower', 'pistol'),
+    note: 'Hayatta kalan — alev makinesi: tüpler sırtta, hortum, alev çubuğu iki elde (beta 1.2)',
+    anims: Object.keys(SURVIVOR_ANIMS),
+  },
   'survivor-rifle-drum': {
     build: survivor('rifle', 'pistol', { drum: true }),
     note: 'Hayatta kalan — askerî tamburlu M4A1 omuzda (beta 1.0)',
@@ -222,6 +250,21 @@ export const CATALOG: Record<string, CatalogEntry> = {
   'm4a1-drum': { build: longGun('rifle', 'hero', { drum: true }), note: 'M4A1 askerî tamburla — kart / yakın çekim (beta 1.0)' },
   shotgun: { build: longGun('shotgun', 'hero'), note: 'Combat Shotgun — kart / yakın çekim detayı (beta 1.0)' },
   'shotgun-game': { build: longGun('shotgun', 'game'), note: 'Combat Shotgun — oyun içi detay (beta 1.0)' },
+  sniper: { build: longGun('sniper', 'hero'), note: 'Sniper Rifle — kart / yakın çekim detayı (beta 1.2)' },
+  'sniper-game': { build: longGun('sniper', 'game'), note: 'Sniper Rifle — oyun içi detay (beta 1.2)' },
+  minigun: { build: longGun('minigun', 'hero'), note: 'Minigun — kart / yakın çekim detayı (beta 1.2)' },
+  'minigun-game': { build: longGun('minigun', 'game'), note: 'Minigun — oyun içi detay (beta 1.2)' },
+  rocket: { build: longGun('rocket', 'hero'), note: 'Roketatar — kart / yakın çekim detayı (beta 1.2)' },
+  'rocket-game': { build: longGun('rocket', 'game'), note: 'Roketatar — oyun içi detay (beta 1.2)' },
+  flamethrower: {
+    build: () => {
+      const mesh = new Mesh(place(gunPicture('flamethrower'), { pos: [0, 0.5, 0] }), createFlatMaterial({ roughness: 0.7 }));
+      mesh.castShadow = true;
+      return still(mesh);
+    },
+    note: 'Alev makinesi — tüpler, hortum ve alev çubuğu, kart resmi (beta 1.2)',
+  },
+  'flamethrower-game': { build: longGun('flamethrower', 'game'), note: 'Alev makinesi çubuğu — oyun içi detay (beta 1.2)' },
   crate: { build: () => still(new Mesh(buildCrate(), createFlatMaterial())), note: 'İkmal sandığı — zeytin yeşili askerî sandık, sarı yıldız' },
   loot: {
     build: (anim) => still(new Mesh(buildLoot((LOOT_KINDS as readonly string[]).includes(anim) ? (anim as LootKind) : 'heal'), createFlatMaterial())),

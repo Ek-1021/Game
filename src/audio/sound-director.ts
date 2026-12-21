@@ -43,6 +43,10 @@ export const SOUND = {
    * higher, so two shots in the same instant read as two guns, not one louder.
    */
   offhandPitch: 1.05,
+  /** A rocket's burst is the Exploder's blast deeper; an Explosive Bullet's is higher and softer (beta 1.2). */
+  rocketBlastPitch: 0.8,
+  explosiveBlastPitch: 1.45,
+  explosiveBlastVolume: 0.45,
 } as const;
 
 /** Anything that plays named sounds (the AudioEngine, or a test recorder). */
@@ -105,15 +109,16 @@ export class SoundDirector {
         this.emit('equip', { pitch: this.vary(0.03) });
         break;
       case 'reloadStart':
-        // A magazine drops out; a gun loaded shell by shell has no magazine: its shells make the sound.
-        if (ev.weapon !== 'shotgun') this.emit('reloadOut', { pitch: this.vary(0.03) });
+        // A magazine drops out; a gun loaded shell by shell has no magazine: its shells make the sound;
+        // the flamethrower's tank is filled, with its own sound at the end (beta 1.2).
+        if (ev.weapon !== 'shotgun' && ev.weapon !== 'flamethrower') this.emit('reloadOut', { pitch: this.vary(0.03) });
         break;
       case 'shellLoaded':
         this.emit('shellIn', { pitch: this.vary(0.05) });
         break;
       case 'reloadEnd':
         // A fresh magazine seated; for the shotgun, the pump racked to chamber a shell.
-        this.emit(ev.weapon === 'shotgun' ? 'pump' : 'reloadIn', { pitch: this.vary(0.03) });
+        this.emit(ev.weapon === 'shotgun' ? 'pump' : ev.weapon === 'flamethrower' ? 'refuel' : 'reloadIn', { pitch: this.vary(0.03) });
         break;
       case 'offhandReloadStart':
         this.emit('reloadOut', { pitch: SOUND.offhandPitch * this.vary(0.03) });
@@ -189,6 +194,16 @@ export class SoundDirector {
       }
       case 'explosion':
         this.emit('explosion', this.at(ev.x, ev.z, this.vary(0.08), true));
+        break;
+      case 'blast': {
+        // A rocket's burst booms deeper than an Exploder's; an Explosive Bullet's pops higher and softer (beta 1.2).
+        const opts = this.at(ev.x, ev.z, (ev.source === 'rocket' ? SOUND.rocketBlastPitch : SOUND.explosiveBlastPitch) * this.vary(0.08), true);
+        if (ev.source === 'explosive') opts.volume = (opts.volume ?? 1) * SOUND.explosiveBlastVolume;
+        this.emit('explosion', opts);
+        break;
+      }
+      case 'fireStarted':
+        this.emit('ignite', this.at(ev.x, ev.z, this.vary(0.08), true));
         break;
       case 'surge':
         this.moan(now, this.lx, this.lz);

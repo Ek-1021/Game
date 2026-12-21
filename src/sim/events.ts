@@ -25,8 +25,11 @@ export type RunEvent =
       damage: number;
       crit: boolean;
     }
-  /** A round reached the end of its range without hitting anything: it fades out here. */
-  | { type: 'bulletExpired'; x: number; z: number; dirX: number; dirZ: number }
+  /**
+   * A round, or a puff of flame (beta 1.2), reached the end of its range or a
+   * wall without hitting anything: it fades out here. A rocket bursts instead ('blast').
+   */
+  | { type: 'bulletExpired'; x: number; z: number; dirX: number; dirZ: number; kind: 'round' | 'flame' }
   /**
    * A burst at (x, z) of `radius` metres (beta 1.2): a rocket's (B3), or a zombie a
    * sniper round with Explosive Bullets killed (B1). `hits` zombies were caught.

@@ -24,6 +24,7 @@ import { buildExploderRig } from './art/models/exploder';
 import { buildRunnerRig } from './art/models/runner';
 import { buildSpitterRig } from './art/models/spitter';
 import { buildSurvivorRig, stowGun, withDualPistols, withGunInHand } from './art/models/survivor';
+import { HoseView } from './hose-view';
 import { isLongGun } from './art/models/guns';
 import { attachmentActive, ownedGuns } from '../sim/stats';
 import { buildTankRig } from './art/models/tank';
@@ -48,6 +49,7 @@ import {
 } from './rig/poses';
 import { createPose, type Pose, type RigDef } from './rig/rig';
 import { RigView } from './rig/rig-view';
+
 
 /** Look of the character layer; tuned from screenshots. */
 export const CHARACTER_VIEW = {
@@ -115,6 +117,8 @@ export class GameView implements AppSystem {
   readonly exploders: CrowdRenderer;
   readonly bosses: CrowdRenderer;
   readonly survivor: RigView;
+  /** The flamethrower's hose, drawn with the survivor (beta 1.2). */
+  readonly hose: HoseView;
   readonly blobs: BlobShadows;
   /** The night's sight (Y7): writes the dark's uniforms and says which zombies are drawn. */
   readonly night = new NightView();
@@ -182,6 +186,8 @@ export class GameView implements AppSystem {
     this.survivorRigs = buildSurvivorRigs(survivorRig);
     this.survivor = new RigView(survivorRig, createFlatMaterial(), quality.shadows);
     this.survivor.name = 'survivor';
+    this.hose = new HoseView(quality.shadows);
+    this.survivor.add(this.hose.mesh);
     this.survivorPose = createPose(survivorRig);
 
     const V = CHARACTER_VIEW;
@@ -304,12 +310,21 @@ export class GameView implements AppSystem {
     this.survivor.position.set(x, gy, z);
     this.survivor.rotation.y = this.playerFacing;
     this.survivor.apply(this.survivorPose);
+    this.drawHose(weapon);
 
     this.playerX = x;
     this.playerZ = z;
     const L = V.playerLight;
     this.light.position.set(x, gy + L.height, z);
     this.blobs.add(x, z, V.playerBlobRadius, gy);
+  }
+
+  /** The flamethrower's hose from the pack to the wand (beta 1.2), while the wand is in the hands. */
+  private drawHose(weapon: WeaponId): void {
+    const shown = weapon === 'flamethrower';
+    this.hose.mesh.visible = shown;
+    if (!shown) return;
+    this.hose.follow(this.survivor);
   }
 
   private drawEnemy(run: Run, e: Enemy, a: number, t: number, turnK: number, moveK: number): void {
@@ -407,7 +422,7 @@ export function runnerHidden(run: Run, e: Enemy): boolean {
 }
 
 /** A gun as the survivor rig shows it: the M4A1 with its drum is a look of its own (Z4). */
-export type GunLook = 'pistol' | 'rifle' | 'rifleDrum' | 'shotgun';
+export type GunLook = 'pistol' | 'rifle' | 'rifleDrum' | 'shotgun' | 'sniper' | 'minigun' | 'rocket' | 'flamethrower';
 
 function gunLook(gun: WeaponId, drum: boolean): GunLook {
   return gun === 'rifle' && drum ? 'rifleDrum' : gun;
@@ -424,8 +439,9 @@ export function survivorLook(weapon: WeaponId, stowed: WeaponId | null, dualPist
 
 /**
  * Every rig `survivorLook` can name, built from the pistol rig: the rifle rig
- * is baked once, the drum and the shotgun swap only its right hand, and
- * every rig with a gun put away shares all its other parts.
+ * is baked once, the drum and every other long gun swap only its hands (and
+ * the flamethrower adds its pack), and every rig with a gun put away shares
+ * all its other parts.
  */
 function buildSurvivorRigs(pistolRig: RigDef): Map<string, RigDef> {
   const rifleRig = buildSurvivorRig('rifle');
@@ -434,12 +450,20 @@ function buildSurvivorRigs(pistolRig: RigDef): Map<string, RigDef> {
     rifle: rifleRig,
     rifleDrum: withGunInHand(rifleRig, 'rifle', { drum: true }),
     shotgun: withGunInHand(rifleRig, 'shotgun'),
+    sniper: withGunInHand(rifleRig, 'sniper'),
+    minigun: withGunInHand(rifleRig, 'minigun'),
+    rocket: withGunInHand(rifleRig, 'rocket'),
+    flamethrower: withGunInHand(rifleRig, 'flamethrower'),
   };
   const guns: Record<GunLook, { gun: WeaponId; drum: boolean }> = {
     pistol: { gun: 'pistol', drum: false },
     rifle: { gun: 'rifle', drum: false },
     rifleDrum: { gun: 'rifle', drum: true },
     shotgun: { gun: 'shotgun', drum: false },
+    sniper: { gun: 'sniper', drum: false },
+    minigun: { gun: 'minigun', drum: false },
+    rocket: { gun: 'rocket', drum: false },
+    flamethrower: { gun: 'flamethrower', drum: false },
   };
   const out = new Map<string, RigDef>();
   for (const hands of Object.keys(inHands) as GunLook[]) {
@@ -447,7 +471,9 @@ function buildSurvivorRigs(pistolRig: RigDef): Map<string, RigDef> {
     for (const dual of [false, true]) {
       const base = dual ? withDualPistols(inHands[hands], gun) : inHands[hands];
       // The other slot's gun: a long gun goes on the back with the pistol out, the pistol into the holster otherwise.
-      const stowable: GunLook[] = isLongGun(gun) ? ['pistol'] : ['rifle', 'rifleDrum', 'shotgun'];
+      const stowable: GunLook[] = isLongGun(gun)
+        ? ['pistol']
+        : ['rifle', 'rifleDrum', 'shotgun', 'sniper', 'minigun', 'rocket', 'flamethrower'];
       out.set(survivorLook(gun, null, dual, drum), base);
       for (const other of stowable) {
         const o = guns[other];

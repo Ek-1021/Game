@@ -1,7 +1,7 @@
-import { AIM_TURN, CRATE, CRIT, DAMAGE_FALLOFF, DUAL_PISTOLS, ENEMIES, PISTOL } from '../config/balance';
+import { AIM_TURN, CRATE, CRIT, DAMAGE_FALLOFF, DUAL_PISTOLS, ENEMIES, PISTOL, WEAPON_IDS, WEAPONS, type WeaponId } from '../config/balance';
 import { angleDelta, headingOf } from '../core/vec2';
 import { dualPistolsInHands } from './attachments';
-import { level, segmentSpan } from './colliders';
+import { level, segmentSpan, type Flight } from './colliders';
 import type { Bullet, Enemy, ShotRecord } from './entities';
 import type { InputState } from './input';
 import { canSee, isNight } from './night';
@@ -323,7 +323,8 @@ function crateInSight(run: Run, zombie: { x: number; z: number } | null): { x: n
   return run.map.lineOfSight(p.x, p.z, c.x, c.z, PISTOL.shotHeight) ? c : null;
 }
 
-const BULLET_FLIGHT = level(PISTOL.shotHeight);
+/** Each gun's flight: level at its muzzle's height (beta 1.2: the rocket's is higher). */
+const FLIGHTS = Object.fromEntries(WEAPON_IDS.map((id) => [id, level(WEAPONS[id].flightHeight)])) as Record<WeaponId, Flight>;
 
 /**
  * Moves bullets with a swept test against zombies and the props and buildings
@@ -357,7 +358,7 @@ function flySegment(run: Run, b: Bullet, len: number): number {
   const ez = b.z + b.dirZ * len;
 
   // Bullets fly level at the muzzle's height: they pass over anything lower.
-  const wallT = run.map.shotBlockedAt(b.x, b.z, ex, ez, BULLET_FLIGHT);
+  const wallT = run.map.shotBlockedAt(b.x, b.z, ex, ez, FLIGHTS[b.weapon]);
   const wallDist = wallT === Infinity ? Infinity : wallT * len;
 
   let hitIndex = -1;
@@ -456,7 +457,7 @@ function expire(run: Run, b: Bullet): void {
     explode(run, b);
     return;
   }
-  run.emit({ type: 'bulletExpired', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ });
+  run.emit({ type: 'bulletExpired', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, kind: b.kind === 'flame' ? 'flame' : 'round' });
 }
 
 /**
@@ -487,7 +488,7 @@ export function puffRadius(b: Pick<Bullet, 'flame' | 'traveled' | 'range'>): num
 function flyFlame(run: Run, b: Bullet, len: number): number {
   const ex = b.x + b.dirX * len;
   const ez = b.z + b.dirZ * len;
-  const wallT = run.map.shotBlockedAt(b.x, b.z, ex, ez, BULLET_FLIGHT);
+  const wallT = run.map.shotBlockedAt(b.x, b.z, ex, ez, FLIGHTS[b.weapon]);
   const reach = wallT === Infinity ? len : wallT * len;
   // The ball as big as it gets on this piece of the way, so nothing it passes slips by.
   const r = puffRadius({ flame: b.flame, traveled: b.traveled + reach, range: b.range });
@@ -517,7 +518,7 @@ function flyFlame(run: Run, b: Bullet, len: number): number {
   advance(b, reach);
   if (wallT !== Infinity) {
     b.alive = false;
-    run.emit({ type: 'bulletExpired', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ });
+    run.emit({ type: 'bulletExpired', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, kind: b.kind === 'flame' ? 'flame' : 'round' });
   }
   return 0;
 }

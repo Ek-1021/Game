@@ -13,7 +13,7 @@ import { Matrix4, Vector3, type BufferGeometry } from 'three';
 import { PAL } from '../../../config/palette';
 import { Rng } from '../../../core/rng';
 import type { WeaponId } from '../../../config/balance';
-import { GUN_IN_HAND, inGunHand, LONG_GUN_SUPPORT_GRIP } from '../../rig/gun-hold';
+import { GUN_IN_HAND, inGunHand, LONG_GUN_SUPPORT_GRIP, supportGripInHand } from '../../rig/gun-hold';
 import { type RigDef } from '../../rig/rig';
 import { mirror, SURVIVOR_JOINTS as J } from '../../rig/skeletons';
 import {
@@ -33,6 +33,7 @@ import { bakeAO } from '../ao';
 import { at, bakeRig, part } from './common';
 import { buildGlock } from './glock';
 import { GUN_MODELS, isLongGun, type GunLookOptions } from './guns';
+import { buildFlamethrower, flamePack, HOSE_ROUTE, hoseGeometry, hosePath, PACK_HOSE_OUTLET, WAND_HOSE_INLET } from './flamethrower';
 
 function add(a: Vec3, b: Vec3): Vec3 {
   return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -244,10 +245,14 @@ function firingGrip(): BufferGeometry[] {
   ];
 }
 
-/** Support hand: under a long gun's handguard or pump, or cupping the gun hand from the left. */
+/**
+ * Support hand: under a long gun's handguard or pump, closed round its front
+ * grip (the firing grip mirrored, beta 1.2), or cupping the gun hand from the left.
+ */
 function supportHand(weapon: WeaponId): BufferGeometry[] {
   const w = mirror(J.wristR);
   const o = (d: Vec3): Vec3 => add(w, d);
+  if (GUN_MODELS[weapon].support === 'grip') return firingGrip().map((g) => mirrorX(g));
   if (isLongGun(weapon)) {
     const [gx, gy, gz] = LONG_GUN_SUPPORT_GRIP;
     return [
@@ -348,7 +353,7 @@ export function survivorGunPoints(weapon: WeaponId): {
     muzzle: inGunHand(m.muzzle),
     butt: m.butt ? inGunHand(m.butt) : null,
     grab: m.grab ? inGunHand(m.grab) : null,
-    supportGrip: m.grab ? LONG_GUN_SUPPORT_GRIP : null,
+    supportGrip: supportGripInHand(weapon),
   };
 }
 
@@ -383,9 +388,12 @@ export function stowGun(
   look: GunLookOptions = {},
 ): RigDef {
   if (stowed === null || stowed === weapon) return rig;
-  const guns: [string, BufferGeometry][] = isLongGun(stowed)
-    ? [['torso', slungGun(stowed, look)]]
-    : [['thighR', holsteredPistol('R')], ...(dual ? ([['thighL', holsteredPistol('L')]] as [string, BufferGeometry][]) : [])];
+  const guns: [string, BufferGeometry][] =
+    stowed === 'flamethrower'
+      ? [['torso', stowedFlamethrower()]]
+      : isLongGun(stowed)
+        ? [['torso', slungGun(stowed, look)]]
+        : [['thighR', holsteredPistol('R')], ...(dual ? ([['thighL', holsteredPistol('L')]] as [string, BufferGeometry][]) : [])];
   let parts = rig.parts;
   for (const [name, model] of guns) {
     const i = parts.findIndex((p) => p.name === name);
@@ -408,19 +416,77 @@ export function buildSurvivorRig(
   dual = false,
   look: GunLookOptions = {},
 ): RigDef {
-  const rig = bakeSurvivor(weapon, look);
+  const baked = bakeSurvivor(weapon, look);
+  const rig = weapon === 'flamethrower' ? withFlamePack(baked) : baked;
   return stowGun(dual ? withDualPistols(rig, weapon) : rig, weapon, stowed, dual, look);
 }
 
 /**
- * `rig` (a survivor holding a gun held the same way: both long guns, or the
- * pistol) with `weapon` in the right hand instead (beta 1.0): only that hand
- * is built and shaded again, against the body as it stands, as the dual
- * pistols' hand is; every other part is shared with `rig`. A long gun's left
- * hand is the same on the handguard or the pump, so it stays.
+ * `rig` (a survivor holding a gun held the same way: the M4A1's rig for every
+ * long gun, or the pistol's) with `weapon` in the right hand instead (beta
+ * 1.0): only that hand is built and shaded again, against the body as it
+ * stands, as the dual pistols' hand is; every other part is shared with
+ * `rig`. A long gun's left hand is the same on the handguard, the pump or the
+ * forend, so it stays; round a front grip (beta 1.2) it is built again too.
+ * The flamethrower's pack goes on the back (`withFlamePack`).
  */
 export function withGunInHand(rig: RigDef, weapon: WeaponId, look: GunLookOptions = {}): RigDef {
-  return rebuildParts(rig, new Map([['handR', merge(gunHand(weapon, look))]]));
+  const rebuilt = new Map([['handR', merge(gunHand(weapon, look))]]);
+  if (GUN_MODELS[weapon].support === 'grip') rebuilt.set('handL', merge(supportHand(weapon)));
+  const out = rebuildParts(rig, rebuilt);
+  return weapon === 'flamethrower' ? withFlamePack(out) : out;
+}
+
+/**
+ * `rig` with the flamethrower's pack on the back (beta 1.2), merged into the
+ * torso with its own shading as a slung gun is (`stowGun`): nothing is baked again.
+ */
+export function withFlamePack(rig: RigDef): RigDef {
+  return mergeIntoPart(rig, 'torso', flamePack());
+}
+
+/**
+ * The flamethrower put away (beta 1.2): the pack on the back, the wand
+ * clipped upright along the pack's right rail, nozzle up, and the hose
+ * between them, in model space.
+ */
+export function stowedFlamethrower(): BufferGeometry {
+  const m = STOWED_WAND;
+  const wand = transform(buildFlamethrower('game'), m);
+  const inlet = new Vector3(...WAND_HOSE_INLET).applyMatrix4(m);
+  const hose = hoseGeometry(hosePath([new Vector3(...PACK_HOSE_OUTLET)], inlet, 0.06, []));
+  return merge([flamePack(), wand, hose]);
+}
+
+/**
+ * Gun space to model space for the flamethrower's wand clipped to the pack
+ * (beta 1.2): the wand up (+Z to +Y), its top facing out to the right (+Y to
+ * −X), its grips toward the pack, beside the right rail.
+ */
+export const STOWED_WAND: Matrix4 = new Matrix4()
+  .makeBasis(new Vector3(0, 0, -1), new Vector3(-1, 0, 0), new Vector3(0, 1, 0))
+  .setPosition(-0.255, 0.9, -0.37);
+
+/** `rig` with `geo` (model space) merged into the part `name`, moved to its pivot; nothing is baked again. */
+function mergeIntoPart(rig: RigDef, name: string, geo: BufferGeometry): RigDef {
+  const i = rig.parts.findIndex((p) => p.name === name);
+  const [px, py, pz] = modelPivot(rig, i);
+  const moved = geo.translate(-px, -py, -pz);
+  return { parts: rig.parts.map((p, k) => (k === i ? { ...p, geometry: merge([p.geometry, moved]) } : p)) };
+}
+
+/**
+ * The hose's way while the flamethrower is in the hands (beta 1.2): from the
+ * pack's outlet round the right hip (`HOSE_ROUTE`), relative to the torso's
+ * pivot, and where it joins the wand, relative to the right wrist's pivot.
+ * The hose is drawn through them each frame.
+ */
+export function hoseEnds(rig: RigDef): { route: Vec3[]; wand: Vec3 } {
+  const t = modelPivot(rig, rig.parts.findIndex((p) => p.name === 'torso'));
+  return {
+    route: HOSE_ROUTE.map((p): Vec3 => [p[0] - t[0], p[1] - t[1], p[2] - t[2]]),
+    wand: inGunHand([...WAND_HOSE_INLET]),
+  };
 }
 
 /**

@@ -59,7 +59,7 @@ describe('FxView', () => {
 
   it('fades a round out where it ran out of range', () => {
     const { view, ctx, step } = setup();
-    view.onEvents([{ type: 'bulletExpired', x: 9, z: 0, dirX: 1, dirZ: 0 }], ctx());
+    view.onEvents([{ type: 'bulletExpired', x: 9, z: 0, dirX: 1, dirZ: 0, kind: 'round' }], ctx());
     step(0);
     expect(view.tracers.mesh.count).toBe(1);
     for (let t = 0; t < FX.tracer.fadeSec * 1.5; t += 1 / 60) step(1 / 60);

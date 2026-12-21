@@ -223,15 +223,21 @@ function dualArm(
   else armIK(out, SV.upperArmL, SV.forearmL, SV.handL, SHOULDER_L, wrist, POLE_L, _hand);
 }
 
-// ── long-gun stance (the rifle, the shotgun) ───────────────────────────────
+// ── long-gun stance (every gun but the pistol) ─────────────────────────────
 // The torso turns right (blade) so the left shoulder leads and the left hand
-// reaches the handguard or pump; the gun stays on the aim line because the
-// hands turn back by the same angle. The butt sits in the right shoulder pocket.
+// reaches the handguard, pump or front grip; the gun stays on the aim line
+// because the hands turn back by the same angle. The gun's `butt` sits in its
+// pocket: the right shoulder for a shouldered gun, on top of it for the
+// rocket launcher, at the right side of the chest for the minigun and the
+// flamethrower's wand (beta 1.2).
 
 const POLE_L_RIFLE = new Vector3(0.6, -0.9, -0.1);
 
-/** How far the torso turns, where a long gun's butt sits in the shoulder, aimed and at the low ready, and how far its muzzle dips there. */
-interface LongGunStance {
+/** Every gun held as a long gun. */
+export type LongGun = Exclude<WeaponId, 'pistol'>;
+
+/** How far the torso turns, where a long gun's butt sits against Kerem, aimed and at the low ready, and how far its muzzle dips there. */
+export interface LongGunStance {
   /** Torso turn to the right (rad): the longer the reach to the handguard or pump, the more the left shoulder leads. */
   blade: number;
   /** Right shoulder pocket (torso space, on the jacket front), aimed and at the low ready. */
@@ -241,17 +247,33 @@ interface LongGunStance {
 }
 
 /**
+ * The stances of the guns of beta 1.2, searched as the rifle's and the
+ * shotgun's were (tests/render/new-guns.test.ts holds them to it).
+ */
+const NEW_STANCES: Readonly<Record<'sniper' | 'minigun' | 'rocket' | 'flamethrower', LongGunStance>> = {
+  // Shouldered as the rifle; the butt sits lower because the stock drops below the bore.
+  sniper: { blade: 0.94, pocketAim: new Vector3(-0.1, 0.257, 0.11), pocketLow: new Vector3(-0.1, 0.3, 0.11), lowPitch: 0.6 },
+  // The back of the housing at the right side of the chest; at the low ready it drops and dips.
+  minigun: { blade: 0.76, pocketAim: new Vector3(-0.15, 0.325, 0.14), pocketLow: new Vector3(-0.15, 0.28, 0.14), lowPitch: 0.6 },
+  // The tube on top of the right shoulder, at its front; it stays there at the low ready, the muzzle dipped.
+  rocket: { blade: 0.4, pocketAim: new Vector3(-0.15, 0.5, 0.08), pocketLow: new Vector3(-0.15, 0.5, 0.08), lowPitch: 0.3 },
+  // The wand held out in front of the right side, its valve body a hand's width from the chest.
+  flamethrower: { blade: 0.98, pocketAim: new Vector3(-0.15, 0.345, 0.21), pocketLow: new Vector3(-0.15, 0.3, 0.21), lowPitch: 0.45 },
+};
+
+/**
  * Each long gun's stance. The butt stays in the shoulder and the muzzle dips
  * at the low ready, so the left arm (0.54 m) still reaches the handguard or
  * pump: each searched numerically for the deepest dip that keeps both hands
  * on the gun at every aim in between (tests/render/rifle.test.ts and
  * tests/render/shotgun.test.ts hold them to it).
  */
-const STANCES: Readonly<Record<'rifle' | 'shotgun', LongGunStance>> = {
+export const STANCES: Readonly<Record<LongGun, LongGunStance>> = {
   rifle: { blade: 0.52, pocketAim: new Vector3(-0.1, 0.315, 0.11), pocketLow: new Vector3(-0.1, 0.345, 0.11), lowPitch: 0.6 },
   // The pump sits 0.66 m in front of the butt (the handguard 0.5 m): the torso
   // turns farther so the left shoulder leads enough to reach it.
   shotgun: { blade: 0.96, pocketAim: new Vector3(-0.12, 0.29, 0.11), pocketLow: new Vector3(-0.12, 0.36, 0.11), lowPitch: 0.6 },
+  ...NEW_STANCES,
 };
 
 /** A long gun's hand positions: the right wrist aimed and at the low ready, and the left wrist's offset from it. */
@@ -267,9 +289,8 @@ function wristForPocket(butt: Vector3, pocket: Vector3, blade: number, pitch: nu
   return pocket.clone().sub(butt.clone().applyQuaternion(q));
 }
 
-function longGunHold(gun: 'rifle' | 'shotgun'): LongGunHold {
+function longGunHold(gun: LongGun, st: LongGunStance = STANCES[gun]): LongGunHold {
   const m = GUN_MODELS[gun];
-  const st = STANCES[gun];
   const butt = new Vector3(...inGunHand(m.butt!));
   return {
     gunAim: wristForPocket(butt, st.pocketAim, st.blade, 0),
@@ -279,10 +300,36 @@ function longGunHold(gun: 'rifle' | 'shotgun'): LongGunHold {
   };
 }
 
-const LONG_GUN_HOLDS: Readonly<Record<'rifle' | 'shotgun', LongGunHold>> = {
-  rifle: longGunHold('rifle'),
-  shotgun: longGunHold('shotgun'),
-};
+const LONG_GUN_HOLDS = Object.fromEntries(
+  (Object.keys(STANCES) as LongGun[]).map((g) => [g, longGunHold(g)]),
+) as Readonly<Record<LongGun, LongGunHold>>;
+
+/**
+ * Where both wrists go for a long gun (torso space, relative to the torso
+ * pivot), and the hands' turn: the right wrist on the grip with the butt in
+ * its pocket, the left one on the handguard, pump or front grip. `stance`
+ * defaults to the gun's own; given, it tries another (tests search with it).
+ */
+export function longGunWrists(
+  gun: LongGun,
+  aim: number,
+  recoil: number,
+  bob: number,
+  stance?: LongGunStance,
+  out = { gun: new Vector3(), sup: new Vector3(), hand: new Quaternion() },
+): { gun: Vector3; sup: Vector3; hand: Quaternion } {
+  const st = stance ?? STANCES[gun];
+  const hold = stance ? longGunHold(gun, stance) : LONG_GUN_HOLDS[gun];
+  out.gun.lerpVectors(hold.gunLow, hold.gunAim, aim);
+  out.gun.y += bob + 0.012 * recoil;
+  out.gun.z -= 0.03 * recoil;
+  handTurn(out.hand, st.blade, lerp(hold.lowPitch, 0, aim) - 0.12 * recoil);
+  out.sup.copy(hold.support).applyQuaternion(out.hand).add(out.gun);
+  return out;
+}
+
+/** The survivor's shoulders, torso space (from the torso pivot), and his arm's reach (m). */
+export const SURVIVOR_SHOULDERS = { right: SHOULDER_R, left: SHOULDER_L, reach: SURVIVOR_UPPER_ARM + SURVIVOR_FOREARM };
 
 export function poseSurvivor(out: Pose, t: number, input: SurvivorPoseInput): void {
   resetPose(out, SV_COUNT);
@@ -316,7 +363,7 @@ export function poseSurvivor(out: Pose, t: number, input: SurvivorPoseInput): vo
   const weapon = input.weapon ?? 'pistol';
   const rifle = isLongGun(weapon);
   const off = rifle ? undefined : input.offhand;
-  const blade = rifle ? STANCES[weapon as 'rifle' | 'shotgun'].blade : 0;
+  const blade = rifle ? STANCES[weapon as LongGun].blade : 0;
   const chest = off ? (input.aimAngleRel + off.aimAngleRel) / 2 : input.aimAngleRel;
   const kick = off ? Math.max(input.recoil, off.recoil) : input.recoil;
   setPart(
@@ -337,16 +384,10 @@ export function poseSurvivor(out: Pose, t: number, input: SurvivorPoseInput): vo
     return;
   }
   if (rifle) {
-    // Right hand on the grip; the left hand follows the handguard or pump wherever it points.
-    const hold = LONG_GUN_HOLDS[weapon as 'rifle' | 'shotgun'];
-    const gun = _gun.lerpVectors(hold.gunLow, hold.gunAim, aim);
-    gun.y += bob + 0.012 * r;
-    gun.z -= 0.03 * r;
-    const pitch = lerp(hold.lowPitch, 0, aim) - 0.12 * r;
-    handTurn(_hand, blade, pitch);
-    const sup = _sup.copy(hold.support).applyQuaternion(_hand).add(gun);
-    armIK(out, SV.upperArmR, SV.forearmR, SV.handR, SHOULDER_R, gun, POLE_R, _hand);
-    armIK(out, SV.upperArmL, SV.forearmL, SV.handL, SHOULDER_L, sup, POLE_L_RIFLE, _hand);
+    // Right hand on the grip; the left hand follows the handguard, pump or front grip wherever it points.
+    const w = longGunWrists(weapon as LongGun, aim, r, bob, undefined, _wrists);
+    armIK(out, SV.upperArmR, SV.forearmR, SV.handR, SHOULDER_R, w.gun, POLE_R, w.hand);
+    armIK(out, SV.upperArmL, SV.forearmL, SV.handL, SHOULDER_L, w.sup, POLE_L_RIFLE, w.hand);
     return;
   }
   const gun = _gun.lerpVectors(GUN_LOW, GUN_AIM, aim);
@@ -363,6 +404,7 @@ export function poseSurvivor(out: Pose, t: number, input: SurvivorPoseInput): vo
 const _gun = new Vector3();
 const _sup = new Vector3();
 const _hand = new Quaternion();
+const _wrists = { gun: new Vector3(), sup: new Vector3(), hand: new Quaternion() };
 
 // ── walker (also the boss) ──────────────────────────────────────────────────
 

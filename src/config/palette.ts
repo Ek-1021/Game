@@ -169,6 +169,40 @@ export const PAL = {
   shotgunPolymer: 0x2a2b2e,
   shotgunPolymerDark: 0x18191b,
   shotgunBead: 0xb9b4a6,
+  // ── sniper rifle (beta 1.2) ─────────────────────────────
+  // Sand chassis, stock, grip and scope, a black barrel, brake and magazine
+  // floor, as in Eren's reference picture; the scope's lens a cold blue.
+  sniperSand: 0xc6ad86,
+  sniperSandDark: 0x9a8463,
+  sniperBlack: 0x1e1f22,
+  sniperLens: 0x8fc7d6,
+  // ── minigun (beta 1.2) ──────────────────────────────────
+  // A black housing and grips, dark gunmetal barrels, an olive-green ammunition
+  // box under it, as in Eren's reference picture.
+  minigunBlack: 0x1d1e20,
+  minigunBarrel: 0x2f2b2a,
+  minigunEdge: 0x3b3d41,
+  minigunAmmo: 0x6e8761,
+  minigunAmmoDark: 0x4c5f44,
+  /** The red dot in the sight frame. */
+  minigunDot: 0xe2402f,
+  // ── rocket launcher (beta 1.2) ──────────────────────────
+  // A tan tube and fittings, black grips and muzzle ring, a yellow band near
+  // the muzzle, as in Eren's reference picture.
+  rocketTan: 0xc79a68,
+  rocketTanDark: 0x986f49,
+  rocketBlack: 0x232325,
+  rocketBand: 0xeec21a,
+  /** The rocket in flight: an olive body, its motor's glow behind it. */
+  rocketShell: 0x5a6142,
+  // ── flamethrower (beta 1.2) ─────────────────────────────
+  // Olive tanks, frame and wand, a black hose, yellow stencilled numbers, as
+  // in Eren's reference picture.
+  flameOlive: 0x7b7d52,
+  flameOliveDark: 0x585a3a,
+  flameHose: 0x262626,
+  flameStencil: 0xd6a524,
+  flameSteel: 0x55585c,
   // ── military drum (M4A1 attachment, beta 1.0) ───────────
   // Black polymer drum with a smoked window, as in Eren's reference picture.
   drumBlack: 0x1c1d20,

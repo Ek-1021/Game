@@ -118,12 +118,12 @@ export class Tracers {
     for (const f of this.fading) f.age += dt;
   }
 
-  /** Lays one streak behind each live bullet at its interpolated position. */
+  /** Lays one streak behind each live round at its interpolated position (a rocket or a flame is drawn elsewhere, beta 1.2). */
   sync(bullets: readonly Bullet[], alpha: number): void {
     let n = 0;
     const y = this.baseY + FX.gunHeight;
     for (const b of bullets) {
-      if (!b.alive || n >= this.max) continue;
+      if (!b.alive || b.kind !== 'round' || n >= this.max) continue;
       const hx = b.prevX + (b.x - b.prevX) * alpha;
       const hz = b.prevZ + (b.z - b.prevZ) * alpha;
       // Distance from the muzzle to the drawn head: the streak never reaches behind the gun.

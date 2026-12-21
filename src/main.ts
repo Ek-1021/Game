@@ -5,7 +5,7 @@ import { AudioEngine } from './audio/audio-engine';
 import { connectAudio } from './audio/connect';
 import { SoundSystem } from './audio/sound-director';
 import type { WeaponId } from './config/balance';
-import { GUN_MODELS } from './render/art/models/guns';
+import { gunPicture } from './render/art/models/guns';
 import { WorkerChunkBuilder } from './render/city-builders';
 import { CityView } from './render/city-view';
 import { ColliderOverlay } from './render/debug-colliders';
@@ -45,7 +45,7 @@ app.addSystem(
   new UiSystem(root, app, {
     sfx: audio,
     thumbnail: (gun) => {
-      if (!gunPictures.has(gun)) gunPictures.set(gun, renderModelThumbnail(GUN_MODELS[gun].build('hero'), 256) || null);
+      if (!gunPictures.has(gun)) gunPictures.set(gun, renderModelThumbnail(gunPicture(gun), 256) || null);
       return gunPictures.get(gun) ?? null;
     },
     loading: () => cityView.loading,

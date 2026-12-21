@@ -78,12 +78,15 @@ export class MuzzleFlash {
     this.light.name = 'muzzleLight';
   }
 
-  /** A shot left the muzzle at (x, z) heading (dirX, dirZ), on ground of height `groundY`; `scale` sizes the flash. */
-  spawn(x: number, z: number, dirX: number, dirZ: number, groundY = 0, scale = 1): void {
+  /**
+   * A shot left the muzzle at (x, z) heading (dirX, dirZ), on ground of height
+   * `groundY`, `height` above it (the gun's flight height); `scale` sizes the flash.
+   */
+  spawn(x: number, z: number, dirX: number, dirZ: number, groundY = 0, scale = 1, height: number = FX.gunHeight): void {
     this.age = 0;
     this.fresh = true;
     this.size = FX.muzzle.size * scale * this.rng.range(0.8, 1.15);
-    const y = groundY + FX.gunHeight;
+    const y = groundY + height;
     this.flash.position.set(x, y, z);
     this.flash.rotation.set(0, Math.atan2(dirX, dirZ), this.rng.next() * Math.PI * 2);
     this.light.position.set(x + dirX * 0.3, y + 0.1, z + dirZ * 0.3);

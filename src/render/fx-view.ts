@@ -7,7 +7,7 @@
  */
 import { PointLight, type Scene } from 'three';
 import type { App, AppSystem, FrameContext } from '../app/app';
-import { ENEMIES, type LootKind, ORBS } from '../config/balance';
+import { ENEMIES, EXPLODER_BLAST, type LootKind, ORBS, WEAPONS } from '../config/balance';
 import { PAL } from '../config/palette';
 import { Rng } from '../core/rng';
 import { CHUNK_SIZE, type ChunkLayout } from '../sim/city-layout';
@@ -22,6 +22,8 @@ import { DamageVignette } from './fx/damage';
 import { Decals } from './fx/decals';
 import { FX } from './fx/fx-config';
 import { MuzzleFlash } from './fx/muzzle';
+import { Rockets } from './fx/rockets';
+import { puffRadius } from '../sim/weapon-sim';
 import { OrbView } from './fx/orbs';
 import { ParticleSystem } from './fx/particles';
 import { SpitView } from './fx/spit';
@@ -71,6 +73,8 @@ export function litSpotsOf(layout: ChunkLayout): LitSpot[] {
 
 export class FxView implements AppSystem {
   readonly tracers: Tracers;
+  /** Rockets in flight (B3). */
+  readonly rockets: Rockets;
   readonly muzzle: MuzzleFlash;
   readonly orbs: OrbView;
   readonly spit: SpitView;
@@ -108,6 +112,7 @@ export class FxView implements AppSystem {
     private readonly opts: FxViewOptions = {},
   ) {
     this.tracers = new Tracers(FX.tracer.max);
+    this.rockets = new Rockets(FX.rocket.max);
     this.muzzle = new MuzzleFlash();
     this.orbs = new OrbView(ORBS.maxCount);
     this.glow = new ParticleSystem(FX.particles.glow, 'additive', new Rng(0x9107));
@@ -133,6 +138,7 @@ export class FxView implements AppSystem {
       this.spit.globs,
       this.solid.mesh,
       this.tracers.mesh,
+      this.rockets.mesh,
       this.glow.mesh,
       this.muzzle.flash,
       this.muzzle.light,
@@ -183,6 +189,14 @@ export class FxView implements AppSystem {
     this.tracers.baseY = groundHeightAt(p.x, p.z);
     this.tracers.update(dt);
     this.tracers.sync(run.bullets, a);
+    this.rockets.baseY = this.tracers.baseY;
+    this.rockets.sync(run.bullets, a);
+    if (dt > 0) {
+      this.rocketTrails(dt);
+      this.flames(run, a, dt);
+      this.burning(run, dt);
+      this.napalmFires(run, dt);
+    }
     this.muzzle.update(dt);
     this.orbs.sync(run.orbs, a, run.time);
     const landed = this.crates.sync(run.crate, run.loot, run.time);
@@ -217,6 +231,8 @@ export class FxView implements AppSystem {
     const cx = Math.floor(px / CHUNK_SIZE);
     const cz = Math.floor(pz / CHUNK_SIZE);
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) out.push(...litSpotsOf(run.map.chunk(cx + dx, cz + dz)));
+    // A napalm fire burns like any fire in the city (B3).
+    for (const f of run.fires) if (f.alive) out.push({ x: f.x, z: f.z, y: FX.lamps.fire.height, kind: 'fire' });
     return out;
   }
 
@@ -225,10 +241,14 @@ export class FxView implements AppSystem {
     switch (ev.type) {
       case 'shot': {
         const gy = groundHeightAt(run.player.x, run.player.z);
-        this.muzzle.spawn(ev.x, ev.z, ev.dirX, ev.dirZ, gy, FX.muzzle.scale[ev.weapon]);
+        const h = WEAPONS[ev.weapon].flightHeight;
+        this.muzzle.spawn(ev.x, ev.z, ev.dirX, ev.dirZ, gy, FX.muzzle.scale[ev.weapon], h);
+        if (ev.weapon === 'rocket') this.backblast(ev.x, gy + h, ev.z, ev.dirX, ev.dirZ);
+        // The flamethrower's flames are its own effect; only its pilot light flickers.
+        if (ev.weapon === 'flamethrower') break;
         this.glow.emit({
           x: ev.x + ev.dirX * 0.2,
-          y: gy + FX.gunHeight,
+          y: gy + h,
           z: ev.z + ev.dirZ * 0.2,
           count: 3,
           dir: [ev.dirX, 0.15, ev.dirZ],
@@ -265,8 +285,17 @@ export class FxView implements AppSystem {
         this.lootSparkle(ev.x, ev.z, ev.kind);
         break;
       case 'bulletExpired':
-        this.tracers.fade(ev.x, ev.z, ev.dirX, ev.dirZ);
+        // A round's streak fades; a puff of flame's last flames are already in the air.
+        if (ev.kind === 'round') this.tracers.fade(ev.x, ev.z, ev.dirX, ev.dirZ);
         break;
+      case 'blast':
+        this.blast(ev.x, ev.z, ctx, ev.radius / EXPLODER_BLAST.radius, FX.burstShake[ev.source]);
+        break;
+      case 'fireStarted': {
+        const N = FX.napalm;
+        this.blood.add(ev.x, ev.z, 2 * ev.radius, PAL.scorch, ev.sec + N.scorchSec, N.scorchFade);
+        break;
+      }
       case 'enemyDied': {
         // a Tank shot down with its fists up: the warning goes with it
         const slot = this.warningOf.get(ev.id);
@@ -299,7 +328,7 @@ export class FxView implements AppSystem {
         break;
       }
       case 'explosion':
-        this.blast(ev.x, ev.z, ctx);
+        this.blast(ev.x, ev.z, ctx, 1, FX.blast.shake);
         break;
       case 'spitLanded':
         this.splash(ev.x, ev.z);
@@ -417,8 +446,15 @@ export class FxView implements AppSystem {
   }
 
   /** An Exploder bursts: flash, fire and embers, smoke, gore, soot on the ground, a shake. */
-  private blast(x: number, z: number, ctx: FrameContext): void {
+  /**
+   * A blast at (x, z): an Exploder's at `size` 1; a rocket's or an Explosive
+   * Bullet's (beta 1.2) with its fire, smoke and soot grown or shrunk by its
+   * radius against the Exploder's, and its own camera `shake`.
+   */
+  private blast(x: number, z: number, ctx: FrameContext, size: number, shake: number): void {
     const B = FX.blast;
+    const n = (count: number) => Math.max(1, Math.round(count * Math.min(2, size)));
+    const grow = (r: readonly [number, number]): [number, number] => [r[0] * Math.sqrt(size), r[1] * Math.sqrt(size)];
     const gy = groundHeightAt(x, z);
     const y = gy + B.light.height;
     this.blastLight.position.set(x, y, z);
@@ -427,12 +463,12 @@ export class FxView implements AppSystem {
       x,
       y,
       z,
-      count: B.fire.count,
+      count: n(B.fire.count),
       dir: [0, 0.6, 0],
       spread: 1.7,
-      speed: B.fire.speed,
+      speed: grow(B.fire.speed),
       life: B.fire.life,
-      size: B.fire.size,
+      size: grow(B.fire.size),
       gravity: -1.5,
       drag: 3.5,
       color: PAL.blastCore,
@@ -442,7 +478,7 @@ export class FxView implements AppSystem {
       x,
       y,
       z,
-      count: B.embers.count,
+      count: n(B.embers.count),
       dir: [0, 1, 0],
       spread: 1.5,
       speed: B.embers.speed,
@@ -457,12 +493,12 @@ export class FxView implements AppSystem {
       x,
       y,
       z,
-      count: B.smoke.count,
+      count: n(B.smoke.count),
       dir: [0, 1, 0],
       spread: 1.4,
       speed: B.smoke.speed,
       life: B.smoke.life,
-      size: B.smoke.size,
+      size: grow(B.smoke.size),
       gravity: -0.6,
       drag: 1.6,
       color: PAL.smoke,
@@ -472,7 +508,7 @@ export class FxView implements AppSystem {
       x,
       y,
       z,
-      count: B.gore.count,
+      count: n(B.gore.count),
       dir: [0, 0.8, 0],
       spread: 1.5,
       speed: B.gore.speed,
@@ -483,10 +519,213 @@ export class FxView implements AppSystem {
       color: PAL.zombieBloodWet,
       colorEnd: PAL.zombieBloodStain,
     });
-    this.blood.add(x, z, B.scorchSize, PAL.scorch, B.scorchSec, B.scorchFade);
+    this.blood.add(x, z, B.scorchSize * size, PAL.scorch, B.scorchSec, B.scorchFade);
     const p = ctx.run.player;
     const d = Math.hypot(x - p.x, z - p.z);
-    if (d < B.shakeRange) ctx.camera.shake(B.shake * (1 - d / B.shakeRange));
+    if (d < B.shakeRange) ctx.camera.shake(shake * (1 - d / B.shakeRange));
+  }
+
+  /** A whole number of particles for `rate` a second over `dt`: the fraction left decides one more by chance. */
+  private due(rate: number, dt: number): number {
+    const n = rate * dt;
+    const whole = Math.floor(n);
+    return whole + (this.fxRng.next() < n - whole ? 1 : 0);
+  }
+
+  /** The rocket leaves the tube (B3): smoke and fire out of the venturi behind Kerem. */
+  private backblast(x: number, y: number, z: number, dirX: number, dirZ: number): void {
+    const R = FX.rocket.backblast;
+    const bx = x - dirX * R.behind;
+    const bz = z - dirZ * R.behind;
+    this.solid.emit({
+      x: bx,
+      y,
+      z: bz,
+      count: R.smoke.count,
+      dir: [-dirX, 0.1, -dirZ],
+      spread: 0.5,
+      speed: R.smoke.speed,
+      life: R.smoke.life,
+      size: R.smoke.size,
+      gravity: -0.5,
+      drag: 2.2,
+      color: PAL.smoke,
+      colorEnd: PAL.scorch,
+    });
+    this.glow.emit({
+      x: bx,
+      y,
+      z: bz,
+      count: R.fire.count,
+      dir: [-dirX, 0, -dirZ],
+      spread: 0.35,
+      speed: R.fire.speed,
+      life: R.fire.life,
+      size: R.fire.size,
+      drag: 4,
+      color: PAL.blastCore,
+      colorEnd: PAL.blastFire,
+    });
+  }
+
+  /** Smoke left behind each rocket every `trailSpacing` metres, and its motor's glow (B3). */
+  private rocketTrails(dt: number): void {
+    const R = FX.rocket;
+    // One puff of smoke each trailSpacing metres the rocket flies.
+    const smokePerSec = WEAPONS.rocket.bulletSpeed / R.trailSpacing;
+    for (const r of this.rockets.spots) {
+      this.solid.emit({
+        x: r.x - r.dirX * 0.32,
+        y: r.y,
+        z: r.z - r.dirZ * 0.32,
+        count: this.due(smokePerSec, dt),
+        spread: Math.PI,
+        speed: R.trail.speed,
+        life: R.trail.life,
+        size: R.trail.size,
+        gravity: -0.3,
+        drag: 1.5,
+        color: PAL.smoke,
+        colorEnd: PAL.scorch,
+      });
+      this.glow.emit({
+        x: r.x - r.dirX * 0.33,
+        y: r.y,
+        z: r.z - r.dirZ * 0.33,
+        count: this.due(R.motor.perSec, dt),
+        dir: [-r.dirX, 0, -r.dirZ],
+        spread: 0.3,
+        speed: R.motor.speed,
+        life: R.motor.life,
+        size: R.motor.size,
+        color: PAL.blastCore,
+        colorEnd: PAL.blastFire,
+      });
+    }
+  }
+
+  /** Each puff of flame in flight sheds flames the size of its ball (B4): the stream widens as it goes. */
+  private flames(run: Run, alpha: number, dt: number): void {
+    const F = FX.flame;
+    const gy = this.tracers.baseY;
+    for (const b of run.bullets) {
+      if (!b.alive || b.kind !== 'flame') continue;
+      const x = b.prevX + (b.x - b.prevX) * alpha;
+      const z = b.prevZ + (b.z - b.prevZ) * alpha;
+      const r = puffRadius(b);
+      const y = gy + WEAPONS[b.weapon].flightHeight;
+      this.glow.emit({
+        x,
+        y,
+        z,
+        count: this.due(F.perSec, dt),
+        dir: [b.dirX, 0.3, b.dirZ],
+        spread: 1.2,
+        speed: F.speed,
+        life: F.life,
+        size: [F.size[0] * r, F.size[1] * r],
+        gravity: -F.rise,
+        drag: 2,
+        color: PAL.blastCore,
+        colorEnd: PAL.blastFire,
+      });
+      if (this.fxRng.next() < F.smokeChance * F.perSec * dt) {
+        this.solid.emit({
+          x,
+          y: y + r * 0.5,
+          z,
+          count: 1,
+          dir: [0, 1, 0],
+          spread: 0.6,
+          speed: F.smoke.speed,
+          life: F.smoke.life,
+          size: F.smoke.size,
+          gravity: -0.6,
+          drag: 1.2,
+          color: PAL.smoke,
+          colorEnd: PAL.scorch,
+        });
+      }
+    }
+  }
+
+  /** Flames lick up every burning zombie (B4) while it burns. */
+  private burning(run: Run, dt: number): void {
+    const B = FX.burning;
+    for (const e of run.enemies) {
+      if (!e.alive || e.burnLeft <= 0) continue;
+      const gy = groundHeightAt(e.x, e.z);
+      const count = this.due(B.perSec, dt);
+      for (let i = 0; i < count; i++) {
+        const a = this.fxRng.next() * Math.PI * 2;
+        const rr = this.fxRng.next() * B.spread;
+        this.glow.emit({
+          x: e.x + Math.cos(a) * rr,
+          y: gy + B.height[0] + this.fxRng.next() * (B.height[1] - B.height[0]),
+          z: e.z + Math.sin(a) * rr,
+          count: 1,
+          dir: [0, 1, 0],
+          spread: 0.5,
+          speed: B.speed,
+          life: B.life,
+          size: B.size,
+          gravity: -1.5,
+          drag: 1.5,
+          color: PAL.blastCore,
+          colorEnd: PAL.blastFire,
+        });
+      }
+    }
+  }
+
+  /** Flames over every napalm fire on the ground (B3), more on a wider one. */
+  private napalmFires(run: Run, dt: number): void {
+    const N = FX.napalm;
+    for (const f of run.fires) {
+      if (!f.alive) continue;
+      const gy = groundHeightAt(f.x, f.z);
+      // Dying down over its last second.
+      const fade = Math.min(1, f.left);
+      const count = this.due(N.perSecPerM2 * Math.PI * f.radius * f.radius * fade, dt);
+      for (let i = 0; i < count; i++) {
+        const a = this.fxRng.next() * Math.PI * 2;
+        const rr = Math.sqrt(this.fxRng.next()) * f.radius;
+        const x = f.x + Math.cos(a) * rr;
+        const z = f.z + Math.sin(a) * rr;
+        this.glow.emit({
+          x,
+          y: gy + 0.05,
+          z,
+          count: 1,
+          dir: [0, 1, 0],
+          spread: 0.4,
+          speed: N.speed,
+          life: N.life,
+          size: N.size,
+          gravity: -1.2,
+          drag: 1.2,
+          color: PAL.blastCore,
+          colorEnd: PAL.blastFire,
+        });
+        if (this.fxRng.next() < N.smokeChance) {
+          this.solid.emit({
+            x,
+            y: gy + 0.4,
+            z,
+            count: 1,
+            dir: [0, 1, 0],
+            spread: 0.5,
+            speed: N.smoke.speed,
+            life: N.smoke.life,
+            size: N.smoke.size,
+            gravity: -0.5,
+            drag: 1,
+            color: PAL.smoke,
+            colorEnd: PAL.scorch,
+          });
+        }
+      }
+    }
   }
 
   /** Wood chips thrown back toward the shooter where a round strikes the crate. */
