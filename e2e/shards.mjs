@@ -7,6 +7,8 @@
 //   desktop 70 s, phone 33 s, install + offline + language 31 s, cheats 37 s,
 //   lab 3 s, night 50 s (Chromium) / 13 s (WebKit), guns 28 s / 21 s,
 //   a Chromium layout device 58–96 s, a WebKit layout device 25–35 s.
+// The guns of beta 1.2 (arsenal) were added after that measure: four guns got,
+// looked at and fired each, so WebKit's has a shard of its own.
 //
 // A flow id is its function's name, with the engine for the ones run in both
 // browsers and the device for the layouts (one device a flow).
@@ -40,14 +42,16 @@ export const ALL_FLOWS = [
   'lab',
   'night:chromium',
   'guns:chromium',
+  'arsenal:chromium',
   ...LAYOUT_LABELS.webkit.map((l) => layout('webkit', l)),
   'night:webkit',
   'guns:webkit',
+  'arsenal:webkit',
 ];
 
 /** The shards, each a list of flows; together every flow once. */
 export const SHARDS = {
-  'desktop-phone': ['desktop', 'phone'],
+  'desktop-phone': ['desktop', 'phone', 'arsenal:chromium'],
   'chromium-flows': ['install', 'offline', 'language', 'cheats', 'lab', 'night:chromium', 'guns:chromium'],
   'layout-chromium-phones': [layout('chromium', 'Pixel 7'), layout('chromium', 'Pixel 7 landscape')],
   'layout-chromium-iphones': [layout('chromium', 'iPhone SE (Chromium)'), layout('chromium', 'iPhone 13 (Chromium)')],
@@ -55,6 +59,7 @@ export const SHARDS = {
   'layout-chromium-desktops': [layout('chromium', 'Desktop 1280x720'), layout('chromium', 'Desktop 1440x900')],
   'webkit-iphones': [layout('webkit', 'iPhone SE'), layout('webkit', 'iPhone 13'), layout('webkit', 'iPhone 13 landscape')],
   'webkit-ipads': [layout('webkit', 'iPad Pro 11'), layout('webkit', 'iPad Pro 11 landscape'), 'night:webkit', 'guns:webkit'],
+  'webkit-arsenal': ['arsenal:webkit'],
 };
 
 /** The browser engine a flow runs in. */

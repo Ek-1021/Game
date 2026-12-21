@@ -17,7 +17,6 @@ import { SURVIVOR_PARTS } from './rig/skeletons';
 
 const TORSO = SURVIVOR_PARTS.indexOf('torso');
 const HAND_R = SURVIVOR_PARTS.indexOf('handR');
-const _wand = new Vector3();
 
 /** How far the hose's free span, from the hip to the wand, hangs below the straight line at its middle (m). */
 export const HOSE_SAG = 0.1;
@@ -34,6 +33,7 @@ export class HoseView {
   readonly mesh: InstancedMesh;
   private readonly points: Vector3[] = [];
   private readonly route: Vector3[] = [];
+  private readonly wand: Vector3[] = [];
   private readonly ends = new WeakMap<RigDef, ReturnType<typeof hoseEnds>>();
 
   constructor(castShadow = true) {
@@ -57,8 +57,10 @@ export class HoseView {
     const torso = survivor.meshes[TORSO]!.matrix;
     ends.route.forEach((p, i) => (this.route[i] ?? (this.route[i] = new Vector3())).set(...p).applyMatrix4(torso));
     this.route.length = ends.route.length;
-    _wand.set(...ends.wand).applyMatrix4(survivor.meshes[HAND_R]!.matrix);
-    this.update(this.route, _wand);
+    const hand = survivor.meshes[HAND_R]!.matrix;
+    ends.wand.forEach((p, i) => (this.wand[i] ?? (this.wand[i] = new Vector3())).set(...p).applyMatrix4(hand));
+    this.wand.length = ends.wand.length;
+    this.update(this.route, this.wand);
   }
 
   /** The hose's ends on `survivor`'s rig, worked out once per rig (his looks are built up front). */
@@ -68,8 +70,8 @@ export class HoseView {
     return ends;
   }
 
-  /** Lays the hose through `route` and on to `wand` (the same space the mesh is drawn in). */
-  update(route: readonly Vector3[], wand: Vector3): void {
+  /** Lays the hose through `route`, hanging free to `wand` and through it (the same space the mesh is drawn in). */
+  update(route: readonly Vector3[], wand: readonly Vector3[]): void {
     hosePath(route, wand, HOSE_SAG, this.points);
     for (let i = 0; i < HOSE_SEGMENTS; i++) {
       _a.copy(this.points[i]!);

@@ -33,7 +33,7 @@ import { bakeAO } from '../ao';
 import { at, bakeRig, part } from './common';
 import { buildGlock } from './glock';
 import { GUN_MODELS, isLongGun, type GunLookOptions } from './guns';
-import { buildFlamethrower, flamePack, HOSE_ROUTE, hoseGeometry, hosePath, PACK_HOSE_OUTLET, WAND_HOSE_INLET } from './flamethrower';
+import { buildFlamethrower, flamePack, HOSE_ROUTE, hoseGeometry, hosePath, PACK_HOSE_OUTLET, WAND_HOSE } from './flamethrower';
 
 function add(a: Vec3, b: Vec3): Vec3 {
   return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -127,6 +127,27 @@ export function holsteredPistol(side: 'R' | 'L' = 'R'): BufferGeometry {
 const SLING_ANGLE = 0.6;
 /** Middle of a slung gun, behind the pack (model space, m). */
 const SLING_CENTRE = new Vector3(0, 1.2, -0.352);
+/**
+ * The pack's back, at its front pocket (model space z, m), less a few
+ * millimetres: no slung gun comes nearer the body than this. The M4A1 and
+ * the shotgun lie behind it at SLING_CENTRE; a thicker gun (the rocket
+ * launcher's tube, the minigun's grips, beta 1.2) lies further back, so it
+ * never sinks into the pack.
+ */
+const SLUNG_FACE_Z = -0.31 - 0.006;
+/** How far each gun stands out on its left side (gun space −X), worked out once. */
+const leftDepth = new Map<WeaponId, number>();
+function gunLeftDepth(gun: WeaponId): number {
+  let d = leftDepth.get(gun);
+  if (d === undefined) {
+    const g = GUN_MODELS[gun].build('game');
+    g.computeBoundingBox();
+    d = -g.boundingBox!.min.x;
+    g.dispose();
+    leftDepth.set(gun, d);
+  }
+  return d;
+}
 
 /**
  * Gun space to model space for a long gun slung across the back (U8): barrel
@@ -142,7 +163,10 @@ export function slungMatrix(gun: WeaponId): Matrix4 {
   const up = new Vector3(-c, s, 0);
   const across = new Vector3().crossVectors(up, barrel); // (0, 0, −1): right-handed
   const mid = (m.muzzle[2] + butt[2]) / 2;
-  const origin = SLING_CENTRE.clone().addScaledVector(barrel, -mid).addScaledVector(up, -m.muzzle[1] / 2);
+  // Gun −X faces the body (gun X runs to model −Z): its face stays behind the pack.
+  const centre = SLING_CENTRE.clone();
+  centre.z = Math.min(centre.z, SLUNG_FACE_Z - gunLeftDepth(gun));
+  const origin = centre.addScaledVector(barrel, -mid).addScaledVector(up, -m.muzzle[1] / 2);
   return new Matrix4().makeBasis(across, up, barrel).setPosition(origin);
 }
 
@@ -453,8 +477,8 @@ export function withFlamePack(rig: RigDef): RigDef {
 export function stowedFlamethrower(): BufferGeometry {
   const m = STOWED_WAND;
   const wand = transform(buildFlamethrower('game'), m);
-  const inlet = new Vector3(...WAND_HOSE_INLET).applyMatrix4(m);
-  const hose = hoseGeometry(hosePath([new Vector3(...PACK_HOSE_OUTLET)], inlet, 0.06, []));
+  const wandEnd = WAND_HOSE.map((p) => new Vector3(...p).applyMatrix4(m));
+  const hose = hoseGeometry(hosePath([new Vector3(...PACK_HOSE_OUTLET)], wandEnd, 0.06, []));
   return merge([flamePack(), wand, hose]);
 }
 
@@ -478,14 +502,15 @@ function mergeIntoPart(rig: RigDef, name: string, geo: BufferGeometry): RigDef {
 /**
  * The hose's way while the flamethrower is in the hands (beta 1.2): from the
  * pack's outlet round the right hip (`HOSE_ROUTE`), relative to the torso's
- * pivot, and where it joins the wand, relative to the right wrist's pivot.
+ * pivot, and its way off the wand to the fitting (`WAND_HOSE`), relative to
+ * the right wrist's pivot.
  * The hose is drawn through them each frame.
  */
-export function hoseEnds(rig: RigDef): { route: Vec3[]; wand: Vec3 } {
+export function hoseEnds(rig: RigDef): { route: Vec3[]; wand: Vec3[] } {
   const t = modelPivot(rig, rig.parts.findIndex((p) => p.name === 'torso'));
   return {
     route: HOSE_ROUTE.map((p): Vec3 => [p[0] - t[0], p[1] - t[1], p[2] - t[2]]),
-    wand: inGunHand([...WAND_HOSE_INLET]),
+    wand: WAND_HOSE.map((p) => inGunHand([...p])),
   };
 }
 

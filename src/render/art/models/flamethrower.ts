@@ -33,8 +33,19 @@ export const FLAMETHROWER_MUZZLE: readonly [number, number, number] = [0, WAND_Y
 export const FLAMETHROWER_BUTT: readonly [number, number, number] = [0, WAND_Y, WAND_REAR];
 /** The top-back of the front grip, where the support hand closes round it. */
 export const FLAMETHROWER_GRAB: readonly [number, number, number] = [0, 0, 0.405];
-/** Where the hose joins the wand: under the valve body at its back. */
-export const WAND_HOSE_INLET: readonly [number, number, number] = [0, WAND_Y - 0.03, WAND_REAR + 0.01];
+/** How far the hose's fitting stands out behind the valve body, on the wand's axis. */
+const FITTING = 0.03;
+/** Where the hose joins the wand: the end of the fitting behind the valve body. */
+export const WAND_HOSE_INLET: readonly [number, number, number] = [0, WAND_Y, WAND_REAR - FITTING];
+/**
+ * The hose's way off the wand (gun space): from where it hangs, out to the
+ * right of the wand, below and behind it, to the fitting. The hose drops
+ * outside the right forearm: this point is the middle of a block of nearby
+ * points from which no part of the hose passes through the arms, the body or
+ * the legs in any pose the survivor takes with the flamethrower
+ * (tests/render/new-guns.test.ts checks it).
+ */
+export const WAND_HOSE: readonly Vec3[] = [[-0.1, WAND_Y - 0.08, WAND_REAR - 0.1], WAND_HOSE_INLET];
 
 /** A round part along Z from z0 to z1, radius r0 at z0 and r1 at z1, its axis at height y. */
 function tube(sides: number, r0: number, r1: number, z0: number, z1: number, color: number, y = WAND_Y): BufferGeometry {
@@ -63,8 +74,8 @@ export function buildFlamethrower(detail: GunDetail): BufferGeometry {
   parts.push(tube(10, 0.034, 0.034, COLLAR_Z, COLLAR_Z + 0.05, PAL.flameOlive));
   parts.push(tube(10, 0.03, 0.012, COLLAR_Z + 0.05, NOZZLE_Z, PAL.flameOlive));
   parts.push(...grip(0, true), ...grip(FLAMETHROWER_GRAB[2], true));
-  // the hose's fitting under the valve body
-  parts.push(tube(8, 0.016, 0.016, WAND_REAR - 0.005, WAND_REAR + 0.03, PAL.flameHose, WAND_HOSE_INLET[1]));
+  // the hose's fitting out of the back of the valve body
+  parts.push(tube(8, 0.014, 0.014, WAND_REAR - FITTING, WAND_REAR + 0.005, PAL.flameHose));
   if (hero) {
     // the igniter rod along the wand, its clamps, the nozzle's dark mouth
     parts.push(tube(6, 0.006, 0.006, 0.05, COLLAR_Z, PAL.flameSteel, WAND_Y + 0.024));
@@ -150,7 +161,7 @@ const HOSE_SIDES = 6;
 export const HOSE_SEGMENTS = 18;
 export const HOSE_RADIUS = 0.011;
 
-/** The most points a hose's curve is drawn through: a route of four, the sag and the wand. */
+/** The most points a hose's curve is drawn through: a route of four, the sag and the wand's two. */
 const MAX_KNOTS = 8;
 const pool = Array.from({ length: MAX_KNOTS }, () => new Vector3());
 const curve = new CatmullRomCurve3([], false, 'centripetal');
@@ -159,21 +170,24 @@ const chord = new Float64Array(MAX_KNOTS);
 
 /**
  * Points along the hose (model space): through `route` (from the pack, round
- * the body), then hanging free from the route's last point to `wand`, `sag`
- * metres below the straight line at the middle of that free span. A smooth
+ * the body), then hanging free from the route's last point to the first of
+ * `wand`, `sag` metres below the straight line at the middle of that free
+ * span, then through the rest of `wand` to its last, the fitting. A smooth
  * curve through them, the points spread evenly along its length, so the short
  * turn round the hip is drawn as finely as the long hanging span. Writes
  * `out` (`HOSE_SEGMENTS` + 1 points) and returns it; nothing is allocated
  * once `out` is full, as the hose is laid again every frame.
  */
-export function hosePath(route: readonly Vector3[], wand: Vector3, sag: number, out: Vector3[]): Vector3[] {
-  if (route.length < 1 || route.length > MAX_KNOTS - 2) throw new Error(`a hose route has 1 to ${MAX_KNOTS - 2} points`);
-  const last = route[route.length - 1]!;
+export function hosePath(route: readonly Vector3[], wand: readonly Vector3[], sag: number, out: Vector3[]): Vector3[] {
+  if (route.length < 1 || wand.length < 1 || route.length + wand.length + 1 > MAX_KNOTS) {
+    throw new Error(`a hose runs through at most ${MAX_KNOTS - 1} points, at least one at each end`);
+  }
   knots.length = 0;
   for (const p of route) knots.push(pool[knots.length]!.copy(p));
-  const middle = pool[knots.length]!.lerpVectors(last, wand, 0.5);
+  const middle = pool[knots.length]!.lerpVectors(route[route.length - 1]!, wand[0]!, 0.5);
   middle.y -= sag;
-  knots.push(middle, pool[knots.length + 1]!.copy(wand));
+  knots.push(middle);
+  for (const p of wand) knots.push(pool[knots.length]!.copy(p));
   const n = knots.length;
   // Distance along the knots, to spread the points by length rather than by knot.
   chord[0] = 0;
@@ -206,9 +220,10 @@ export function buildFlamethrowerPicture(): BufferGeometry {
   const pack = flamePack('hero').translate(0, -1.2, 0.39);
   // The wand beside the pack, its rear grip low at the pack's right front.
   const wand = place(buildFlamethrower('hero'), { pos: [-0.1, -0.26, 0.05] });
-  const inlet = new Vector3(...WAND_HOSE_INLET).add(new Vector3(-0.1, -0.26, 0.05));
+  const at = new Vector3(-0.1, -0.26, 0.05);
+  const wandEnd = WAND_HOSE.map((p) => new Vector3(...p).add(at));
   const outlet = new Vector3(...PACK_HOSE_OUTLET).add(new Vector3(0, -1.2, 0.39));
-  const hose = hoseGeometry(hosePath([outlet], inlet, 0.12, []));
+  const hose = hoseGeometry(hosePath([outlet], wandEnd, 0.12, []));
   const geo = merge([pack, wand, hose]);
   bakeAO(geo, { samples: 24, distance: 0.03, strength: 0.6 });
   return geo;

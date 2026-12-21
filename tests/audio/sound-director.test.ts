@@ -118,6 +118,33 @@ describe('SoundDirector', () => {
     expect(r.calls.map((c) => c.name)).toEqual(['reloadOut', 'reloadIn']);
   });
 
+  it('gives each gun of beta 1.2 its own shot, the flamethrower a tank filled instead of a magazine', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    for (const weapon of ['sniper', 'minigun', 'rocket', 'flamethrower'] as const) d.handle([{ type: 'shot', x: 0, z: 0, dirX: 1, dirZ: 0, weapon, hand: 'right' }], 0);
+    expect(r.calls.map((c) => c.name)).toEqual(['sniper', 'minigun', 'rocket', 'flamethrower']);
+    r.calls.length = 0;
+    d.handle([{ type: 'reloadStart', sec: 3, weapon: 'flamethrower' }], 1);
+    d.handle([{ type: 'reloadEnd', weapon: 'flamethrower' }], 4);
+    expect(r.calls.map((c) => c.name)).toEqual(['refuel']);
+  });
+
+  it('booms a rocket\u2019s burst deeper than an Explosive Bullet\u2019s, which is softer, and lights napalm with a whoosh', () => {
+    const r = recorder();
+    const d = new SoundDirector(r, 3);
+    d.handle([{ type: 'blast', x: 0, z: 3, radius: 3, source: 'rocket', hits: 1 }], 0);
+    const r2 = recorder();
+    new SoundDirector(r2, 3).handle([{ type: 'blast', x: 0, z: 3, radius: 1.5, source: 'explosive', hits: 1 }], 0);
+    const [rocket] = r.calls;
+    const [explosive] = r2.calls;
+    expect(rocket!.name).toBe('explosion');
+    expect(explosive!.name).toBe('explosion');
+    expect(explosive!.opts.pitch! / rocket!.opts.pitch!).toBeCloseTo(SOUND.explosiveBlastPitch / SOUND.rocketBlastPitch, 9);
+    expect(explosive!.opts.volume!).toBeCloseTo(rocket!.opts.volume! * SOUND.explosiveBlastVolume, 9);
+    d.handle([{ type: 'fireStarted', id: 1, x: 0, z: 3, radius: 2, sec: 4 }], 1);
+    expect(r.calls.at(-1)!.name).toBe('ignite');
+  });
+
   it('gives the left pistol of the dual pistols its own, slightly higher shot and reload (X7)', () => {
     // Two directors with the same seed draw the same random spread, so only the hand differs.
     const pitchOf = (ev: RunEvent) => {

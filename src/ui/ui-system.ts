@@ -250,19 +250,25 @@ export class UiSystem implements AppSystem {
     // One number per zombie per frame: a shotgun's pellets that strike it
     // together show as one total, where it was last struck (beta 1.0).
     // A merged number is a critical hit's when any of its pellets was (beta 1.1, A3).
+    // Flame and fire are damage too (beta 1.2): a scorch and a burn's ticks
+    // add into the same number, a burn tick never a critical one.
     const struck = new Map<number, { x: number; z: number; damage: number; killed: boolean; crit: boolean }>();
+    const strike = (id: number, x: number, z: number, damage: number, killed: boolean, crit: boolean): void => {
+      const hit = struck.get(id);
+      if (hit) {
+        hit.x = x;
+        hit.z = z;
+        hit.damage += damage;
+        hit.killed ||= killed;
+        hit.crit ||= crit;
+      } else struck.set(id, { x, z, damage, killed, crit });
+    };
     for (const ev of events) {
       if (ev.type === 'bossSpawned') this.hud.warn(() => this.t.boss.incoming, ctx.run.time);
-      else if (ev.type === 'bulletHit' && ev.enemyId !== null && extra) {
-        const hit = struck.get(ev.enemyId);
-        if (hit) {
-          hit.x = ev.x;
-          hit.z = ev.z;
-          hit.damage += ev.damage;
-          hit.killed ||= ev.killed;
-          hit.crit ||= ev.crit;
-        } else struck.set(ev.enemyId, { x: ev.x, z: ev.z, damage: ev.damage, killed: ev.killed, crit: ev.crit });
-      } else if (ev.type === 'crateHit' && extra) this.damage.spawn(ev.x, ev.z, ev.damage, ev.broken, ctx.run.time, ev.crit);
+      else if (ev.type === 'bulletHit' && ev.enemyId !== null && extra) strike(ev.enemyId, ev.x, ev.z, ev.damage, ev.killed, ev.crit);
+      else if (ev.type === 'scorched' && extra) strike(ev.enemyId, ev.x, ev.z, ev.damage, ev.killed, ev.crit);
+      else if (ev.type === 'burnTick' && extra) strike(ev.enemyId, ev.x, ev.z, ev.damage, ev.killed, false);
+      else if (ev.type === 'crateHit' && extra) this.damage.spawn(ev.x, ev.z, ev.damage, ev.broken, ctx.run.time, ev.crit);
       // A dodge (A2) rises over the survivor like a number, with the numbers.
       else if (ev.type === 'playerDodged' && extra) {
         const p = ctx.run.player;

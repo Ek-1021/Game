@@ -1297,7 +1297,7 @@ async function cheats(browser) {
   );
 
   // The Guns row opens the list of guns (W2): the pistol is owned and faded, the M4A1 is got at level 1 (the heavy slot
-  // is empty, so no swap question); the combat shotgun (beta 1.0) is listed to get.
+  // is empty, so no swap question); the combat shotgun (beta 1.0) and the four guns of beta 1.2 are listed to get.
   await page.click('[data-cheat="guns"] button');
   const tiles = await page.$$eval('.gun-tile', (els) =>
     els.map((e) => ({ gun: e.dataset.gun, disabled: e.disabled, state: e.querySelector('.gun-tile-state')?.textContent })),
@@ -1312,6 +1312,10 @@ async function cheats(browser) {
         { gun: 'pistol', disabled: true, state: 'Owned' },
         { gun: 'rifle', disabled: false, state: 'Get' },
         { gun: 'shotgun', disabled: false, state: 'Get' },
+        { gun: 'sniper', disabled: false, state: 'Get' },
+        { gun: 'minigun', disabled: false, state: 'Get' },
+        { gun: 'rocket', disabled: false, state: 'Get' },
+        { gun: 'flamethrower', disabled: false, state: 'Get' },
       ]) &&
       got.level === 1 &&
       got.weapon === 'rifle' &&
@@ -1605,6 +1609,166 @@ async function guns(browser, engine) {
 }
 
 /**
+ * The guns of beta 1.2 in a real browser (Chromium, and WebKit on an iPad as
+ * Eren plays): the Guns cheat lists all seven guns; each of the four new heavy
+ * guns is got from it, the swap question asked when the heavy slot is taken;
+ * the stats show each gun's own rows; and each fires in play at walkers ahead
+ * and hurts them: the sniper's round goes through more than one, the rocket
+ * bursts among several and its Napalm leaves fire, the flamethrower's flames
+ * set them burning and its counter reads in litres. No console errors (the
+ * models, the hose, the rockets and the flames build and draw).
+ */
+async function arsenal(browser, engine) {
+  const errors = [];
+  const device = engine === 'webkit' ? devices['iPad Pro 11 landscape'] : { viewport: { width: 1280, height: 800 } };
+  const ctx = await browser.newContext({ ...device });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  const run = (fn, arg) => page.evaluate(fn, arg);
+  await page.goto(`${BASE}?debug&seed=11`);
+  await page.waitForSelector('#app[data-ready="1"]', { timeout: 30000 });
+  await run(() => {
+    const app = window.__app;
+    app.settings.update({ cheats: true });
+    app.newRun(11);
+  });
+  await until(page, () => window.__app.screen === 'playing');
+  await run(() => {
+    window.__app.run.invulnerable = true;
+  });
+
+  /** Opens the Guns list from play. */
+  const openGuns = async () => {
+    await run(() => window.__app.pause());
+    await until(page, () => window.__app.screen === 'paused');
+    await page.click('.menus button:has-text("CHEATS")');
+    await page.click('[data-cheat="guns"] button');
+    await page.waitForSelector('.gun-tile');
+  };
+  /** Back from the Guns list (or the stats) to the pause menu, then on to play. */
+  const resume = async (backs) => {
+    for (let i = 0; i < backs; i++) await page.click('.menus button:has-text("BACK")');
+    await page.click('.menus button:has-text("RESUME")');
+    await until(page, () => window.__app.screen === 'playing');
+  };
+
+  await openGuns();
+  const tiles = await page.$$eval('.gun-tile', (els) => els.map((e) => `${e.dataset.gun}:${e.disabled ? 'owned' : 'get'}`));
+  check(
+    `arsenal (${engine}): the Guns cheat lists all seven guns, the pistol owned`,
+    tiles.join(',') === 'pistol:owned,rifle:get,shotgun:get,sniper:get,minigun:get,rocket:get,flamethrower:get',
+    tiles.join(','),
+  );
+
+  const OWN_ROWS = {
+    sniper: { has: ['pierce', 'magazine', 'reloadTime'], not: ['blastRadius', 'tank'] },
+    minigun: { has: ['magazine', 'reloadTime'], not: ['pierce', 'blastRadius', 'tank'] },
+    rocket: { has: ['blastRadius', 'magazine'], not: ['pierce', 'tank'] },
+    flamethrower: { has: ['tank', 'burn', 'refuelTime'], not: ['magazine', 'reloadTime', 'pierce'] },
+  };
+  let first = true;
+  for (const gun of ['sniper', 'minigun', 'rocket', 'flamethrower']) {
+    if (!first) await openGuns();
+    const before = await run(() => ['sniper', 'minigun', 'rocket', 'flamethrower', 'rifle', 'shotgun'].find((g) => window.__app.run.player.levels[g] > 0) ?? null);
+    await page.click(`.gun-tile[data-gun="${gun}"]`);
+    let asked = false;
+    if (before) {
+      asked = await until(page, () => !!document.querySelector('.menu-cheat-swap [data-key="swap:yes"]'));
+      await page.click('[data-key="swap:yes"]');
+    }
+    const got = await run((g) => {
+      const p = window.__app.run.player;
+      return { level: p.levels[g], weapon: p.weapon, ammo: p.ammo, mag: p.stats.magazine };
+    }, gun);
+    check(
+      `arsenal (${engine}): the ${gun} is got at level 1 into the hands${before ? `, after the question to throw away the ${before}` : ''}`,
+      got.level === 1 && got.weapon === gun && got.ammo === got.mag && (before === null || asked),
+      `${JSON.stringify(got)}${before ? `, asked ${asked}` : ''}`,
+    );
+    first = false;
+    // The stats: the gun's own rows.
+    await page.click('.menus button:has-text("BACK")');
+    await page.click('.menus button:has-text("BACK")');
+    await page.click('.menus button:has-text("STATS")');
+    await page.waitForSelector('.menu-stats [data-stat]');
+    const keys = await page.$$eval('.menu-stats [data-stat]', (els) => els.map((e) => e.dataset.stat));
+    const want = OWN_ROWS[gun];
+    check(
+      `arsenal (${engine}): the stats show the ${gun}'s own rows`,
+      want.has.every((k) => keys.includes(k)) && want.not.every((k) => !keys.includes(k)),
+      keys.join(','),
+    );
+    if (gun === 'rocket') {
+      // The Napalm Rocket from the Attachments cheat: the rocket's bursts leave fire.
+      await page.click('.menus button:has-text("BACK")');
+      await page.click('.menus button:has-text("CHEATS")');
+      await page.click('.cheat-attachments-open');
+      await page.waitForSelector('.menu-cheat-attachments');
+      await page.click('.attachment-tile[data-attachment="napalm"]');
+      await page.waitForTimeout(150);
+      await page.click('.menus button:has-text("BACK")');
+      await resume(1);
+    } else {
+      await resume(1);
+    }
+
+    // Walkers ahead in a file, the nearest 4 m out, the rest behind it: one round through the file passes them all.
+    const ids = await run(() => {
+      const r = window.__app.run;
+      const p = r.player;
+      r.enemies.length = 0;
+      const out = [];
+      for (let i = 0; i < 4; i++) {
+        const e = r.spawnEnemy('walker', p.x, p.z - 4 - i * 0.9, { emerge: 0 });
+        e.speed = 0;
+        out.push(e.id);
+      }
+      return out;
+    });
+    const shots0 = await run(() => window.__app.run.tally.shotsFired);
+    const seen = { hurt: 0, burning: 0, fire: false, litres: '' };
+    const end = Date.now() + 6000;
+    while (Date.now() < end) {
+      const s = await run((list) => {
+        const r = window.__app.run;
+        const alive = r.enemies.filter((e) => list.includes(e.id));
+        return {
+          hurt: list.length - alive.filter((e) => e.hp >= e.maxHp).length,
+          burning: alive.filter((e) => e.burnLeft > 0).length,
+          fire: r.fires.some((f) => f.alive),
+          litres: document.querySelector('.ammo .ammo-num')?.textContent ?? '',
+          shots: r.tally.shotsFired,
+        };
+      }, ids);
+      seen.hurt = Math.max(seen.hurt, s.hurt);
+      seen.burning = Math.max(seen.burning, s.burning);
+      seen.fire ||= s.fire;
+      if (/L$/.test(s.litres)) seen.litres = s.litres;
+      const done =
+        s.shots > shots0 &&
+        seen.hurt >= 2 &&
+        (gun !== 'rocket' || seen.fire) &&
+        (gun !== 'flamethrower' || (seen.burning > 0 && seen.litres !== ''));
+      if (done) break;
+      await page.waitForTimeout(150);
+    }
+    const shots = (await run(() => window.__app.run.tally.shotsFired)) - shots0;
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/arsenal-${engine}-${gun}.png` });
+    const extra = { sniper: '', minigun: '', rocket: ' and its Napalm leaves fire', flamethrower: ', sets them burning and counts its tank in litres' }[gun];
+    check(
+      `arsenal (${engine}): the ${gun} fires in play and hurts more than one walker of a file${extra}`,
+      shots > 0 &&
+        seen.hurt >= 2 &&
+        (gun !== 'rocket' || seen.fire) &&
+        (gun !== 'flamethrower' || (seen.burning > 0 && seen.litres !== '')),
+      `${shots} shots, ${seen.hurt} walkers hurt, ${seen.burning} burning, fire ${seen.fire}, counter "${seen.litres}"`,
+    );
+  }
+  check(`arsenal (${engine}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+/**
  * The night (Y7), in a real WebGL context (Chromium, and WebKit as on Eren's
  * iPhone and iPad): chosen on the map's options, it starts a night run; the
  * patched shaders compile with no error; the ground ahead of Kerem, in the
@@ -1773,6 +1937,8 @@ function runFlow(flow, browser) {
       return night(browser, engine);
     case 'guns':
       return guns(browser, engine);
+    case 'arsenal':
+      return arsenal(browser, engine);
     case 'layout':
       return layouts(browser, engine, [label]);
     default:

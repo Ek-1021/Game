@@ -2,13 +2,14 @@ import { Scene } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { FrameContext } from '../../src/app/app';
 import { LAMP_HEADS } from '../../src/render/art/props';
-import { TANK, TANK_SLAM } from '../../src/config/balance';
+import { TANK, TANK_SLAM, WEAPONS } from '../../src/config/balance';
 import { FX } from '../../src/render/fx/fx-config';
 import { FxView, litSpotsOf } from '../../src/render/fx-view';
 import { QUALITY } from '../../src/render/quality';
 import { Run } from '../../src/sim/run';
 import { WorldMap } from '../../src/sim/world-map';
 import { round } from '../sim/round';
+import { startFire } from '../../src/sim/fire-sim';
 
 function setup() {
   const shakes: number[] = [];
@@ -288,6 +289,71 @@ describe('FxView: beta 1.1', () => {
     expect(view.glow.alive).toBeLessThanOrEqual(Math.ceil(expected));
     run.player.reviveShield = 0;
     for (let i = 0; i < 120; i++) step();
+    expect(view.glow.alive).toBe(0);
+  });
+});
+
+describe('FxView and the guns of beta 1.2', () => {
+  it('draws a rocket in flight as a rocket, not a tracer, at its flight height, trailing smoke and its motor\u2019s glow', () => {
+    const { view, run, step } = setup();
+    run.bullets.push(round({ kind: 'rocket', weapon: 'rocket', x: 3, z: 0, prevX: 2.5, prevZ: 0, traveled: 3, speed: WEAPONS.rocket.bulletSpeed, range: 20 }));
+    step(1 / 60);
+    expect(view.rockets.mesh.count).toBe(1);
+    expect(view.tracers.mesh.count).toBe(0);
+    expect(view.rockets.spots[0]!.y).toBeCloseTo(view.rockets.baseY + WEAPONS.rocket.flightHeight, 6);
+    for (let i = 0; i < 10; i++) step(1 / 60);
+    expect(view.solid.alive).toBeGreaterThan(0); // smoke
+    expect(view.glow.alive).toBeGreaterThan(0); // the motor
+    run.bullets[0]!.alive = false;
+    step(1 / 60);
+    expect(view.rockets.mesh.count).toBe(0);
+  });
+
+  it('draws a puff of flame as flames, with no tracer and no muzzle glints, and no fading trace where it dies', () => {
+    const { view, run, ctx, step } = setup();
+    view.onEvents([{ type: 'shot', x: 0.75, z: 0, dirX: 1, dirZ: 0, weapon: 'flamethrower', hand: 'right' }], ctx());
+    step(0);
+    expect(view.glow.alive).toBe(0);
+    run.bullets.push(round({ kind: 'flame', weapon: 'flamethrower', x: 2, z: 0, prevX: 1.8, prevZ: 0, traveled: 1.2, range: WEAPONS.flamethrower.range }));
+    for (let i = 0; i < 10; i++) step(1 / 60);
+    expect(view.glow.alive).toBeGreaterThan(0);
+    expect(view.tracers.mesh.count).toBe(0);
+    view.onEvents([{ type: 'bulletExpired', x: 4, z: 0, dirX: 1, dirZ: 0, kind: 'flame' }], ctx());
+    step(0);
+    expect(view.tracers.mesh.count).toBe(0);
+  });
+
+  it('flashes a rocket\u2019s burst and shakes the camera harder than an explosive round\u2019s', () => {
+    const shake = (source: 'rocket' | 'explosive') => {
+      const { view, run, ctx, step, shakes } = setup();
+      view.onEvents([{ type: 'blast', x: run.player.x + 3, z: run.player.z, radius: 3, source, hits: 2 }], ctx());
+      step(0);
+      expect(view.blastLight.intensity).toBeGreaterThan(0);
+      return shakes.at(-1) ?? 0;
+    };
+    expect(FX.burstShake.rocket).toBeGreaterThan(FX.burstShake.explosive);
+    expect(shake('rocket')).toBeGreaterThan(shake('explosive'));
+  });
+
+  it('scorches the street under a napalm fire and keeps flames and a fire\u2019s light on it while it burns', () => {
+    const { view, run, step } = setup();
+    const before = view.blood.mesh.count;
+    startFire(run, run.player.x + 4, run.player.z, 2, { sec: 4, tickSec: 0.5, tickDamage: 5 });
+    view.onEvents(run.drainEvents(), { run, alpha: 1, dt: 1 / 60, time: run.time, screen: 'playing', quality: QUALITY.high, camera: { shake: () => {} } } as never);
+    step(0);
+    expect(view.blood.mesh.count).toBe(before + 1);
+    for (let i = 0; i < 20; i++) step(1 / 60);
+    expect(view.glow.alive).toBeGreaterThan(0);
+  });
+
+  it('licks flames up a burning zombie, and none once it stops burning', () => {
+    const { view, run, step } = setup();
+    const e = run.spawnEnemy('walker', run.player.x + 6, run.player.z);
+    e.burnLeft = 2;
+    for (let i = 0; i < 20; i++) step(1 / 60);
+    expect(view.glow.alive).toBeGreaterThan(0);
+    e.burnLeft = 0;
+    for (let i = 0; i < 120; i++) step(1 / 60);
     expect(view.glow.alive).toBe(0);
   });
 });

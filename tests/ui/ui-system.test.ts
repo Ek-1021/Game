@@ -204,6 +204,27 @@ describe('UiSystem', () => {
     expect(nums.filter((e) => !e.classList.contains('crit')).map((e) => e.textContent)).toEqual(['6']);
   });
 
+  it('pops numbers for flame and fire too, adding a scorch and a burn tick on one zombie in a frame (beta 1.2)', () => {
+    host.go('playing');
+    const c = ctx('playing');
+    ui.onEvents(
+      [
+        { type: 'scorched', enemyId: 4, x: 1, z: 1, damage: 9, killed: false, crit: true },
+        { type: 'burnTick', enemyId: 4, x: 1, z: 1, damage: 2, killed: false },
+        { type: 'burnTick', enemyId: 7, x: 3, z: 1, damage: 2, killed: true },
+      ],
+      c,
+    );
+    ui.frame(c);
+    const nums = [...root.querySelectorAll<HTMLElement>('.dmg')].filter((e) => !e.hidden);
+    expect(nums.filter((e) => e.classList.contains('crit')).map((e) => e.textContent)).toEqual(['11']);
+    expect(nums.filter((e) => e.classList.contains('kill')).map((e) => e.textContent)).toEqual(['2']);
+    host.settings.update({ extraInfo: false });
+    ui.onEvents([{ type: 'burnTick', enemyId: 9, x: 5, z: 1, damage: 2, killed: false }], c);
+    ui.frame(c);
+    expect([...root.querySelectorAll<HTMLElement>('.dmg')].filter((e) => !e.hidden)).toHaveLength(0);
+  });
+
   it('a dodge rises over the survivor as a word, with the numbers (A2)', () => {
     host.go('playing');
     const c = ctx('playing');
