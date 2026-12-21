@@ -136,6 +136,8 @@ export const en = {
       critChance: 'Crit chance',
       dodge: 'Dodge',
     } satisfies Record<StatKey, string>,
+    /** The rocket launcher's load (B3), in place of the magazine value: rockets, not rounds. */
+    rockets: (v: number): string => `${num(v, 0)} ${v === 1 ? 'rocket' : 'rockets'}`,
     /** Each value with its unit. */
     values: {
       damage: (v: number): string => num(v, 1),
@@ -149,7 +151,7 @@ export const en = {
       moveSpeed: (v: number): string => `${num(v, 2)} m/s`,
       maxHp: (v: number): string => num(v, 1),
       range: (v: number): string => `${num(v, 1)} m`,
-      magazine: (v: number): string => `${num(v, 0)} rounds`,
+      magazine: (v: number): string => `${num(v, 0)} ${v === 1 ? 'round' : 'rounds'}`,
       tank: (v: number): string => `${num(v, 1)} L`,
       reloadTime: (v: number): string => `${num(v, 2)} s`,
       refuelTime: (v: number): string => `${num(v, 2)} s`,

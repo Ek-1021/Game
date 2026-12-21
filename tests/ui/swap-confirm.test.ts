@@ -58,6 +58,17 @@ describe('the swap comparison', () => {
     expect(s.take.pellets).toBe(shotgun1.pellets);
   });
 
+  it('counts the rocket launcher\u2019s load in rockets, in both languages, still against the rounds it replaces (B3)', () => {
+    const s = swapPreview({ ...initialLevels(), rifle: 3 }, 'rocket', 'rifle');
+    const ammo = swapRows(s, EN).find((r) => r.key === 'magazine')!;
+    expect(ammo.label).toBe(EN.stats.names.magazine);
+    expect(ammo.drop).toBe('30 rounds');
+    expect(ammo.take).toBe('1 rocket');
+    expect(ammo.trend).toBe('down');
+    expect(swapRows(s, TR).find((r) => r.key === 'magazine')!.take).toBe('1 roket');
+    expect(ROCKET.magazine).toBe(1);
+  });
+
   it('compares a magazine with a fuel tank each in its own unit, marking neither better (B4)', () => {
     const s = swapPreview({ ...initialLevels(), rifle: 3 }, 'flamethrower', 'rifle');
     const rows = swapRows(s, EN);

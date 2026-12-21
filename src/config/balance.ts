@@ -495,13 +495,17 @@ export const SNIPER_LEVELS: readonly WeaponLevel[] = [
 /**
  * The Minigun (B2, legendary). Eren: "muazzam seviyede ateş hızı, magazine
  * kapasitesi (500 belki ama emin değilim) ama hasarı küçük, aşşırı hantal ve
- * reload süresi en uzun olan. Dönüşü de çok yavaş." Half the pistol's damage a
- * round at eleven rounds a second; its 500 rounds last 45 s of firing, then
- * the longest reload. Heavy to carry and the slowest to turn (B6).
+ * reload süresi en uzun olan. Dönüşü de çok yavaş." 7 a round, under the
+ * pistol's 10, at eleven rounds a second; its 500 rounds last 45 s of firing,
+ * then the longest reload. Heavy to carry and the slowest to turn (B6).
+ * Measured with the kiting bot given the gun at the start (24 seeds, 620 s;
+ * docs/handover/tasks-2026-12-21b.md, B-16): at 5 a round it killed a median
+ * of 179 zombies against the rifle's 268, held back by the slow turn and the
+ * weight Eren asked for; at 7 it kills 265, the rifle's level, both legendary.
  */
 export const MINIGUN = {
   slot: 'heavy',
-  damage: 5,
+  damage: 7,
   fireRate: 11,
   bulletSpeed: 40,
   /** Between the M4A1's 12 m and the pistol's 9 m (Eren's range order). */
@@ -572,8 +576,13 @@ export const ROCKET = {
   highCaliber: false,
   projectile: 'rocket',
   pierce: 0,
-  /** 2.5 m at level 1, 4 m at level 10; half the damage at the edge. */
-  blast: { radius: 2.5, edgeShare: 0.5, knockback: 1.2 },
+  /**
+   * 3 m at level 1, 4.8 m at level 10; half the damage at the edge. Measured
+   * with the kiting bot given the gun at the start (48 seeds, 620 s; B-16): a
+   * 2.5 m burst killed a mean of 193 zombies against the rifle's 243, 3 m kills
+   * 226, 3.5 m 239; 3 m keeps the tenth level's burst within 5 m.
+   */
+  blast: { radius: 3, edgeShare: 0.5, knockback: 1.2 },
   flame: null,
   fuelPerShot: 0,
   /** The tube rests on Kerem's right shoulder: the rocket leaves it higher than a round (tests/render/new-guns.test.ts). */

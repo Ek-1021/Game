@@ -9,6 +9,7 @@
 import type { WeaponId } from '../config/balance';
 import type { Strings } from '../config/strings';
 import type { PlayerStats } from '../sim/stats';
+import { magazineText } from './ammo-text';
 import { h } from './dom';
 
 /**
@@ -92,7 +93,7 @@ export function swapRows(s: SwapStats, t: Strings): SwapRow[] {
 function ammoRow(s: SwapStats, t: Strings): SwapRow {
   const S = t.stats;
   const tank = (p: PlayerStats) => p.fuelPerShot > 0;
-  const text = (p: PlayerStats) => (tank(p) ? S.values.tank(p.magazine * p.fuelPerShot) : S.values.magazine(p.magazine));
+  const text = (p: PlayerStats) => (tank(p) ? S.values.tank(p.magazine * p.fuelPerShot) : magazineText(S, p.projectile, p.magazine));
   const same = tank(s.drop) === tank(s.take);
   const amount = (p: PlayerStats) => (tank(p) ? p.magazine * p.fuelPerShot : p.magazine);
   const a = amount(s.drop);

@@ -26,6 +26,7 @@ import { cardRarity, type UpgradeChoice } from '../sim/upgrades';
 import { stowedAt } from '../sim/stat-breakdown';
 import { gunMaxLevel, regenAt } from '../sim/stats';
 import { swapContent, type SwapStats } from './swap-confirm';
+import { magazineText } from './ammo-text';
 import { clear, h } from './dom';
 import { icon, type IconName } from './icons';
 
@@ -135,7 +136,7 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
     specs.push(
       gun.fuelPerShot > 0
         ? { key: 'tank', label: S.names.tank, value: S.values.tank(gun.magazine * gun.fuelPerShot) }
-        : { key: 'magazine', label: S.names.magazine, value: S.values.magazine(gun.magazine) },
+        : { key: 'magazine', label: S.names.magazine, value: magazineText(S, gun.projectile, gun.magazine) },
     );
     return {
       icon: choice.id,

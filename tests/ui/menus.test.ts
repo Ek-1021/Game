@@ -595,6 +595,21 @@ describe('Menus', () => {
         expect(statRows(menus.el, 'magazine')[0]![2]).toBe('30 mermi');
       });
 
+      it('counts the rocket launcher\u2019s load in rockets, the pistol\u2019s in rounds (B3)', () => {
+        const ROCKETS: StatsSource = {
+          ...RUN,
+          player: { ...RUN.player, weapon: 'rocket', levels: { ...RUN.player.levels, rocket: 1 } },
+        };
+        menus.showStats(ROCKETS, () => {});
+        expect(statRows(menus.el, 'magazine')[0]).toEqual(['base', 'Base', '1 rocket']);
+        expect(statRows(menus.el, 'magazine').at(-1)).toEqual(['value', '1 rocket']);
+        pick('pistol');
+        expect(statRows(menus.el, 'magazine')[0]).toEqual(['base', 'Base', '17 rounds']);
+        pick('rocket');
+        settings.update({ lang: 'tr' });
+        expect(statRows(menus.el, 'magazine')[0]![2]).toBe('1 roket');
+      });
+
       it('picking a gun changes only the values: the list, the rest of the screen and its scroll stay (A7)', () => {
         menus.showStats(BOTH, () => {});
         const screen = menus.el.querySelector<HTMLElement>('.screen')!;

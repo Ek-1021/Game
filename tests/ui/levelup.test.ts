@@ -144,7 +144,7 @@ describe('cardModel', () => {
       `Damage: ${V.damage(ROCKET.damage)}`,
       `Blast radius: ${V.blastRadius(ROCKET.blast.radius)}`,
       `Fire rate: ${V.fireRate(ROCKET.fireRate)}`,
-      `Magazine: ${V.magazine(ROCKET.magazine)}`,
+      `Magazine: ${STR.stats.rockets(ROCKET.magazine)}`,
     ]);
     // The flamethrower's puffs are one burst, not pellets; its tank is in litres (B4).
     expect(spec('flamethrower')).toEqual([

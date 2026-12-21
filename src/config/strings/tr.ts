@@ -104,6 +104,7 @@ export const tr = {
       critChance: 'Kritik şansı',
       dodge: 'Kaçınma',
     },
+    rockets: (v: number): string => `${num(v, 0)} roket`,
     values: {
       damage: (v: number): string => num(v, 1),
       pellets: (v: number): string => `atışta ${num(v, 0)}`,

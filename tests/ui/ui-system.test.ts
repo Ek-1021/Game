@@ -159,7 +159,7 @@ describe('UiSystem', () => {
       expect(v?.textContent).toBe(GAME_VERSION);
       expect(v?.hidden).toBe(false);
     }
-    expect(GAME_VERSION).toBe('beta 1.1');
+    expect(GAME_VERSION).toBe('beta 1.2');
   });
 
   it('shows the HUD in play and keeps it current every frame', () => {

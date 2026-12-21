@@ -2,15 +2,15 @@
 
 > Sohbet geçmişi olmayan yeni bir Claude Code oturumu bu belgeyle işi kaldığı yerden
 > sürdürebilsin diye yazıldı. Her kilometre taşında güncellenir.
-> Son güncelleme: 2026-12-21 — U1–U8, V1–V3, W1–W5, 0.8v (X1–X8), 0.9v (Y1–Y8), beta 1.0 (Z0–Z7) ve beta 1.1 (A1–A9) bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
-> Oyunun sürümü: **beta 1.1** (`src/config/version.ts`; her ekranın sol alt köşesinde). Yeni bir sürümde Eren'e sor, burayı da güncelle.
+> Son güncelleme: 2026-12-21 — U1–U8, V1–V3, W1–W5, 0.8v (X1–X8), 0.9v (Y1–Y8), beta 1.0 (Z0–Z7), beta 1.1 (A1–A9) ve beta 1.2 (B1–B9) bitti; oyun GitHub Pages'te yayında: https://ek-1021.github.io/Game/
+> Oyunun sürümü: **beta 1.2** (`src/config/version.ts`; her ekranın sol alt köşesinde). Yeni bir sürümde Eren'e sor, burayı da güncelle.
 > Oyun wikisi (PDF, koddan üretilir): https://ek-1021.github.io/Game/wiki/son-nobet-wiki-tr.pdf
 
 ---
 
 ## 0. İlk 10 dakika: başlangıç kontrol listesi (sırayla yap)
 
-1. **Dalı al.** Güncel iş `main`'de (V1–V3, W1–W5, 0.8v, 0.9v, beta 1.0 ve beta 1.1 `claude/project-thread-hlx19q` dalında yapılıp main'e alındı; ondan önce
+1. **Dalı al.** Güncel iş `main`'de (V1–V3, W1–W5, 0.8v, 0.9v, beta 1.0, beta 1.1 ve beta 1.2 `claude/project-thread-hlx19q` dalında yapılıp main'e alındı; ondan önce
    U1–U8 `claude/bold-goldberg-222li8`, Task 1–11 `claude/determined-maxwell-3chxag` dalındaydı).
    ```bash
    git fetch origin main
@@ -21,7 +21,7 @@
    Aynı geçmişi sürdürürsün. `main`'e push yok, PR yok (Eren istemedikçe).
 2. **Kurulum ve doğrulama.** Hepsi temiz olmalı:
    - `npm ci`
-   - `npm test`: **1191 test geçmeli** (denge testi ~30 sn sürer)
+   - `npm test`: **1269 test geçmeli** (denge testi ~30 sn sürer)
    - `npx tsc --noEmit`
    - `npx vite build`
 3. **Kayıt defterini geri koy.** `.superpowers/` git dışıdır; kopyası depoda:
@@ -176,6 +176,32 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 `?debug` ile sol altta kare hızı ve G/B/T/K/I/C/P tuşları açılır (C: çarpışma şekillerini çizer, P: yakına ikmal sandığı düşürür). Grafik ayarı Otomatik iken kare hızı 3 sn 50'nin altında kalırsa çözünürlük, sonra kalite düşer. Planın 17 görevi bitti.
 
 ## 4. Şu anki iş
+
+### beta 1.2 (2026-12-21): `docs/handover/tasks-2026-12-21b.md`
+
+- B5: oyun içi wiki. Wiki belgesi `src/wiki/` altına taşındı (`wiki-data.ts`, `wiki-text.ts`, `wiki-doc.ts`); PDF
+  (`scripts/wiki/build_wiki.py`) ve oyun içi wiki (`src/ui/wiki-view.ts`, `Menus.showWikiWarning` / `showWiki`) aynı
+  belgeyi çizer. Ana menüde ve duraklatmada WIKI; önce spoiler uyarısı. Belge ayrı parça olarak yüklenir ve çevrimdışı
+  önbellekte durur. **Kural (Eren): her güncellemede oyun içi wiki de güncellenir; belge tek olduğu için `wiki-doc.ts`'i
+  güncellemek ikisini birden günceller.**
+- B6: silah ağırlığı hareket hızını düşürür (`WeaponDef.carryMovePct`: tabanca 0 … minigun −%18; hareket hızı toplamına
+  girer, `computeStats`'ta). İstatistik satırı ayrıntısı "Ağırlık <silah>", değiştirme sorusunda hareket hızı satırı.
+- B-S: silah sistemi yeni türlere açıldı: `WeaponDef.projectile` (`round` / `rocket` / `flame`), `pierce` (sniper'ın kendi
+  delmesi, `pierceOf` `src/sim/stats.ts`), `blast`, `flame`, `fuelPerShot` (litre), `flightHeight`. Patlama, alev, yanma ve
+  napalm ateşi `src/sim/fire-sim.ts`'te (`blastAt`, `scorch`, `updateBurns`, ateş alanları); hiçbiri Kerem'e zarar vermez.
+- B1 Sniper (epik), B2 Minigun (efsanevi), B3 Roketatar (efsanevi) + Napalm Roketi, B4 Alev makinesi (epik); Patlayan Mermi
+  (sniper eklentisi). Modeller `src/render/art/models/{sniper,minigun,rocket,flamethrower}.ts`, duruşlar `poses.ts`
+  `STANCES`, alev makinesinin hortumu `hose-view.ts` (yolu `HOSE_ROUTE`/`WAND_HOSE`, gövdeye girmediği test edilir),
+  roket uçuşu ve dumanı `fx/rockets.ts`, sesler `sfx.ts`. Testler: `tests/render/new-guns.test.ts`,
+  `tests/sim/gun-order.test.ts` (Eren'in sıralamaları her seviye 1–10'da), fx, ses ve wiki testleri.
+- B7: sıralamalar (atış hızı, menzil, şarjör, dönüş hızı, tek mermi hasarı) `balance.ts`'te yorumlu; yeni silah eklerken
+  `gun-order.test.ts`'e de koy.
+- B8: hileler (Silahlar listesinde 7 silah, Eklentiler listesinde 6 eklenti), istatistik ekranı (patlama, alev, yanma,
+  depo, kendi delmesi), HUD (litre), hasar sayıları (alev ve yanma birleşir), wiki (silahlar, sniper delme tablosu, ağır
+  silah başına kart senaryosu), sürüm "beta 1.2". E2E'de yeni `arsenal` akışı (`e2e/run.mjs`; Chromium'da desktop-phone
+  parçasında, WebKit'te `webkit-arsenal` parçasında).
+- Kararlar B-1 … B-16 görev dosyasında (Eren'e son raporda listelenir).
+- **Durum:** kod ve testler bitti; yayın için E2E ve main bekleniyor (görev dosyasının İlerleme bölümüne bak).
 
 ### beta 1.1 (2026-12-21): `docs/handover/tasks-2026-12-21.md`
 

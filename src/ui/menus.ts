@@ -62,6 +62,7 @@ import { swapPreview } from '../sim/upgrades';
 import { swapContent } from './swap-confirm';
 import { attachmentDesc } from './levelup';
 import { wikiContent } from './wiki-view';
+import { magazineText } from './ammo-text';
 import type { WikiDoc } from '../wiki/wiki-doc';
 
 const isAttachmentId = (id: string): id is AttachmentId => id in ATTACHMENTS;
@@ -626,7 +627,9 @@ export class Menus {
     };
     return shownStatKeys(run.player.levels, gun, breakdown).map((key) => {
       const line = breakdown[key];
-      const fmt = S.values[key];
+      // The rocket launcher's load is counted in rockets (B3).
+      const fmt =
+        key === 'magazine' ? (v: number) => magazineText(S, WEAPONS[gun].projectile, v) : S.values[key];
       const boost = (amount: number) => statBoostText(S, key, line.kind, amount);
       const rows = [row('base', [S.base], fmt(line.base))];
       if (line.sources.length === 0) rows.push(row('none', [S.boost], S.none));

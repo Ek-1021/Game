@@ -70,21 +70,37 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   otomatik nişanda tüp dolana kadar doldurur, elle nişanda ateşe basınca dolum durur ve içerideki fişeklerle
   ateş eder. Seviye atladıkça hasarı çok, saçma sayısı biraz, menzili çok az artar. Delme pompalıda da işler:
   her saçma ayrı deler.
-- **İki yuva:** Kerem en fazla bir hafif (tabanca) ve bir ağır silah (tüfek ya da pompalı) taşır. Yuvası
+- beta 1.2'nin dört ağır silahı:
+  - **Sniper Rifle** (epik): tek mermide en yüksek hasar ve en uzun menzil, 5 mermi, en yavaş ikinci atış. Kendi
+    delmesi var: 1. seviyede bir zombinin içinden geçer, her seviyede bir fazla. Delme kartı da eklenir; toplam 10'u
+    aşan her delme bunun yerine hasarı %10 artırır. Seviyeleri en çok hasarı, biraz da atış hızını ve menzili artırır.
+  - **Minigun** (efsanevi): saniyede 11 mermi ve 500 mermilik şarjör, ama mermi başına küçük hasar, en uzun dolum,
+    en yavaş dönüş. Delme kartı işler.
+  - **Roketatar** (efsanevi): tek roket; ilk çarptığı zombide, duvarda ya da menzilin sonunda patlar ve çevresine
+    alan hasarı verir. Seviyeleri yalnız hasarı ve patlama alanını büyütür. Delme işlemez.
+  - **Alev makinesi** (epik): mermi yerine kısa bir koniye alev püskürtür; alev değdiği her zombiyi yakar (yanma
+    birikmez, birkaç saniye tik tik hasar verir). Şarjörü yerine litreli bir yakıt deposu var. Delme işlemez.
+- **İki yuva:** Kerem en fazla bir hafif (tabanca) ve bir ağır silah (tüfek, pompalı, sniper, minigun, roketatar
+  ya da alev makinesi) taşır. Yuvası
   dolu yeni silahın kartı da gelir ama daha seyrek; seçilince önce iki silahı yan yana kıyaslayan bir soru
   açılır (iyi değerler yeşil, kötüler kırmızı). Evet derse eski silah atılır: kendi seviyesi silinir,
   eklentisi ve ona işleyen geliştirmeler (Delme) saklanır ve silah geri alınınca yine çalışır.
 - İki silah varken sağ alttaki silah düğmeleri (ya da 1 hafif, 2 ağır, Q diğeri) silah değiştirir. Her silah kalan
   mermisini saklar; şarjör değiştirirken silah değiştirilirse değiştirme, o silah yeniden ele
   alınınca baştan başlar. Tabanca eldeyken ağır silah sırtta görünür.
-- **Dönüş hızı:** silah yeni hedefe dönerken büyüklüğüne ve ağırlığına göre döner: en hızlı tabanca, sonra
-  pompalı, en yavaş tüfek. İstatistik ekranında "Dönüş hızı" satırı var.
+- **Dönüş hızı:** silah yeni hedefe dönerken büyüklüğüne ve ağırlığına göre döner: en hızlıdan yavaşa tabanca,
+  pompalı, tüfek, sniper, roketatar, alev makinesi, minigun. İstatistik ekranında "Dönüş hızı" satırı var.
+- **Ağırlık:** eldeki silah Kerem'i aynı sırayla yavaşlatır: tabanca hiç, pompalı %3, tüfek %6, sniper %9, roketatar
+  %12, alev makinesi %15, minigun %18. İstatistik ekranında hareket hızı satırının ayrıntısında görünür.
 - **Mesafeyle hasar:** her mermi uçtukça biraz hasar kaybeder; menzilin sonunda %15 daha az vurur.
 - Kartlarda sahip olunan her silahın geliştirmesi çıkar, elde olsun olmasın; kılıftaki silahın kartında silahın nerede olduğu yazar.
 - Beğenmediğin kartları kartların altındaki dairesel oklu düğmeyle (ya da R) yenileyebilirsin: her oyunda 3 hak var,
   aynı kart yine gelebilir.
-- **Delme** (epik): tüfek ya da pompalı alındıktan sonra çıkar; her seviye mermiyi (pompalıda her saçmayı) bir zombinin
+- **Delme** (epik): tüfek, pompalı, sniper ya da minigun alındıktan sonra çıkar; her seviye mermiyi (pompalıda her saçmayı) bir zombinin
   daha içinden geçirir (en fazla 10). Tabancada işlemez; mermi menzilin sonunda biter, Tank ve Dev mermiyi durdurur.
+- **Patlayan Mermi** (efsanevi sniper eklentisi): sniper mermisinin öldürdüğü her zombi küçük bir alanda patlar ve
+  çevresindekilere hasar verir. **Napalm Roketi** (efsanevi roketatar eklentisi): roketin patladığı yerde birkaç
+  saniye ateş kalır; içinden geçen zombiler tik tik yanar. İkisi de 5. seviyeden sonra, silah sahipken çıkar.
 - **Çift Tabanca** (efsanevi tabanca eklentisi): 5. seviyeden sonra tabanca sahipken çıkar, bir kez alınır. Sol eline
   ikinci bir Glock gelir: kendi şarjörü, dolumu ve hedefi olur; mermi sayacı ikiye ayrılır.
 - **Askerî Tambur** (efsanevi tüfek eklentisi): 5. seviyeden sonra tüfek sahipken çıkar, bir kez alınır. Tüfeğin
@@ -129,7 +145,7 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   yanına girince ya da vurulunca patlar, diğer zombilere zarar vermez; **Tank** (5. dakikadan) yavaş ama çok
   güçlüdür ve zamanla güçlenir, yumruklarını yere vurup çevresine hasar verir; vuracağı yer kırmızı halkayla
   görünür. Dev her zaman Tank'tan güçlüdür.
-- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an beta 1.1).
+- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an beta 1.2).
 
 **Oyun wikisi**
 
@@ -137,7 +153,9 @@ Oyunun bütün sayıları (nadirlikler ve kartların çıkma olasılıkları, ka
 zorluk eğrisi, zorluklar ve gece, sandıklar, harita, hileler) bir PDF wikide:
 [Türkçe](https://ek-1021.github.io/Game/wiki/son-nobet-wiki-tr.pdf) ·
 [English](https://ek-1021.github.io/Game/wiki/son-nobet-wiki-en.pdf).
-Wiki elle yazılmaz; oyunun kodundan üretilir ve her yayında yeniden kurulur.
+Wiki elle yazılmaz; oyunun kodundan üretilir ve her yayında yeniden kurulur. Aynı wiki oyunun içinde de var: ana
+menüdeki ve duraklatma menüsündeki **WIKI** düğmesi önce spoiler uyarısını, onaylanınca wikiyi açar (internetsiz de
+açılır).
 
 **Telefonda ve tablette**
 
@@ -175,8 +193,9 @@ npm run wiki        # oyun wikisini üretir → dist/wiki/son-nobet-wiki-<dil>.p
 ```
 
 `npm run wiki` Python 3 ve `scripts/wiki/requirements.txt`'teki paketleri ister
-(`pip install -r scripts/wiki/requirements.txt`). Sayılar `scripts/wiki/wiki-data.ts`'te oyunun
-kodundan okunur, wikinin kendi metni `wiki-text.ts`'te iki dilde, sayfa düzeni `build_wiki.py`'de.
+(`pip install -r scripts/wiki/requirements.txt`). Sayılar `src/wiki/wiki-data.ts`'te oyunun
+kodundan okunur, wikinin kendi metni `src/wiki/wiki-text.ts`'te iki dilde, belge `src/wiki/wiki-doc.ts`'te (oyun içi wiki
+de bunu çizer), PDF'in sayfa düzeni `scripts/wiki/build_wiki.py`'de.
 
 `npm run e2e` Playwright ve Chromium ister; ikisi de `package.json`'da değildir.
 Kendi makinende bir kez `npm i -D playwright && npx playwright install chromium` çalıştır.
@@ -184,7 +203,8 @@ Betik masaüstü akışını (başla → hareket → kart → seçim → durakla
 istatistik ekranı, şarjör değiştirme, tüfek ve silah değiştirme, ikmal sandığı, yavaş karede otomatik kalite), telefonda dokunmatik joystick'i, ana ekrana ekleme bilgilerini (manifest,
 simgeler), internetsiz açılışı, hileleri, her ekranın (silah değiştirme sorusu dahil) telefon, tablet ve masaüstünde ulaşılır
 ve kaydırılabilir olmasını, model laboratuvarını, beta 1.0 silahlarını (tambur, değiştirme sorusu, oyunda pompalı) ve beta 1.1'i
-(istatistik satırının açılması, silah seçince kaydırmanın yerinde kalması, Eklentiler hilesi, Hızlı Doldurucu, Diriliş) dener; her sayfada konsol hatası sıfır
+(istatistik satırının açılması, silah seçince kaydırmanın yerinde kalması, Eklentiler hilesi, Hızlı Doldurucu, Diriliş), oyun içi
+wikiyi ve beta 1.2'nin dört silahını (Silahlar hilesiyle alınıp yürüyenlere ateş edilir; Napalm dahil) dener; her sayfada konsol hatası sıfır
 olmalıdır. Hepsi geçerse çıkış kodu 0'dır. `--webkit` aynı ekran denetimini, gece ve silah denetimlerini Safari'nin motoru
 WebKit'te iPhone ve iPad biçimleriyle de yapar (`npx playwright install webkit` ister);
 `--shots <klasör>` her ekranın görüntüsünü kaydeder. GitHub'da `E2E` işi (`.github/workflows/e2e.yml`)
