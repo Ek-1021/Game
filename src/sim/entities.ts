@@ -1,8 +1,8 @@
-import type { AttachmentId, EnemyKind, LootKind, WeaponId } from '../config/balance';
+import type { AttachmentId, BlastDef, EnemyKind, LootKind, WeaponId } from '../config/balance';
 import type { Collider } from './colliders';
 import type { XpState } from './leveling';
 import type { NightLook } from './night';
-import type { PlayerStats, UpgradeLevels } from './stats';
+import type { FlameStats, PlayerStats, UpgradeLevels } from './stats';
 
 /**
  * Plain data records the simulation mutates and the view reads. prevX/prevZ
@@ -131,9 +131,25 @@ export interface Enemy {
   aimZ: number;
   /** An Exploder that burst (X6): it leaves no body to fall. */
   burst: boolean;
+  /**
+   * Seconds it goes on burning, set alight by the flamethrower (B4): it loses
+   * `burnTick` health every `burnEvery` seconds, the next bite `burnWait`
+   * seconds away. 0 when it is not burning.
+   */
+  burnLeft: number;
+  burnWait: number;
+  burnTick: number;
+  burnEvery: number;
 }
 
 export interface Bullet {
+  /**
+   * What it is (beta 1.2): a round (or a pellet), a rocket that bursts where it
+   * strikes (B3), or a puff of flame that scorches every zombie it touches (B4).
+   */
+  kind: 'round' | 'rocket' | 'flame';
+  /** The gun that fired it. */
+  weapon: WeaponId;
   x: number;
   z: number;
   prevX: number;
@@ -160,11 +176,45 @@ export interface Bullet {
    * accuracy counts shots that struck, not pellets: it stays within 100%.
    */
   shot: ShotRecord;
+  /** A rocket's burst (B3); null for anything else. */
+  blast: BlastDef | null;
+  /** The fire a rocket's burst leaves with the Napalm Rocket (B3); null without it. */
+  napalm: { sec: number; tickSec: number; tickDamage: number } | null;
+  /** A puff of flame (B4): how it grows and the burn it sets; null for anything else. */
+  flame: FlameStats | null;
+  /** Explosive Bullets (B1): the burst a zombie this round kills sets off; null without them. */
+  explosive: { damageShare: number; blast: BlastDef } | null;
 }
 
 /** One pull of the trigger: struck once any of its rounds hit a zombie. */
 export interface ShotRecord {
   struck: boolean;
+  /**
+   * The zombies a burst of flame has scorched (B4): each is scorched once a
+   * burst, however many of its puffs reach it. Empty for other shots.
+   */
+  scorched: number[];
+  /** True once a burst of flame has scorched the crate. */
+  scorchedCrate: boolean;
+}
+
+/**
+ * A fire on the ground (B3: the Napalm Rocket): every `tickSec` it bites each
+ * zombie standing in it for `tickDamage`, until `left` runs out.
+ */
+export interface FireZone {
+  id: number;
+  x: number;
+  z: number;
+  radius: number;
+  /** Seconds it goes on burning, and how long it burns in all. */
+  left: number;
+  sec: number;
+  /** Seconds until the next bite. */
+  wait: number;
+  tickSec: number;
+  tickDamage: number;
+  alive: boolean;
 }
 
 export class Spit {

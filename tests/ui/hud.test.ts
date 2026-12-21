@@ -16,7 +16,7 @@ function source(over: Partial<HudSource> = {}): HudSource {
       maxHp: 100,
       levels: initialLevels(),
       weapon: 'pistol',
-      rounds: { pistol: 17, rifle: 30, shotgun: 8 },
+      rounds: { pistol: 17, rifle: 30, shotgun: 8, sniper: 5, minigun: 500, rocket: 1, flamethrower: 180 },
       xp: { level: 4, xp: 3 },
       ammo: 17,
       reloadLeft: 0,
@@ -181,7 +181,7 @@ describe('Hud', () => {
       source({
         player: {
           ...source().player,
-          attachments: { dualPistols: true, militaryDrum: false, speedloader: false, revive: false },
+          attachments: { dualPistols: true, militaryDrum: false, speedloader: false, revive: false, explosiveBullets: false, napalm: false },
           offhand: { ammo: 11, reloadLeft: 0 },
           ...over,
         },
@@ -219,7 +219,7 @@ describe('Hud', () => {
     });
 
     it('shows one count without the attachment', () => {
-      hud.update(dual({ attachments: { dualPistols: false, militaryDrum: false, speedloader: false, revive: false } }), feet);
+      hud.update(dual({ attachments: { dualPistols: false, militaryDrum: false, speedloader: false, revive: false, explosiveBullets: false, napalm: false } }), feet);
       expect(left().hidden).toBe(true);
     });
   });
@@ -267,7 +267,7 @@ describe('Hud', () => {
           levels: { ...initialLevels(), pistol: 3, rifle: 3 },
           weapon: 'rifle',
           ammo: 15,
-          rounds: { pistol: 9, rifle: 30, shotgun: 8 },
+          rounds: { pistol: 9, rifle: 30, shotgun: 8, sniper: 5, minigun: 500, rocket: 1, flamethrower: 180 },
           stats: { magazine: 30, reloadSec: 2 },
           ...over,
         },
@@ -300,7 +300,7 @@ describe('Hud', () => {
           weapon: 'shotgun',
           ammo: 5,
           levels: { ...initialLevels(), rifle: 0, shotgun: 1 },
-          rounds: { pistol: 17, rifle: 30, shotgun: 5 },
+          rounds: { pistol: 17, rifle: 30, shotgun: 5, sniper: 5, minigun: 500, rocket: 1, flamethrower: 180 },
           stats: { magazine: 8, reloadSec: 0.5, reload: 'shells' },
         }),
         feet,
@@ -313,7 +313,7 @@ describe('Hud', () => {
     it('show the rounds in each gun: the magazine in the hands and the rounds kept in the other', () => {
       hud.update(armed(), feet);
       expect(shown().map((b) => b.querySelector('.weapon-rounds')?.textContent)).toEqual(['9', '15']);
-      hud.update(armed({ weapon: 'pistol', ammo: 4, rounds: { pistol: 9, rifle: 15, shotgun: 8 } }), feet);
+      hud.update(armed({ weapon: 'pistol', ammo: 4, rounds: { pistol: 9, rifle: 15, shotgun: 8, sniper: 5, minigun: 500, rocket: 1, flamethrower: 180 } }), feet);
       expect(shown().map((b) => b.querySelector('.weapon-rounds')?.textContent)).toEqual(['4', '15']);
       expect(shown().map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
     });
@@ -447,7 +447,7 @@ describe('Hud: supply crates', () => {
         maxHp: 100,
         levels: initialLevels(),
         weapon: 'pistol',
-        rounds: { pistol: 17, rifle: 30, shotgun: 8 },
+        rounds: { pistol: 17, rifle: 30, shotgun: 8, sniper: 5, minigun: 500, rocket: 1, flamethrower: 180 },
         xp: { level: 2, xp: 1 },
         ammo: 17,
         reloadLeft: 0,

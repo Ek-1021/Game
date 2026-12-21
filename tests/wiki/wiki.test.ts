@@ -131,7 +131,12 @@ describe('wiki data: the level-up deal', () => {
         counts[k] = (counts[k] ?? 0) + 1;
       }
     }
-    for (const k of s.pool) expect((counts[k] ?? 0) / N).toBeCloseTo(s.cardChance[k] ?? 0, 2);
+    // Each count is a sample: it lies within four standard deviations of the worked-out chance. A fixed
+    // 0.005 failed by chance once the pool grew to nineteen cards (beta 1.2): xpGain drew 2.8 deviations off.
+    for (const k of s.pool) {
+      const p = s.cardChance[k] ?? 0;
+      expect(Math.abs((counts[k] ?? 0) / N - p), k).toBeLessThanOrEqual(4 * Math.sqrt((p * (1 - p)) / N));
+    }
   });
 
   it('offers the new gun only from its unlock level, and the rifle’s upgrades only with the rifle in hand', () => {
@@ -155,14 +160,27 @@ describe('wiki data: the level-up deal', () => {
     expect(rows.find((r) => r.id === CARD_RARITY.damage)?.cards).toContain('upgrade:damage');
     expect(rows.find((r) => r.id === 'legendary')?.cards).toEqual([
       'weapon:rifle',
+      'weapon:minigun',
+      'weapon:rocket',
       'attachment:dualPistols',
       'attachment:militaryDrum',
       'attachment:revive',
+      'attachment:explosiveBullets',
+      'attachment:napalm',
     ]);
     // The combat shotgun comes as a very rare card; its own level cards are uncommon (beta 1.0).
     expect(rows.find((r) => r.id === 'veryRare')?.cards).toContain('weapon:shotgun');
     expect(rows.find((r) => r.id === 'uncommon')?.cards).toContain('upgrade:shotgun');
-    expect(rows.find((r) => r.id === 'epic')?.cards).toEqual(['upgrade:piercing', 'attachment:speedloader']);
+    // beta 1.2: the sniper and the flamethrower are epic, their level cards uncommon.
+    expect(rows.find((r) => r.id === 'epic')?.cards).toEqual([
+      'upgrade:piercing',
+      'weapon:sniper',
+      'weapon:flamethrower',
+      'attachment:speedloader',
+    ]);
+    for (const g of ['sniper', 'minigun', 'rocket', 'flamethrower']) {
+      expect(rows.find((r) => r.id === 'uncommon')?.cards).toContain(`upgrade:${g}`);
+    }
     // beta 1.1 (A2–A4): Range and Critical hit are rare, Dodge very rare.
     expect(rows.find((r) => r.id === 'rare')?.cards).toEqual(expect.arrayContaining(['upgrade:range', 'upgrade:crit']));
     expect(rows.find((r) => r.id === 'veryRare')?.cards).toContain('upgrade:dodge');
@@ -245,6 +263,8 @@ describe('wiki data: values', () => {
       { id: 'militaryDrum', ...ATTACHMENTS.militaryDrum },
       { id: 'speedloader', ...ATTACHMENTS.speedloader },
       { id: 'revive', ...ATTACHMENTS.revive },
+      { id: 'explosiveBullets', ...ATTACHMENTS.explosiveBullets },
+      { id: 'napalm', ...ATTACHMENTS.napalm },
     ]);
   });
 

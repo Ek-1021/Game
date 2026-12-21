@@ -150,7 +150,7 @@ describe('the stats screen lists a cheat as its own source', () => {
     const c = noCheats();
     stepCheat(c, 'damage', -1);
     stepCheat(c, 'maxHp', 1);
-    const levels = { pistol: 1, rifle: 0, shotgun: 0, damage: 1, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 };
+    const levels = { pistol: 1, rifle: 0, shotgun: 0, sniper: 0, minigun: 0, rocket: 0, flamethrower: 0, damage: 1, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 };
     const b = statBreakdown(levels, NO_SUPPLY, 'pistol', cheatBonus(c));
     expect(b.damage.sources.at(-1)).toEqual({ id: 'cheat', level: 0, amount: -CHEATS.damageStepPct });
     expect(b.damage.total).toBeCloseTo(0.1 - CHEATS.damageStepPct, 12);
@@ -264,14 +264,14 @@ describe('the level cheat', () => {
     const run = openRun();
     run.player.xp.level = 5;
     run.debugGrantXp(1000);
-    // Deal until the rifle card shows, then take it.
+    // Deal until the rifle card shows, then take it; no other gun before it, so the pistol is the one it puts away.
     let picked = false;
     for (let guard = 0; guard < 200 && !picked && run.state === 'levelup'; guard++) {
       const i = run.choices.findIndex((c) => c.kind === 'weapon' && c.id === 'rifle');
       if (i >= 0) {
         run.choose(i);
         picked = true;
-      } else run.choose(0);
+      } else run.choose(Math.max(0, run.choices.findIndex((c) => c.kind !== 'weapon')));
     }
     expect(picked).toBe(true);
     expect(run.player.weapon).toBe('rifle');

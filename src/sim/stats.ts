@@ -4,10 +4,13 @@ import {
   ATTACHMENTS,
   CHEATS,
   CRATE,
+  EXPLOSIVE_BULLETS,
   MAX_UPGRADE_LEVEL,
   MILITARY_DRUM,
+  NAPALM,
   NIGHT,
   PASSIVES,
+  PIERCE,
   PLAYER,
   SPEEDLOADER,
   STARTING_GUN,
@@ -15,6 +18,7 @@ import {
   WEAPON_LEVELS,
   WEAPONS,
   type AttachmentId,
+  type BlastDef,
   type SupplyBoost,
   type UpgradeId,
   type WeaponId,
@@ -69,6 +73,28 @@ export interface PlayerStats {
   dodge: number;
   /** Chance, 0..1, that a round or pellet that strikes deals CRIT.multiplier times its damage (A3). */
   critChance: number;
+  /** What leaves the muzzle (beta 1.2): rounds, a rocket, or flames. */
+  projectile: 'round' | 'rocket' | 'flame';
+  /** The rocket's burst (B3), its radius grown by the gun's levels; null for a gun that fires no rockets. */
+  blast: BlastDef | null;
+  /** The flames (B4): how a puff grows and how long a scorched zombie burns, losing `burnTick` every `burnTickSec`. */
+  flame: FlameStats | null;
+  /** Explosive Bullets (B1), in force for the sniper in the hands: the burst a kill sets off and its share of the blow. */
+  explosive: { damageShare: number; blast: BlastDef } | null;
+  /** The Napalm Rocket (B3), in force for the rocket launcher in the hands: how long a fire lasts and what it bites each tick. */
+  napalm: { sec: number; tickSec: number; tickDamage: number } | null;
+  /** Litres one shot burns, for a gun fed from a tank (the flamethrower, B4); 0 for a magazine gun. */
+  fuelPerShot: number;
+}
+
+/** The flames of the gun in the hands (B4), with the burn's bite in damage. */
+export interface FlameStats {
+  radiusStart: number;
+  radiusEnd: number;
+  burnSec: number;
+  burnTickSec: number;
+  /** Damage each tick of the burn takes: FlameDef.burnTickShare of the burst's damage. */
+  burnTick: number;
 }
 
 export function initialLevels(): UpgradeLevels {
@@ -76,6 +102,10 @@ export function initialLevels(): UpgradeLevels {
     pistol: 1,
     rifle: 0,
     shotgun: 0,
+    sniper: 0,
+    minigun: 0,
+    rocket: 0,
+    flamethrower: 0,
     hp: 0,
     move: 0,
     attackSpeed: 0,
@@ -160,11 +190,15 @@ export interface WeaponBonus {
   pellets: number;
   /** Share of the base range added. */
   rangePct: number;
+  /** Zombies added to what the gun's own rounds pass through (the sniper, B1). */
+  pierce: number;
+  /** Share of the base burst radius added (the rocket launcher, B3). */
+  blastRadiusPct: number;
 }
 
 /** Total bonuses of a weapon at a level (level 1 = none). */
 export function weaponBonus(weapon: WeaponId, level: number): WeaponBonus {
-  const out: WeaponBonus = { damagePct: 0, attackSpeedPct: 0, pellets: 0, rangePct: 0 };
+  const out: WeaponBonus = { damagePct: 0, attackSpeedPct: 0, pellets: 0, rangePct: 0, pierce: 0, blastRadiusPct: 0 };
   const lv = clampLevel(level);
   const rows = WEAPON_LEVELS[weapon];
   for (let l = 2; l <= lv; l++) {
@@ -174,8 +208,26 @@ export function weaponBonus(weapon: WeaponId, level: number): WeaponBonus {
     out.attackSpeedPct += row.attackSpeedPct;
     out.pellets += row.pellets ?? 0;
     out.rangePct += row.rangePct ?? 0;
+    out.pierce += row.pierce ?? 0;
+    out.blastRadiusPct += row.blastRadiusPct ?? 0;
   }
   return out;
+}
+
+/**
+ * Zombies a gun's rounds pass through (X3, B1), and what is left over past
+ * PIERCE.max. Only a high-calibre gun pierces: the Piercing card's level, plus
+ * the gun's own piercing (the sniper's: 1 at level 1, one more each level).
+ * At most PIERCE.max; each zombie past it is `overflow`, which the sniper
+ * turns into damage (PIERCE.overflowDamagePct each).
+ */
+export function pierceOf(gun: WeaponId, levels: UpgradeLevels): { pierce: number; own: number; card: number; overflow: number } {
+  const def = WEAPONS[gun];
+  if (!def.highCaliber) return { pierce: 0, own: 0, card: 0, overflow: 0 };
+  const own = def.pierce > 0 && levels[gun] > 0 ? def.pierce + weaponBonus(gun, levels[gun]).pierce : 0;
+  const card = PASSIVES.piercePerLevel * clampLevel(levels.piercing);
+  const total = own + card;
+  return { pierce: Math.min(PIERCE.max, total), own, card, overflow: Math.max(0, total - PIERCE.max) };
 }
 
 /** Total weapon bonuses for a pistol level (level 1 = none). */
@@ -264,10 +316,16 @@ export function computeStats(
   const id = levels[held] > 0 ? held : activeWeapon(levels);
   const def = WEAPONS[id];
   const weapon = weaponBonus(id, levels[id]);
+  const pierce = pierceOf(id, levels);
   // A supply boost is one more percentage in the same sum (the user rule above).
   // So is a cheat; a negative sum can pull a value down only to its floor (CHEATS).
+  // So is the sniper's piercing past its limit (B1).
   const damageBonus =
-    weapon.damagePct + PASSIVES.damagePct * clampLevel(levels.damage) + supply.damagePct + cheat.damagePct;
+    weapon.damagePct +
+    PASSIVES.damagePct * clampLevel(levels.damage) +
+    supply.damagePct +
+    cheat.damagePct +
+    pierce.overflow * PIERCE.overflowDamagePct;
   const attackSpeedBonus =
     weapon.attackSpeedPct +
     PASSIVES.attackSpeedPct * clampLevel(levels.attackSpeed) +
@@ -304,7 +362,7 @@ export function computeStats(
     bulletSpeed: def.bulletSpeed,
     muzzleForward: def.muzzleForward,
     muzzleSide: def.muzzleSide,
-    pierce: def.highCaliber ? PASSIVES.piercePerLevel * clampLevel(levels.piercing) : 0,
+    pierce: pierce.pierce,
     pickupRadius: Math.max(
       CHEATS.minPickupRadius,
       PLAYER.pickupRadius * (1 + PASSIVES.pickupPct * clampLevel(levels.pickup) + cheat.pickupPct),
@@ -317,7 +375,35 @@ export function computeStats(
     regen: Math.max(CHEATS.minRegen, regenAt(levels.regen) + cheat.regen),
     dodge: chance(PLAYER.dodge + PASSIVES.dodgePct * clampLevel(levels.dodge) + cheat.dodge),
     critChance: chance(PLAYER.critChance + PASSIVES.critPct * clampLevel(levels.crit) + cheat.critChance),
+    projectile: def.projectile,
+    blast: def.blast ? { ...def.blast, radius: def.blast.radius * (1 + weapon.blastRadiusPct) } : null,
+    flame: def.flame
+      ? {
+          radiusStart: def.flame.radiusStart,
+          radiusEnd: def.flame.radiusEnd,
+          burnSec: def.flame.burnSec,
+          burnTickSec: def.flame.burnTickSec,
+          burnTick: damage * def.flame.burnTickShare,
+        }
+      : null,
+    explosive: attachmentFor('explosiveBullets', id, levels, attachments)
+      ? { damageShare: EXPLOSIVE_BULLETS.damageShare, blast: { ...EXPLOSIVE_BULLETS.blast } }
+      : null,
+    napalm: attachmentFor('napalm', id, levels, attachments)
+      ? { sec: NAPALM.sec, tickSec: NAPALM.tickSec, tickDamage: damage * NAPALM.tickShare }
+      : null,
+    fuelPerShot: def.fuelPerShot,
   };
+}
+
+/** True when an attachment for `gun` is in force and that gun is the one in the hands. */
+function attachmentFor(
+  id: AttachmentId,
+  gun: WeaponId,
+  levels: UpgradeLevels,
+  attachments: Readonly<Record<AttachmentId, boolean>>,
+): boolean {
+  return ATTACHMENTS[id].gun === gun && attachmentActive(id, levels, attachments);
 }
 
 /** The share the Speedloader takes off each shell's loading time (A1): only for the shotgun that has it. */

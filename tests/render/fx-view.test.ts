@@ -8,6 +8,7 @@ import { FxView, litSpotsOf } from '../../src/render/fx-view';
 import { QUALITY } from '../../src/render/quality';
 import { Run } from '../../src/sim/run';
 import { WorldMap } from '../../src/sim/world-map';
+import { round } from '../sim/round';
 
 function setup() {
   const shakes: number[] = [];
@@ -29,7 +30,7 @@ describe('FxView', () => {
   it('flashes the muzzle on a shot and draws a tracer per bullet in flight', () => {
     const { view, run, ctx, step } = setup();
     view.onEvents([{ type: 'shot', x: 0.75, z: 0, dirX: 1, dirZ: 0, weapon: 'pistol', hand: 'right' }], ctx());
-    run.bullets.push({ x: 3, z: 0, prevX: 2.4, prevZ: 0, dirX: 1, dirZ: 0, traveled: 3, damage: 10, speed: 34, range: 9, alive: true, pierce: 0, hits: [], knockback: 0.25, critChance: 0, shot: { struck: false } });
+    run.bullets.push(round({ x: 3, z: 0, prevX: 2.4, prevZ: 0, dirX: 1, dirZ: 0, traveled: 3, damage: 10, speed: 34, range: 9, alive: true, pierce: 0, hits: [], knockback: 0.25, critChance: 0 }));
     step(0);
     expect(view.muzzle.flash.visible).toBe(true);
     expect(view.muzzle.light.intensity).toBeGreaterThan(0);

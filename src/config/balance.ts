@@ -3,9 +3,12 @@
  * shape stable so the simulation and tests read the same values.
  */
 
-export type WeaponId = 'pistol' | 'rifle' | 'shotgun';
-/** Every gun in the game, in the order lists show them (the stats screen, the cheat panel). */
-export const WEAPON_IDS: readonly WeaponId[] = ['pistol', 'rifle', 'shotgun'];
+export type WeaponId = 'pistol' | 'rifle' | 'shotgun' | 'sniper' | 'minigun' | 'rocket' | 'flamethrower';
+/**
+ * Every gun in the game, in the order lists show them (the stats screen, the
+ * cheat panel): the four of beta 1.2 in the order Eren gave them.
+ */
+export const WEAPON_IDS: readonly WeaponId[] = ['pistol', 'rifle', 'shotgun', 'sniper', 'minigun', 'rocket', 'flamethrower'];
 /**
  * The two inventory slots (beta 1.0, Z3): the survivor carries at most one
  * light gun and one heavy gun. Eren: "Aynı anda sadece 2 silaha sahip
@@ -42,6 +45,10 @@ export const UPGRADE_IDS: readonly UpgradeId[] = [
   'pistol',
   'rifle',
   'shotgun',
+  'sniper',
+  'minigun',
+  'rocket',
+  'flamethrower',
   'damage',
   'attackSpeed',
   'hp',
@@ -147,6 +154,58 @@ export interface WeaponDef {
    * Eren decides it for each new gun ("yeni silahlar eklerken sorarsın").
    */
   highCaliber: boolean;
+  /**
+   * What leaves the muzzle (beta 1.2): rounds (one, or a shotgun's pellets), a
+   * rocket that bursts where it strikes, or flames that scorch everything they
+   * touch and set it burning.
+   */
+  projectile: 'round' | 'rocket' | 'flame';
+  /**
+   * Zombies its own rounds pass through at level 1, before any card: the
+   * sniper's own piercing (B1), 0 for every other gun. See PIERCE.
+   */
+  pierce: number;
+  /** A rocket's burst (B3); null for a gun that fires no rockets. */
+  blast: BlastDef | null;
+  /** A flamethrower's flames (B4); null for a gun that fires none. */
+  flame: FlameDef | null;
+  /**
+   * Litres one shot burns, for a gun fed from a fuel tank (the flamethrower,
+   * B4): its `magazine` counts the shots a full tank holds, and the screen
+   * shows litres. 0 for a gun that fires rounds from a magazine.
+   */
+  fuelPerShot: number;
+}
+
+/**
+ * A burst (the rocket's, B3; the Explosive Bullets', B1): every zombie within
+ * `radius` metres of the burst takes damage, the full amount at its middle
+ * and `edgeShare` of it at its edge, straight down in between, and is pushed
+ * away from the middle by up to `knockback` metres. It never harms Kerem.
+ */
+export interface BlastDef {
+  radius: number;
+  edgeShare: number;
+  knockback: number;
+}
+
+/**
+ * Flames (B4): each shot sends a burst of flame puffs over the gun's cone
+ * (`pellets` of them, `spreadDeg` wide). A puff grows from `radiusStart` at
+ * the muzzle to `radiusEnd` at the end of the range and scorches every zombie
+ * it touches, once a shot however many puffs reach it; walls stop it, zombies
+ * do not. A zombie it scorches burns for `burnSec`, losing `burnTickShare` of
+ * the shot's damage every `burnTickSec`. Burning does not stack (Eren: "Yakma
+ * hasarı birikmeyecek ama düzenli tik boyunca hasar verecek"): a new scorch
+ * starts the burn again from its full length, at the larger of the two
+ * amounts.
+ */
+export interface FlameDef {
+  radiusStart: number;
+  radiusEnd: number;
+  burnSec: number;
+  burnTickSec: number;
+  burnTickShare: number;
 }
 
 /** Bonuses one weapon level grants. */
@@ -155,8 +214,12 @@ export interface WeaponLevel {
   attackSpeedPct: number;
   /** Pellets added to each shot (the shotgun's levels, beta 1.0 Q3). */
   pellets?: number;
-  /** Share of the base range added (the shotgun's levels). */
+  /** Share of the base range added (the shotgun's and the sniper's levels). */
   rangePct?: number;
+  /** Zombies added to what the gun's own rounds pass through (the sniper's levels, B1). */
+  pierce?: number;
+  /** Share of the base burst radius added (the rocket launcher's levels, B3). */
+  blastRadiusPct?: number;
 }
 
 export const PISTOL = {
@@ -196,6 +259,11 @@ export const PISTOL = {
   muzzleSide: 0,
   /** Piercing does nothing for the pistol (X3, Eren: "tabancada çalışmayacak"). */
   highCaliber: false,
+  projectile: 'round',
+  pierce: 0,
+  blast: null,
+  flame: null,
+  fuelPerShot: 0,
   /**
    * Height bullets fly at (m above the ground): the muzzle on the survivor
    * rig's aim pose. Props lower than this are shot over.
@@ -252,6 +320,11 @@ export const RIFLE = {
   muzzleSide: 0.14,
   /** Its rounds pierce with the Piercing passive (X3). */
   highCaliber: true,
+  projectile: 'round',
+  pierce: 0,
+  blast: null,
+  flame: null,
+  fuelPerShot: 0,
 } as const;
 
 /** 1.5 times the pistol's percentage at each level (Eren: "%10 ise tüfekte %15"). */
@@ -308,6 +381,11 @@ export const SHOTGUN = {
    * then changed his mind: "Başta olmasın demiştim ama fikir değiştirdim, artık olsun."
    */
   highCaliber: true,
+  projectile: 'round',
+  pierce: 0,
+  blast: null,
+  flame: null,
+  fuelPerShot: 0,
 } as const;
 
 /**
@@ -335,6 +413,244 @@ export const SHOTGUN_LEVELS: readonly WeaponLevel[] = [
 ];
 
 /**
+ * The guns of beta 1.2, placed by the orders Eren gave, which hold at every
+ * level 1–10 between guns at the same level (tests/sim/gun-order.test.ts):
+ * - fire rate: minigun > M4A1 > flamethrower > Glock 17 > shotgun > sniper > rocket launcher;
+ * - range: sniper > rocket launcher > M4A1 > minigun > Glock 17 > shotgun > flamethrower;
+ * - magazine (shots a fill holds): minigun > flamethrower > M4A1 (even with its 100-round
+ *   drum) > Glock 17 > shotgun > sniper > rocket launcher;
+ * - turn speed: Glock 17 > shotgun > M4A1 > sniper > rocket launcher > flamethrower > minigun,
+ *   and the weight on Kerem's move speed in the same order (B6, Eren: "en çok düşüren silah
+ *   ise minigun olsun");
+ * - one round's damage: the sniper's the highest, the rocket's a little under it.
+ * Every gun is heavy: the light slot keeps only the pistol.
+ */
+
+/**
+ * The Sniper Rifle (B1, epic). Eren: "Single bullet'ta en yüksek hasarı veren
+ * silah bu olsun. Ve baya yüksek hasar verecek. Menzili en fazla olan silah da
+ * bu olacak. Magazine kapasitesi 5 yada 10 arasında kaldım. Saldırı hızı ise
+ * en yavaşı." 5 rounds: the shotgun holds 8 and must hold more (his magazine
+ * order). 20 m reaches the zombies as they come round the edge of the screen
+ * (they appear SPAWN.margin beyond it).
+ */
+export const SNIPER = {
+  slot: 'heavy',
+  damage: 58,
+  /** One shot every two seconds: under the shotgun's one a second, over the rocket launcher's. */
+  fireRate: 0.5,
+  bulletSpeed: 70,
+  range: 20,
+  magazine: 5,
+  reload: 'magazine',
+  reloadSec: 2.4,
+  pellets: 1,
+  spreadDeg: 0,
+  knockback: 0.6,
+  turnFactor: 0.5,
+  carryMovePct: -0.09,
+  /** The muzzle of the shouldered sniper on the survivor rig (tests/render/new-guns.test.ts). */
+  muzzleForward: 1.17,
+  muzzleSide: 0.15,
+  /** Its rounds pierce, with the card and with its own piercing (Eren: "Delme hasarı roket atar ve alev makinesi hariç diğer kartlarda işlensin"). */
+  highCaliber: true,
+  projectile: 'round',
+  /** Eren: "kendi base piercing +1'i var. Ve her yükseltmede bu deliciliği artıyor." */
+  pierce: 1,
+  blast: null,
+  flame: null,
+  fuelPerShot: 0,
+} as const;
+
+/**
+ * The sniper's levels (2..10). Eren: "Ana büyük oranda artan şey hasarı. Onun
+ * yanında her seviyede artı bir şekilde piercing, küçük küçük dozlarda da range
+ * ve attack speed." Damage +400% in all (×5), one zombie more to pass through
+ * each level (10 at level 10), +2% fire rate and +1% range a level.
+ */
+export const SNIPER_LEVELS: readonly WeaponLevel[] = [
+  { damagePct: 0.25, attackSpeedPct: 0.02, rangePct: 0.01, pierce: 1 },
+  { damagePct: 0.3, attackSpeedPct: 0.02, rangePct: 0.01, pierce: 1 },
+  { damagePct: 0.35, attackSpeedPct: 0.02, rangePct: 0.01, pierce: 1 },
+  { damagePct: 0.4, attackSpeedPct: 0.02, rangePct: 0.01, pierce: 1 },
+  { damagePct: 0.45, attackSpeedPct: 0.02, rangePct: 0.01, pierce: 1 },
+  { damagePct: 0.5, attackSpeedPct: 0.02, rangePct: 0.01, pierce: 1 },
+  { damagePct: 0.5, attackSpeedPct: 0.02, rangePct: 0.01, pierce: 1 },
+  { damagePct: 0.55, attackSpeedPct: 0.02, rangePct: 0.01, pierce: 1 },
+  { damagePct: 0.7, attackSpeedPct: 0.02, rangePct: 0.01, pierce: 1 },
+];
+
+/**
+ * The Minigun (B2, legendary). Eren: "muazzam seviyede ateş hızı, magazine
+ * kapasitesi (500 belki ama emin değilim) ama hasarı küçük, aşşırı hantal ve
+ * reload süresi en uzun olan. Dönüşü de çok yavaş." Half the pistol's damage a
+ * round at eleven rounds a second; its 500 rounds last 45 s of firing, then
+ * the longest reload. Heavy to carry and the slowest to turn (B6).
+ */
+export const MINIGUN = {
+  slot: 'heavy',
+  damage: 5,
+  fireRate: 11,
+  bulletSpeed: 40,
+  /** Between the M4A1's 12 m and the pistol's 9 m (Eren's range order). */
+  range: 10.5,
+  magazine: 500,
+  reload: 'magazine',
+  reloadSec: 6,
+  pellets: 1,
+  spreadDeg: 0,
+  knockback: 0.12,
+  turnFactor: 0.3,
+  carryMovePct: -0.18,
+  /** Held low at the hip, the barrels out front and to the right (tests/render/new-guns.test.ts). */
+  muzzleForward: 1.0,
+  muzzleSide: 0.2,
+  highCaliber: true,
+  projectile: 'round',
+  pierce: 0,
+  blast: null,
+  flame: null,
+  fuelPerShot: 0,
+} as const;
+
+/** The minigun's levels (2..10): damage +300% in all (×4) and +5% fire rate a level (+45%). */
+export const MINIGUN_LEVELS: readonly WeaponLevel[] = [
+  { damagePct: 0.2, attackSpeedPct: 0.05 },
+  { damagePct: 0.25, attackSpeedPct: 0.05 },
+  { damagePct: 0.3, attackSpeedPct: 0.05 },
+  { damagePct: 0.3, attackSpeedPct: 0.05 },
+  { damagePct: 0.35, attackSpeedPct: 0.05 },
+  { damagePct: 0.35, attackSpeedPct: 0.05 },
+  { damagePct: 0.4, attackSpeedPct: 0.05 },
+  { damagePct: 0.4, attackSpeedPct: 0.05 },
+  { damagePct: 0.45, attackSpeedPct: 0.05 },
+];
+
+/**
+ * The Rocket Launcher (B3, legendary). Eren: "Magazin kapasitesi 1. Reload
+ * süresi ortalama. Hasarı ise Sniper'dan biraz düşük ama alan hasarı veriyor."
+ * The rocket bursts on the first zombie it strikes (Eren: "Roket ilk çarptığı
+ * zombide patlıyor"), on a wall, on the crate, or at the end of its range;
+ * every zombie in the burst takes the damage, less towards its edge. Its own
+ * damage is 50/58 of the sniper's at every level (both levels add the same).
+ * 2.5 s to reload sits in the middle of the other guns' reloads.
+ */
+export const ROCKET = {
+  slot: 'heavy',
+  damage: 50,
+  /** The slowest: a rocket every 2.8 s; with one rocket in the tube the reload counts too. */
+  fireRate: 0.36,
+  /** Slow enough to see it fly. */
+  bulletSpeed: 16,
+  range: 15,
+  magazine: 1,
+  reload: 'magazine',
+  reloadSec: 2.5,
+  pellets: 1,
+  spreadDeg: 0,
+  /** The burst pushes, not the rocket. */
+  knockback: 0,
+  turnFactor: 0.42,
+  carryMovePct: -0.12,
+  /** On the right shoulder, the tube out in front (tests/render/new-guns.test.ts). */
+  muzzleForward: 0.95,
+  muzzleSide: 0.18,
+  /** The card does not reach it (Eren: "roket atar ve alev makinesi hariç", it strikes an area anyway). */
+  highCaliber: false,
+  projectile: 'rocket',
+  pierce: 0,
+  /** 2.5 m at level 1, 4 m at level 10; half the damage at the edge. */
+  blast: { radius: 2.5, edgeShare: 0.5, knockback: 1.2 },
+  flame: null,
+  fuelPerShot: 0,
+} as const;
+
+/**
+ * The rocket launcher's levels (2..10). Eren: "Her yükseltmesinde de hasarı ve
+ * patlama alanı büyüyor. Menzil, saldırı hızı falan hiçbir şey değişmesin o
+ * ikisi dışında." The sniper's damage steps (so it stays a little under the
+ * sniper at every level) and the burst's radius +60% in all.
+ */
+export const ROCKET_LEVELS: readonly WeaponLevel[] = [
+  { damagePct: 0.25, attackSpeedPct: 0, blastRadiusPct: 0.05 },
+  { damagePct: 0.3, attackSpeedPct: 0, blastRadiusPct: 0.05 },
+  { damagePct: 0.35, attackSpeedPct: 0, blastRadiusPct: 0.06 },
+  { damagePct: 0.4, attackSpeedPct: 0, blastRadiusPct: 0.06 },
+  { damagePct: 0.45, attackSpeedPct: 0, blastRadiusPct: 0.07 },
+  { damagePct: 0.5, attackSpeedPct: 0, blastRadiusPct: 0.07 },
+  { damagePct: 0.5, attackSpeedPct: 0, blastRadiusPct: 0.08 },
+  { damagePct: 0.55, attackSpeedPct: 0, blastRadiusPct: 0.08 },
+  { damagePct: 0.7, attackSpeedPct: 0, blastRadiusPct: 0.08 },
+];
+
+/**
+ * The Flamethrower (B4, epic). Eren: "base olarak kendisi alev atacak mermi
+ * yerine. Alevler alan hasar vuracak ve yakacak ... Magazine sayısı olmayacak
+ * ama tank litre birimi olacak." Two bursts of flame a second over a 28° cone,
+ * 4.5 m out: each scorches every zombie it reaches for 7 and sets it burning
+ * (FLAMETHROWER.flame). The 18-litre tank feeds 180 bursts, more than the
+ * M4A1's drum holds rounds (Eren's magazine order); refilling it takes 3 s.
+ */
+export const FLAMETHROWER = {
+  slot: 'heavy',
+  /** A burst's damage to each zombie it reaches. */
+  damage: 7,
+  fireRate: 2,
+  /** How fast a puff of flame flies out. */
+  bulletSpeed: 9,
+  /** The shortest reach (Eren's range order). */
+  range: 4.5,
+  /** Bursts a full tank feeds: 18 litres at fuelPerShot each. */
+  magazine: 180,
+  reload: 'magazine',
+  reloadSec: 3,
+  /** Puffs of flame in a burst, spread over the cone. */
+  pellets: 5,
+  spreadDeg: 28,
+  knockback: 0,
+  turnFactor: 0.36,
+  carryMovePct: -0.15,
+  /** The wand held low in both hands, the nozzle out front (tests/render/new-guns.test.ts). */
+  muzzleForward: 1.05,
+  muzzleSide: 0.12,
+  /** Flames are not rounds: the card does not reach it (Eren). */
+  highCaliber: false,
+  projectile: 'flame',
+  pierce: 0,
+  blast: null,
+  /** A burn of 3 s, a fifth of the burst's damage every half second: 120% of it in all. */
+  flame: { radiusStart: 0.25, radiusEnd: 0.9, burnSec: 3, burnTickSec: 0.5, burnTickShare: 0.2 },
+  fuelPerShot: 0.1,
+} as const;
+
+/**
+ * The flamethrower's levels (2..10): damage +250% in all, and the fire rate
+ * 1.25 times the pistol's steps (the rifle's are 1.5 times), so it stays
+ * between the two at every level (Eren's fire-rate order).
+ */
+export const FLAMETHROWER_LEVELS: readonly WeaponLevel[] = [
+  { damagePct: 0.15, attackSpeedPct: 0.1 },
+  { damagePct: 0.2, attackSpeedPct: 0.1 },
+  { damagePct: 0.25, attackSpeedPct: 0.125 },
+  { damagePct: 0.25, attackSpeedPct: 0.125 },
+  { damagePct: 0.3, attackSpeedPct: 0.15 },
+  { damagePct: 0.3, attackSpeedPct: 0.15 },
+  { damagePct: 0.3, attackSpeedPct: 0.175 },
+  { damagePct: 0.35, attackSpeedPct: 0.175 },
+  { damagePct: 0.4, attackSpeedPct: 0.2 },
+];
+
+/**
+ * Piercing's limit (B1, Eren's answer of 2026-12-21): a round passes through
+ * at most `max` zombies; for the sniper, whose own piercing and the card's add
+ * up, every zombie beyond that adds `overflowDamagePct` to its damage instead
+ * (Eren: "Artı 10 piercing'den sonrası her eklenen piercing'de %10'luk hasar
+ * artışına neden olsun. Piercing yerine"), in the same sum as every damage
+ * percentage.
+ */
+export const PIERCE = { max: 10, overflowDamagePct: 0.1 } as const;
+
+/**
  * Damage falls off as a round flies (beta 1.0, Z7), for every gun and every
  * pellet. Eren: "Mermiler mesafe aldıkça çok minik ama çok minik ... hasarları
  * düşsün. Yani maksimum menzildeyken maksimum %20'lik falan bir azalma olsun."
@@ -344,11 +660,23 @@ export const SHOTGUN_LEVELS: readonly WeaponLevel[] = [
  */
 export const DAMAGE_FALLOFF = { atMaxRange: 0.15 } as const;
 
-export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = { pistol: PISTOL, rifle: RIFLE, shotgun: SHOTGUN };
+export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
+  pistol: PISTOL,
+  rifle: RIFLE,
+  shotgun: SHOTGUN,
+  sniper: SNIPER,
+  minigun: MINIGUN,
+  rocket: ROCKET,
+  flamethrower: FLAMETHROWER,
+};
 export const WEAPON_LEVELS: Readonly<Record<WeaponId, readonly WeaponLevel[]>> = {
   pistol: PISTOL_LEVELS,
   rifle: RIFLE_LEVELS,
   shotgun: SHOTGUN_LEVELS,
+  sniper: SNIPER_LEVELS,
+  minigun: MINIGUN_LEVELS,
+  rocket: ROCKET_LEVELS,
+  flamethrower: FLAMETHROWER_LEVELS,
 };
 
 /**
@@ -472,13 +800,28 @@ export const CARD_RARITY: Readonly<Record<UpgradeId, Rarity>> = {
   crit: 'rare',
   /** Eren (A2): "Very rare nadirliğinde olacak". */
   dodge: 'veryRare',
+  /** The level cards of the beta 1.2 guns, like the rifle's and the shotgun's (dealt only while the gun is owned). */
+  sniper: 'uncommon',
+  minigun: 'uncommon',
+  rocket: 'uncommon',
+  flamethrower: 'uncommon',
 };
 
 /**
  * The rarity of the card that brings a new gun (ruling U7-1); the starting gun
- * has none. The shotgun is very rare (Eren, Z1).
+ * has none. The shotgun is very rare (Eren, Z1); of beta 1.2, the sniper and
+ * the flamethrower are epic, the minigun and the rocket launcher legendary
+ * (Eren).
  */
-export const NEW_WEAPON_RARITY: Readonly<Record<WeaponId, Rarity | null>> = { pistol: null, rifle: 'legendary', shotgun: 'veryRare' };
+export const NEW_WEAPON_RARITY: Readonly<Record<WeaponId, Rarity | null>> = {
+  pistol: null,
+  rifle: 'legendary',
+  shotgun: 'veryRare',
+  sniper: 'epic',
+  minigun: 'legendary',
+  rocket: 'legendary',
+  flamethrower: 'epic',
+};
 
 /** Rerolls of the level-up cards a run starts with (X2): each deals three new cards. */
 export const REROLL = { perRun: 3 } as const;
@@ -488,8 +831,15 @@ export const REROLL = { perRun: 3 } as const;
  * for one gun. Eren: "Eklentilerin belli bir level progressing'i yok.
  * Eklentiler sadece bir defa alınabilir."
  */
-export type AttachmentId = 'dualPistols' | 'militaryDrum' | 'speedloader' | 'revive';
-export const ATTACHMENT_IDS: readonly AttachmentId[] = ['dualPistols', 'militaryDrum', 'speedloader', 'revive'];
+export type AttachmentId = 'dualPistols' | 'militaryDrum' | 'speedloader' | 'revive' | 'explosiveBullets' | 'napalm';
+export const ATTACHMENT_IDS: readonly AttachmentId[] = [
+  'dualPistols',
+  'militaryDrum',
+  'speedloader',
+  'revive',
+  'explosiveBullets',
+  'napalm',
+];
 
 export interface AttachmentDef {
   /**
@@ -520,7 +870,39 @@ export const ATTACHMENTS: Readonly<Record<AttachmentId, AttachmentDef>> = {
    * tekrar çıkmasın." From level 5, as the other legendary attachments.
    */
   revive: { gun: null, rarity: 'legendary', minPlayerLevel: 5 },
+  /**
+   * The sniper's Explosive Bullets (B1). Eren: "Legendary eklenti olarak ...
+   * Explosive Bullets gibi bir ad olabilir ... Sniper Rifle'ın mermisini
+   * öldürdüğü her zombi küçük bir alana patlıyor." From level 5, as the others.
+   */
+  explosiveBullets: { gun: 'sniper', rarity: 'legendary', minPlayerLevel: 5 },
+  /**
+   * The rocket launcher's Napalm Rocket (B3). Eren: "efsanevi bir eklentisi olsun
+   * ... Güçlendirmenin adı napalm bomb gibi veya napalm rocket olabilir."
+   */
+  napalm: { gun: 'rocket', rarity: 'legendary', minPlayerLevel: 5 },
 };
+
+/**
+ * Explosive Bullets (B1). Eren: "Sniper Rifle'ın mermisini öldürdüğü her zombi
+ * küçük bir alana patlıyor. Ve patladığında etrafındaki zombilere de hasar
+ * veriyor. Merminin delip arkasındaki zombileri de öldürdüğünde aynı şekilde
+ * onlar da patlıyor. Yani mermi öldürdüğünü patlatıyor. Patlama alanı ve
+ * hasarını sana bıraktım." A zombie a sniper round kills bursts: 2 m around it,
+ * half the blow that killed it, a quarter of it at the edge. Only a round's
+ * kill bursts: a zombie the burst kills does not burst in turn (no chains).
+ */
+export const EXPLOSIVE_BULLETS = { damageShare: 0.5, blast: { radius: 2, edgeShare: 0.5, knockback: 0.6 } } as const;
+
+/**
+ * The Napalm Rocket (B3). Eren: "Roket patladığında ... patlama alanı
+ * içerisinde alev partikülleri çıksın ve birkaç saniye kalsın bu. Kaldığı süre
+ * boyunca zombiler oradan geçerken belli aralıklarla hasar alsın." The burst
+ * leaves fire over its whole area for 4 s; every half second each zombie in it
+ * loses a tenth of the rocket's damage (80% of it over the 4 s for one that
+ * stays). Two fires that overlap each burn.
+ */
+export const NAPALM = { sec: 4, tickSec: 0.5, tickShare: 0.1 } as const;
 
 /**
  * The Speedloader (A1): each shell goes into the shotgun this share faster.

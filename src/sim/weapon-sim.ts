@@ -7,6 +7,7 @@ import type { InputState } from './input';
 import { canSee, isNight } from './night';
 import type { Run } from './run';
 import { findTargets } from './targeting';
+import { blastAt, scorch, startFire } from './fire-sim';
 
 /** The bullet starts inside the survivor so point-blank zombies still get hit. */
 const BULLET_START = 0.2;
@@ -246,7 +247,7 @@ function fireGun(run: Run, g: GunState, fire: boolean, side: number, hand: 'righ
   });
   const bx = p.x + dirX * BULLET_START + sideX;
   const bz = p.z + dirZ * BULLET_START + sideZ;
-  const shot: ShotRecord = { struck: false };
+  const shot: ShotRecord = { struck: false, scorched: [], scorchedCrate: false };
   const heading = headingOf(dirX, dirZ);
   const n = Math.max(1, s.pellets);
   for (let i = 0; i < n; i++) {
@@ -254,6 +255,8 @@ function fireGun(run: Run, g: GunState, fire: boolean, side: number, hand: 'righ
     // so every shot covers the whole cone but no two look the same.
     const a = n > 1 ? heading - s.spread / 2 + ((i + run.pelletRng.next()) / n) * s.spread : heading;
     run.bullets.push({
+      kind: s.projectile,
+      weapon: s.weapon,
       x: bx,
       z: bz,
       prevX: bx,
@@ -270,6 +273,10 @@ function fireGun(run: Run, g: GunState, fire: boolean, side: number, hand: 'righ
       knockback: s.knockback / n,
       critChance: s.critChance,
       shot,
+      blast: s.blast,
+      napalm: s.projectile === 'rocket' ? s.napalm : null,
+      flame: s.flame,
+      explosive: s.explosive,
     });
   }
   // The endless-magazine cheat (V3): the round is fired but the count stays.
@@ -345,6 +352,7 @@ export function updateBullets(run: Run, dt: number): void {
 
 /** Flies `len` metres or up to the first thing struck; returns the length left to fly this step. */
 function flySegment(run: Run, b: Bullet, len: number): number {
+  if (b.kind === 'flame') return flyFlame(run, b, len);
   const ex = b.x + b.dirX * len;
   const ez = b.z + b.dirZ * len;
 
@@ -376,6 +384,11 @@ function flySegment(run: Run, b: Bullet, len: number): number {
   if (crateDist < hitDist && crateDist <= wallDist && crate) {
     advance(b, crateDist);
     b.alive = false;
+    // A rocket bursts on the crate: its burst strikes the crate and what stands round it (B3).
+    if (b.kind === 'rocket') {
+      explode(run, b);
+      return 0;
+    }
     // Eren (A3): "Verilen her hasar, kurşunlarla verilen her bir ayrı hasar için zar atılsın": the crate's too.
     const crit = rollCrit(run, b);
     run.crates.damage(run, crate, damageAt(b) * (crit ? CRIT.multiplier : 1), b.x, b.z, b.dirX, b.dirZ, crit);
@@ -383,6 +396,13 @@ function flySegment(run: Run, b: Bullet, len: number): number {
   }
 
   const e = hitIndex >= 0 && hitDist <= wallDist ? run.enemies[hitIndex] : undefined;
+  if (e && b.kind === 'rocket') {
+    // A rocket bursts on the first zombie it strikes (Eren: "Roket ilk çarptığı zombide patlıyor").
+    advance(b, hitDist);
+    b.alive = false;
+    explode(run, b);
+    return 0;
+  }
   if (e) {
     advance(b, hitDist);
     // The tally counts shots that struck a zombie, not zombies or pellets that did, so accuracy stays within 100%.
@@ -398,6 +418,10 @@ function flySegment(run: Run, b: Bullet, len: number): number {
     const damage = damageAt(b) * (crit ? CRIT.multiplier : 1);
     const killed = run.damageEnemy(e, damage, b.dirX, b.dirZ, b.knockback);
     run.emit({ type: 'bulletHit', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, enemyId: e.id, killed, damage, crit });
+    // Explosive Bullets (B1): a zombie this round kills bursts. Only the round's kills: no chains.
+    if (killed && b.explosive) {
+      blastAt(run, e.x, e.z, b.explosive.blast, damage * b.explosive.damageShare, b.critChance, 'explosive', e.id, b.dirX, b.dirZ, null);
+    }
     if (!passes) {
       b.alive = false;
       return 0;
@@ -408,6 +432,10 @@ function flySegment(run: Run, b: Bullet, len: number): number {
   if (wallDist !== Infinity) {
     advance(b, wallDist);
     b.alive = false;
+    if (b.kind === 'rocket') {
+      explode(run, b);
+      return 0;
+    }
     run.emit({ type: 'bulletHit', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, enemyId: null, killed: false, damage: damageAt(b), crit: false });
     return 0;
   }
@@ -423,7 +451,86 @@ function advance(b: Bullet, d: number): void {
 
 function expire(run: Run, b: Bullet): void {
   b.alive = false;
+  // A rocket that reaches the end of its range bursts there (B3).
+  if (b.kind === 'rocket') {
+    explode(run, b);
+    return;
+  }
   run.emit({ type: 'bulletExpired', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ });
+}
+
+/**
+ * A rocket bursts where it is now (B3): the burst deals the rocket's damage
+ * there (less with the distance it flew, Z7), and with the Napalm Rocket
+ * leaves fire over the burst's whole area.
+ */
+function explode(run: Run, b: Bullet): void {
+  const blast = b.blast;
+  if (!blast) return;
+  blastAt(run, b.x, b.z, blast, damageAt(b), b.critChance, 'rocket', null, b.dirX, b.dirZ, b.shot);
+  if (b.napalm) startFire(run, b.x, b.z, blast.radius, b.napalm);
+}
+
+/** A flame puff's radius where it is now (B4): it grows from the muzzle to the end of its range. */
+export function puffRadius(b: Pick<Bullet, 'flame' | 'traveled' | 'range'>): number {
+  const f = b.flame;
+  if (!f) return 0;
+  const t = b.range > 0 ? Math.min(1, Math.max(0, b.traveled / b.range)) : 1;
+  return f.radiusStart + (f.radiusEnd - f.radiusStart) * t;
+}
+
+/**
+ * A puff of flame flies `len` metres (B4): it scorches every zombie its
+ * growing ball touches on the way (each once a burst) and the crate (once a
+ * burst), passes through them all, and stops at a wall.
+ */
+function flyFlame(run: Run, b: Bullet, len: number): number {
+  const ex = b.x + b.dirX * len;
+  const ez = b.z + b.dirZ * len;
+  const wallT = run.map.shotBlockedAt(b.x, b.z, ex, ez, BULLET_FLIGHT);
+  const reach = wallT === Infinity ? len : wallT * len;
+  // The ball as big as it gets on this piece of the way, so nothing it passes slips by.
+  const r = puffRadius({ flame: b.flame, traveled: b.traveled + reach, range: b.range });
+  near.length = 0;
+  run.hash.query(b.x + b.dirX * reach * 0.5, b.z + b.dirZ * reach * 0.5, reach * 0.5 + r + HIT_QUERY_PAD, near);
+  const touched: Enemy[] = [];
+  for (const i of near) {
+    const e = run.enemies[i];
+    if (!e || !e.alive || e.emerge > 0 || b.shot.scorched.includes(e.id)) continue;
+    if (segmentPointDist(b.x, b.z, b.dirX, b.dirZ, reach, e.x, e.z) <= r + e.radius) touched.push(e);
+  }
+  // Scorched in the order the puff reaches them.
+  touched.sort((p, q) => alongDist(b, p) - alongDist(b, q));
+  for (const e of touched) {
+    const along = Math.max(0, Math.min(reach, alongDist(b, e)));
+    scorch(run, e, b, damageAt({ damage: b.damage, traveled: b.traveled + along, range: b.range }));
+  }
+  const crate = run.crate;
+  if (crate && crate.alive && !b.shot.scorchedCrate) {
+    const d = segmentPointDist(b.x, b.z, b.dirX, b.dirZ, reach, crate.x, crate.z);
+    if (d <= r + CRATE.halfWidth) {
+      b.shot.scorchedCrate = true;
+      const crit = rollCrit(run, b);
+      run.crates.damage(run, crate, damageAt(b) * (crit ? CRIT.multiplier : 1), crate.x, crate.z, b.dirX, b.dirZ, crit);
+    }
+  }
+  advance(b, reach);
+  if (wallT !== Infinity) {
+    b.alive = false;
+    run.emit({ type: 'bulletExpired', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ });
+  }
+  return 0;
+}
+
+/** Distance along a bullet's way to the point nearest (x, z). */
+function alongDist(b: Bullet, e: { x: number; z: number }): number {
+  return (e.x - b.x) * b.dirX + (e.z - b.z) * b.dirZ;
+}
+
+/** Distance from (px, pz) to the segment from (x, z) along the unit (dx, dz) for `len` metres. */
+function segmentPointDist(x: number, z: number, dx: number, dz: number, len: number, px: number, pz: number): number {
+  const t = Math.max(0, Math.min(len, (px - x) * dx + (pz - z) * dz));
+  return Math.hypot(px - (x + dx * t), pz - (z + dz * t));
 }
 
 /**

@@ -27,6 +27,7 @@ import { activeWeapon, computeStats, initialLevels, type UpgradeLevels } from '.
 import { applyChoice, rollChoices, type UpgradeChoice } from '../../src/sim/upgrades';
 import { updateBullets } from '../../src/sim/weapon-sim';
 import { AT, chunksWith } from './prop-scene';
+import { round } from './round';
 
 const DT = RUN.fixedDt;
 const levelsWith = (o: Partial<UpgradeLevels>): UpgradeLevels => ({ ...initialLevels(), ...o });
@@ -148,7 +149,10 @@ describe('the rifle card', () => {
     for (let seed = 0; seed < 300; seed++) {
       for (const c of rollChoices(levels, new Rng(seed), { playerLevel: 9 })) {
         // Its slot is taken by the rifle itself: only another heavy gun can come, to replace it (Z3).
-        if (c.kind === 'weapon') expect(c).toMatchObject({ id: 'shotgun', replaces: 'rifle' });
+        if (c.kind === 'weapon') {
+          expect(c.id).not.toBe('rifle');
+          expect(c).toMatchObject({ replaces: 'rifle' });
+        }
         if (c.kind === 'upgrade' && c.id === 'rifle') {
           expect([c.from, c.to]).toEqual([3, 4]);
           rifleUpgrades++;
@@ -255,7 +259,7 @@ describe('a run swapping to the rifle', () => {
   it('a rifle round flies 12 m in the open, then disappears', () => {
     const run = openRun();
     const x = AT.x;
-    run.bullets.push({ x, z: AT.z, prevX: x, prevZ: AT.z, dirX: 1, dirZ: 0, traveled: 0, damage: 14, speed: RIFLE.bulletSpeed, range: RIFLE.range, alive: true, pierce: 0, hits: [], knockback: 0.25, critChance: 0, shot: { struck: false } });
+    run.bullets.push(round({ x, z: AT.z, prevX: x, prevZ: AT.z, dirX: 1, dirZ: 0, traveled: 0, damage: 14, speed: RIFLE.bulletSpeed, range: RIFLE.range, alive: true, pierce: 0, hits: [], knockback: 0.25, critChance: 0 }));
     const events: RunEvent[] = [];
     for (let i = 0; i < 120 && run.bullets.length > 0; i++) {
       updateBullets(run, DT);

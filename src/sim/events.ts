@@ -27,6 +27,17 @@ export type RunEvent =
     }
   /** A round reached the end of its range without hitting anything: it fades out here. */
   | { type: 'bulletExpired'; x: number; z: number; dirX: number; dirZ: number }
+  /**
+   * A burst at (x, z) of `radius` metres (beta 1.2): a rocket's (B3), or a zombie a
+   * sniper round with Explosive Bullets killed (B1). `hits` zombies were caught.
+   */
+  | { type: 'blast'; x: number; z: number; radius: number; source: 'rocket' | 'explosive'; hits: number }
+  /** The Napalm Rocket left fire of `radius` metres at (x, z) for `sec` seconds (B3). */
+  | { type: 'fireStarted'; id: number; x: number; z: number; radius: number; sec: number }
+  /** A burst of flame scorched a zombie and set it burning (B4); `crit` when the scorch was a critical hit. */
+  | { type: 'scorched'; enemyId: number; x: number; z: number; damage: number; killed: boolean; crit: boolean }
+  /** A burning zombie, or one in a napalm fire, lost `damage` to the flames (B3, B4). */
+  | { type: 'burnTick'; enemyId: number; x: number; z: number; damage: number; killed: boolean }
   /** The magazine ran empty: an automatic reload of `sec` seconds begins (every shell's, for a gun loaded shell by shell). */
   | { type: 'reloadStart'; sec: number; weapon: WeaponId }
   /** The reload finished: the magazine is full again (or, by hand, the trigger cut a shell-by-shell loading short). */

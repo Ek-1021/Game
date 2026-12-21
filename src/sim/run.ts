@@ -42,8 +42,9 @@ import { difficultyAt } from './difficulty';
 import { PLAYER_START } from './city-layout';
 import { CrateDirector } from './crate-sim';
 import { burst, removeCorpses, updateEnemies, updateSpits } from './enemy-sim';
-import type { Bullet, Crate, Enemy, Loot, Orb, Player, Spit } from './entities';
+import type { Bullet, Crate, Enemy, FireZone, Loot, Orb, Player, Spit } from './entities';
 import type { RunEvent } from './events';
+import { updateBurns, updateFires } from './fire-sim';
 import { FlowField } from './flowfield';
 import type { AimMode, InputState } from './input';
 import { addXp, xpToNext } from './leveling';
@@ -121,6 +122,8 @@ export class Run {
   readonly enemies: Enemy[] = [];
   readonly bullets: Bullet[] = [];
   readonly spits: Spit[] = [];
+  /** Napalm fires burning on the ground (B3). */
+  readonly fires: FireZone[] = [];
   readonly orbs: Orb[] = [];
   /** The supply crate standing in the city, if any (one at a time). */
   crate: Crate | null = null;
@@ -163,6 +166,7 @@ export class Run {
   rerollsLeft: number = REROLL.perRun;
   nextEnemyId = 1;
   nextOrbId = 1;
+  nextFireId = 1;
 
   private events: RunEvent[] = [];
   /**
@@ -256,6 +260,9 @@ export class Run {
     updateWeapon(this, dt, input);
     updateNightLook(this, dt, input);
     updateBullets(this, dt);
+    // Fire bites after the shots of this step, before the zombies move (B3, B4).
+    updateFires(this, dt);
+    updateBurns(this, dt);
     this.updateFlow(dt, false);
     updateEnemies(this, dt);
     updateSpits(this, dt);
@@ -348,8 +355,8 @@ export class Run {
       o.reloadLeft = 0;
       o.fireCooldown = p.stats.fireInterval / 2;
       o.aiming = false;
-    } else if (id === 'speedloader') {
-      // Shells load faster from the next one on (A1).
+    } else if (id === 'speedloader' || id === 'explosiveBullets' || id === 'napalm') {
+      // Shells load faster from the next one on (A1); the next round, rocket, burst (B1, B3).
       this.refreshStats();
     } else if (id === 'militaryDrum') {
       // The drum goes on full (Z4): a reload of the rifle under way is dropped.
@@ -379,7 +386,7 @@ export class Run {
       this.refreshStats();
       p.rounds.rifle = Math.min(p.rounds.rifle, WEAPONS.rifle.magazine);
       if (p.weapon === 'rifle') p.ammo = Math.min(p.ammo, p.stats.magazine);
-    } else if (id === 'speedloader') {
+    } else if (id === 'speedloader' || id === 'explosiveBullets' || id === 'napalm') {
       this.refreshStats();
     }
     // A Revive taken back stays spent if it was used (A5): `reviveUsed` keeps its card out of the deal.
@@ -526,6 +533,10 @@ export class Run {
       aimX: x,
       aimZ: z,
       burst: false,
+      burnLeft: 0,
+      burnWait: 0,
+      burnTick: 0,
+      burnEvery: 0,
     };
     this.enemies.push(e);
     if (kind === 'boss') this.boss = e;

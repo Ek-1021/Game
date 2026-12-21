@@ -25,6 +25,7 @@ import type { InputState } from '../../src/sim/input';
 import { Run } from '../../src/sim/run';
 import { updateBullets } from '../../src/sim/weapon-sim';
 import { AT, chunksWith } from './prop-scene';
+import { round } from './round';
 
 const DT = RUN.fixedDt;
 const IDLE: InputState = { move: { x: 0, z: 0 }, aim: null, fire: false };
@@ -134,7 +135,7 @@ describe('Tank (X5)', () => {
     const run = openRun();
     const [a, tank, b] = (['walker', 'tank', 'walker'] as const).map((k, i) => run.spawnEnemy(k, AT.x + 2 + i * 2, AT.z));
     run.enemies.forEach((e, i) => run.hash.insert(i, e.x, e.z));
-    run.bullets.push({ x: AT.x, z: AT.z, prevX: AT.x, prevZ: AT.z, dirX: 1, dirZ: 0, traveled: 0, damage: 5, speed: RIFLE.bulletSpeed, range: RIFLE.range, alive: true, pierce: 5, hits: [], knockback: 0.25, critChance: 0, shot: { struck: false } });
+    run.bullets.push(round({ x: AT.x, z: AT.z, prevX: AT.x, prevZ: AT.z, dirX: 1, dirZ: 0, traveled: 0, damage: 5, speed: RIFLE.bulletSpeed, range: RIFLE.range, alive: true, pierce: 5, hits: [], knockback: 0.25, critChance: 0 }));
     for (let i = 0; i < 60 && run.bullets.length > 0; i++) updateBullets(run, DT);
     expect(a!.maxHp - a!.hp).toBeGreaterThan(0);
     expect(tank!.maxHp - tank!.hp).toBeGreaterThan(0);

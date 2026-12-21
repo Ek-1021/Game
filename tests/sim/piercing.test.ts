@@ -23,6 +23,7 @@ import { computeStats, initialLevels, type UpgradeLevels } from '../../src/sim/s
 import { availableUpgrades } from '../../src/sim/upgrades';
 import { damageAt, updateBullets } from '../../src/sim/weapon-sim';
 import { AT, chunksWith } from './prop-scene';
+import { round } from './round';
 
 const DT = RUN.fixedDt;
 const levelsWith = (o: Partial<UpgradeLevels>): UpgradeLevels => ({ ...initialLevels(), ...o });
@@ -37,24 +38,25 @@ function shootRow(kinds: EnemyKind[], pierce: number, range: number = RIFLE.rang
   const enemies = kinds.map((k, i) => run.spawnEnemy(k, AT.x + 2 + i * 2, AT.z));
   // A step rebuilds the spatial hash before rounds fly; this test flies rounds alone.
   run.enemies.forEach((e, i) => run.hash.insert(i, e.x, e.z));
-  run.bullets.push({
-    x: AT.x,
-    z: AT.z,
-    prevX: AT.x,
-    prevZ: AT.z,
-    dirX: 1,
-    dirZ: 0,
-    traveled: 0,
-    damage: 5,
-    speed: RIFLE.bulletSpeed,
-    range,
-    alive: true,
-    pierce,
-    hits: [],
-    knockback: 0.25,
-    critChance: 0,
-    shot: { struck: false },
-  });
+  run.bullets.push(
+    round({
+      x: AT.x,
+      z: AT.z,
+      prevX: AT.x,
+      prevZ: AT.z,
+      dirX: 1,
+      dirZ: 0,
+      traveled: 0,
+      damage: 5,
+      speed: RIFLE.bulletSpeed,
+      range,
+      alive: true,
+      pierce,
+      hits: [],
+      knockback: 0.25,
+      critChance: 0,
+    }),
+  );
   const events: RunEvent[] = [];
   for (let i = 0; i < 120 && run.bullets.length > 0; i++) {
     updateBullets(run, DT);

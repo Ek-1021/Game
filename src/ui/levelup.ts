@@ -6,9 +6,11 @@
  */
 import {
   CRIT,
+  EXPLOSIVE_BULLETS,
   HEAL_FRACTION,
   MAX_UPGRADE_LEVEL,
   MILITARY_DRUM,
+  NAPALM,
   PASSIVES,
   REVIVE,
   SPEEDLOADER,
@@ -83,6 +85,11 @@ export function attachmentDesc(t: Strings, id: AttachmentId): string {
     reloadCut: SPEEDLOADER.reloadCut,
     reviveHp: REVIVE.hp,
     reviveSec: REVIVE.shieldSec,
+    explosiveRadius: EXPLOSIVE_BULLETS.blast.radius,
+    explosiveShare: EXPLOSIVE_BULLETS.damageShare,
+    napalmSec: NAPALM.sec,
+    napalmTickSec: NAPALM.tickSec,
+    napalmTickShare: NAPALM.tickShare,
   });
 }
 
@@ -159,10 +166,24 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
   let desc: string;
   switch (id) {
     case 'pistol':
-    case 'rifle': {
+    case 'rifle':
+    case 'minigun':
+    case 'flamethrower': {
       // The level table's row 0 is the bonus for reaching level 2.
       const lv = WEAPON_LEVELS[id][to - 2] ?? { damagePct: 0, attackSpeedPct: 0 };
       desc = t.upgrades[id].desc(lv.damagePct, lv.attackSpeedPct);
+      break;
+    }
+    case 'sniper': {
+      // Mostly damage, one zombie more to pass through, a little fire rate and range (B1).
+      const lv = WEAPON_LEVELS.sniper[to - 2];
+      desc = t.upgrades.sniper.desc(lv?.damagePct ?? 0, lv?.pierce ?? 0, lv?.attackSpeedPct ?? 0, lv?.rangePct ?? 0);
+      break;
+    }
+    case 'rocket': {
+      // Only damage and the burst's radius (B3).
+      const lv = WEAPON_LEVELS.rocket[to - 2];
+      desc = t.upgrades.rocket.desc(lv?.damagePct ?? 0, lv?.blastRadiusPct ?? 0);
       break;
     }
     case 'shotgun': {

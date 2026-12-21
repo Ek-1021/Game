@@ -43,14 +43,27 @@ function openRun(): Run {
 }
 
 describe('two slots: the cards', () => {
-  it('offers both heavy guns while the heavy slot is empty, neither before NEW_GUN_UNLOCK', () => {
+  it('offers every heavy gun while the heavy slot is empty, none before NEW_GUN_UNLOCK', () => {
     expect(availableNewGuns(initialLevels(), NEW_GUN_UNLOCK.minPlayerLevel - 1)).toEqual([]);
-    expect(availableNewGuns(initialLevels(), NEW_GUN_UNLOCK.minPlayerLevel)).toEqual([{ id: 'rifle' }, { id: 'shotgun' }]);
+    expect(availableNewGuns(initialLevels(), NEW_GUN_UNLOCK.minPlayerLevel)).toEqual([
+      { id: 'rifle' },
+      { id: 'shotgun' },
+      { id: 'sniper' },
+      { id: 'minigun' },
+      { id: 'rocket' },
+      { id: 'flamethrower' },
+    ]);
   });
 
-  it('with the heavy slot full, offers the other heavy gun to replace it, at half the weight', () => {
+  it('with the heavy slot full, offers the other heavy guns to replace it, at half the weight', () => {
     const rifle = levelsWith({ rifle: 3 });
-    expect(availableNewGuns(rifle, 9)).toEqual([{ id: 'shotgun', replaces: 'rifle' }]);
+    expect(availableNewGuns(rifle, 9)).toEqual([
+      { id: 'shotgun', replaces: 'rifle' },
+      { id: 'sniper', replaces: 'rifle' },
+      { id: 'minigun', replaces: 'rifle' },
+      { id: 'rocket', replaces: 'rifle' },
+      { id: 'flamethrower', replaces: 'rifle' },
+    ]);
     expect(INVENTORY.fullSlotWeight).toBe(0.5);
     expect(cardWeight({ kind: 'weapon', id: 'shotgun', level: 1, replaces: 'rifle' })).toBe(
       RARITY_WEIGHT.veryRare * INVENTORY.fullSlotWeight,
@@ -58,17 +71,18 @@ describe('two slots: the cards', () => {
     expect(cardWeight({ kind: 'weapon', id: 'shotgun', level: 1 })).toBe(RARITY_WEIGHT.veryRare);
   });
 
-  it('keeps dealing a gun for a full slot, never giving one already owned', () => {
+  it('keeps dealing guns for a full slot, never giving one already owned', () => {
     const rifle = levelsWith({ rifle: 3 });
-    let shotguns = 0;
+    const dealt = new Set<string>();
     for (let seed = 0; seed < 600; seed++) {
       for (const c of rollChoices(rifle, new Rng(seed), { playerLevel: 9 })) {
         if (c.kind !== 'weapon') continue;
-        expect(c).toEqual({ kind: 'weapon', id: 'shotgun', level: 1, replaces: 'rifle' });
-        shotguns++;
+        expect(c.id).not.toBe('rifle');
+        expect(c).toMatchObject({ kind: 'weapon', level: 1, replaces: 'rifle' });
+        dealt.add(c.id);
       }
     }
-    expect(shotguns).toBeGreaterThan(0);
+    expect([...dealt].sort()).toEqual(['flamethrower', 'minigun', 'rocket', 'shotgun', 'sniper']);
   });
 });
 

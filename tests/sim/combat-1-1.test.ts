@@ -37,6 +37,7 @@ import { availableAttachments, availableUpgrades, cardRarity, rollChoices } from
 import { damageAt, updateBullets } from '../../src/sim/weapon-sim';
 import { Rng } from '../../src/core/rng';
 import { AT, chunksWith } from './prop-scene';
+import { round } from './round';
 
 const DT = RUN.fixedDt;
 const IDLE: InputState = { move: { x: 0, z: 0 }, aim: null, fire: false };
@@ -175,24 +176,25 @@ describe('A2 dodge', () => {
 /** Fires one round east from AT at zombies in a row 2 m apart; returns the events. */
 function shoot(run: Run, critChance: number, pierce = 0): RunEvent[] {
   run.enemies.forEach((e, i) => run.hash.insert(i, e.x, e.z));
-  run.bullets.push({
-    x: AT.x,
-    z: AT.z,
-    prevX: AT.x,
-    prevZ: AT.z,
-    dirX: 1,
-    dirZ: 0,
-    traveled: 0,
-    damage: 5,
-    speed: RIFLE.bulletSpeed,
-    range: RIFLE.range,
-    alive: true,
-    pierce,
-    hits: [],
-    knockback: 0,
-    critChance,
-    shot: { struck: false },
-  });
+  run.bullets.push(
+    round({
+      x: AT.x,
+      z: AT.z,
+      prevX: AT.x,
+      prevZ: AT.z,
+      dirX: 1,
+      dirZ: 0,
+      traveled: 0,
+      damage: 5,
+      speed: RIFLE.bulletSpeed,
+      range: RIFLE.range,
+      alive: true,
+      pierce,
+      hits: [],
+      knockback: 0,
+      critChance,
+    }),
+  );
   const events: RunEvent[] = [];
   for (let i = 0; i < 120 && run.bullets.length > 0; i++) {
     updateBullets(run, DT);

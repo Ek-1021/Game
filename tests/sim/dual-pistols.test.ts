@@ -49,7 +49,7 @@ describe('the dual pistols: the card', () => {
   it('is dealt from level 5, with the pistol in the hands or put away (Y1), and only until it is taken', () => {
     const pistol = initialLevels();
     const both = { ...initialLevels(), rifle: 1 };
-    const none = { dualPistols: false, militaryDrum: false, speedloader: false, revive: false };
+    const none = { dualPistols: false, militaryDrum: false, speedloader: false, revive: false, explosiveBullets: false, napalm: false };
     // Revive (A5) fits no gun, so it is dealt beside it from the same level.
     expect(availableAttachments(pistol, 5, none)).toEqual(['dualPistols', 'revive']);
     expect(availableAttachments(pistol, 4, none)).toEqual([]);
@@ -63,7 +63,7 @@ describe('the dual pistols: the card', () => {
       const rng = new Rng(3);
       let seen = 0;
       for (let i = 0; i < 400; i++) {
-        const attachments = { dualPistols: taken, militaryDrum: false, speedloader: false, revive: false };
+        const attachments = { dualPistols: taken, militaryDrum: false, speedloader: false, revive: false, explosiveBullets: false, napalm: false };
         const cards = rollChoices(initialLevels(), rng, { playerLevel, attachments });
         if (cards.some((c) => c.kind === 'attachment' && c.id === 'dualPistols')) seen++;
       }

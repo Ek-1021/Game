@@ -19,7 +19,7 @@ const RUN: CheatSource = {
   time: 192,
   kills: 54,
   player: {
-    levels: { pistol: 4, rifle: 0, shotgun: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 },
+    levels: { pistol: 4, rifle: 0, shotgun: 0, sniper: 0, minigun: 0, rocket: 0, flamethrower: 0, damage: 2, attackSpeed: 1, hp: 3, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 },
     weapon: 'pistol',
     xp: { level: 9 },
     hp: 100,
@@ -495,7 +495,7 @@ describe('Menus', () => {
     it('lists the dual pistols under the upgrades once taken, as taken once, and never before (X7)', () => {
       menus.showStats(RUN, () => {});
       expect(menus.el.querySelector('[data-attachment]')).toBeNull();
-      menus.showStats({ ...RUN, player: { ...RUN.player, attachments: { dualPistols: true, militaryDrum: false, speedloader: false, revive: false } } }, () => {});
+      menus.showStats({ ...RUN, player: { ...RUN.player, attachments: { dualPistols: true, militaryDrum: false, speedloader: false, revive: false, explosiveBullets: false, napalm: false } } }, () => {});
       const li = menus.el.querySelector<HTMLElement>('.upgrade-list [data-attachment="dualPistols"]')!;
       const S = stringsFor('en');
       expect(li.querySelector('.upgrade-name')?.textContent).toBe(S.attachments.dualPistols.name);
@@ -509,7 +509,7 @@ describe('Menus', () => {
 
     it('lists the drum as resting while the rifle is not owned, and working once it is (beta 1.0, Q2)', () => {
       const S = stringsFor('en');
-      const withDrum = { ...RUN.player, attachments: { dualPistols: false, militaryDrum: true, speedloader: false, revive: false } };
+      const withDrum = { ...RUN.player, attachments: { dualPistols: false, militaryDrum: true, speedloader: false, revive: false, explosiveBullets: false, napalm: false } };
       menus.showStats({ ...RUN, player: withDrum }, () => {});
       const resting = menus.el.querySelector<HTMLElement>('[data-attachment="militaryDrum"]')!;
       expect(resting.classList.contains('resting')).toBe(true);
@@ -537,7 +537,7 @@ describe('Menus', () => {
     });
 
     it('at the start of a run lists only the Glock', () => {
-      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, shotgun: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 } } }, () => {});
+      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, shotgun: 0, sniper: 0, minigun: 0, rocket: 0, flamethrower: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 } } }, () => {});
       expect([...menus.el.querySelectorAll<HTMLElement>('.upgrade')].map((li) => li.dataset.upgrade)).toEqual(['pistol']);
     });
 
@@ -673,7 +673,7 @@ describe('Menus', () => {
             ...RUN.player,
             weapon: 'shotgun',
             levels: { ...RUN.player.levels, shotgun: 1 },
-            attachments: { dualPistols: false, militaryDrum: false, speedloader: true, revive: false },
+            attachments: { dualPistols: false, militaryDrum: false, speedloader: true, revive: false, explosiveBullets: false, napalm: false },
           },
         };
         menus.showStats(shotgun, () => {});
@@ -806,7 +806,7 @@ describe('Menus', () => {
     });
 
     it('notes that the starting Glock has added nothing yet', () => {
-      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, shotgun: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 } } }, () => {});
+      menus.showStats({ ...RUN, player: { ...RUN.player, levels: { pistol: 1, rifle: 0, shotgun: 0, sniper: 0, minigun: 0, rocket: 0, flamethrower: 0, damage: 0, attackSpeed: 0, hp: 0, move: 0, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 } } }, () => {});
       const pistol = menus.el.querySelector('[data-upgrade="pistol"]')!;
       expect(pistol.querySelector('.upgrade-effect')?.textContent).toBe(S.noBoostYet);
     });

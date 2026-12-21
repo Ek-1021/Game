@@ -22,6 +22,13 @@ export interface AttachmentValues {
   reloadCut: number;
   reviveHp: number;
   reviveSec: number;
+  /** Explosive Bullets (B1): the burst's radius (m) and its share of the killing blow. */
+  explosiveRadius: number;
+  explosiveShare: number;
+  /** Napalm Rocket (B3): seconds the fire lasts, seconds between its bites, and each bite's share of the rocket's damage. */
+  napalmSec: number;
+  napalmTickSec: number;
+  napalmTickShare: number;
 }
 
 export const en = {
@@ -377,6 +384,32 @@ export const en = {
       desc: (damagePct: number, pellets: number, rangePct: number): string =>
         `Damage +${pct(damagePct)}${pellets > 0 ? `, +${num(pellets, 0)} ${pellets === 1 ? 'pellet' : 'pellets'}` : ''}, range +${pct(rangePct)}.`,
     },
+    /** The guns of beta 1.2, named as Eren wrote them in each language. */
+    sniper: {
+      name: 'Sniper Rifle',
+      kind: 'Sniper',
+      /** `pierce`: zombies more its rounds pass through. */
+      desc: (damagePct: number, pierce: number, attackSpeedPct: number, rangePct: number): string =>
+        `Damage +${pct(damagePct)}, passes through ${num(pierce, 0)} more ${pierce === 1 ? 'zombie' : 'zombies'}, fire rate +${pct(attackSpeedPct)}, range +${pct(rangePct)}.`,
+    },
+    minigun: {
+      name: 'Minigun',
+      kind: 'Machine gun',
+      desc: (damagePct: number, attackSpeedPct: number): string =>
+        `Damage +${pct(damagePct)}, fire rate +${pct(attackSpeedPct)}.`,
+    },
+    rocket: {
+      name: 'Rocket Launcher',
+      kind: 'Explosive',
+      desc: (damagePct: number, blastRadiusPct: number): string =>
+        `Damage +${pct(damagePct)}, blast radius +${pct(blastRadiusPct)}.`,
+    },
+    flamethrower: {
+      name: 'Flamethrower',
+      kind: 'Incendiary',
+      desc: (damagePct: number, attackSpeedPct: number): string =>
+        `Damage +${pct(damagePct)}, fire rate +${pct(attackSpeedPct)}.`,
+    },
     hp: {
       name: 'Health',
       kind: 'Passive',
@@ -402,7 +435,7 @@ export const en = {
       kind: 'Passive',
       /** `n` = zombies a round passes through at this level. */
       desc: (n: number): string =>
-        `Rifle rounds and shotgun pellets pass through ${n} ${n === 1 ? 'zombie' : 'zombies'}. Not the pistol.`,
+        `Rounds pass through ${n} ${n === 1 ? 'zombie' : 'zombies'}, shotgun pellets too; the sniper adds its own. Not the pistol, the rocket launcher or the flamethrower.`,
     },
     pickup: {
       name: 'Pickup Range',
@@ -462,6 +495,20 @@ export const en = {
       kind: 'Attachment',
       desc: (v: AttachmentValues): string =>
         `At zero health you come back with ${v.reviveHp} health, untouchable for ${v.reviveSec} seconds. Once a run.`,
+    },
+    explosiveBullets: {
+      /** Eren: "Explosive Bullets gibi bir ad olabilir". */
+      name: 'Explosive Bullets',
+      kind: 'Sniper attachment',
+      desc: (v: AttachmentValues): string =>
+        `Every zombie a sniper round kills bursts, hurting the zombies within ${num(v.explosiveRadius, 1)} m for up to ${pct(v.explosiveShare)} of the blow.`,
+    },
+    napalm: {
+      /** Eren: "napalm bomb gibi veya napalm rocket olabilir". */
+      name: 'Napalm Rocket',
+      kind: 'Rocket launcher attachment',
+      desc: (v: AttachmentValues): string =>
+        `A rocket's burst leaves fire for ${num(v.napalmSec, 0)} s: every ${num(v.napalmTickSec, 1)} s each zombie in it loses ${pct(v.napalmTickShare)} of the rocket's damage.`,
     },
   } satisfies Record<AttachmentId, { name: string; kind: string; desc: (v: AttachmentValues) => string }>,
 

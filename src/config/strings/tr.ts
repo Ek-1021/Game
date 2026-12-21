@@ -310,6 +310,30 @@ export const tr = {
       desc: (damagePct: number, pellets: number, rangePct: number): string =>
         `Hasar +${pct(damagePct)}${pellets > 0 ? `, +${num(pellets, 0)} saçma` : ''}, menzil +${pct(rangePct)}.`,
     },
+    sniper: {
+      name: 'Sniper Rifle',
+      kind: 'Keskin nişancı',
+      desc: (damagePct: number, pierce: number, attackSpeedPct: number, rangePct: number): string =>
+        `Hasar +${pct(damagePct)}, ${num(pierce, 0)} zombinin daha içinden geçer, atış hızı +${pct(attackSpeedPct)}, menzil +${pct(rangePct)}.`,
+    },
+    minigun: {
+      name: 'Minigun',
+      kind: 'Makineli',
+      desc: (damagePct: number, attackSpeedPct: number): string =>
+        `Hasar +${pct(damagePct)}, atış hızı +${pct(attackSpeedPct)}.`,
+    },
+    rocket: {
+      name: 'Roketatar',
+      kind: 'Patlayıcı',
+      desc: (damagePct: number, blastRadiusPct: number): string =>
+        `Hasar +${pct(damagePct)}, patlama alanı +${pct(blastRadiusPct)}.`,
+    },
+    flamethrower: {
+      name: 'Alev Makinesi',
+      kind: 'Yakıcı',
+      desc: (damagePct: number, attackSpeedPct: number): string =>
+        `Hasar +${pct(damagePct)}, atış hızı +${pct(attackSpeedPct)}.`,
+    },
     hp: {
       name: 'Can',
       kind: 'Pasif',
@@ -333,7 +357,8 @@ export const tr = {
     piercing: {
       name: 'Delme',
       kind: 'Pasif',
-      desc: (n: number): string => `Tüfek mermisi ve pompalı saçmaları ${n} zombinin içinden geçer. Tabancada işlemez.`,
+      desc: (n: number): string =>
+        `Mermiler ${n} zombinin içinden geçer, pompalı saçmaları da; sniper kendi delmesini ekler. Tabancada, roketatarda ve alev makinesinde işlemez.`,
     },
     pickup: {
       name: 'Toplama Menzili',
@@ -390,6 +415,18 @@ export const tr = {
       kind: 'Eklenti',
       desc: (v: AttachmentValues): string =>
         `Can sıfıra inince ${v.reviveHp} canla geri dönersin, ${v.reviveSec} saniye hiçbir şey sana zarar veremez. Oyun başına bir kez.`,
+    },
+    explosiveBullets: {
+      name: 'Patlayıcı Mermiler',
+      kind: 'Sniper eklentisi',
+      desc: (v: AttachmentValues): string =>
+        `Sniper mermisinin öldürdüğü her zombi patlar; ${num(v.explosiveRadius, 1)} m içindeki zombilere öldüren darbenin ${pct(v.explosiveShare)} kadarına varan hasar verir.`,
+    },
+    napalm: {
+      name: 'Napalm Roketi',
+      kind: 'Roketatar eklentisi',
+      desc: (v: AttachmentValues): string =>
+        `Roketin patladığı yerde ${num(v.napalmSec, 0)} sn ateş kalır: her ${num(v.napalmTickSec, 1)} sn'de içindeki her zombi roket hasarının ${pct(v.napalmTickShare)} kadarını kaybeder.`,
     },
   },
 

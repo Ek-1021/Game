@@ -144,8 +144,11 @@ describe('upgrade cards with two guns (Y1: every gun owned is upgraded, in the h
     const seen = new Set<string>();
     for (let seed = 0; seed < 400; seed++) {
       for (const c of rollChoices(both, new Rng(seed), { playerLevel: 9 })) {
-        // Both slots are full: the only gun dealt is the shotgun, for the rifle's slot (Z3).
-        if (c.kind === 'weapon') expect(c).toMatchObject({ id: 'shotgun', replaces: 'rifle' });
+        // Both slots are full: a gun dealt is another heavy gun, for the rifle's slot (Z3).
+        if (c.kind === 'weapon') {
+          expect(c.id).not.toBe('rifle');
+          expect(c).toMatchObject({ replaces: 'rifle' });
+        }
         if (c.kind === 'upgrade' && (c.id === 'pistol' || c.id === 'rifle')) seen.add(c.id);
       }
     }
