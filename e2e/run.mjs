@@ -1715,7 +1715,9 @@ async function arsenal(browser, engine) {
     // Walkers ahead in a file within the gun's reach, the nearest a little under half its range out: one round
     // through the file passes them all. The last gun's rounds, bursts and fire are cleared first, so only this
     // gun can hurt them (a napalm fire left by the rockets would).
-    const ids = await run(() => {
+    // The shot count is read in the same task as the walkers appear: a gun that fires on the next frame (the
+    // sniper's first round can take two of them at once) is counted, not missed.
+    const { ids, shots0 } = await run(() => {
       const r = window.__app.run;
       const p = r.player;
       r.enemies.length = 0;
@@ -1730,10 +1732,9 @@ async function arsenal(browser, engine) {
         e.speed = 0;
         out.push(e.id);
       }
-      return out;
+      return { ids: out, shots0: r.tally.shotsFired };
     });
-    const shots0 = await run(() => window.__app.run.tally.shotsFired);
-    const seen = { hurt: 0, burning: 0, fire: false, litres: '' };
+    const seen = { hurt: 0, burning: 0, fire: false, litres: '', states: new Set() };
     const end = Date.now() + 6000;
     while (Date.now() < end) {
       const s = await run((list) => {
@@ -1745,8 +1746,10 @@ async function arsenal(browser, engine) {
           fire: r.fires.some((f) => f.alive),
           litres: document.querySelector('.ammo .ammo-num')?.textContent ?? '',
           shots: r.tally.shotsFired,
+          state: r.state,
         };
       }, ids);
+      seen.states.add(s.state);
       seen.hurt = Math.max(seen.hurt, s.hurt);
       seen.burning = Math.max(seen.burning, s.burning);
       seen.fire ||= s.fire;
@@ -1760,6 +1763,18 @@ async function arsenal(browser, engine) {
       await page.waitForTimeout(150);
     }
     const shots = (await run(() => window.__app.run.tally.shotsFired)) - shots0;
+    // What the run looked like at the end, for a failure's message: whether it kept playing, the gun's load, the walkers' health.
+    const after = await run((list) => {
+      const r = window.__app.run;
+      const p = r.player;
+      return {
+        ammo: `${p.ammo}/${p.stats.magazine}`,
+        walkers: list.map((id) => {
+          const e = r.enemies.find((x) => x.id === id);
+          return e ? `${Math.round(e.hp)}/${Math.round(e.maxHp)}` : 'gone';
+        }),
+      };
+    }, ids);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/arsenal-${engine}-${gun}.png` });
     const extra = { sniper: '', minigun: '', rocket: ' and its Napalm leaves fire', flamethrower: ', sets them burning and counts its tank in litres' }[gun];
     check(
@@ -1768,7 +1783,8 @@ async function arsenal(browser, engine) {
         seen.hurt >= 2 &&
         (gun !== 'rocket' || seen.fire) &&
         (gun !== 'flamethrower' || (seen.burning > 0 && seen.litres !== '')),
-      `${shots} shots, ${seen.hurt} walkers hurt, ${seen.burning} burning, fire ${seen.fire}, counter "${seen.litres}"`,
+      `${shots} shots, ${seen.hurt} walkers hurt, ${seen.burning} burning, fire ${seen.fire}, counter "${seen.litres}"` +
+        `; states ${[...seen.states].join('/')}, load ${after.ammo}, walkers ${after.walkers.join(' ')}`,
     );
   }
   check(`arsenal (${engine}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));

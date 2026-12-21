@@ -21,7 +21,7 @@
    Aynı geçmişi sürdürürsün. `main`'e push yok, PR yok (Eren istemedikçe).
 2. **Kurulum ve doğrulama.** Hepsi temiz olmalı:
    - `npm ci`
-   - `npm test`: **1269 test geçmeli** (denge testi ~30 sn sürer)
+   - `npm test`: **1271 test geçmeli** (denge testi ~30 sn sürer)
    - `npx tsc --noEmit`
    - `npx vite build`
 3. **Kayıt defterini geri koy.** `.superpowers/` git dışıdır; kopyası depoda:
