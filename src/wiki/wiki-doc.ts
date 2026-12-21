@@ -261,6 +261,7 @@ function weapons(d: WikiData, t: Strings, w: WikiText): Section {
       [shells ? w.weapons.reloadShells : w.weapons.reload, u.seconds(g.reloadSec)],
       [w.weapons.bulletSpeed, u.metresPerSec(g.bulletSpeed)],
       [w.weapons.turnSpeed, u.degPerSec(g.turnDegPerSec)],
+      [w.weapons.heldMove, w.weapons.heldMoveValue(u.metresPerSec(g.heldMoveSpeed), g.carryMovePct)],
       [w.weapons.piercing, w.weapons.piercingWorks(g.highCaliber)],
     );
     blocks.push({ type: 'facts', rows });
@@ -305,6 +306,8 @@ function weapons(d: WikiData, t: Strings, w: WikiText): Section {
   blocks.push({ type: 'p', text: w.weapons.carry(d.inventory.fullSlotWeight) });
   blocks.push({ type: 'h3', text: w.weapons.turnTitle });
   blocks.push({ type: 'p', text: w.weapons.turn(d.aimTurnDegPerSec) });
+  blocks.push({ type: 'h3', text: w.weapons.weightTitle });
+  blocks.push({ type: 'p', text: w.weapons.weight(u.metresPerSec(d.baseMoveSpeed)) });
   blocks.push({ type: 'h3', text: w.weapons.falloffTitle });
   blocks.push({ type: 'p', text: w.weapons.falloff(d.falloff.atMaxRange) });
   return { id: 'weapons', title: w.weapons.title, blocks };

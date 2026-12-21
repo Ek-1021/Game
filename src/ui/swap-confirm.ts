@@ -22,7 +22,7 @@ export interface SwapStats {
 
 /** One row of the swap question's comparison. */
 export interface SwapRow {
-  key: 'damagePerShot' | 'pellets' | 'fireRate' | 'magazine' | 'range' | 'turnSpeed';
+  key: 'damagePerShot' | 'pellets' | 'fireRate' | 'magazine' | 'range' | 'turnSpeed' | 'moveSpeed';
   label: string;
   drop: string;
   take: string;
@@ -53,7 +53,7 @@ export function swapRows(s: SwapStats, t: Strings): SwapRow[] {
       trend: trend(s.drop.pellets, s.take.pellets),
     });
   }
-  const plain = (key: 'fireRate' | 'magazine' | 'range' | 'turnSpeed', a: number, b: number): SwapRow => ({
+  const plain = (key: 'fireRate' | 'magazine' | 'range' | 'turnSpeed' | 'moveSpeed', a: number, b: number): SwapRow => ({
     key,
     label: S.names[key],
     drop: S.values[key](a),
@@ -65,6 +65,8 @@ export function swapRows(s: SwapStats, t: Strings): SwapRow[] {
     plain('magazine', s.drop.magazine, s.take.magazine),
     plain('range', s.drop.range, s.take.range),
     plain('turnSpeed', s.drop.turnRate, s.take.turnRate),
+    // How fast Kerem moves with each gun in the hands: the heavier the slower (B6).
+    plain('moveSpeed', s.drop.moveSpeed, s.take.moveSpeed),
   );
   return rows;
 }

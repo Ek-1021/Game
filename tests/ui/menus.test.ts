@@ -686,6 +686,27 @@ describe('Menus', () => {
         ]);
       });
 
+      it('shows the weight of the gun in the hands as a move-speed source, so the move speed reads red (B6)', () => {
+        const rifle: StatsSource = {
+          ...RUN,
+          player: { ...RUN.player, weapon: 'rifle', levels: { ...RUN.player.levels, rifle: 1 } },
+        };
+        menus.showStats(rifle, () => {});
+        expect(line('moveSpeed').dataset.trend).toBe('worse');
+        expect(statRows(menus.el, 'moveSpeed')).toEqual([
+          ['base', 'Base', '5 m/s'],
+          ['source', 'Weight M4A1 Carbine', '\u22126%'],
+          ['total', 'Total boost', '\u22126%'],
+          ['value', '4.7 m/s'],
+        ]);
+        settings.update({ lang: 'tr' });
+        expect(statRows(menus.el, 'moveSpeed')[1]).toEqual(['source', 'Ağırlık M4A1 Carbine', '\u2212%6']);
+        // The pistol weighs nothing: no source, the move speed as its base.
+        settings.update({ lang: 'en' });
+        menus.showStats(RUN, () => {});
+        expect(statRows(menus.el, 'moveSpeed')[1]).toEqual(['none', 'Boost', 'none']);
+      });
+
       it('lists crit chance and dodge from the start, as percentages, with a card as a point source', () => {
         menus.showStats({ ...RUN, player: { ...RUN.player, levels: { ...RUN.player.levels, crit: 2, dodge: 1 } } }, () => {});
         expect(statRows(menus.el, 'critChance')).toEqual([

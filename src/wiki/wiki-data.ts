@@ -255,6 +255,10 @@ export interface WeaponInfo {
   bulletSpeed: number;
   /** How fast it turns onto a new target (degrees a second; Z2). */
   turnDegPerSec: number;
+  /** How much it slows Kerem while in the hands (a fraction, B6): 0 for the pistol. */
+  carryMovePct: number;
+  /** Kerem's move speed with it in the hands and no other boost (metres a second, B6). */
+  heldMoveSpeed: number;
   /** Whether Piercing works with it (X3). */
   highCaliber: boolean;
   levels: WeaponLevelRow[];
@@ -291,6 +295,8 @@ export function weaponInfo(id: WeaponId): WeaponInfo {
     reloadSec: def.reloadSec,
     bulletSpeed: def.bulletSpeed,
     turnDegPerSec: (AIM_TURN.baseRate * def.turnFactor * 180) / Math.PI,
+    carryMovePct: def.carryMovePct,
+    heldMoveSpeed: PLAYER.moveSpeed * (1 + def.carryMovePct),
     highCaliber: def.highCaliber,
     levels,
   };
@@ -626,6 +632,8 @@ export interface WikiData {
   falloff: typeof DAMAGE_FALLOFF;
   /** The aim's turn rate (Z2), before each gun's factor. */
   aimTurnDegPerSec: number;
+  /** Kerem's move speed with nothing raising or lowering it (metres a second). */
+  baseMoveSpeed: number;
   rerollsPerRun: number;
   xp: XpRow[];
   enemies: EnemyInfo[];
@@ -672,6 +680,7 @@ export function wikiData(): WikiData {
     inventory: INVENTORY,
     falloff: DAMAGE_FALLOFF,
     aimTurnDegPerSec: (AIM_TURN.baseRate * 180) / Math.PI,
+    baseMoveSpeed: PLAYER.moveSpeed,
     rerollsPerRun: REROLL.perRun,
     xp: xpRows(),
     enemies: ENEMY_IDS.map(enemyInfo),

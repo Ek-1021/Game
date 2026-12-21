@@ -138,6 +138,8 @@ export const wikiEn = {
     reloadShells: 'Loading one shell (automatic, upgrades do not change it)',
     bulletSpeed: 'Bullet speed',
     turnSpeed: 'Turn speed onto a new target',
+    heldMove: 'Kerem’s move speed with it in the hands',
+    heldMoveValue: (speed: string, pct: number): string => (pct === 0 ? `${speed} (no slowdown)` : `${speed} (${signedEn(pct)})`),
     piercing: 'Piercing',
     piercingWorks: (works: boolean): string => (works ? 'works (a high-calibre gun)' : 'does not work'),
     howToGet: 'How to get it',
@@ -157,6 +159,9 @@ export const wikiEn = {
     turnTitle: 'Turn speed',
     turn: (base: number): string =>
       `When a zombie dies the gun turns onto the next one and fires once it points at it. The turn rate starts from ${n(base, 0)}°/s and depends on the gun’s size and weight: the pistol turns the fastest, the shotgun a little slower and the rifle the slowest. The stats screen shows it, and the cheats can raise or lower it.`,
+    weightTitle: 'Weight',
+    weight: (base: string): string =>
+      `The gun in the hands slows Kerem by its weight. With the pistol he moves at ${base}, as if he carried nothing; every other gun takes a share of that away, shown with each gun above, and the bigger and heavier the gun the larger the share. The share joins the Move card and the cheats in the same sum. Only the gun in the hands counts, so taking out the pistol makes him faster at once. The stats screen shows it under move speed as Weight.`,
     falloffTitle: 'Damage over distance',
     falloff: (atMax: number): string =>
       `Every round, from every gun, loses a little damage as it flies: it strikes for its full damage at the muzzle and ${pctEn(atMax)} less at the end of the gun’s range, evenly in between. A round goes no farther than its range.`,
@@ -478,6 +483,8 @@ export const wikiTr: WikiText = {
     reloadShells: 'Bir fişek doldurma (kendiliğinden, geliştirmeler değiştirmez)',
     bulletSpeed: 'Mermi hızı',
     turnSpeed: 'Yeni hedefe dönüş hızı',
+    heldMove: 'Eldeyken Kerem’in hareket hızı',
+    heldMoveValue: (speed: string, pct: number): string => (pct === 0 ? `${speed} (yavaşlatmaz)` : `${speed} (${signedTr(pct)})`),
     piercing: 'Delme',
     piercingWorks: (works: boolean): string => (works ? 'işler (yüksek kalibreli)' : 'işlemez'),
     howToGet: 'Nasıl edinilir',
@@ -497,6 +504,9 @@ export const wikiTr: WikiText = {
     turnTitle: 'Dönüş hızı',
     turn: (base: number): string =>
       `Bir zombi ölünce silah bir sonrakine döner ve ona doğrulunca ateş eder. Dönüş hızı ${nTr(base, 0)}°/sn’den başlar ve silahın büyüklüğüne ve ağırlığına göre değişir: en hızlı tabanca döner, pompalı biraz daha yavaş, tüfek en yavaş. İstatistik ekranında görünür; hilelerle artırılıp azaltılabilir.`,
+    weightTitle: 'Ağırlık',
+    weight: (base: string): string =>
+      `Eldeki silah, ağırlığı kadar Kerem’i yavaşlatır. Tabancayla hiçbir şey taşımıyormuş gibi ${base} hızla yürür; diğer her silah bunun bir payını alır, payı yukarıda her silahın yanında yazar ve silah büyüdükçe, ağırlaştıkça pay da büyür. Bu pay, Hareket kartı ve hilelerle aynı toplama girer. Yalnızca eldeki silah sayılır; tabancayı ele alınca Kerem hemen hızlanır. İstatistik ekranında hareket hızının altında Ağırlık olarak görünür.`,
     falloffTitle: 'Mesafeyle hasar',
     falloff: (atMax: number): string =>
       `Her silahın her mermisi uçtukça biraz hasar kaybeder: namluda tam hasarla vurur, silahın menzilinin sonunda ${pctTr(atMax)} daha az; arada eşit olarak azalır. Mermi menzilinden öteye gitmez.`,

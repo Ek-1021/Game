@@ -280,7 +280,11 @@ export function computeStats(
     damage,
     fireRate,
     fireInterval: 1 / fireRate,
-    moveSpeed: Math.max(CHEATS.minMoveSpeed, PLAYER.moveSpeed * (1 + PASSIVES.movePct * clampLevel(levels.move) + cheat.movePct)),
+    // The gun's weight is one more percentage in the same sum (B6).
+    moveSpeed: Math.max(
+      CHEATS.minMoveSpeed,
+      PLAYER.moveSpeed * (1 + PASSIVES.movePct * clampLevel(levels.move) + def.carryMovePct + cheat.movePct),
+    ),
     maxHp: Math.max(CHEATS.minMaxHp, PLAYER.maxHp + hpBonus(levels.hp) + cheat.maxHp),
     damageBonus,
     attackSpeedBonus,

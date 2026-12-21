@@ -54,6 +54,7 @@ import {
   type BoostKind,
   type StatBreakdown,
   type StatKey,
+  type StatSource,
 } from '../sim/stat-breakdown';
 import { attachmentActive, gunInSlot, noAttachments, supplyBonus, type UpgradeLevels } from '../sim/stats';
 import { swapPreview } from '../sim/upgrades';
@@ -603,6 +604,22 @@ export class Menus {
     const lv = (level: number) => h('span', { class: 'stat-lv' }, `${t.hud.levelShort} ${level}`);
     /** Which boost a value's supply source is: damage, or fire rate for the fire rate. */
     const supplyLeft = (key: StatKey) => (key === 'fireRate' ? run.boosts.attackSpeed : run.boosts.damage);
+    /** What a source row says: where the boost comes from, with its level or its time left. */
+    const sourceLabel = (src: StatSource, key: StatKey): (Node | string)[] => {
+      switch (src.id) {
+        case 'supply':
+          return [t.supply.source, ' ', h('span', { class: 'stat-lv' }, t.supply.secondsLeft(supplyLeft(key)))];
+        case 'cheat':
+          return [t.cheats.source];
+        case 'night':
+          return [t.maps.times.night];
+        // The gun in the hands slows Kerem by its weight (B6).
+        case 'weight':
+          return [S.weight, ' ', h('span', { class: 'stat-lv' }, t.upgrades[gun].name)];
+        default:
+          return isAttachmentId(src.id) ? [t.attachments[src.id].name] : [t.upgrades[src.id].name, ' ', lv(src.level)];
+      }
+    };
     return shownStatKeys(run.player.levels, gun, breakdown).map((key) => {
       const line = breakdown[key];
       const fmt = S.values[key];
@@ -610,17 +627,7 @@ export class Menus {
       const rows = [row('base', [S.base], fmt(line.base))];
       if (line.sources.length === 0) rows.push(row('none', [S.boost], S.none));
       for (const src of line.sources) {
-        const label =
-          src.id === 'supply'
-            ? [t.supply.source, ' ', h('span', { class: 'stat-lv' }, t.supply.secondsLeft(supplyLeft(key)))]
-            : src.id === 'cheat'
-              ? [t.cheats.source]
-              : src.id === 'night'
-                ? [t.maps.times.night]
-                : isAttachmentId(src.id)
-                  ? [t.attachments[src.id].name]
-                  : [t.upgrades[src.id].name, ' ', lv(src.level)];
-        rows.push(row('source', label, boost(src.amount)));
+        rows.push(row('source', sourceLabel(src, key), boost(src.amount)));
       }
       if (line.sources.length > 0) rows.push(row('total', [S.totalBoost], boost(line.total)));
       const trend = statTrend(key, line);

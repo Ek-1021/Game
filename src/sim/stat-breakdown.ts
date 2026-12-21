@@ -127,14 +127,17 @@ export function shownStatKeys(
  */
 export type BoostKind = 'pct' | 'flat';
 
-/** Where a boost comes from: an upgrade, an attachment (Z4), a supply crate's timed boost, a cheat (V3), or the night (Y7). */
-export type SourceId = UpgradeId | AttachmentId | 'supply' | 'cheat' | 'night';
+/**
+ * Where a boost comes from: an upgrade, an attachment (Z4), a supply crate's timed
+ * boost, a cheat (V3), the night (Y7), or the weight of the gun in the hands (B6).
+ */
+export type SourceId = UpgradeId | AttachmentId | 'supply' | 'cheat' | 'night' | 'weight';
 
 export interface StatSource {
   id: SourceId;
   /** The upgrade's level (0 for a supply boost or a cheat). */
   level: number;
-  /** A fraction of the base (0.5 = +50%) for 'pct', units for 'flat'; only a cheat can be negative. */
+  /** A fraction of the base (0.5 = +50%) for 'pct', units for 'flat'; only a cheat or a gun's weight can be negative. */
   amount: number;
 }
 
@@ -193,6 +196,7 @@ export function statBreakdown(
     ]),
     moveSpeed: line('pct', PLAYER.moveSpeed, stats.moveSpeed, [
       { id: 'move', level: lv('move'), amount: PASSIVES.movePct * lv('move') },
+      { id: 'weight', level: 0, amount: def.carryMovePct },
       { id: 'cheat', level: 0, amount: cheat.movePct },
     ]),
     maxHp: line('flat', PLAYER.maxHp, stats.maxHp, [

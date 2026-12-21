@@ -197,6 +197,13 @@ describe('wiki data: values', () => {
     // The turn speed follows each gun's size: the pistol fastest, the rifle slowest.
     expect(weaponInfo('pistol').turnDegPerSec).toBeGreaterThan(shotgun.turnDegPerSec);
     expect(shotgun.turnDegPerSec).toBeGreaterThan(weaponInfo('rifle').turnDegPerSec);
+    // The weight of the gun in the hands (B6): Kerem's move speed as the game computes it.
+    for (const id of WEAPON_IDS) {
+      const g = weaponInfo(id);
+      const levels = { ...initialLevels(), [id]: Math.max(1, initialLevels()[id]) };
+      expect(g.heldMoveSpeed, id).toBeCloseTo(computeStats(levels, undefined, id).moveSpeed, 12);
+    }
+    expect(weaponInfo('pistol').carryMovePct).toBe(0);
   });
 
   it('adds up the passive upgrades the way the game does', () => {

@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { stringsFor } from '../../src/config/strings';
+import { PLAYER, RIFLE, SHOTGUN } from '../../src/config/balance';
 import { swapPreview } from '../../src/sim/upgrades';
 import { computeStats, initialLevels } from '../../src/sim/stats';
 import type { UpgradeChoice } from '../../src/sim/upgrades';
@@ -25,15 +26,27 @@ function rifleForShotgun(): SwapStats {
 describe('the swap comparison', () => {
   it('compares the gun thrown away with the one taken, row by row, with the way each value goes', () => {
     const rows = swapRows(rifleForShotgun(), EN);
-    expect(rows.map((r) => r.key)).toEqual(['damagePerShot', 'pellets', 'fireRate', 'magazine', 'range', 'turnSpeed']);
+    expect(rows.map((r) => r.key)).toEqual([
+      'damagePerShot',
+      'pellets',
+      'fireRate',
+      'magazine',
+      'range',
+      'turnSpeed',
+      'moveSpeed',
+    ]);
     const by = Object.fromEntries(rows.map((r) => [r.key, r]));
-    // Nine pellets a shot hit harder than one rifle round; the shotgun fires slower, holds fewer, reaches less and turns faster.
+    // Nine pellets a shot hit harder than one rifle round; the shotgun fires slower, holds fewer, reaches less,
+    // turns faster and, being lighter, lets Kerem move faster (B6).
     expect(by.damagePerShot!.trend).toBe('up');
     expect(by.pellets!.trend).toBe('up');
     expect(by.fireRate!.trend).toBe('down');
     expect(by.magazine!.trend).toBe('down');
     expect(by.range!.trend).toBe('down');
     expect(by.turnSpeed!.trend).toBe('up');
+    expect(by.moveSpeed!.trend).toBe('up');
+    expect(by.moveSpeed!.take).toBe(EN.stats.values.moveSpeed(PLAYER.moveSpeed * (1 + SHOTGUN.carryMovePct)));
+    expect(by.moveSpeed!.drop).toBe(EN.stats.values.moveSpeed(PLAYER.moveSpeed * (1 + RIFLE.carryMovePct)));
   });
 
   it('shows the gun thrown away at its own level and the new gun at level 1', () => {
@@ -62,7 +75,8 @@ describe('the swap comparison', () => {
       expect(box.querySelector('h3')?.textContent).toBe(t.levelUp.swapTitle);
       expect(box.querySelector('.swap-question')?.textContent).toBe(t.levelUp.swapQuestion(t.upgrades.shotgun.name, t.upgrades.rifle.name));
       expect(box.querySelector('.swap-note')?.textContent).toBe(t.levelUp.swapNote(t.upgrades.rifle.name));
-      expect(box.querySelectorAll('.swap-table tbody tr').length).toBe(6);
+      expect(box.querySelectorAll('.swap-table tbody tr').length).toBe(7);
+      expect(box.querySelector('[data-row="moveSpeed"]')?.getAttribute('data-trend')).toBe('up');
       expect(box.querySelector('[data-row="damagePerShot"]')?.getAttribute('data-trend')).toBe('up');
       box.querySelector<HTMLButtonElement>('[data-key="swap:no"]')!.click();
       box.querySelector<HTMLButtonElement>('[data-key="swap:yes"]')!.click();

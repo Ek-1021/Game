@@ -155,6 +155,8 @@ export const en = {
     slot: { hands: 'In the hands', belt: 'On the belt', back: 'On the back' },
     /** The gun in the hands. */
     weapon: 'Weapon',
+    /** The move-speed source that is the gun in the hands' weight (B6), before the gun's name. */
+    weight: 'Weight',
     /** The list that picks whose values the Values section shows (W1). */
     gunPick: 'Show weapon',
     /** An attachment whose gun is not carried now (beta 1.0, Q2): it is kept for when the gun comes back. */

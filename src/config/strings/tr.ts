@@ -125,6 +125,7 @@ export const tr = {
     current: 'Şu an',
     slot: { hands: 'Elde', belt: 'Belde', back: 'Sırtta' },
     weapon: 'Silah',
+    weight: 'Ağırlık',
     gunPick: 'Silah seç',
     attachmentResting: (gun: string): string => `${gun} yeniden elinde olunca çalışmak üzere saklanıyor.`,
     attachmentUsed: 'Kullanıldı: bu oyunda seni bir kez geri getirdi.',

@@ -1461,7 +1461,7 @@ async function guns(browser, engine) {
     `guns (${engine}): the Guns cheat asks before the shotgun takes the M4A1's slot, with the comparison; No keeps it, Yes swaps`,
     asked &&
       question.text === 'Take the Combat Shotgun and throw away the M4A1 Carbine?' &&
-      question.rows.join(',') === 'damagePerShot:up,pellets:up,fireRate:down,magazine:down,range:down,turnSpeed:up' &&
+      question.rows.join(',') === 'damagePerShot:up,pellets:up,fireRate:down,magazine:down,range:down,turnSpeed:up,moveSpeed:up' &&
       kept.rifle === 1 && kept.shotgun === 0 &&
       swapped.rifle === 0 && swapped.shotgun === 1 && swapped.weapon === 'shotgun' && swapped.ammo === 8 && swapped.mag === 8,
     `${JSON.stringify(question)}; after No ${JSON.stringify(kept)}; after Yes ${JSON.stringify(swapped)}`,

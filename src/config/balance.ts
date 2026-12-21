@@ -130,6 +130,14 @@ export interface WeaponDef {
    * büyüklüğü ve ağırlığı ile ilgili."
    */
   turnFactor: number;
+  /**
+   * How much the gun in the hands slows Kerem (B6), as a fraction of his move
+   * speed: 0 for the pistol, more negative for heavier guns. One more percentage
+   * in the move-speed sum (the user rule in stats.ts). Eren: "Aynı mantığı movement
+   * speed için de uygulayacağız ... Tabanca yavaşlatmayan olsun. Diğer silahlar
+   * tabancaya referans alınarak hareket hızını düşürecek."
+   */
+  carryMovePct: number;
   /** Muzzle position relative to the player, along the aim direction. */
   muzzleForward: number;
   /** Muzzle position relative to the player, to the right of the aim direction. */
@@ -181,6 +189,7 @@ export const PISTOL = {
   knockback: 0.25,
   /** The lightest gun turns fastest: the base rate itself, no penalty (Eren: "Tabanca için hiçbir cezası olmayacak"). */
   turnFactor: 1,
+  carryMovePct: 0,
   /** Muzzle position relative to the player, along the aim direction. */
   muzzleForward: 0.75,
   /** Held in both hands in front of the chest: the muzzle is on the centre line. */
@@ -233,6 +242,7 @@ export const RIFLE = {
   knockback: 0.25,
   /** The slowest to turn (Eren: "Tüfekte bu birazcık azalacak"): 0.6 of the base, 180° in about 0.44 s. */
   turnFactor: 0.6,
+  carryMovePct: -0.06,
   /**
    * The muzzle of the shouldered rifle on the survivor rig (measured by
    * tests/render/rifle.test.ts): farther forward than the pistol's and to
@@ -288,6 +298,7 @@ export const SHOTGUN = {
   knockback: 0.75,
   /** Between the two (Eren: "pompalıda tüfeğe göre biraz daha hızlı dönsün ama tabancadan yavaş"): 180° in about 0.35 s. */
   turnFactor: 0.75,
+  carryMovePct: -0.03,
   /** Shouldered like the rifle, a longer gun held more bladed: where the posed model's muzzle is (tests/render/shotgun.test.ts). */
   muzzleForward: 0.97,
   muzzleSide: 0.16,
