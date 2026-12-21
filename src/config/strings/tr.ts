@@ -29,6 +29,17 @@ export const tr = {
     paused: 'DURAKLATILDI',
     stats: 'İSTATİSTİKLER',
     cheats: 'HİLELER',
+    wiki: 'WIKI',
+  },
+
+  wiki: {
+    warnTitle: 'SPOILER UYARISI',
+    warnText:
+      'Wiki oyundaki her şeyi anlatır: bütün kartları ve çıkma olasılıklarını, bütün silahları, eklentileri ve zombileri, sayılarıyla. Bunları kendin keşfetmek de oyunun keyfinin bir parçası.',
+    open: 'WİKİYİ AÇ',
+    loading: 'Wiki açılıyor…',
+    contents: 'İçindekiler',
+    toTop: 'İçindekilere dön',
   },
 
   maps: {

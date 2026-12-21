@@ -61,14 +61,14 @@ import {
   type Rarity,
   type UpgradeId,
   type WeaponId,
-} from '../../src/config/balance';
-import { GAME_VERSION } from '../../src/config/version';
-import { Rng } from '../../src/core/rng';
-import { BLOCK_KINDS, BLOCK_KIND_WEIGHTS, CHUNK_SIZE, type BlockKind } from '../../src/sim/city-layout';
-import { xpToNext } from '../../src/sim/leveling';
-import { computeStats, gunMaxLevel, initialLevels, NO_ATTACHMENTS, NO_SUPPLY, type UpgradeLevels } from '../../src/sim/stats';
-import { availableUpgrades, cardRarity, rollChoices, type RollOptions, type UpgradeChoice } from '../../src/sim/upgrades';
-import { WORLD_MAX, WORLD_MIN } from '../../src/sim/world-bounds';
+} from '../config/balance';
+import { GAME_VERSION } from '../config/version';
+import { Rng } from '../core/rng';
+import { BLOCK_KINDS, BLOCK_KIND_WEIGHTS, CHUNK_SIZE, type BlockKind } from '../sim/city-layout';
+import { xpToNext } from '../sim/leveling';
+import { computeStats, gunMaxLevel, initialLevels, NO_ATTACHMENTS, NO_SUPPLY, type UpgradeLevels } from '../sim/stats';
+import { availableUpgrades, cardRarity, rollChoices, type RollOptions, type UpgradeChoice } from '../sim/upgrades';
+import { WORLD_MAX, WORLD_MIN } from '../sim/world-bounds';
 
 /** Levels the XP table lists (the player's level, not an upgrade's). */
 export const XP_TABLE_LEVELS = 20;

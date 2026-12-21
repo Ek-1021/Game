@@ -14,11 +14,11 @@ import {
   type Rarity,
   type UpgradeId,
   type WeaponId,
-} from '../../src/config/balance';
-import { LANGS, stringsFor, type Lang, type Strings } from '../../src/config/strings';
-import { UI } from '../../src/config/palette';
-import { gunMaxLevel } from '../../src/sim/stats';
-import { cardModel } from '../../src/ui/levelup';
+} from '../config/balance';
+import { LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
+import { UI } from '../config/palette';
+import { gunMaxLevel } from '../sim/stats';
+import { cardModel } from '../ui/levelup';
 import { keyRarity, PASSIVE_IDS, wikiData, type CardKey, type WikiData } from './wiki-data';
 import { wikiEn, wikiTr, type WikiText } from './wiki-text';
 
@@ -683,7 +683,11 @@ function cheats(d: WikiData, t: Strings, w: WikiText): Section {
   };
 }
 
-export function wikiDocument(lang: Lang, meta: WikiMeta, data: WikiData = wikiData()): WikiDoc {
+/**
+ * The wiki document in one language. `meta` (the build's day and commit) is for the PDF's cover; the in-game wiki
+ * (beta 1.2, B5) shows the version only and passes none, and its `generated` line is then empty.
+ */
+export function wikiDocument(lang: Lang, meta: WikiMeta | null, data: WikiData = wikiData()): WikiDoc {
   const t = stringsFor(lang);
   const w = WIKI_TEXT[lang];
   return {
@@ -693,7 +697,7 @@ export function wikiDocument(lang: Lang, meta: WikiMeta, data: WikiData = wikiDa
     version: w.versionLabel(data.version),
     tagline: t.tagline,
     story: t.story,
-    generated: w.generated(meta.date, meta.commit, data.version),
+    generated: meta ? w.generated(meta.date, meta.commit, data.version) : '',
     tocTitle: w.tocTitle,
     footer: w.footer,
     pageLabel: w.page,

@@ -59,6 +59,8 @@ import { attachmentActive, gunInSlot, noAttachments, supplyBonus, type UpgradeLe
 import { swapPreview } from '../sim/upgrades';
 import { swapContent } from './swap-confirm';
 import { attachmentDesc } from './levelup';
+import { wikiContent } from './wiki-view';
+import type { WikiDoc } from '../wiki/wiki-doc';
 
 const isAttachmentId = (id: string): id is AttachmentId => id in ATTACHMENTS;
 import { clear, h } from './dom';
@@ -162,6 +164,10 @@ export class Menus {
   private back: (() => void) | null = null;
   /** Draws the open screen again (after a language change). */
   private redrawOpen: (() => void) | null = null;
+  /** The in-game wiki's documents, made once per language on first opening (B5). */
+  private readonly wikiDocs = new Map<Lang, Promise<WikiDoc>>();
+  /** Counts the wiki openings, so a document that arrives after its screen was left is not drawn. */
+  private wikiOpening = 0;
   /** Control to focus after the next redraw (the language option just picked). */
   private focusKey: string | null = null;
   private lang: Lang;
@@ -232,6 +238,7 @@ export class Menus {
           this.button(t.menu.play, () => this.showMaps(() => this.showMain()), 'primary'),
           this.button(t.menu.howTo, () => this.showHowTo(() => this.showMain())),
           this.button(t.menu.settings, () => this.showSettings(() => this.showMain())),
+          this.wikiButton(() => this.showMain()),
         ]),
       ]),
     ]);
@@ -351,6 +358,86 @@ export class Menus {
     this.redrawOpen = () => this.showHowTo(back);
   }
 
+  /** The WIKI button of the main and pause menus (B5): the spoiler warning first. */
+  private wikiButton(back: () => void): HTMLButtonElement {
+    const b = this.button(this.t.menu.wiki, () => this.showWikiWarning(back));
+    b.dataset.key = 'menu:wiki';
+    return b;
+  }
+
+  /**
+   * The warning before the wiki (B5). Eren: "Buna basmadan önce de bir onay ekranı çıksın. Spoiler içerir gibisinden
+   * oyunla ilgili küçük bir uyarı olsun." Shown every time: the wiki is opened rarely and the warning costs one tap.
+   */
+  showWikiWarning(back: () => void): void {
+    const W = this.t.wiki;
+    this.open('menu-wiki-warning', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, W.warnTitle),
+        h('p', { class: 'wiki-warning' }, W.warnText),
+        h('nav', { class: 'actions' }, [
+          this.button(this.t.menu.back, back, 'primary'),
+          (() => {
+            const open = this.button(W.open, () => this.showWiki(back));
+            open.dataset.key = 'wiki:open';
+            return open;
+          })(),
+        ]),
+      ]),
+    ]);
+    this.back = back;
+    this.redrawOpen = () => this.showWikiWarning(back);
+  }
+
+  /**
+   * The wiki itself (B5): the document the PDF is laid out from, in the language in use, made on first opening
+   * (a separate part of the game, loaded then) and kept for the next. `back` goes back past the warning to where
+   * the wiki was opened from. A language change redraws it in the new language.
+   */
+  showWiki(back: () => void): void {
+    const t = this.t;
+    const lang = this.deps.settings.get().lang;
+    const opening = ++this.wikiOpening;
+    const body = h('div', { class: 'wiki-body' }, h('p', { class: 'wiki-loading', role: 'status' }, t.wiki.loading));
+    this.open('menu-wiki', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, t.gameTitle),
+        body,
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
+      ]),
+    ]);
+    this.back = back;
+    this.redrawOpen = () => this.showWiki(back);
+    this.wikiDoc(lang)
+      .then((doc) => {
+        if (opening !== this.wikiOpening || !body.isConnected) return;
+        const screen = this.el.querySelector<HTMLElement>('.screen');
+        const jump = (el: HTMLElement) => {
+          if (!screen) return;
+          const top = el.getBoundingClientRect().top - screen.getBoundingClientRect().top + screen.scrollTop;
+          screen.scrollTo({ top: Math.max(0, top - 8) });
+        };
+        body.replaceChildren(wikiContent(doc, t.wiki, jump));
+      })
+      .catch((e: unknown) => {
+        // A wiki that cannot be made is a bug: say it in the console and leave the loading line in place.
+        console.error(e);
+      });
+  }
+
+  private wikiDoc(lang: Lang): Promise<WikiDoc> {
+    let doc = this.wikiDocs.get(lang);
+    if (!doc) {
+      // A frame first, so the loading line is drawn before the document is worked out.
+      doc = new Promise<void>((done) => requestAnimationFrame(() => done()))
+        .then(() => import('../wiki/wiki-doc'))
+        .then((m) => m.wikiDocument(lang, null));
+      this.wikiDocs.set(lang, doc);
+      doc.catch(() => this.wikiDocs.delete(lang));
+    }
+    return doc;
+  }
+
   /** The pause menu; the Cheats button is there only while the Cheats setting is on (V3). */
   showPause(run: CheatSource): void {
     const a = this.deps.actions;
@@ -364,6 +451,7 @@ export class Menus {
           this.button(t.menu.stats, () => this.showStats(run, () => this.showPause(run))),
           this.button(t.menu.settings, () => this.showSettings(() => this.showPause(run))),
           ...(cheats ? [this.button(t.menu.cheats, () => this.showCheats(run, () => this.showPause(run)), 'cheat')] : []),
+          this.wikiButton(() => this.showPause(run)),
           this.button(t.menu.mainMenu, () => a.mainMenu()),
         ]),
       ]),

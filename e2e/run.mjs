@@ -972,7 +972,7 @@ const endReport = (page, sel) =>
     const sc = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0 && !e.closest('[hidden]'));
     const sr = sc.getBoundingClientRect();
     const sticky = [...sc.querySelectorAll('nav.actions')].find((n) => getComputedStyle(n).position === 'sticky');
-    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .howto li, .stats > div, .card, .gun-tile')].filter(
+    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .howto li, .stats > div, .card, .gun-tile, .wiki-p, .wiki-note')].filter(
       (e) => e.getClientRects().length > 0 && !(sticky && sticky.contains(e)),
     );
     const last = content.at(-1);
@@ -1056,7 +1056,8 @@ async function layouts(browser, engine, only = null) {
     const cdp = engine === 'chromium' && device.hasTouch ? await ctx.newCDPSession(page) : null;
     const problems = [];
     const seen = [];
-    const examine = async (name, sel = MENU_SCREEN) => {
+    /** `beforeEnd` runs after the screen's top is checked and before it is scrolled to its end (the wiki's jump). */
+    const examine = async (name, sel = MENU_SCREEN, beforeEnd = null) => {
       await page.waitForTimeout(250);
       const r = await layoutReport(page, sel);
       if (r.missing) {
@@ -1068,6 +1069,7 @@ async function layouts(browser, engine, only = null) {
       if (r.covered.length) problems.push(`${name}: covered ${r.covered.slice(0, 3).join('; ')}`);
       if (r.hOverflow > 1) problems.push(`${name}: ${r.hOverflow}px too wide (${r.wide.join(', ')})`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/${engine}-${label.replace(/\W+/g, '_')}-${name}-top.png` });
+      if (beforeEnd) await beforeEnd();
       await scrollToEnd(page, cdp, sel, engine === 'webkit' && !!device.isMobile);
       const end = await endReport(page, sel);
       if (!end.lastIn || !end.buttonIn || (end.max > 0 && end.top < end.max - 2)) {
@@ -1092,6 +1094,22 @@ async function layouts(browser, engine, only = null) {
       await press('SETTINGS');
       await examine('settings');
       await press('BACK');
+      // The in-game wiki (beta 1.2): the spoiler warning, then the wiki; its end is reached the way a reader goes
+      // there, by the last entry of the contents (a jump that must move the screen), then a scroll.
+      await press('WIKI');
+      await examine('wiki-warning');
+      await page.click('[data-key="wiki:open"]');
+      await page.waitForSelector('.menu-wiki .wiki', { timeout: 20000 });
+      await examine('wiki', MENU_SCREEN, async () => {
+        const before = await page.evaluate(() => document.querySelector('.menu-wiki')?.scrollTop ?? -1);
+        await page.click('.wiki-toc-link >> nth=-1');
+        await page.waitForTimeout(250);
+        const after = await page.evaluate(() => document.querySelector('.menu-wiki')?.scrollTop ?? -1);
+        if (!(after > before)) problems.push(`wiki: the last contents entry did not move the screen (${before} → ${after})`);
+      });
+      // The wiki's own "Back to the contents" buttons also hold the word: the Back of its action strip, by place.
+      await page.click('.menu-wiki nav.actions button');
+      await page.waitForSelector('.menu-main');
       await page.evaluate(() => window.__app.newRun(5));
       await page.evaluate(() => window.__app.pause());
       await examine('pause');
@@ -1150,7 +1168,7 @@ async function layouts(browser, engine, only = null) {
     }
     check(
       `layout (${engine}, ${label}): every screen starts in reach, fits, takes taps and scrolls to its end`,
-      problems.length === 0 && seen.length === 13,
+      problems.length === 0 && seen.length === 15,
       problems.length ? problems.slice(0, 4).join(' | ') : `${seen.length} screens`,
     );
     check(`layout (${engine}, ${label}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
@@ -1190,7 +1208,7 @@ async function cheats(browser) {
   const onButtons = await pauseButtons();
   check(
     'cheats: the settings end with Cheats Yes/No; Yes brings the Cheats button to the pause menu',
-    lastRow === 'Cheats' && onButtons.join('|') === 'RESUME|STATS|SETTINGS|CHEATS|MAIN MENU',
+    lastRow === 'Cheats' && onButtons.join('|') === 'RESUME|STATS|SETTINGS|CHEATS|WIKI|MAIN MENU',
     `last row "${lastRow}"; ${onButtons.join(' | ')}`,
   );
 

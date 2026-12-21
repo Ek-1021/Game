@@ -41,9 +41,9 @@ import {
   wikiData,
   xpRows,
   type CardKey,
-} from '../../scripts/wiki/wiki-data';
-import { wikiDocument, type Block, type Cell, type WikiDoc } from '../../scripts/wiki/wiki-doc';
-import { wikiEn, wikiTr } from '../../scripts/wiki/wiki-text';
+} from '../../src/wiki/wiki-data';
+import { wikiDocument, type Block, type Cell, type WikiDoc } from '../../src/wiki/wiki-doc';
+import { wikiEn, wikiTr } from '../../src/wiki/wiki-text';
 
 const META = { date: '2026-12-18', commit: 'abc1234' };
 

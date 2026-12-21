@@ -46,6 +46,19 @@ export const en = {
     stats: 'STATS',
     /** The pause menu's way to the cheat panel (only with the Cheats setting on). */
     cheats: 'CHEATS',
+    /** The in-game wiki (beta 1.2, B5), from the main menu and the pause menu. */
+    wiki: 'WIKI',
+  },
+
+  /** The in-game wiki (beta 1.2, B5): a spoiler warning first, then the same document as the PDF wiki. */
+  wiki: {
+    warnTitle: 'SPOILERS AHEAD',
+    warnText:
+      'The wiki lists everything in the game: every card and its odds, every gun, attachment and zombie, with their numbers. Part of the fun is finding them out yourself.',
+    open: 'OPEN THE WIKI',
+    loading: 'Opening the wiki…',
+    contents: 'Contents',
+    toTop: 'Back to the contents',
   },
 
   /** The maps screen after PLAY, and each map's options (Y6). */

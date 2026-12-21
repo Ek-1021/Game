@@ -1487,7 +1487,8 @@
 .menus .menu-settings.screen,
 .menus .menu-cheats.screen,
 .menus .menu-cheat-guns.screen,
-.menus .menu-cheat-attachments.screen {
+.menus .menu-cheat-attachments.screen,
+.menus .menu-wiki.screen {
   padding-bottom: 0;
 }
 
@@ -1800,7 +1801,8 @@
 .menu-settings .actions,
 .menu-cheats .actions,
 .menu-cheat-guns .actions,
-.menu-cheat-attachments .actions {
+.menu-cheat-attachments .actions,
+.menu-wiki .actions {
   position: sticky;
   bottom: 0;
   z-index: 1;
@@ -1815,7 +1817,8 @@
 .menu-settings .actions .btn,
 .menu-cheats .actions .btn,
 .menu-cheat-guns .actions .btn,
-.menu-cheat-attachments .actions .btn {
+.menu-cheat-attachments .actions .btn,
+.menu-wiki .actions .btn {
   width: min(100%, 20rem);
 }
 
@@ -2740,7 +2743,8 @@
   .menu-settings .actions,
   .menu-cheats .actions,
   .menu-cheat-guns .actions,
-  .menu-cheat-attachments .actions {
+  .menu-cheat-attachments .actions,
+  .menu-wiki .actions {
     padding-bottom: calc(var(--safe-b) + 22px);
   }
 
@@ -2748,7 +2752,8 @@
   .menu-settings .actions .btn,
   .menu-cheats .actions .btn,
   .menu-cheat-guns .actions .btn,
-  .menu-cheat-attachments .actions .btn {
+  .menu-cheat-attachments .actions .btn,
+  .menu-wiki .actions .btn {
     width: 100%;
   }
 
@@ -2830,7 +2835,8 @@
   .menu-settings .actions,
   .menu-cheats .actions,
   .menu-cheat-guns .actions,
-  .menu-cheat-attachments .actions {
+  .menu-cheat-attachments .actions,
+  .menu-wiki .actions {
     padding-top: 12px;
     padding-bottom: calc(var(--safe-b) + 14px);
   }
@@ -2974,5 +2980,230 @@
     animation-iteration-count: 1 !important;
     animation-delay: 0s !important;
     transition: none !important;
+  }
+}
+
+/* ── the in-game wiki (beta 1.2, B5) ───────────────────────── */
+
+/* The warning before it: a short text, Back first. */
+.wiki-warning {
+  margin: 0;
+  max-width: 44ch;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--c-text-dim);
+}
+
+/* The wiki reads over a full scrim: long text needs a calm background. */
+.menus .menu-wiki.screen {
+  background: var(--c-scrim);
+}
+
+.menu-wiki .menu-panel {
+  width: min(100%, 52rem);
+  gap: 16px;
+}
+
+.wiki-loading {
+  margin: 0;
+  color: var(--c-text-dim);
+}
+
+.wiki {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.wiki-version {
+  margin: 0;
+  color: var(--c-warm);
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.wiki-h2 {
+  margin: 18px 0 4px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--c-warm);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--c-warm);
+  scroll-margin-top: 8px;
+}
+
+.wiki-h2:focus {
+  outline: none;
+}
+
+.wiki-h2:focus-visible {
+  outline: 2px solid var(--c-warm);
+  outline-offset: 2px;
+}
+
+.wiki-toc {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 6px;
+  counter-reset: toc;
+}
+
+.wiki-toc li {
+  counter-increment: toc;
+}
+
+.wiki-toc-link,
+.wiki-to-top {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--c-line);
+  background: var(--c-panel);
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wiki-toc-link::before {
+  content: counter(toc) '. ';
+  color: var(--c-text-faint);
+}
+
+.wiki-toc-link:hover,
+.wiki-toc-link:focus-visible,
+.wiki-to-top:hover,
+.wiki-to-top:focus-visible {
+  border-color: var(--c-warm);
+  outline: none;
+}
+
+.wiki-to-top {
+  width: auto;
+  justify-self: start;
+  margin-top: 6px;
+  color: var(--c-text-dim);
+  font-size: 14px;
+}
+
+.wiki-section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wiki-h3 {
+  margin: 10px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.wiki-sub {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--c-text-dim);
+}
+
+.wiki-p,
+.wiki-note {
+  margin: 0;
+}
+
+.wiki-note {
+  padding-left: 10px;
+  border-left: 2px solid var(--c-line-strong);
+  color: var(--c-text-dim);
+  font-size: 14px;
+}
+
+.wiki-quote {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--c-warm);
+  background: var(--c-warm-dim);
+  font-style: italic;
+}
+
+.wiki-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  border-top: 1px solid var(--c-line);
+}
+
+.wiki-facts dt,
+.wiki-facts dd {
+  margin: 0;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.wiki-facts dt {
+  color: var(--c-text-dim);
+}
+
+/* A table scrolls sideways inside its own box on a narrow screen, never the page. */
+.wiki-table-wrap {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--c-line);
+}
+
+.wiki-table {
+  width: 100%;
+  min-width: 34rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 14px;
+}
+
+.wiki-cell {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--c-line);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.wiki-table th.wiki-cell {
+  background: var(--c-panel-raised);
+  color: var(--c-text-dim);
+  font-weight: 700;
+}
+
+.wiki-cell.align-r {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.wiki-cell.align-c {
+  text-align: center;
+}
+
+.wiki-cell.bold {
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .wiki {
+    font-size: 14px;
+  }
+
+  .wiki-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wiki-facts dt {
+    padding-bottom: 0;
+    border-bottom: 0;
   }
 }

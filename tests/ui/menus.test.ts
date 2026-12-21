@@ -119,12 +119,92 @@ describe('Menus', () => {
     expect(menus.el.textContent).toContain(STR.tagline);
     expect(menus.el.textContent).toContain(STR.story);
     const actions = [...menus.el.querySelectorAll('nav.actions button')].map((b) => b.textContent);
-    expect(actions).toEqual([STR.menu.play, STR.menu.howTo, STR.menu.settings]);
+    expect(actions).toEqual([STR.menu.play, STR.menu.howTo, STR.menu.settings, STR.menu.wiki]);
     expect(document.activeElement).toBe(byText(menus.el, STR.menu.play));
     // PLAY leads to the maps (Y6); the run starts from a map.
     byText(menus.el, STR.menu.play).click();
     expect(calls).toEqual(['sound']);
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.maps.title);
+  });
+
+  describe('the in-game wiki (beta 1.2, B5)', () => {
+    /** Waits until the wiki screen has drawn its document (it is made after a frame, then kept). */
+    async function wikiDrawn(): Promise<HTMLElement> {
+      await vi.waitFor(
+        () => {
+          if (!menus.el.querySelector('.wiki')) throw new Error('not drawn yet');
+        },
+        { timeout: 10000, interval: 20 },
+      );
+      return menus.el.querySelector<HTMLElement>('.wiki')!;
+    }
+
+    it('opens from the main menu through a spoiler warning, and Back on the warning goes back', () => {
+      menus.showMain();
+      byText(menus.el, STR.menu.wiki).click();
+      expect(menus.el.querySelector('h2')?.textContent).toBe(STR.wiki.warnTitle);
+      expect(menus.el.textContent).toContain(STR.wiki.warnText);
+      // Back comes first and takes the focus: the wiki opens only on a second, deliberate tap.
+      expect(buttons(menus.el).map((b) => b.textContent)).toEqual([STR.menu.back, STR.wiki.open]);
+      expect(document.activeElement).toBe(byText(menus.el, STR.menu.back));
+      byText(menus.el, STR.menu.back).click();
+      expect(menus.el.querySelector('h1')?.textContent).toBe(STR.gameTitle);
+    });
+
+    it('shows the same document as the PDF wiki: every section, in the contents and in the page', async () => {
+      const { wikiDocument } = await import('../../src/wiki/wiki-doc');
+      const doc = wikiDocument('en', null);
+      menus.showMain();
+      byText(menus.el, STR.menu.wiki).click();
+      byText(menus.el, STR.wiki.open).click();
+      expect(menus.el.querySelector('.wiki-loading')?.textContent).toBe(STR.wiki.loading);
+      const wiki = await wikiDrawn();
+      expect([...wiki.querySelectorAll('.wiki-toc-link')].map((b) => b.textContent)).toEqual(doc.sections.map((s) => s.title));
+      expect([...wiki.querySelectorAll('.wiki-h2')].slice(1).map((e) => e.textContent)).toEqual(doc.sections.map((s) => s.title));
+      // Every block of the document is drawn: its tables with every row, its facts with every pair.
+      const tables = doc.sections.flatMap((s) => s.blocks).filter((b) => b.type === 'table');
+      const drawn = [...wiki.querySelectorAll('.wiki-table')];
+      expect(drawn).toHaveLength(tables.length);
+      drawn.forEach((t, i) => expect(t.querySelectorAll('tbody tr')).toHaveLength(tables[i]!.type === 'table' ? tables[i]!.rows.length : -1));
+      expect(wiki.textContent).toContain(doc.version);
+      // The PDF's build line (day and commit) is not part of the in-game wiki.
+      expect(doc.generated).toBe('');
+    });
+
+    it('colours rarity cells from the theme, never with a colour written in the page', async () => {
+      menus.showPause(RUN);
+      byText(menus.el, STR.menu.wiki).click();
+      byText(menus.el, STR.wiki.open).click();
+      const wiki = await wikiDrawn();
+      const coloured = [...wiki.querySelectorAll<HTMLElement>('.wiki-cell')].filter((c) => c.style.color);
+      expect(coloured.length).toBeGreaterThan(0);
+      for (const c of coloured) expect(c.style.color).toMatch(/^var\(--c-rarity-/);
+    });
+
+    it('a contents entry jumps to its section; Back and Escape leave the wiki for where it was opened', async () => {
+      menus.showPause(RUN);
+      byText(menus.el, STR.menu.wiki).click();
+      byText(menus.el, STR.wiki.open).click();
+      const wiki = await wikiDrawn();
+      const link = wiki.querySelector<HTMLButtonElement>('.wiki-toc-link[data-key="wiki:weapons"]')!;
+      link.click();
+      expect(document.activeElement?.id).toBe('wiki-weapons');
+      expect(menus.escape()).toBe(true);
+      expect(menus.el.querySelector('h2')?.textContent).toBe(STR.menu.paused);
+    });
+
+    it('opens in the language in use, and a language change redraws it in the new one', async () => {
+      settings.update({ lang: 'tr' });
+      const TR = stringsFor('tr');
+      menus.showMain();
+      byText(menus.el, TR.menu.wiki).click();
+      byText(menus.el, TR.wiki.open).click();
+      let wiki = await wikiDrawn();
+      expect(wiki.querySelector('.wiki-toc-title')?.textContent).toBe(TR.wiki.contents);
+      settings.update({ lang: 'en' });
+      wiki = await wikiDrawn();
+      expect(wiki.querySelector('.wiki-toc-title')?.textContent).toBe(STR.wiki.contents);
+    });
   });
 
   describe('maps (Y6)', () => {
@@ -216,12 +296,13 @@ describe('Menus', () => {
     expect(menus.el.textContent).not.toContain(STR.howTo.desktop[0]);
   });
 
-  it('pauses with resume, stats, settings and main menu', () => {
+  it('pauses with resume, stats, settings, the wiki and main menu', () => {
     menus.showPause(RUN);
     expect(buttons(menus.el).map((b) => b.textContent)).toEqual([
       STR.menu.resume,
       STR.menu.stats,
       STR.menu.settings,
+      STR.menu.wiki,
       STR.menu.mainMenu,
     ]);
     byText(menus.el, STR.menu.resume).click();
@@ -828,6 +909,7 @@ describe('Menus', () => {
         STR.menu.stats,
         STR.menu.settings,
         STR.menu.cheats,
+        STR.menu.wiki,
         STR.menu.mainMenu,
       ]);
       byText(menus.el, STR.menu.cheats).click();

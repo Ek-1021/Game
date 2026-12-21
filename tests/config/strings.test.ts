@@ -81,7 +81,7 @@ describe('string tables', () => {
     const same = en.filter((t) => tr.get(t.path) === t.text).map((t) => t.path);
     // Brand, hero, gun model, the Tank (Eren's name for it in both), the city's name, "Normal" (a Turkish word too),
     // the options line and an attachment's spoken lock (they only join translated words), the frame-rate unit
-    // and key numbers read the same in both.
+    // and key numbers read the same in both. "WIKI" is the word in Turkish too (beta 1.2).
     expect(same.sort()).toEqual([
       '.cheats.attachmentLocked',
       '.cheats.zombieNames.tank',
@@ -93,6 +93,7 @@ describe('string tables', () => {
       '.maps.difficulties.normal',
       '.maps.names.demirkent',
       '.maps.picked',
+      '.menu.wiki',
       '.supply.distance',
       '.supply.got.xp',
       '.upgrades.pistol.name',
@@ -200,8 +201,10 @@ function sourceFiles(dir: string): string[] {
 describe('player-facing text lives only in the string tables', () => {
   it('has no Turkish string literal in the game code', () => {
     const root = join(import.meta.dirname, '../../src');
-    // Lab pages and their model notes are a developer tool, not part of the game.
-    const skip = (rel: string) => rel.startsWith('config/strings/') || rel.startsWith('lab/') || rel === 'render/art/catalog.ts';
+    // Lab pages and their model notes are a developer tool, not part of the game. The wiki's own text (wikiEn and
+    // wikiTr, beta 1.2: now under src/ for the in-game wiki) is a string table of its own, in both languages.
+    const skip = (rel: string) =>
+      rel.startsWith('config/strings/') || rel.startsWith('lab/') || rel === 'render/art/catalog.ts' || rel === 'wiki/wiki-text.ts';
     const hits: string[] = [];
     for (const file of sourceFiles(root)) {
       const rel = relative(root, file).split('\\').join('/');

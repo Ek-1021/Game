@@ -61,7 +61,9 @@
 - Nasıl yapılması gerekiyorsa öyle yap; varsayım ve tahmin yok; zaman ve token sınırı yok; niyet ve yapılanlar hakkında hiçbir
   şey gizlenmez.
 - **Bağlı her şeyi güncelle (2026-12-20, kalıcı):** her yeni özellik ya da değişiklikte ona bağlı her şey de güncellenir: hile
-  paneli ve hile ayarları, istatistik ekranı (yeni değer varsa yeni satır), wiki, kart metinleri, HUD, nasıl oynanır, iki dil,
+  paneli ve hile ayarları, istatistik ekranı (yeni değer varsa yeni satır), wiki (PDF ve oyun içi wiki: ikisi de
+  `src/wiki/wiki-doc.ts`'in aynı belgesinden; Eren 2026-12-21: "bundan sonraki güncellemeleri de oyunun içindeki o kısma
+  güncellemeye devam et"), kart metinleri, HUD, nasıl oynanır, iki dil,
   e2e, README ve bu belge. Kart metnindeki sayılar metne elle yazılmaz, `balance.ts`'ten parametre olarak gelir
   (ör. eklentiler için `attachmentDesc`). Eren'in sözüyle: "Oyuna eklediğim her yeni şeyler eski özellikleri ve kurulumları veya bağlantılı
   şeyleri unutma. Onları da güncelle."
@@ -442,7 +444,7 @@ e2e/run.mjs                   tarayıcı denemesi (npm run e2e; --webkit, --shot
 public/manifest.webmanifest   ana ekran bilgileri (ad, tam ekran, başlangıç ./, renkler, simgeler); Vite /Game/ altına kopyalar
 public/icons/                 192/512 any, 512 maskable, 180 apple-touch (npm run icons ile üretilir)
 scripts/make-icons.mjs        simgeleri paletten çizer (Playwright Chromium; Node TS içe aktarımı)
-scripts/wiki/                 W5 oyun wikisi: wiki-data.ts (sayılar, oyunun kodundan; kart olasılıkları ScriptedRng ile
+src/wiki/ + scripts/wiki/      W5 oyun wikisi (beta 1.2'den beri src/wiki/ altında, oyun içi wiki de kullanır): wiki-data.ts (sayılar, oyunun kodundan; kart olasılıkları ScriptedRng ile
                               rollChoices'tan tam hesap), wiki-text.ts (EN/TR metin), wiki-doc.ts (belge modeli),
                               export-wiki.mjs (Vite modül çalıştırıcısıyla JSON), build_wiki.py (reportlab PDF; npm run wiki)
 build/offline.ts              Vite eklentisi (yalnızca derlemede): dist/sw.js'i üretir — önbellek listesi, içerikten sürüm, index.html SHA-256

@@ -1,4 +1,4 @@
-// Writes the game wiki's documents (scripts/wiki/wiki-doc.ts) as JSON, for
+// Writes the game wiki's documents (src/wiki/wiki-doc.ts) as JSON, for
 // build_wiki.py to lay out. The TypeScript is loaded through Vite's module
 // runner, the same way the game's own code is resolved, so the wiki reads the
 // live configuration and simulation code.
@@ -33,7 +33,7 @@ const server = await createServer({
 });
 try {
   const runner = createServerModuleRunner(server.environments.ssr, { hmr: false });
-  const { wikiBundle } = await runner.import('/scripts/wiki/wiki-doc.ts');
+  const { wikiBundle } = await runner.import('/src/wiki/wiki-doc.ts');
   writeFileSync(out, JSON.stringify(wikiBundle(gitMeta()), null, 1));
   await runner.close();
 } finally {

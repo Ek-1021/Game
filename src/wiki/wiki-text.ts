@@ -6,7 +6,7 @@
  * (tests/wiki/wiki.test.ts). Numbers arrive as numbers and are written the
  * language's way here.
  */
-import type { BlockKind } from '../../src/sim/city-layout';
+import type { BlockKind } from '../sim/city-layout';
 import type { DealScenarioId, PassiveId } from './wiki-data';
 
 const pctEn = (v: number): string => `${num(v * 100, 1, 'en-US')}%`;
