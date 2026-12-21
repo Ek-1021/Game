@@ -276,7 +276,10 @@ function weapons(d: WikiData, t: Strings, w: WikiText): Section {
     if (g.fuelPerShot > 0) {
       rows.push([w.weapons.tank, w.weapons.tankValue(g.tankLitres, g.fuelPerShot, g.magazine)], [w.weapons.refuel, u.seconds(g.reloadSec)]);
     } else {
-      rows.push([w.weapons.magazine, u.rounds(g.magazine)], [shells ? w.weapons.reloadShells : w.weapons.reload, u.seconds(g.reloadSec)]);
+      rows.push(
+        [w.weapons.magazine, rocket ? u.rockets(g.magazine) : u.rounds(g.magazine)],
+        [shells ? w.weapons.reloadShells : w.weapons.reload, u.seconds(g.reloadSec)],
+      );
     }
     rows.push(
       [rocket ? w.weapons.rocketSpeed : flame ? w.weapons.flameSpeed : w.weapons.bulletSpeed, u.metresPerSec(g.bulletSpeed)],

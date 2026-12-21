@@ -221,8 +221,10 @@ describe('wiki data: values', () => {
         expect(l.damage).toBeCloseTo(s.damage, 9);
         expect(l.pellets).toBe(s.pellets);
         expect(l.range).toBeCloseTo(s.range, 9);
-        // A whole shot's damage a second: every pellet of a shotgun shot counts.
-        expect(l.burstDps).toBeCloseTo(s.damage * s.pellets * s.fireRate, 9);
+        // A whole shot's damage a second to one zombie: every pellet of a shotgun shot counts; a burst of
+        // flame scorches a zombie once however many of its puffs reach it (beta 1.2).
+        const blows = s.projectile === 'flame' ? 1 : s.pellets;
+        expect(l.burstDps).toBeCloseTo(s.damage * blows * s.fireRate, 9);
       }
     }
     // The shotgun: 9 pellets at level 1, 14 at level 10, its range up only a little (Eren: "çok minik").
@@ -336,6 +338,9 @@ describe('wiki data: values', () => {
     const f = WEAPONS.flamethrower;
     expect(gun('flamethrower').tankLitres).toBeCloseTo(f.magazine * f.fuelPerShot, 9);
     expect(gun('flamethrower').levels[0]!.burnPerSec).toBeCloseTo((f.damage * f.flame!.burnTickShare) / f.flame!.burnTickSec, 9);
+    // A burst of flame scorches a zombie once, however many puffs reach it: its puffs do not multiply the damage.
+    expect(gun('flamethrower').levels[0]!.damagePerShot).toBeCloseTo(f.damage, 9);
+    expect(gun('flamethrower').levels[0]!.burstDps).toBeCloseTo(f.damage * f.fireRate, 9);
     for (const id of ['pistol', 'rifle', 'shotgun', 'minigun'] as const) {
       expect(gun(id).levels.every((l) => l.blastRadius === 0 && l.burnPerSec === 0), id).toBe(true);
     }

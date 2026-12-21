@@ -50,6 +50,7 @@ export const wikiEn = {
     secondsRange: (a: number, b: number): string => `${n(a, 0)}–${n(b, 0)} s`,
     metresRange: (a: number, b: number): string => `${n(a, 1)}–${n(b, 1)} m`,
     rounds: (v: number): string => `${n(v, 0)} rounds`,
+    rockets: (v: number): string => `${n(v, 0)} ${v === 1 ? 'rocket' : 'rockets'}`,
     times: (v: number): string => `×${n(v, 2)}`,
     squareMetres: (v: number): string => `${n(v, 0)} m²`,
     degPerSec: (v: number): string => `${n(v, 0)}°/s`,
@@ -246,9 +247,9 @@ export const wikiEn = {
       'A round hits every zombie it passes through for full damage, never the same one twice, and still ends at the gun’s range, on a wall or on a crate. Each pellet of a shotgun shot pierces on its own. The Tank and the Giant stop it. The rocket launcher and the flamethrower strike an area, so the card does nothing for them.',
     sniperPierceTitle: 'The sniper rifle’s piercing',
     sniperPierce: (max: number, pct: number): string =>
-      `The sniper rifle pierces on its own: its round passes through one zombie at level 1 and one more with each of its levels. The Piercing card adds its zombies to these. A round passes through ${n(max, 0)} zombies at most; for the sniper rifle every one beyond that adds ${pctEn(pct)} to its damage instead, in the same sum as every damage bonus.`,
+      `The sniper rifle pierces on its own: its round passes through one zombie at level 1 and one more with each of its levels. The Piercing card adds its zombies to these. A round passes through ${n(max, 0)} zombies at most; for the sniper rifle every one beyond that adds ${pctEn(pct)} to its damage instead, in the same sum as every damage bonus. In the table, the share in brackets is that damage added.`,
     sniperPierceHead: (cards: readonly number[]): string[] => ['Sniper level', ...cards.map((c) => (c === 0 ? 'No card' : `Piercing ${n(c, 0)}`))],
-    sniperPierceCell: (pierce: number, damagePct: number): string => (damagePct > 0 ? `${n(pierce, 0)} (+${pctEn(damagePct)} dmg)` : n(pierce, 0)),
+    sniperPierceCell: (pierce: number, damagePct: number): string => (damagePct > 0 ? `${n(pierce, 0)} (+${pctEn(damagePct)})` : n(pierce, 0)),
   },
 
   combat: {
@@ -435,6 +436,7 @@ export const wikiTr: WikiText = {
     secondsRange: (a: number, b: number): string => `${nTr(a, 0)}–${nTr(b, 0)} sn`,
     metresRange: (a: number, b: number): string => `${nTr(a, 1)}–${nTr(b, 1)} m`,
     rounds: (v: number): string => `${nTr(v, 0)} mermi`,
+    rockets: (v: number): string => `${nTr(v, 0)} roket`,
     times: (v: number): string => `×${nTr(v, 2)}`,
     squareMetres: (v: number): string => `${nTr(v, 0)} m²`,
     degPerSec: (v: number): string => `${nTr(v, 0)}°/sn`,
@@ -629,9 +631,9 @@ export const wikiTr: WikiText = {
       'Mermi içinden geçtiği her zombiye tam hasar verir, aynı zombiye iki kez değmez, yine de silahın menzilinin sonunda, duvarda ya da sandıkta durur. Pompalı atışının her saçması ayrı ayrı deler. Tank ve Dev mermiyi durdurur. Roketatar ve alev makinesi alana vurduğu için kart onlarda işe yaramaz.',
     sniperPierceTitle: 'Sniper tüfeğinin delmesi',
     sniperPierce: (max: number, pct: number): string =>
-      `Sniper tüfeği kendiliğinden deler: mermisi 1. seviyede bir zombinin içinden geçer, her seviyesinde bir fazlasının. Delme kartı kendi zombilerini bunlara ekler. Bir mermi en çok ${nTr(max, 0)} zombinin içinden geçer; sniper tüfeğinde bunun ötesindeki her biri, delme yerine hasarına ${pctTr(pct)} ekler, bütün hasar bonuslarıyla aynı toplamda.`,
+      `Sniper tüfeği kendiliğinden deler: mermisi 1. seviyede bir zombinin içinden geçer, her seviyesinde bir fazlasının. Delme kartı kendi zombilerini bunlara ekler. Bir mermi en çok ${nTr(max, 0)} zombinin içinden geçer; sniper tüfeğinde bunun ötesindeki her biri, delme yerine hasarına ${pctTr(pct)} ekler, bütün hasar bonuslarıyla aynı toplamda. Tabloda parantez içindeki pay, eklenen bu hasardır.`,
     sniperPierceHead: (cards: readonly number[]): string[] => ['Sniper seviyesi', ...cards.map((c) => (c === 0 ? 'Kartsız' : `Delme ${nTr(c, 0)}`))],
-    sniperPierceCell: (pierce: number, damagePct: number): string => (damagePct > 0 ? `${nTr(pierce, 0)} (+${pctTr(damagePct)} hasar)` : nTr(pierce, 0)),
+    sniperPierceCell: (pierce: number, damagePct: number): string => (damagePct > 0 ? `${nTr(pierce, 0)} (+${pctTr(damagePct)})` : nTr(pierce, 0)),
   },
 
   combat: {

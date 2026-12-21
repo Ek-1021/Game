@@ -242,7 +242,7 @@ export interface WeaponLevelRow {
   damage: number;
   /** Rounds a shot: 1, or the shotgun's pellets (beta 1.0). */
   pellets: number;
-  /** Damage of a whole shot when every round strikes (damage × pellets). */
+  /** Damage of a whole shot to one zombie when every round strikes (damage × pellets; a burst of flame's once). */
   damagePerShot: number;
   fireRate: number;
   range: number;
@@ -252,7 +252,7 @@ export interface WeaponLevelRow {
   blastRadius: number;
   /** Health a burning zombie loses a second (B4); 0 for a gun that sets nothing burning. */
   burnPerSec: number;
-  /** Damage a second while the magazine lasts (damage × pellets × fire rate). */
+  /** Damage a second to one zombie while the magazine or the tank lasts (damagePerShot × fire rate). */
   burstDps: number;
 }
 
@@ -302,19 +302,21 @@ export function weaponInfo(id: WeaponId): WeaponInfo {
   const levels: WeaponLevelRow[] = [];
   for (let level = 1; level <= gunMaxLevel(id); level++) {
     const s = computeStats(levelsWith({ [id]: level }), NO_SUPPLY, id);
+    // A burst of flame scorches each zombie once, however many of its puffs reach it (B4): its puffs are not pellets.
+    const blowsOnOne = s.projectile === 'flame' ? 1 : s.pellets;
     levels.push({
       level,
       damageBonus: s.damageBonus,
       attackSpeedBonus: s.attackSpeedBonus,
       damage: s.damage,
       pellets: s.pellets,
-      damagePerShot: s.damage * s.pellets,
+      damagePerShot: s.damage * blowsOnOne,
       fireRate: s.fireRate,
       range: s.range,
       pierce: s.pierce,
       blastRadius: s.blast?.radius ?? 0,
       burnPerSec: s.flame ? s.flame.burnTick / s.flame.burnTickSec : 0,
-      burstDps: s.damage * s.pellets * s.fireRate,
+      burstDps: s.damage * blowsOnOne * s.fireRate,
     });
   }
   return {
