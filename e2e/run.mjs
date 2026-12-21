@@ -1786,6 +1786,29 @@ async function arsenal(browser, engine) {
       `${shots} shots, ${seen.hurt} walkers hurt, ${seen.burning} burning, fire ${seen.fire}, counter "${seen.litres}"` +
         `; states ${[...seen.states].join('/')}, load ${after.ammo}, walkers ${after.walkers.join(' ')}`,
     );
+    // And it keeps on: the gun goes on firing (reloading or refilling when it must) until the whole file is down,
+    // so a gun that stops after its first shot is caught.
+    const downBy = Date.now() + 12000;
+    let down = null;
+    while (Date.now() < downBy) {
+      down = await run((list) => {
+        const r = window.__app.run;
+        const p = r.player;
+        return {
+          left: r.enemies.filter((e) => list.includes(e.id) && e.alive).length,
+          shots: r.tally.shotsFired,
+          state: r.state,
+          ammo: `${p.ammo}/${p.stats.magazine}`,
+        };
+      }, ids);
+      if (down.left === 0 || down.state !== 'playing') break;
+      await page.waitForTimeout(150);
+    }
+    check(
+      `arsenal (${engine}): the ${gun} keeps firing until the whole file is down`,
+      down !== null && down.left === 0,
+      down ? `${down.left} left, ${down.shots - shots0} shots, state ${down.state}, load ${down.ammo}` : 'no reading',
+    );
   }
   check(`arsenal (${engine}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
