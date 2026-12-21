@@ -193,7 +193,17 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
 - A8: hileler (menzil, kritik, kaçınma; yeni "Eklentiler" listesi `showCheatAttachments`), wiki ("Kaçınma ve kritik vuruş"
   bölümü, pompalı alındıktan sonraki kart olasılıkları, pompalının delme sütunu, hile tablosu), sürüm "beta 1.1".
 - Kararlar A-1 … A-11 görev dosyasında (Eren'e son raporda listelenir).
-- **Durum:** kod bitti; npm test 1191/1191, tsc ve derleme temiz. E2E ve main bekliyor (görev dosyasının İlerleme bölümüne bak).
+- **Durum:** bitti ve yayında (main `4064033`, Pages yayını başarılı). npm test 1191/1191, tsc ve derleme temiz, E2E 110/110
+  (Chromium + WebKit).
+- **E2E artık parçalı (2026-12-21, Eren: "testler bu kadar uzun sürmemeli"):** akışlar `e2e/shards.mjs`'teki 8 parçaya
+  bölünüp her biri ayrı bir CI işinde yan yana koşar; ölçüm: sırayla 16 dk akış + 1 dk kurulum, parçalı 5 dk 16 sn (en uzun
+  parça ~4,7 dk). Yeni bir akış ya da cihaz eklerken onu `shards.mjs`'te bir parçaya koy (`ALL_FLOWS` ve `SHARDS`);
+  koymazsan `checkShards` koşuyu durdurur. Her akışın süresi günlükte `(akış: N s)` olarak yazar; parçaları bu sürelere
+  göre dengele. Sonuç: her parçanın günlüğünde "N/N checks passed"; toplam 110.
+- E2E'de öğrenilenler: CI makinesi oyunu yazılımla çizdiği için uzun bir kare zamanlayıcıyı geciktirebilir; zamana bağlı
+  denetimler sabit bir pencerede sayım yerine olayların zamanını sayfada ölçüp oyunun kendi takvimiyle karşılaştırır
+  (basılı tutma denetimi). Kaydırılmış ekranda daha kısa listeye geçince tarayıcı kaydırmayı yeni sona çeker; A7 denetimi
+  bunu bekler, ama en üste dönmeyi asla kabul etmez.
 
 ### beta 1.0 (2026-12-20): `docs/handover/tasks-2026-12-20.md`
 
