@@ -201,7 +201,10 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
   silah başına kart senaryosu), sürüm "beta 1.2". E2E'de yeni `arsenal` akışı (`e2e/run.mjs`; Chromium'da desktop-phone
   parçasında, WebKit'te `webkit-arsenal` parçasında).
 - Kararlar B-1 … B-16 görev dosyasında (Eren'e son raporda listelenir).
-- **Durum:** kod ve testler bitti; yayın için E2E ve main bekleniyor (görev dosyasının İlerleme bölümüne bak).
+- **Durum:** bitti; npm test 1271/1271, tsc ve derleme temiz, E2E 146/146 (Chromium + WebKit, 8 parça). main'e alındı.
+- E2E'de öğrenilenler: bir silahın atış sayısını, yürüyenleri koyan aynı `page.evaluate` içinde oku; sonraki bir
+  çağrıda okunursa sniper'ın bir sonraki karede attığı ilk mermi sayılmaz (bir kez bu yüzden kırmızı çıktı). Her yeni silah
+  için ayrıca "yürüyen sırası tamamen inene kadar ateşe devam eder" denetimi var (ilk atıştan sonra duran bir silahı yakalar).
 
 ### beta 1.1 (2026-12-21): `docs/handover/tasks-2026-12-21.md`
 
