@@ -21,6 +21,7 @@ import {
   type WeaponId,
 } from '../config/balance';
 import { DEFAULT_LANG, stringsFor, type Strings } from '../config/strings';
+import type { AttachmentValues } from '../config/strings/en';
 import { cardRarity, type UpgradeChoice } from '../sim/upgrades';
 import { stowedAt } from '../sim/stat-breakdown';
 import { gunMaxLevel, regenAt } from '../sim/stats';
@@ -69,7 +70,7 @@ export const isGunId = (id: string): id is WeaponId => id in WEAPONS;
 
 /** One value line of a new gun's card. */
 export interface CardSpec {
-  key: 'damage' | 'pellets' | 'fireRate' | 'magazine';
+  key: 'damage' | 'pellets' | 'blastRadius' | 'fireRate' | 'magazine' | 'tank';
   label: string;
   value: string;
 }
@@ -80,7 +81,12 @@ export interface CardSpec {
  */
 /** An attachment's card text, with the numbers it names read from balance.ts (never written into the strings). */
 export function attachmentDesc(t: Strings, id: AttachmentId): string {
-  return t.attachments[id].desc({
+  return t.attachments[id].desc(attachmentValues());
+}
+
+/** The numbers the attachments' card texts name, read from balance.ts. */
+export function attachmentValues(): AttachmentValues {
+  return {
     drumRounds: MILITARY_DRUM.magazine,
     reloadCut: SPEEDLOADER.reloadCut,
     reviveHp: REVIVE.hp,
@@ -90,7 +96,7 @@ export function attachmentDesc(t: Strings, id: AttachmentId): string {
     napalmSec: NAPALM.sec,
     napalmTickSec: NAPALM.tickSec,
     napalmTickShare: NAPALM.tickShare,
-  });
+  };
 }
 
 export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT_LANG), held: WeaponId | null = null): CardModel {
@@ -117,11 +123,19 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
     const gun = WEAPONS[choice.id];
     const S = t.stats;
     const specs: CardSpec[] = [{ key: 'damage', label: S.names.damage, value: S.values.damage(gun.damage) }];
-    // A shotgun's damage is one pellet's: the count beside it says how many a shot fires.
-    if (gun.pellets > 1) specs.push({ key: 'pellets', label: S.names.pellets, value: S.values.pellets(gun.pellets) });
+    // A shotgun's damage is one pellet's: the count beside it says how many a shot
+    // fires. The flamethrower's puffs are one burst (B4), so they are not pellets.
+    if (gun.projectile === 'round' && gun.pellets > 1) {
+      specs.push({ key: 'pellets', label: S.names.pellets, value: S.values.pellets(gun.pellets) });
+    }
+    // The rocket's damage reaches every zombie in its burst (B3).
+    if (gun.blast) specs.push({ key: 'blastRadius', label: S.names.blastRadius, value: S.values.blastRadius(gun.blast.radius) });
+    specs.push({ key: 'fireRate', label: S.names.fireRate, value: S.values.fireRate(gun.fireRate) });
+    // A gun fed from a tank shows its litres in place of a magazine (B4).
     specs.push(
-      { key: 'fireRate', label: S.names.fireRate, value: S.values.fireRate(gun.fireRate) },
-      { key: 'magazine', label: S.names.magazine, value: S.values.magazine(gun.magazine) },
+      gun.fuelPerShot > 0
+        ? { key: 'tank', label: S.names.tank, value: S.values.tank(gun.magazine * gun.fuelPerShot) }
+        : { key: 'magazine', label: S.names.magazine, value: S.values.magazine(gun.magazine) },
     );
     return {
       icon: choice.id,

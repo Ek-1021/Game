@@ -117,13 +117,17 @@ export const en = {
     names: {
       damage: 'Damage',
       pellets: 'Pellets',
+      blastRadius: 'Blast radius',
+      burn: 'Burn',
       fireRate: 'Fire rate',
       turnSpeed: 'Turn speed',
       moveSpeed: 'Move speed',
       maxHp: 'Max health',
       range: 'Range',
       magazine: 'Magazine',
+      tank: 'Fuel tank',
       reloadTime: 'Reload time',
+      refuelTime: 'Refuel time',
       shellTime: 'Shell load time',
       pickupRadius: 'Pickup radius',
       pierce: 'Piercing',
@@ -136,6 +140,9 @@ export const en = {
     values: {
       damage: (v: number): string => num(v, 1),
       pellets: (v: number): string => `${num(v, 0)} a shot`,
+      blastRadius: (v: number): string => `${num(v, 1)} m`,
+      /** What a burning zombie loses each second. */
+      burn: (v: number): string => `${num(v, 1)}/s`,
       fireRate: (v: number): string => `${num(v, 2)}/s`,
       /** Kept in radians a second; shown in degrees. */
       turnSpeed: (v: number): string => `${num((v * 180) / Math.PI, 0)}°/s`,
@@ -143,7 +150,9 @@ export const en = {
       maxHp: (v: number): string => num(v, 1),
       range: (v: number): string => `${num(v, 1)} m`,
       magazine: (v: number): string => `${num(v, 0)} rounds`,
+      tank: (v: number): string => `${num(v, 1)} L`,
       reloadTime: (v: number): string => `${num(v, 2)} s`,
+      refuelTime: (v: number): string => `${num(v, 2)} s`,
       shellTime: (v: number): string => `${num(v, 2)} s a shell`,
       pickupRadius: (v: number): string => `${num(v, 1)} m`,
       pierce: (v: number): string => `${num(v, 0)} ${v === 1 ? 'zombie' : 'zombies'}`,
@@ -164,6 +173,8 @@ export const en = {
     weapon: 'Weapon',
     /** The move-speed source that is the gun in the hands' weight (B6), before the gun's name. */
     weight: 'Weight',
+    /** The damage source that is the piercing past the cap (B1): the sniper turns it into damage. */
+    pierceOverflow: (max: number): string => `Piercing past ${num(max, 0)}`,
     /** The list that picks whose values the Values section shows (W1). */
     gunPick: 'Show weapon',
     /** An attachment whose gun is not carried now (beta 1.0, Q2): it is kept for when the gun comes back. */
@@ -310,6 +321,14 @@ export const en = {
     /** Spoken label of one dual pistol's count (X7). */
     ammoHand: (hand: 'left' | 'right', count: string): string =>
       `${hand === 'left' ? 'Left' : 'Right'} pistol, ammo ${count}`,
+    /** Spoken label of the flamethrower's fuel gauge ("Fuel 16.4/18 L", B4). */
+    fuel: 'Fuel',
+    /** Shown in place of the fuel while the flamethrower's tank is refilled (B4). */
+    refuelling: 'REFUELLING',
+    /** The fuel left in the tank out of a full one, in litres (B4). */
+    litresOf: (left: number, full: number): string => `${num(left, 1)}/${num(full, 0)} L`,
+    /** The fuel left on the flamethrower's weapon button (B4). */
+    litres: (v: number): string => `${num(v, 0)} L`,
     /** Spoken name of the weapon buttons (U8). */
     weapons: 'Weapons',
     /** Spoken name of one weapon button: the gun and its key. */
@@ -348,6 +367,10 @@ export const en = {
     swapNo: 'No',
     /** The comparison's damage row: one round's, or all the pellets' of one shot. */
     damagePerShot: 'Damage a shot',
+    /** The magazine row when one gun has a magazine and the other a fuel tank (B4). */
+    magazineOrTank: 'Magazine / tank',
+    /** A value the gun does not have (a burst for a gun that fires rounds). */
+    swapNone: '\u2014',
   },
 
   /** Card rarities (U7), most common first. */

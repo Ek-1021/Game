@@ -8,6 +8,10 @@ export const ICON_NAMES = [
   'pistol',
   'rifle',
   'shotgun',
+  'sniper',
+  'minigun',
+  'rocket',
+  'flamethrower',
   'damage',
   'attackSpeed',
   'hp',
@@ -23,6 +27,8 @@ export const ICON_NAMES = [
   'militaryDrum',
   'speedloader',
   'revive',
+  'explosiveBullets',
+  'napalm',
   'reroll',
   'heal',
   'pause',
@@ -146,6 +152,49 @@ const PATHS: Readonly<Record<IconName, string>> = {
     'M13.2 11.1 H18.4 V13.5 H13.2 Z ' +
     'M14.3 11.7 H14.8 V12.9 H14.3 Z M15.55 11.7 H16.05 V12.9 H15.55 Z M16.8 11.7 H17.3 V12.9 H16.8 Z ' +
     'M7.2 13 H7.8 V14.2 H10.6 V14.8 H7.2 Z M8.8 13 H9.3 L9.1 14 H8.8 Z',
+  // The sniper, muzzle right (beta 1.2, B1): angled stock, receiver under a long scope with its
+  // bells and two mounts, the long barrel and its muzzle brake, raked grip, a short box
+  // magazine, and the bipod folded forward under the barrel.
+  sniper:
+    'M1 11 L5 10.4 V13.2 L2 15 L1 14.4 Z ' +
+    'M5 10 H11 V12.6 H5 Z ' +
+    'M11 10.6 H22 V11.6 H11 Z M22 10.2 H23.4 V12 H22 Z ' +
+    'M5.6 7 H12.4 V8.6 H5.6 Z M4.4 6.5 H5.6 V9.1 H4.4 Z M12.4 6.3 H13.8 V9.3 H12.4 Z ' +
+    'M6.8 8.6 H7.6 V10 H6.8 Z M10.4 8.6 H11.2 V10 H10.4 Z ' +
+    'M6.2 12.6 H8.2 L7.2 16.4 H5.4 Z ' +
+    'M9 12.6 H10.8 V14.8 H9 Z ' +
+    'M13.6 11.6 H14.6 L18.4 14.6 L17.8 15.4 Z',
+  // The minigun, muzzle right (B2): the motor housing with its spade grips behind, the carry
+  // handle on top, three of the six barrels seen from the side between their two clamps,
+  // and the ammunition box below with its feed chute.
+  minigun:
+    'M3.6 7 H10 V14 H3.6 Z M1.4 8 H3.6 V9.2 H1.4 Z M1.4 11.8 H3.6 V13 H1.4 Z ' +
+    'M5 4.4 H11 V5.4 H5 Z M5 5.4 H6 V7 H5 Z M10 5.4 H11 V7 H10 Z ' +
+    'M10 8.2 H15 V9.2 H10 Z M10 10.1 H15 V11.1 H10 Z M10 12 H15 V13 H10 Z ' +
+    'M15 7.4 H16.2 V13.8 H15 Z ' +
+    'M16.2 8.2 H21.4 V9.2 H16.2 Z M16.2 10.1 H21.4 V11.1 H16.2 Z M16.2 12 H21.4 V13 H16.2 Z ' +
+    'M21.4 7.4 H22.8 V13.8 H21.4 Z ' +
+    'M8.4 14 H9.6 V15.6 H8.4 Z M3.8 15.6 H10.2 V21 H3.8 Z M5 17 H9 V18 H5 Z',
+  // The rocket launcher, muzzle right (B3): the tube with its venturi flaring behind and the
+  // wider muzzle ring in front, the band cut round it, the sight on top, the shoulder rest,
+  // the two grips and the bipod.
+  rocket:
+    'M1 7.6 L2.6 8.6 V12.4 L1 13.4 Z ' +
+    'M2.6 8.6 H20 V12.4 H2.6 Z M15.6 9.2 H16.6 V11.8 H15.6 Z ' +
+    'M20 8 H22.8 V13 H20 Z ' +
+    'M8.4 6.2 H11.6 V8.6 H8.4 Z ' +
+    'M3.8 12.4 H6.4 V14 H3.8 Z ' +
+    'M7.6 12.4 H9.4 L8.6 16.4 H7 Z M12.8 12.4 H14.6 L14 16 H12.4 Z ' +
+    'M17.6 12.4 H18.6 L20.4 17.6 H19.4 Z',
+  // The flamethrower (B4): the fuel tank upright on the left with its band cut out, the hose
+  // across to the wand, the wand's grip and nozzle, and a tongue of flame at its tip.
+  flamethrower:
+    'M3.2 4.2 H6.6 L7.4 5 V19.2 L6.6 20 H3.2 L2.4 19.2 V5 Z M3.2 8 H6.6 V8.8 H3.2 Z ' +
+    'M7.4 15.4 H9.4 L10.6 14.2 V11.8 H11.6 V14.6 L9.8 16.4 H7.4 Z ' +
+    'M10.6 10.2 H19.4 V11.8 H10.6 Z ' +
+    'M14 11.8 H15.6 L15.2 14.4 H13.6 Z ' +
+    'M19.4 9.8 H20.8 V12.2 H19.4 Z ' +
+    'M21.2 10.5 L23.9 7.8 L23.3 10 L23.9 11 L23.3 12 L23.9 14.2 L21.2 11.5 Z',
   // The M4A1's drum magazine (Z4): a faceted drum, its short neck on top, the hub cut out.
   militaryDrum:
     'M9.1 7.6 H14.9 L19 11.7 V17.5 L14.9 21.6 H9.1 L5 17.5 V11.7 Z ' +
@@ -187,6 +236,12 @@ const PATHS: Readonly<Record<IconName, string>> = {
     'M13.4 3.6 H17 V14.2 H13.4 Z M13 14.8 H17.4 V17.6 H13 Z ' +
     'M18.6 3.6 H22.2 V14.2 H18.6 Z M18.2 14.8 H22.6 V17.6 H18.2 Z ' +
     'M1.6 18.6 H23.4 L22.6 21 H2.4 Z',
+  // A burst with a round cut out of it: a kill that blows up (B1).
+  explosiveBullets: `${star(12, 12, 8, 11.4, 6.8, Math.PI / 8)} M10.4 16.6 V9.6 L11.4 7.4 H12.6 L13.6 9.6 V16.6 Z`,
+  // A faceted fire with its heart cut out: the fire a rocket leaves (B3).
+  napalm:
+    'M12 1.8 L15.4 7.4 L14.6 10.4 L17.4 8.4 L19.8 13 V16.8 L16.2 21.6 H7.8 L4.2 16.8 V13 L6.8 9.2 L8.6 12 L9.6 7 Z ' +
+    'M12 11.4 L14.6 15 L13.8 17.4 L12 19.2 L10.2 17.4 L9.4 15 Z',
   // The health heart with a rising arrow cut out: back on one's feet (A5).
   revive:
     'M12 20.6 L2.8 11.2 V6.8 L6 3.6 H9.2 L12 6.4 L14.8 3.6 H18 L21.2 6.8 V11.2 Z ' +

@@ -1,6 +1,17 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CARD_RARITY, HEAL_FRACTION, PASSIVES, PISTOL_LEVELS, RIFLE, RIFLE_LEVELS } from '../../src/config/balance';
+import {
+  CARD_RARITY,
+  FLAMETHROWER,
+  HEAL_FRACTION,
+  MINIGUN,
+  PASSIVES,
+  PISTOL_LEVELS,
+  RIFLE,
+  RIFLE_LEVELS,
+  ROCKET,
+  SNIPER,
+} from '../../src/config/balance';
 import type { WeaponId } from '../../src/config/balance';
 import { stringsFor } from '../../src/config/strings';
 import type { UpgradeChoice } from '../../src/sim/upgrades';
@@ -34,13 +45,16 @@ describe('cardModel', () => {
     expect(first.rarity).toBe('epic');
     expect(first.icon).toBe('piercing');
     expect(first.desc).toBe(STR.upgrades.piercing.desc(PASSIVES.piercePerLevel));
-    // Beta 1.1 (A1): the shotgun's pellets pierce too.
-    expect(first.desc).toBe('Rifle rounds and shotgun pellets pass through 1 zombie. Not the pistol.');
+    // Beta 1.1 (A1): the shotgun's pellets pierce too. Beta 1.2 (Eren): the sniper adds its own,
+    // and the rocket launcher and the flamethrower strike an area, so the card does not reach them.
+    expect(first.desc).toBe(
+      'Rounds pass through 1 zombie, shotgun pellets too; the sniper adds its own. Not the pistol, the rocket launcher or the flamethrower.',
+    );
     expect(cardModel({ kind: 'upgrade', id: 'piercing', from: 3, to: 4 }).desc).toBe(
-      'Rifle rounds and shotgun pellets pass through 4 zombies. Not the pistol.',
+      'Rounds pass through 4 zombies, shotgun pellets too; the sniper adds its own. Not the pistol, the rocket launcher or the flamethrower.',
     );
     expect(cardModel({ kind: 'upgrade', id: 'piercing', from: 1, to: 2 }, stringsFor('tr')).desc).toBe(
-      'Tüfek mermisi ve pompalı saçmaları 2 zombinin içinden geçer. Tabancada işlemez.',
+      'Mermiler 2 zombinin içinden geçer, pompalı saçmaları da; sniper kendi delmesini ekler. Tabancada, roketatarda ve alev makinesinde işlemez.',
     );
   });
 
@@ -114,6 +128,37 @@ describe('cardModel', () => {
       `Hasar: ${tr.stats.values.damage(RIFLE.damage)}`,
       `Atış hızı: ${tr.stats.values.fireRate(RIFLE.fireRate)}`,
       `Şarjör: ${tr.stats.values.magazine(RIFLE.magazine)}`,
+    ]);
+  });
+
+  it('writes the new guns of beta 1.2 their own values: a burst for the rocket, litres for the flamethrower', () => {
+    const spec = (id: 'sniper' | 'minigun' | 'rocket' | 'flamethrower', t = STR) =>
+      cardModel({ kind: 'weapon', id, level: 1 }, t).specs.map((s) => `${s.label}: ${s.value}`);
+    const V = STR.stats.values;
+    expect(spec('sniper')).toEqual([
+      `Damage: ${V.damage(SNIPER.damage)}`,
+      `Fire rate: ${V.fireRate(SNIPER.fireRate)}`,
+      `Magazine: ${V.magazine(SNIPER.magazine)}`,
+    ]);
+    expect(spec('rocket')).toEqual([
+      `Damage: ${V.damage(ROCKET.damage)}`,
+      `Blast radius: ${V.blastRadius(ROCKET.blast.radius)}`,
+      `Fire rate: ${V.fireRate(ROCKET.fireRate)}`,
+      `Magazine: ${V.magazine(ROCKET.magazine)}`,
+    ]);
+    // The flamethrower's puffs are one burst, not pellets; its tank is in litres (B4).
+    expect(spec('flamethrower')).toEqual([
+      `Damage: ${V.damage(FLAMETHROWER.damage)}`,
+      `Fire rate: ${V.fireRate(FLAMETHROWER.fireRate)}`,
+      `Fuel tank: ${V.tank(FLAMETHROWER.magazine * FLAMETHROWER.fuelPerShot)}`,
+    ]);
+    expect(spec('flamethrower', stringsFor('tr'))).toContain(
+      `Yakıt deposu: ${stringsFor('tr').stats.values.tank(FLAMETHROWER.magazine * FLAMETHROWER.fuelPerShot)}`,
+    );
+    expect(spec('minigun')).toEqual([
+      `Damage: ${V.damage(MINIGUN.damage)}`,
+      `Fire rate: ${V.fireRate(MINIGUN.fireRate)}`,
+      `Magazine: ${V.magazine(MINIGUN.magazine)}`,
     ]);
   });
 

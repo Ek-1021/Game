@@ -11,6 +11,7 @@ import {
   MILITARY_DRUM,
   NIGHT,
   PASSIVES,
+  PIERCE,
   PLAYER,
   UPGRADE_IDS,
   WEAPONS,
@@ -28,6 +29,7 @@ import {
   NO_ATTACHMENTS,
   NO_CHEAT,
   NO_SUPPLY,
+  pierceOf,
   regenAt,
   speedloaderCut,
   weaponBonus,
@@ -39,13 +41,17 @@ import {
 export type StatKey =
   | 'damage'
   | 'pellets'
+  | 'blastRadius'
+  | 'burn'
   | 'fireRate'
   | 'turnSpeed'
   | 'moveSpeed'
   | 'maxHp'
   | 'range'
   | 'magazine'
+  | 'tank'
   | 'reloadTime'
+  | 'refuelTime'
   | 'shellTime'
   | 'pickupRadius'
   | 'xpGain'
@@ -59,11 +65,15 @@ export const STAT_KEYS: readonly StatKey[] = [
   'damage',
   'critChance',
   'pellets',
+  'blastRadius',
+  'burn',
   'fireRate',
   'turnSpeed',
   'range',
   'magazine',
+  'tank',
   'reloadTime',
+  'refuelTime',
   'shellTime',
   'pierce',
   'maxHp',
@@ -79,7 +89,7 @@ export const STAT_KEYS: readonly StatKey[] = [
  * base in green and below it in red, the other way round where less is better
  * (a reload that takes less time).
  */
-export const LOWER_IS_BETTER: ReadonlySet<StatKey> = new Set<StatKey>(['reloadTime', 'shellTime']);
+export const LOWER_IS_BETTER: ReadonlySet<StatKey> = new Set<StatKey>(['reloadTime', 'shellTime', 'refuelTime']);
 
 /** How a value stands against its base (A6): better, worse, or the same. */
 export type StatTrend = 'better' | 'worse' | 'same';
@@ -110,12 +120,21 @@ export function shownStatKeys(
 ): StatKey[] {
   const def = WEAPONS[gun];
   return STAT_KEYS.filter((key) => {
-    if (key === 'pierce') return def.highCaliber && clampLevel(levels.piercing) > 0;
+    // The sniper pierces on its own (B1); any other high-calibre gun once the card is taken.
+    if (key === 'pierce') return def.highCaliber && (def.pierce > 0 || clampLevel(levels.piercing) > 0);
     if (key === 'xpGain' || key === 'regen') return b[key].sources.length > 0;
     // A gun that fires one round has no pellet count; a gun loaded shell by shell
     // shows the time of one shell in place of the magazine's (Z1).
-    if (key === 'pellets') return def.pellets > 1;
-    if (key === 'reloadTime') return def.reload === 'magazine';
+    // Only rounds count as pellets: the flamethrower's puffs are one burst (B4).
+    if (key === 'pellets') return def.projectile === 'round' && def.pellets > 1;
+    // A rocket's burst (B3) and a flame's burn (B4) are values of those guns only;
+    // a gun fed from a tank shows its litres in place of a magazine.
+    if (key === 'blastRadius') return def.blast !== null;
+    if (key === 'burn') return def.flame !== null;
+    if (key === 'tank') return def.fuelPerShot > 0;
+    if (key === 'magazine') return def.fuelPerShot === 0;
+    if (key === 'reloadTime') return def.reload === 'magazine' && def.fuelPerShot === 0;
+    if (key === 'refuelTime') return def.fuelPerShot > 0;
     if (key === 'shellTime') return def.reload === 'shells';
     return true;
   });
@@ -129,9 +148,10 @@ export type BoostKind = 'pct' | 'flat';
 
 /**
  * Where a boost comes from: an upgrade, an attachment (Z4), a supply crate's timed
- * boost, a cheat (V3), the night (Y7), or the weight of the gun in the hands (B6).
+ * boost, a cheat (V3), the night (Y7), the weight of the gun in the hands (B6), or
+ * the piercing past PIERCE.max that the sniper turns into damage (B1).
  */
-export type SourceId = UpgradeId | AttachmentId | 'supply' | 'cheat' | 'night' | 'weight';
+export type SourceId = UpgradeId | AttachmentId | 'supply' | 'cheat' | 'night' | 'weight' | 'pierceOverflow';
 
 export interface StatSource {
   id: SourceId;
@@ -175,14 +195,39 @@ export function statBreakdown(
   const def = WEAPONS[gun];
   const weapon = weaponBonus(gun, levels[gun]);
   const lv = (id: UpgradeId) => clampLevel(levels[id]);
+  const pierce = pierceOf(gun, levels);
+  // What each source adds to the piercing in play, capped at PIERCE.max: the
+  // gun's own first (the sniper's, B1), then the card's; the rest is overflow.
+  const ownPierce = Math.min(PIERCE.max, pierce.own);
+  const cardPierce = Math.min(pierce.card, PIERCE.max - ownPierce);
   return {
     // For a shotgun, the damage of one pellet.
     damage: line('pct', def.damage, stats.damage, [
       { id: gun, level: lv(gun), amount: weapon.damagePct },
       { id: 'damage', level: lv('damage'), amount: PASSIVES.damagePct * lv('damage') },
+      { id: 'pierceOverflow', level: 0, amount: pierce.overflow * PIERCE.overflowDamagePct },
       { id: 'supply', level: 0, amount: supply.damagePct },
       { id: 'cheat', level: 0, amount: cheat.damagePct },
     ]),
+    // The rocket's burst (B3): its radius grows with the launcher's levels.
+    blastRadius: line('pct', def.blast?.radius ?? 0, stats.blast?.radius ?? 0, [
+      { id: gun, level: lv(gun), amount: def.blast ? weapon.blastRadiusPct : 0 },
+    ]),
+    // A burning zombie's loss each second (B4): a share of the burst's damage,
+    // so it grows with every damage boost in the same sum.
+    burn: line(
+      'pct',
+      def.flame ? (def.damage * def.flame.burnTickShare) / def.flame.burnTickSec : 0,
+      stats.flame ? stats.flame.burnTick / stats.flame.burnTickSec : 0,
+      def.flame
+        ? [
+            { id: gun, level: lv(gun), amount: weapon.damagePct },
+            { id: 'damage', level: lv('damage'), amount: PASSIVES.damagePct * lv('damage') },
+            { id: 'supply', level: 0, amount: supply.damagePct },
+            { id: 'cheat', level: 0, amount: cheat.damagePct },
+          ]
+        : [],
+    ),
     pellets: line('flat', def.pellets, stats.pellets, [{ id: gun, level: lv(gun), amount: weapon.pellets }]),
     fireRate: line('pct', def.fireRate, stats.fireRate, [
       { id: gun, level: lv(gun), amount: weapon.attackSpeedPct },
@@ -209,6 +254,8 @@ export function statBreakdown(
       { id: 'range', level: lv('range'), amount: PASSIVES.rangePct * lv('range') },
       { id: 'cheat', level: 0, amount: cheat.rangePct },
     ]),
+    // Litres in a full tank, for a gun fed from one (B4): no upgrade changes it.
+    tank: line('flat', def.magazine * def.fuelPerShot, stats.magazine * stats.fuelPerShot, []),
     magazine: line('flat', def.magazine, stats.magazine, [
       {
         id: 'militaryDrum',
@@ -219,6 +266,8 @@ export function statBreakdown(
     // One of the two is listed, by how the gun reloads; no upgrade changes a
     // magazine's time, the Speedloader a shell's (A1), in seconds taken off.
     reloadTime: line('flat', def.reloadSec, stats.reloadSec, []),
+    // Refilling a tank (B4) in place of changing a magazine.
+    refuelTime: line('flat', def.reloadSec, stats.reloadSec, []),
     shellTime: line('flat', def.reloadSec, stats.reloadSec, [
       { id: 'speedloader', level: 0, amount: -def.reloadSec * speedloaderCut(gun, levels, attachments) },
     ]),
@@ -236,9 +285,12 @@ export function statBreakdown(
       { id: 'regen', level: lv('regen'), amount: regenAt(lv('regen')) },
       { id: 'cheat', level: 0, amount: cheat.regen },
     ]),
-    // Zombies a round passes through: only the Piercing card adds any, and only for a high-calibre gun.
-    pierce: line('flat', 0, stats.pierce, [
-      { id: 'piercing', level: lv('piercing'), amount: def.highCaliber ? PASSIVES.piercePerLevel * lv('piercing') : 0 },
+    // Zombies a round passes through, for a high-calibre gun only: the sniper's
+    // own (1 at level 1, its levels add the rest, B1) and the Piercing card's,
+    // at most PIERCE.max together; the rest turns into damage (above).
+    pierce: line('flat', def.highCaliber ? Math.min(def.pierce, ownPierce) : 0, stats.pierce, [
+      { id: gun, level: lv(gun), amount: def.highCaliber ? ownPierce - Math.min(def.pierce, ownPierce) : 0 },
+      { id: 'piercing', level: lv('piercing'), amount: def.highCaliber ? cardPierce : 0 },
     ]),
     // Chances (A2, A3): points of 1 added to the survivor's own.
     critChance: line('flat', PLAYER.critChance, stats.critChance, [
@@ -302,6 +354,8 @@ export function upgradeSummary(levels: UpgradeLevels, held: WeaponId = activeWea
       if (bonus.attackSpeedPct > 0) effects.push({ stat: 'fireRate', kind: 'pct', amount: bonus.attackSpeedPct });
       if (bonus.pellets > 0) effects.push({ stat: 'pellets', kind: 'flat', amount: bonus.pellets });
       if (bonus.rangePct > 0) effects.push({ stat: 'range', kind: 'pct', amount: bonus.rangePct });
+      if (bonus.pierce > 0) effects.push({ stat: 'pierce', kind: 'flat', amount: bonus.pierce });
+      if (bonus.blastRadiusPct > 0) effects.push({ stat: 'blastRadius', kind: 'pct', amount: bonus.blastRadiusPct });
     } else if (id === 'piercing') {
       // Listed as what it gives a high-calibre gun, even with the pistol in the hands (it never works there).
       effects.push({ stat: 'pierce', kind: 'flat', amount: PASSIVES.piercePerLevel * level });

@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { CRATE, MAX_UPGRADE_LEVEL, PASSIVES, PISTOL, PLAYER, RIFLE, UPGRADE_IDS } from '../../src/config/balance';
+import {
+  CRATE,
+  FLAMETHROWER,
+  MAX_UPGRADE_LEVEL,
+  PASSIVES,
+  PIERCE,
+  PISTOL,
+  PLAYER,
+  RIFLE,
+  ROCKET,
+  ROCKET_LEVELS,
+  SNIPER,
+  UPGRADE_IDS,
+} from '../../src/config/balance';
 import { shownStatKeys, STAT_KEYS, statBreakdown, upgradeSummary } from '../../src/sim/stat-breakdown';
 import { computeStats, hpBonus, initialLevels, pistolBonus, weaponBonus, type UpgradeLevels } from '../../src/sim/stats';
 
@@ -26,11 +39,15 @@ describe('statBreakdown', () => {
       'damage',
       'critChance',
       'pellets',
+      'blastRadius',
+      'burn',
       'fireRate',
       'turnSpeed',
       'range',
       'magazine',
+      'tank',
       'reloadTime',
+      'refuelTime',
       'shellTime',
       'pierce',
       'maxHp',
@@ -251,9 +268,12 @@ describe('Piercing on the stats screen (X3)', () => {
     expect(shownStatKeys(SAMPLE, 'pistol')).not.toContain('pierce');
     expect(shownStatKeys(RIFLED, 'rifle')).not.toContain('pierce');
     expect(shownStatKeys(PIERCED, 'pistol')).not.toContain('pierce');
-    // XP gain and regeneration wait for their own cards (Y2); pellets and the shell time are the shotgun's (Z1).
+    // XP gain and regeneration wait for their own cards (Y2); pellets and the shell time are the shotgun's (Z1);
+    // the burst, the burn, the tank and its refuelling are the rocket launcher's and the flamethrower's (beta 1.2).
     expect(shownStatKeys(PIERCED, 'rifle')).toEqual(
-      STAT_KEYS.filter((k) => !['xpGain', 'regen', 'pellets', 'shellTime'].includes(k)),
+      STAT_KEYS.filter(
+        (k) => !['xpGain', 'regen', 'pellets', 'shellTime', 'blastRadius', 'burn', 'tank', 'refuelTime'].includes(k),
+      ),
     );
   });
 
@@ -282,5 +302,72 @@ describe('Piercing on the stats screen (X3)', () => {
         effects: [{ stat: 'pierce', kind: 'flat', amount: 3 * PASSIVES.piercePerLevel }],
       });
     }
+  });
+});
+
+describe('the guns of beta 1.2 on the stats screen', () => {
+  const base = initialLevels();
+
+  it('shows the sniper its own piercing from level 1, the card on top, at most PIERCE.max (B1)', () => {
+    const lv5: UpgradeLevels = { ...base, sniper: 5, piercing: 3 };
+    expect(shownStatKeys(lv5, 'sniper')).toContain('pierce');
+    expect(shownStatKeys({ ...base, sniper: 1 }, 'sniper')).toContain('pierce');
+    const p = statBreakdown(lv5, undefined, 'sniper').pierce;
+    // Own: 1 at level 1 and one more each level; the card adds its level.
+    expect(p.base).toBe(SNIPER.pierce);
+    expect(p.sources).toEqual([
+      { id: 'sniper', level: 5, amount: 4 },
+      { id: 'piercing', level: 3, amount: 3 },
+    ]);
+    expect(p.value).toBe(8);
+    expect(p.base + p.total).toBe(p.value);
+  });
+
+  it('turns piercing past the cap into damage, listed as its own source (B1)', () => {
+    // Sniper 5 (own 5) and Piercing 6: 11 in all, 10 in play, 1 past the cap.
+    const lv: UpgradeLevels = { ...base, sniper: 5, piercing: 6 };
+    const b = statBreakdown(lv, undefined, 'sniper');
+    expect(b.pierce.value).toBe(PIERCE.max);
+    expect(b.pierce.sources).toEqual([
+      { id: 'sniper', level: 5, amount: 4 },
+      { id: 'piercing', level: 6, amount: 5 },
+    ]);
+    expect(b.damage.sources).toContainEqual({ id: 'pierceOverflow', level: 0, amount: PIERCE.overflowDamagePct });
+    expect(b.damage.value).toBeCloseTo(computeStats(lv, undefined, 'sniper').damage, 9);
+    expect(b.damage.base * (1 + b.damage.total)).toBeCloseTo(b.damage.value, 9);
+  });
+
+  it('shows the rocket launcher its blast radius, grown by its levels (B3)', () => {
+    const lv: UpgradeLevels = { ...base, rocket: 4 };
+    expect(shownStatKeys(lv, 'rocket')).toContain('blastRadius');
+    expect(shownStatKeys(lv, 'rocket')).not.toContain('pellets');
+    const r = statBreakdown(lv, undefined, 'rocket').blastRadius;
+    const grown = ROCKET_LEVELS.slice(0, 3).reduce((sum, row) => sum + (row.blastRadiusPct ?? 0), 0);
+    expect(r.base).toBe(ROCKET.blast.radius);
+    expect(r.sources).toEqual([{ id: 'rocket', level: 4, amount: grown }]);
+    expect(r.value).toBeCloseTo(ROCKET.blast.radius * (1 + grown), 9);
+    expect(r.value).toBeCloseTo(computeStats(lv, undefined, 'rocket').blast!.radius, 9);
+  });
+
+  it('shows the flamethrower its tank in litres, its refuelling and its burn, not a magazine or pellets (B4)', () => {
+    const lv: UpgradeLevels = { ...base, flamethrower: 3, damage: 2 };
+    const keys = shownStatKeys(lv, 'flamethrower');
+    expect(keys).toEqual(expect.arrayContaining(['tank', 'refuelTime', 'burn']));
+    for (const k of ['magazine', 'reloadTime', 'pellets', 'shellTime', 'blastRadius'] as const) expect(keys).not.toContain(k);
+    const b = statBreakdown(lv, undefined, 'flamethrower');
+    expect(b.tank.value).toBeCloseTo(FLAMETHROWER.magazine * FLAMETHROWER.fuelPerShot, 9);
+    expect(b.refuelTime.value).toBe(FLAMETHROWER.reloadSec);
+    // The burn's loss each second is a share of the burst's damage, raised by the same boosts.
+    const stats = computeStats(lv, undefined, 'flamethrower');
+    expect(b.burn.value).toBeCloseTo(stats.flame!.burnTick / stats.flame!.burnTickSec, 9);
+    expect(b.burn.base * (1 + b.burn.total)).toBeCloseTo(b.burn.value, 9);
+    expect(b.burn.total).toBeCloseTo(b.damage.total, 9);
+  });
+
+  it("lists what the new guns' levels add: the sniper's piercing, the launcher's blast (B1, B3)", () => {
+    const sniper = upgradeSummary({ ...base, sniper: 3 }, 'sniper').find((u) => u.id === 'sniper')!;
+    expect(sniper.effects).toContainEqual({ stat: 'pierce', kind: 'flat', amount: 2 });
+    const rocket = upgradeSummary({ ...base, rocket: 3 }, 'rocket').find((u) => u.id === 'rocket')!;
+    expect(rocket.effects.map((e) => e.stat)).toContain('blastRadius');
   });
 });

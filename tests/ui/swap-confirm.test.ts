@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { stringsFor } from '../../src/config/strings';
-import { PLAYER, RIFLE, SHOTGUN } from '../../src/config/balance';
+import { FLAMETHROWER, PLAYER, RIFLE, ROCKET, SHOTGUN } from '../../src/config/balance';
 import { swapPreview } from '../../src/sim/upgrades';
 import { computeStats, initialLevels } from '../../src/sim/stats';
 import type { UpgradeChoice } from '../../src/sim/upgrades';
@@ -56,6 +56,27 @@ describe('the swap comparison', () => {
     expect(s.drop.damage).toBeCloseTo(rifle4.damage, 9);
     expect(s.take.damage).toBeCloseTo(shotgun1.damage, 9);
     expect(s.take.pellets).toBe(shotgun1.pellets);
+  });
+
+  it('compares a magazine with a fuel tank each in its own unit, marking neither better (B4)', () => {
+    const s = swapPreview({ ...initialLevels(), rifle: 3 }, 'flamethrower', 'rifle');
+    const rows = swapRows(s, EN);
+    const ammo = rows.find((r) => r.key === 'magazine')!;
+    expect(ammo.label).toBe(EN.levelUp.magazineOrTank);
+    expect(ammo.drop).toBe(EN.stats.values.magazine(RIFLE.magazine));
+    expect(ammo.take).toBe(EN.stats.values.tank(FLAMETHROWER.magazine * FLAMETHROWER.fuelPerShot));
+    expect(ammo.trend).toBe('same');
+    // The flamethrower's puffs are one burst: no pellet row, and a shot's damage is the burst's.
+    expect(rows.map((r) => r.key)).not.toContain('pellets');
+    expect(rows.find((r) => r.key === 'damagePerShot')!.take).toBe(EN.stats.values.damage(FLAMETHROWER.damage));
+  });
+
+  it("shows the rocket launcher's burst, a dash for the gun that has none (B3)", () => {
+    const s = swapPreview({ ...initialLevels(), rifle: 3 }, 'rocket', 'rifle');
+    const blast = swapRows(s, EN).find((r) => r.key === 'blastRadius')!;
+    expect(blast.drop).toBe(EN.levelUp.swapNone);
+    expect(blast.take).toBe(EN.stats.values.blastRadius(ROCKET.blast.radius));
+    expect(blast.trend).toBe('up');
   });
 
   it('leaves out the pellet row when neither gun fires pellets', () => {

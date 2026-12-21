@@ -1226,7 +1226,25 @@ describe('Menus', () => {
       it('opens from the Guns row with a tile for every gun in the game: picture, name, state', () => {
         openGuns(openRun());
         expect(menus.el.querySelector('h2')?.textContent).toBe(STR.cheats.gunsTitle);
-        expect([...menus.el.querySelectorAll<HTMLElement>('.gun-tile')].map((e) => e.dataset.gun)).toEqual(['pistol', 'rifle', 'shotgun']);
+        expect([...menus.el.querySelectorAll<HTMLElement>('.gun-tile')].map((e) => e.dataset.gun)).toEqual([
+          'pistol',
+          'rifle',
+          'shotgun',
+          'sniper',
+          'minigun',
+          'rocket',
+          'flamethrower',
+        ]);
+        // Beta 1.2: the four new guns, each with its picture and name.
+        for (const [id, name] of [
+          ['sniper', 'Sniper Rifle'],
+          ['minigun', 'Minigun'],
+          ['rocket', 'Rocket Launcher'],
+          ['flamethrower', 'Flamethrower'],
+        ] as const) {
+          expect(tile(id).querySelector('.gun-tile-name')?.textContent).toBe(name);
+          expect(tile(id).querySelector('.gun-tile-art svg, .gun-tile-art img')).not.toBeNull();
+        }
         expect(tile('shotgun').querySelector('.gun-tile-name')?.textContent).toBe('Combat Shotgun');
         expect(tile('shotgun').querySelector('.gun-tile-art svg, .gun-tile-art img')).not.toBeNull();
         expect(tile('rifle').querySelector('.gun-tile-name')?.textContent).toBe('M4A1 Carbine');
@@ -1350,8 +1368,16 @@ describe('Menus', () => {
           'militaryDrum',
           'speedloader',
           'revive',
+          'explosiveBullets',
+          'napalm',
         ]);
         expect(tile('revive').querySelector('.gun-tile-name')?.textContent).toBe(STR.attachments.revive.name);
+        // Beta 1.2: the sniper's and the rocket launcher's attachments wait for their guns.
+        expect(tile('explosiveBullets').querySelector('.gun-tile-name')?.textContent).toBe('Explosive Bullets');
+        expect(tile('explosiveBullets').disabled).toBe(true);
+        expect(tile('explosiveBullets').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.needsGun('Sniper Rifle'));
+        expect(tile('napalm').querySelector('.gun-tile-name')?.textContent).toBe('Napalm Rocket');
+        expect(tile('napalm').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.needsGun('Rocket Launcher'));
         expect(tile('revive').querySelector('.gun-tile-art svg')).not.toBeNull();
       });
 

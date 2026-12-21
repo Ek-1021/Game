@@ -19,6 +19,7 @@ import {
   ENEMY_KINDS,
   MAP_IDS,
   NIGHT,
+  PIERCE,
   TIMES_OF_DAY,
   WEAPON_IDS,
   WEAPONS,
@@ -616,6 +617,9 @@ export class Menus {
         // The gun in the hands slows Kerem by its weight (B6).
         case 'weight':
           return [S.weight, ' ', h('span', { class: 'stat-lv' }, t.upgrades[gun].name)];
+        // The sniper turns piercing past the cap into damage (B1).
+        case 'pierceOverflow':
+          return [S.pierceOverflow(PIERCE.max)];
         default:
           return isAttachmentId(src.id) ? [t.attachments[src.id].name] : [t.upgrades[src.id].name, ' ', lv(src.level)];
       }

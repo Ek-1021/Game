@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_LANG, isLang, LANG_NAMES, LANGS, stringsFor, type Lang } from '../../src/config/strings';
+import { attachmentValues } from '../../src/ui/levelup';
 
 /** Letters only Turkish uses; English text must not contain them. */
 const TURKISH = /[çğıöşüÇĞİÖŞÜ]/;
@@ -27,9 +28,16 @@ function shapeDiff(a: unknown, b: unknown, path = ''): string[] {
   return [];
 }
 
-/** Every text in a table, calling functions with sample numbers. */
+/**
+ * Every text in a table, calling functions with sample numbers; an
+ * attachment's card text takes the numbers the game gives it (attachmentValues).
+ */
 function texts(v: unknown, path = ''): { path: string; text: string }[] {
   if (typeof v === 'string') return [{ path, text: v }];
+  if (typeof v === 'function' && /\.attachments\.\w+\.desc$/.test(path)) {
+    const out = (v as (a: ReturnType<typeof attachmentValues>) => unknown)(attachmentValues());
+    return typeof out === 'string' ? [{ path, text: out }] : [{ path, text: '' }];
+  }
   if (typeof v === 'function') {
     const args = Array.from({ length: v.length }, (_, i) => [0.5, 20, 3][i] ?? 1);
     const out = (v as (...a: number[]) => unknown)(...args);
@@ -63,6 +71,11 @@ describe('string tables', () => {
     expect(empty.map((t) => t.path)).toEqual([]);
   });
 
+  it.each(LANGS)('fills every number a text names in %s: no "undefined" or "NaN" left', (lang: Lang) => {
+    const broken = texts(stringsFor(lang)).filter((t) => /undefined|NaN/.test(t.text));
+    expect(broken.map((t) => `${t.path}: ${t.text}`)).toEqual([]);
+  });
+
   it('writes English without Turkish letters, except the names kept in both languages', () => {
     const en = stringsFor('en');
     const kept = new Set([en.gameTitle, en.heroName]);
@@ -81,24 +94,29 @@ describe('string tables', () => {
     const same = en.filter((t) => tr.get(t.path) === t.text).map((t) => t.path);
     // Brand, hero, gun model, the Tank (Eren's name for it in both), the city's name, "Normal" (a Turkish word too),
     // the options line and an attachment's spoken lock (they only join translated words), the frame-rate unit
-    // and key numbers read the same in both. "WIKI" is the word in Turkish too (beta 1.2).
+    // and key numbers read the same in both. "WIKI" is the word in Turkish too (beta 1.2), so are the
+    // sniper's and the minigun's names (Eren's words in both), litres ("L") and the dash for a value a gun lacks.
     expect(same.sort()).toEqual([
       '.cheats.attachmentLocked',
       '.cheats.zombieNames.tank',
       '.debug.fps',
       '.gameTitle',
       '.heroName',
+      '.hud.litres',
       '.levelUp.keyHint',
       '.levelUp.rerollKey',
+      '.levelUp.swapNone',
       '.maps.difficulties.normal',
       '.maps.names.demirkent',
       '.maps.picked',
       '.menu.wiki',
       '.supply.distance',
       '.supply.got.xp',
+      '.upgrades.minigun.name',
       '.upgrades.pistol.name',
       '.upgrades.rifle.name',
       '.upgrades.shotgun.name',
+      '.upgrades.sniper.name',
     ]);
   });
 

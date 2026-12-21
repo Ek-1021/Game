@@ -48,7 +48,7 @@ export interface HudSource {
     xp: { level: number; xp: number };
     ammo: number;
     reloadLeft: number;
-    stats: { magazine: number; reloadSec: number; reload?: 'magazine' | 'shells' };
+    stats: { magazine: number; reloadSec: number; reload?: 'magazine' | 'shells'; fuelPerShot?: number };
     /** Attachments taken (X7); absent counts as none. */
     attachments?: Readonly<Record<AttachmentId, boolean>>;
     /** The second pistol's magazine (X7), counted while the dual pistols are out. */
@@ -537,7 +537,13 @@ export class Hud {
     const mag = p.stats.magazine;
     const sec = p.stats.reloadSec;
     const shells = p.stats.reload === 'shells';
-    if (dual) {
+    const fuel = p.stats.fuelPerShot ?? 0;
+    if (fuel > 0) {
+      // A fuel tank (the flamethrower, B4): litres left of a full tank, and refuelling in place of reloading.
+      this.ammo.update(p.ammo, mag, p.reloadLeft, sec, t.hud.refuelling, (count) => `${t.hud.fuel} ${count}`, false, (a, m) =>
+        t.hud.litresOf(a * fuel, m * fuel),
+      );
+    } else if (dual) {
       const o = p.offhand!;
       this.ammo.update(p.ammo, mag, p.reloadLeft, sec, t.hud.reloadingShort, (count) => t.hud.ammoHand('right', count));
       this.ammoLeft.update(o.ammo, mag, o.reloadLeft, sec, t.hud.reloadingShort, (count) =>
@@ -562,7 +568,10 @@ export class Hud {
     const both = owned.length >= 2;
     const reloading = both && p.reloadLeft > 0;
     const left = (id: WeaponId) => Math.max(0, Math.round(id === p.weapon ? p.ammo : p.rounds[id]));
-    const key = both ? `${p.weapon}:${owned.map((id) => `${id}=${left(id)}`).join(',')}:${reloading}` : 'none';
+    // The flamethrower's button shows litres (B4).
+    const leftText = (id: WeaponId) => (WEAPONS[id].fuelPerShot > 0 ? this.text().hud.litres(left(id) * WEAPONS[id].fuelPerShot) : String(left(id)));
+    // Keyed on the text itself, so a change of language rewrites the litres.
+    const key = both ? `${p.weapon}:${owned.map((id) => `${id}=${leftText(id)}`).join(',')}:${reloading}` : 'none';
     if (key !== s.weaponsKey) {
       s.weaponsKey = key;
       this.weapons.hidden = !both;
@@ -575,7 +584,7 @@ export class Hud {
           b.el.setAttribute('aria-pressed', String(held));
           b.el.classList.toggle('held', held);
           b.el.classList.toggle('reloading', held && reloading);
-          b.rounds.data = String(left(id));
+          b.rounds.data = leftText(id);
           if (!b.pictured) this.picture(id, b);
         }
         s.weaponFill = -1;
@@ -670,8 +679,10 @@ class AmmoCounter {
     spoken: (count: string) => string,
     /** Loaded shell by shell (the shotgun): the count shows as soon as a shell is in, the bar fills over the tube. */
     shells = false,
+    /** How the count reads: rounds of a magazine, or litres of a tank (B4). */
+    format: (ammo: number, magazine: number) => string = (a, m) => `${a}/${m}`,
   ): void {
-    const count = `${Math.max(0, ammo)}/${magazine}`;
+    const count = format(Math.max(0, ammo), magazine);
     const reloading = reloadLeft > 0;
     if (reloading !== this.reloading) {
       this.reloading = reloading;

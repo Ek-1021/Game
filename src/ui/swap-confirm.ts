@@ -22,7 +22,7 @@ export interface SwapStats {
 
 /** One row of the swap question's comparison. */
 export interface SwapRow {
-  key: 'damagePerShot' | 'pellets' | 'fireRate' | 'magazine' | 'range' | 'turnSpeed' | 'moveSpeed';
+  key: 'damagePerShot' | 'pellets' | 'blastRadius' | 'fireRate' | 'magazine' | 'range' | 'turnSpeed' | 'moveSpeed';
   label: string;
   drop: string;
   take: string;
@@ -33,7 +33,9 @@ export interface SwapRow {
 /** The swap question's comparison rows, in the language `t`. */
 export function swapRows(s: SwapStats, t: Strings): SwapRow[] {
   const S = t.stats;
-  const perShot = (p: PlayerStats) => p.damage * p.pellets;
+  // Every pellet of a shotgun strikes on its own; a flame burst and a rocket strike once (B3, B4).
+  const perShot = (p: PlayerStats) => (p.projectile === 'round' ? p.damage * p.pellets : p.damage);
+  const pellets = (p: PlayerStats) => (p.projectile === 'round' ? p.pellets : 1);
   const trend = (a: number, b: number): SwapRow['trend'] => (b > a + 1e-9 ? 'up' : b < a - 1e-9 ? 'down' : 'same');
   const rows: SwapRow[] = [
     {
@@ -44,16 +46,27 @@ export function swapRows(s: SwapStats, t: Strings): SwapRow[] {
       trend: trend(perShot(s.drop), perShot(s.take)),
     },
   ];
-  if (s.drop.pellets > 1 || s.take.pellets > 1) {
+  if (pellets(s.drop) > 1 || pellets(s.take) > 1) {
     rows.push({
       key: 'pellets',
       label: S.names.pellets,
-      drop: S.values.pellets(s.drop.pellets),
-      take: S.values.pellets(s.take.pellets),
-      trend: trend(s.drop.pellets, s.take.pellets),
+      drop: S.values.pellets(pellets(s.drop)),
+      take: S.values.pellets(pellets(s.take)),
+      trend: trend(pellets(s.drop), pellets(s.take)),
     });
   }
-  const plain = (key: 'fireRate' | 'magazine' | 'range' | 'turnSpeed' | 'moveSpeed', a: number, b: number): SwapRow => ({
+  // A burst (B3): the gun without one shows a dash.
+  if (s.drop.blast || s.take.blast) {
+    const radius = (p: PlayerStats) => p.blast?.radius ?? 0;
+    rows.push({
+      key: 'blastRadius',
+      label: S.names.blastRadius,
+      drop: s.drop.blast ? S.values.blastRadius(radius(s.drop)) : t.levelUp.swapNone,
+      take: s.take.blast ? S.values.blastRadius(radius(s.take)) : t.levelUp.swapNone,
+      trend: trend(radius(s.drop), radius(s.take)),
+    });
+  }
+  const plain = (key: 'fireRate' | 'range' | 'turnSpeed' | 'moveSpeed', a: number, b: number): SwapRow => ({
     key,
     label: S.names[key],
     drop: S.values[key](a),
@@ -62,13 +75,35 @@ export function swapRows(s: SwapStats, t: Strings): SwapRow[] {
   });
   rows.push(
     plain('fireRate', s.drop.fireRate, s.take.fireRate),
-    plain('magazine', s.drop.magazine, s.take.magazine),
+    ammoRow(s, t),
     plain('range', s.drop.range, s.take.range),
     plain('turnSpeed', s.drop.turnRate, s.take.turnRate),
     // How fast Kerem moves with each gun in the hands: the heavier the slower (B6).
     plain('moveSpeed', s.drop.moveSpeed, s.take.moveSpeed),
   );
   return rows;
+}
+
+/**
+ * The magazine row: rounds against rounds, litres against litres. A tank (B4)
+ * against a magazine has no common unit, so each is shown in its own and no
+ * way is marked better.
+ */
+function ammoRow(s: SwapStats, t: Strings): SwapRow {
+  const S = t.stats;
+  const tank = (p: PlayerStats) => p.fuelPerShot > 0;
+  const text = (p: PlayerStats) => (tank(p) ? S.values.tank(p.magazine * p.fuelPerShot) : S.values.magazine(p.magazine));
+  const same = tank(s.drop) === tank(s.take);
+  const amount = (p: PlayerStats) => (tank(p) ? p.magazine * p.fuelPerShot : p.magazine);
+  const a = amount(s.drop);
+  const b = amount(s.take);
+  return {
+    key: 'magazine',
+    label: same ? (tank(s.drop) ? S.names.tank : S.names.magazine) : t.levelUp.magazineOrTank,
+    drop: text(s.drop),
+    take: text(s.take),
+    trend: !same ? 'same' : b > a + 1e-9 ? 'up' : b < a - 1e-9 ? 'down' : 'same',
+  };
 }
 
 /**

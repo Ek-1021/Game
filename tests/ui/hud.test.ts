@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
+import { WEAPON_IDS } from '../../src/config/balance';
 import { stringsFor } from '../../src/config/strings';
 import { xpToNext } from '../../src/sim/leveling';
 import { initialLevels } from '../../src/sim/stats';
@@ -156,6 +157,36 @@ describe('Hud', () => {
     expect(ammo().querySelector('.ammo-num')?.textContent).toBe('8/8');
   });
 
+  it('shows the flamethrower’s tank in litres, and REFUELLING while it fills (B4)', () => {
+    const ammo = () => hud.el.querySelector<HTMLElement>('.ammo')!;
+    const flame = (ammo: number, reloadLeft: number) =>
+      source({
+        player: {
+          ...source().player,
+          weapon: 'flamethrower',
+          levels: { ...initialLevels(), flamethrower: 1 },
+          ammo,
+          reloadLeft,
+          stats: { magazine: 180, reloadSec: 3, reload: 'magazine', fuelPerShot: 0.1 },
+        },
+      });
+    hud.update(flame(125, 0), feet);
+    expect(ammo().querySelector('.ammo-num')?.textContent).toBe(STR.hud.litresOf(12.5, 18));
+    expect(ammo().querySelector('.ammo-num')?.textContent).toBe('12.5/18 L');
+    expect(ammo().getAttribute('aria-label')).toBe(`${STR.hud.fuel} 12.5/18 L`);
+    // The gun's button shows its litres too.
+    const flameButton = hud.el.querySelector<HTMLElement>('.weapons [data-weapon="flamethrower"]')!;
+    expect(flameButton.hidden).toBe(false);
+    expect(flameButton.querySelector('.weapon-rounds')?.textContent).toBe(STR.hud.litres(12.5));
+    hud.update(flame(0, 1.5), feet);
+    expect(ammo().classList.contains('reloading')).toBe(true);
+    expect(ammo().querySelector('.ammo-num')?.textContent).toBe(STR.hud.refuelling);
+    // In Turkish the litres keep the Turkish decimal comma.
+    const tr = new Hud(parent, { onPause: () => {}, text: () => stringsFor('tr') });
+    tr.update(flame(125, 0), feet);
+    expect(tr.el.querySelector('.ammo .ammo-num')?.textContent).toBe('12,5/18 L');
+  });
+
   it('works out a reload’s progress: the magazine by its time, the shells over the tube', () => {
     expect(reloadProgress(0, 17, 1.05, 1.4, false)).toBeCloseTo(0.25, 9);
     expect(reloadProgress(5, 17, 0.35, 1.4, false)).toBeCloseTo(0.75, 9);
@@ -287,8 +318,8 @@ describe('Hud', () => {
       expect(group.getAttribute('role')).toBe('group');
       expect(group.getAttribute('aria-label')).toBe('Weapons');
       // A button for every gun in the game; only the guns owned show (beta 1.0: a light and a heavy slot).
-      expect(buttons().map((b) => b.dataset.weapon)).toEqual(['pistol', 'rifle', 'shotgun']);
-      expect(buttons().map((b) => b.hidden)).toEqual([false, false, true]);
+      expect(buttons().map((b) => b.dataset.weapon)).toEqual([...WEAPON_IDS]);
+      expect(buttons().map((b) => b.hidden)).toEqual(WEAPON_IDS.map((id) => id !== 'pistol' && id !== 'rifle'));
       expect(shown().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
       expect(shown()[0]!.getAttribute('aria-label')).toBe('Glock 17, key 1');
       expect(shown()[1]!.getAttribute('aria-label')).toBe('M4A1 Carbine, key 2');
