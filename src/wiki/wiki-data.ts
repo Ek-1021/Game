@@ -23,6 +23,7 @@ import {
   DUAL_PISTOLS,
   ENEMIES,
   EXPLODER_BLAST,
+  EXPLOSIVE_BULLETS,
   HEAL_FRACTION,
   INVENTORY,
   LOOT_KINDS,
@@ -30,10 +31,12 @@ import {
   MAP_IDS,
   MAX_UPGRADE_LEVEL,
   MILITARY_DRUM,
+  NAPALM,
   NEW_GUN_LEVEL,
   NIGHT,
   NEW_WEAPON_RARITY,
   PASSIVES,
+  PIERCE,
   PLAYER,
   RARITIES,
   RARITY_WEIGHT,
@@ -51,10 +54,12 @@ import {
   XP_VALUE,
   type AttachmentDef,
   type AttachmentId,
+  type BlastDef,
   type DifficultyId,
   type DifficultyMode,
   type DifficultyRow,
   type EnemyKind,
+  type FlameDef,
   type GunSlot,
   type LootKind,
   type MapId,
@@ -66,7 +71,7 @@ import { GAME_VERSION } from '../config/version';
 import { Rng } from '../core/rng';
 import { BLOCK_KINDS, BLOCK_KIND_WEIGHTS, CHUNK_SIZE, type BlockKind } from '../sim/city-layout';
 import { xpToNext } from '../sim/leveling';
-import { computeStats, gunMaxLevel, initialLevels, NO_ATTACHMENTS, NO_SUPPLY, type UpgradeLevels } from '../sim/stats';
+import { computeStats, gunMaxLevel, initialLevels, NO_ATTACHMENTS, NO_SUPPLY, pierceOf, type UpgradeLevels } from '../sim/stats';
 import { availableUpgrades, cardRarity, rollChoices, type RollOptions, type UpgradeChoice } from '../sim/upgrades';
 import { WORLD_MAX, WORLD_MIN } from '../sim/world-bounds';
 
@@ -134,11 +139,21 @@ export function dealOutcomes(levels: UpgradeLevels, opts: RollOptions): { cards:
   return out;
 }
 
-/** A moment of the run whose level-up deal the wiki works out. */
-export type DealScenarioId = 'start' | 'newGun' | 'rifleOwned' | 'shotgunOwned';
+/** The guns of the heavy slot (every gun but the pistol). */
+export const HEAVY_GUNS: readonly WeaponId[] = WEAPON_IDS.filter((g) => WEAPONS[g].slot === 'heavy');
+
+/**
+ * A moment of the run whose level-up deal the wiki works out: the start, the
+ * level new guns come from, and that level with each heavy gun owned (its
+ * upgrade card, its attachment and Piercing come into the deal with it, and
+ * every other heavy gun's card would replace it).
+ */
+export type DealScenarioId = 'start' | 'newGun' | 'gunOwned';
 
 export interface DealScenario {
   id: DealScenarioId;
+  /** The heavy gun owned, for 'gunOwned'; null otherwise. */
+  gun: WeaponId | null;
   /** The cards that can come up, in the game's card order. */
   pool: CardKey[];
   /** Chance that each card of the pool is among the dealt cards. */
@@ -147,22 +162,17 @@ export interface DealScenario {
   rarityChance: Record<Rarity, number>;
 }
 
-function scenarioInput(id: DealScenarioId): { levels: UpgradeLevels; opts: RollOptions } {
+function scenarioInput(id: DealScenarioId, gun: WeaponId | null): { levels: UpgradeLevels; opts: RollOptions } {
   const levels = initialLevels();
   switch (id) {
     case 'start':
       return { levels, opts: { playerLevel: 1 } };
     case 'newGun':
       return { levels, opts: { playerLevel: NEW_GUN_UNLOCK.minPlayerLevel } };
-    case 'rifleOwned':
+    case 'gunOwned':
+      if (!gun) throw new Error('wiki: a gunOwned deal needs its gun');
       return {
-        levels: { ...levels, rifle: NEW_GUN_LEVEL },
-        opts: { playerLevel: NEW_GUN_UNLOCK.minPlayerLevel },
-      };
-    // beta 1.1: the Speedloader's card comes only with the shotgun owned.
-    case 'shotgunOwned':
-      return {
-        levels: { ...levels, shotgun: NEW_GUN_LEVEL },
+        levels: { ...levels, [gun]: NEW_GUN_LEVEL },
         opts: { playerLevel: NEW_GUN_UNLOCK.minPlayerLevel },
       };
   }
@@ -177,8 +187,8 @@ export function keyRarity(key: CardKey): Rarity {
   return cardRarity({ kind: 'upgrade', id: id as UpgradeId });
 }
 
-export function dealScenario(id: DealScenarioId): DealScenario {
-  const { levels, opts } = scenarioInput(id);
+export function dealScenario(id: DealScenarioId, gun: WeaponId | null = null): DealScenario {
+  const { levels, opts } = scenarioInput(id, gun);
   const outcomes = dealOutcomes(levels, opts);
   const cardChance: Partial<Record<CardKey, number>> = {};
   const rarityChance = Object.fromEntries(RARITIES.map((r) => [r, 0])) as Record<Rarity, number>;
@@ -188,10 +198,15 @@ export function dealScenario(id: DealScenarioId): DealScenario {
   }
   const pool: CardKey[] = availableUpgrades(levels).map((u) => `upgrade:${u}` as CardKey);
   for (const k of Object.keys(cardChance) as CardKey[]) if (!pool.includes(k)) pool.push(k);
-  return { id, pool, cardChance, rarityChance };
+  return { id, gun: id === 'gunOwned' ? gun : null, pool, cardChance, rarityChance };
 }
 
-export const DEAL_SCENARIOS: readonly DealScenarioId[] = ['start', 'newGun', 'rifleOwned', 'shotgunOwned'];
+/** The deals the wiki works out: the start, the new guns' level, and that level with each heavy gun owned. */
+export const DEAL_SCENARIOS: readonly { id: DealScenarioId; gun: WeaponId | null }[] = [
+  { id: 'start', gun: null },
+  { id: 'newGun', gun: null },
+  ...HEAVY_GUNS.map((gun) => ({ id: 'gunOwned' as const, gun })),
+];
 
 export interface RarityRow {
   id: Rarity;
@@ -231,6 +246,12 @@ export interface WeaponLevelRow {
   damagePerShot: number;
   fireRate: number;
   range: number;
+  /** Zombies a round of its own passes through, with no Piercing card (the sniper's, B1); 0 for the others. */
+  pierce: number;
+  /** A rocket's burst radius (B3); 0 for a gun that fires no rockets. */
+  blastRadius: number;
+  /** Health a burning zombie loses a second (B4); 0 for a gun that sets nothing burning. */
+  burnPerSec: number;
   /** Damage a second while the magazine lasts (damage × pellets × fire rate). */
   burstDps: number;
 }
@@ -261,6 +282,18 @@ export interface WeaponInfo {
   heldMoveSpeed: number;
   /** Whether Piercing works with it (X3). */
   highCaliber: boolean;
+  /** What leaves the muzzle (beta 1.2): rounds, a rocket that bursts, or flames. */
+  projectile: 'round' | 'rocket' | 'flame';
+  /** Zombies a round of its own passes through at level 1 (the sniper, B1); 0 for the others. */
+  pierce: number;
+  /** A rocket's burst at level 1 (B3); null without rockets. */
+  blast: BlastDef | null;
+  /** The flames and the burn they set (B4); null without flames. */
+  flame: FlameDef | null;
+  /** Litres a shot burns from a fuel tank (B4); 0 for a gun with a magazine. */
+  fuelPerShot: number;
+  /** A full tank in litres (magazine × fuelPerShot); 0 for a gun with a magazine. */
+  tankLitres: number;
   levels: WeaponLevelRow[];
 }
 
@@ -278,6 +311,9 @@ export function weaponInfo(id: WeaponId): WeaponInfo {
       damagePerShot: s.damage * s.pellets,
       fireRate: s.fireRate,
       range: s.range,
+      pierce: s.pierce,
+      blastRadius: s.blast?.radius ?? 0,
+      burnPerSec: s.flame ? s.flame.burnTick / s.flame.burnTickSec : 0,
       burstDps: s.damage * s.pellets * s.fireRate,
     });
   }
@@ -298,6 +334,12 @@ export function weaponInfo(id: WeaponId): WeaponInfo {
     carryMovePct: def.carryMovePct,
     heldMoveSpeed: PLAYER.moveSpeed * (1 + def.carryMovePct),
     highCaliber: def.highCaliber,
+    projectile: def.projectile,
+    pierce: def.pierce,
+    blast: def.blast,
+    flame: def.flame,
+    fuelPerShot: def.fuelPerShot,
+    tankLitres: def.magazine * def.fuelPerShot,
     levels,
   };
 }
@@ -320,11 +362,14 @@ export const PASSIVE_IDS: readonly PassiveId[] = [
 export interface PierceRow {
   level: number;
   /**
-   * Zombies a round passes through with this level of Piercing: for the rifle,
-   * for each pellet of the combat shotgun (beta 1.1, A1) and for the pistol.
+   * Zombies a round passes through with this level of Piercing: for the M4A1
+   * and the minigun (the same), for each pellet of the combat shotgun (beta
+   * 1.1, A1), for the rocket launcher and the flamethrower (never) and for
+   * the pistol (never).
    */
   highCaliber: number;
   shotgun: number;
+  areaGuns: number;
   pistol: number;
 }
 
@@ -332,12 +377,38 @@ export interface PierceRow {
 export function pierceLevels(): PierceRow[] {
   const rows: PierceRow[] = [];
   for (let level = 1; level <= MAX_UPGRADE_LEVEL; level++) {
-    const levels = levelsWith({ piercing: level, rifle: NEW_GUN_LEVEL, shotgun: NEW_GUN_LEVEL });
+    const at = (gun: WeaponId) => computeStats(levelsWith({ piercing: level, [gun]: NEW_GUN_LEVEL }), NO_SUPPLY, gun).pierce;
+    const rifle = at('rifle');
+    if (at('minigun') !== rifle) throw new Error('wiki: the minigun pierces as the M4A1 does, or the table needs its own column');
+    const area = at('rocket');
+    if (at('flamethrower') !== area) throw new Error('wiki: the rocket launcher and the flamethrower share a column');
+    rows.push({ level, highCaliber: rifle, shotgun: at('shotgun'), areaGuns: area, pistol: at('pistol') });
+  }
+  return rows;
+}
+
+/**
+ * The sniper's piercing (B1): its own, one more each of its levels, and the
+ * Piercing card's added on, up to PIERCE.max; past it, each one more adds
+ * PIERCE.overflowDamagePct to the damage instead. One row a sniper level, one
+ * column a card level.
+ */
+export interface SniperPierceRow {
+  level: number;
+  cells: { pierce: number; damagePct: number }[];
+}
+/** The card levels the sniper's table shows, from none to the top. */
+export const SNIPER_PIERCE_CARD_LEVELS: readonly number[] = [0, 2, 4, 6, 8, 10];
+
+export function sniperPierce(): SniperPierceRow[] {
+  const rows: SniperPierceRow[] = [];
+  for (let level = 1; level <= gunMaxLevel('sniper'); level++) {
     rows.push({
       level,
-      highCaliber: computeStats(levels, NO_SUPPLY, 'rifle').pierce,
-      shotgun: computeStats(levels, NO_SUPPLY, 'shotgun').pierce,
-      pistol: computeStats(levels, NO_SUPPLY, 'pistol').pierce,
+      cells: SNIPER_PIERCE_CARD_LEVELS.map((card) => {
+        const p = pierceOf('sniper', levelsWith({ sniper: level, piercing: card }));
+        return { pierce: p.pierce, damagePct: p.overflow * PIERCE.overflowDamagePct };
+      }),
     });
   }
   return rows;
@@ -615,6 +686,12 @@ export interface WikiData {
   passives: Record<PassiveId, PassiveLevelRow[]>;
   passiveStep: typeof PASSIVES;
   pierce: PierceRow[];
+  /** The sniper's own piercing with the card's (B1), and the limit. */
+  sniperPierce: SniperPierceRow[];
+  pierceLimit: typeof PIERCE;
+  /** Explosive Bullets (B1) and the Napalm Rocket (B3). */
+  explosiveBullets: typeof EXPLOSIVE_BULLETS;
+  napalm: typeof NAPALM;
   attachments: AttachmentInfo[];
   dualPistols: typeof DUAL_PISTOLS;
   militaryDrum: typeof MILITARY_DRUM;
@@ -661,7 +738,7 @@ export function wikiData(): WikiData {
     player: PLAYER,
     topMoveSpeed: computeStats(levelsWith({ move: MAX_UPGRADE_LEVEL })).moveSpeed,
     rarities: rarityRows(),
-    deals: DEAL_SCENARIOS.map(dealScenario),
+    deals: DEAL_SCENARIOS.map((s) => dealScenario(s.id, s.gun)),
     newGunUnlockLevel: NEW_GUN_UNLOCK.minPlayerLevel,
     newGunLevel: NEW_GUN_LEVEL,
     maxUpgradeLevel: MAX_UPGRADE_LEVEL,
@@ -670,6 +747,10 @@ export function wikiData(): WikiData {
     passives: Object.fromEntries(PASSIVE_IDS.map((id) => [id, passiveLevels(id)])) as Record<PassiveId, PassiveLevelRow[]>,
     passiveStep: PASSIVES,
     pierce: pierceLevels(),
+    sniperPierce: sniperPierce(),
+    pierceLimit: PIERCE,
+    explosiveBullets: EXPLOSIVE_BULLETS,
+    napalm: NAPALM,
     attachments: ATTACHMENT_IDS.map((id) => ({ id, ...ATTACHMENTS[id] })),
     dualPistols: DUAL_PISTOLS,
     militaryDrum: MILITARY_DRUM,

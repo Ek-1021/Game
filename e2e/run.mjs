@@ -1712,14 +1712,21 @@ async function arsenal(browser, engine) {
       await resume(1);
     }
 
-    // Walkers ahead in a file, the nearest 4 m out, the rest behind it: one round through the file passes them all.
+    // Walkers ahead in a file within the gun's reach, the nearest a little under half its range out: one round
+    // through the file passes them all. The last gun's rounds, bursts and fire are cleared first, so only this
+    // gun can hurt them (a napalm fire left by the rockets would).
     const ids = await run(() => {
       const r = window.__app.run;
       const p = r.player;
       r.enemies.length = 0;
+      r.bullets.length = 0;
+      r.fires.length = 0;
+      const range = p.stats.range;
+      const first = Math.min(4, range * 0.45);
+      const gap = Math.min(0.9, (range * 0.9 - first) / 3);
       const out = [];
       for (let i = 0; i < 4; i++) {
-        const e = r.spawnEnemy('walker', p.x, p.z - 4 - i * 0.9, { emerge: 0 });
+        const e = r.spawnEnemy('walker', p.x, p.z - first - i * gap, { emerge: 0 });
         e.speed = 0;
         out.push(e.id);
       }

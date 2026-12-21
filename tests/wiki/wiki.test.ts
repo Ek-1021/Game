@@ -19,6 +19,10 @@ import {
   REVIVE,
   CRIT,
   DODGE,
+  EXPLOSIVE_BULLETS,
+  NAPALM,
+  PIERCE,
+  type WeaponId,
 } from '../../src/config/balance';
 import { GAME_VERSION } from '../../src/config/version';
 import { Rng } from '../../src/core/rng';
@@ -37,6 +41,8 @@ import {
   pierceLevels,
   rarityRows,
   scaledEnemy,
+  sniperPierce,
+  SNIPER_PIERCE_CARD_LEVELS,
   weaponInfo,
   wikiData,
   xpRows,
@@ -111,8 +117,12 @@ describe('wiki data: the level-up deal', () => {
   });
 
   it('gives each scenario card chances that add up to the three cards dealt', () => {
-    for (const id of DEAL_SCENARIOS) {
-      const s = dealScenario(id);
+    expect(DEAL_SCENARIOS.filter((d) => d.id === 'gunOwned').map((d) => d.gun)).toEqual(
+      WEAPON_IDS.filter((g) => WEAPONS[g].slot === 'heavy'),
+    );
+    for (const { id, gun } of DEAL_SCENARIOS) {
+      const s = dealScenario(id, gun);
+      expect(s.gun).toBe(gun);
       const sum = Object.values(s.cardChance).reduce((a, p) => a + (p ?? 0), 0);
       expect(sum).toBeCloseTo(3, 12);
       for (const k of s.pool) expect(s.cardChance[k]).toBeGreaterThan(0);
@@ -143,13 +153,21 @@ describe('wiki data: the level-up deal', () => {
     expect(dealScenario('start').pool).not.toContain('weapon:rifle');
     expect(dealScenario('newGun').pool).toContain('weapon:rifle');
     expect(dealScenario('start').pool).toContain('upgrade:pistol');
-    expect(dealScenario('rifleOwned').pool).toContain('upgrade:rifle');
+    expect(dealScenario('gunOwned', 'rifle').pool).toContain('upgrade:rifle');
     // Every gun owned is upgraded, in the hands or not (Y1).
-    expect(dealScenario('rifleOwned').pool).toContain('upgrade:pistol');
+    expect(dealScenario('gunOwned', 'rifle').pool).toContain('upgrade:pistol');
     // Piercing comes with the shotgun too, and the Speedloader only with it (beta 1.1).
-    expect(dealScenario('shotgunOwned').pool).toContain('upgrade:piercing');
-    expect(dealScenario('shotgunOwned').pool).toContain('attachment:speedloader');
-    expect(dealScenario('rifleOwned').pool).not.toContain('attachment:speedloader');
+    expect(dealScenario('gunOwned', 'shotgun').pool).toContain('upgrade:piercing');
+    expect(dealScenario('gunOwned', 'shotgun').pool).toContain('attachment:speedloader');
+    expect(dealScenario('gunOwned', 'rifle').pool).not.toContain('attachment:speedloader');
+    // beta 1.2: each gun's attachment with it; Piercing with the sniper and the minigun, not with the area guns.
+    expect(dealScenario('gunOwned', 'sniper').pool).toContain('attachment:explosiveBullets');
+    expect(dealScenario('gunOwned', 'rocket').pool).toContain('attachment:napalm');
+    expect(dealScenario('gunOwned', 'sniper').pool).not.toContain('attachment:napalm');
+    expect(dealScenario('gunOwned', 'sniper').pool).toContain('upgrade:piercing');
+    expect(dealScenario('gunOwned', 'minigun').pool).toContain('upgrade:piercing');
+    expect(dealScenario('gunOwned', 'rocket').pool).not.toContain('upgrade:piercing');
+    expect(dealScenario('gunOwned', 'flamethrower').pool).not.toContain('upgrade:piercing');
     expect(dealScenario('newGun').pool).toContain('attachment:revive');
     expect(dealScenario('start').pool).not.toContain('attachment:revive');
   });
@@ -284,14 +302,45 @@ describe('wiki data: values', () => {
     }
   });
 
-  it('gives Piercing to the rifle and to each shotgun pellet (beta 1.1), never the pistol, one zombie a level', () => {
+  it('gives Piercing to the rifle, the minigun and each shotgun pellet (beta 1.1), never the pistol or the area guns, one zombie a level', () => {
     const rows = pierceLevels();
     expect(rows).toHaveLength(MAX_UPGRADE_LEVEL);
     rows.forEach((r, i) => {
       expect(r.highCaliber).toBe((i + 1) * PASSIVES.piercePerLevel);
       expect(r.shotgun).toBe((i + 1) * PASSIVES.piercePerLevel);
+      expect(r.areaGuns).toBe(0);
       expect(r.pistol).toBe(0);
     });
+  });
+
+  it('works out the sniper\u2019s own piercing with the card, up to the limit and into damage past it (B1)', () => {
+    const rows = sniperPierce();
+    expect(rows).toHaveLength(MAX_UPGRADE_LEVEL);
+    rows.forEach((r) => {
+      r.cells.forEach((c, k) => {
+        const total = r.level + SNIPER_PIERCE_CARD_LEVELS[k]! * PASSIVES.piercePerLevel;
+        expect(c.pierce, `sniper ${r.level}, card ${SNIPER_PIERCE_CARD_LEVELS[k]}`).toBe(Math.min(PIERCE.max, total));
+        expect(c.damagePct).toBeCloseTo(Math.max(0, total - PIERCE.max) * PIERCE.overflowDamagePct, 9);
+      });
+    });
+  });
+
+  it('describes the guns of beta 1.2 from the game\u2019s own numbers', () => {
+    const d = wikiData();
+    const gun = (id: WeaponId) => d.weapons.find((g) => g.id === id)!;
+    expect(gun('sniper').pierce).toBe(WEAPONS.sniper.pierce);
+    expect(gun('sniper').levels.map((l) => l.pierce)).toEqual(gun('sniper').levels.map((l) => l.level));
+    expect(gun('rocket').blast).toEqual(WEAPONS.rocket.blast);
+    expect(gun('rocket').levels[0]!.blastRadius).toBeCloseTo(WEAPONS.rocket.blast!.radius, 9);
+    expect(gun('rocket').levels.at(-1)!.blastRadius).toBeGreaterThan(gun('rocket').levels[0]!.blastRadius);
+    const f = WEAPONS.flamethrower;
+    expect(gun('flamethrower').tankLitres).toBeCloseTo(f.magazine * f.fuelPerShot, 9);
+    expect(gun('flamethrower').levels[0]!.burnPerSec).toBeCloseTo((f.damage * f.flame!.burnTickShare) / f.flame!.burnTickSec, 9);
+    for (const id of ['pistol', 'rifle', 'shotgun', 'minigun'] as const) {
+      expect(gun(id).levels.every((l) => l.blastRadius === 0 && l.burnPerSec === 0), id).toBe(true);
+    }
+    expect(d.explosiveBullets).toEqual(EXPLOSIVE_BULLETS);
+    expect(d.napalm).toEqual(NAPALM);
   });
 
   it('lists the beta 1.1 passives the way the game adds them up (A2–A4)', () => {
@@ -319,7 +368,7 @@ describe('wiki data: values', () => {
   it('deals the dual pistols from their level, with the pistol in the hands or put away', () => {
     expect(dealScenario('start').pool).not.toContain('attachment:dualPistols');
     expect(dealScenario('newGun').pool).toContain('attachment:dualPistols');
-    expect(dealScenario('rifleOwned').pool).toContain('attachment:dualPistols');
+    expect(dealScenario('gunOwned', 'rifle').pool).toContain('attachment:dualPistols');
   });
 
   it('measures the bounded city', () => {

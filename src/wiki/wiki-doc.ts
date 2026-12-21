@@ -19,7 +19,7 @@ import { LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
 import { UI } from '../config/palette';
 import { gunMaxLevel } from '../sim/stats';
 import { cardModel } from '../ui/levelup';
-import { keyRarity, PASSIVE_IDS, wikiData, type CardKey, type WikiData } from './wiki-data';
+import { keyRarity, PASSIVE_IDS, SNIPER_PIERCE_CARD_LEVELS, wikiData, type CardKey, type WikiData } from './wiki-data';
 import { wikiEn, wikiTr, type WikiText } from './wiki-text';
 
 /** A palette key (src/config/palette.ts UI) the layout colours a cell with. */
@@ -145,7 +145,8 @@ function rarities(d: WikiData, t: Strings, w: WikiText): Section {
     { type: 'p', text: w.rarity.oddsIntro },
   ];
   for (const s of d.deals) {
-    blocks.push({ type: 'h3', text: w.rarity.scenario[s.id](d.newGunUnlockLevel) });
+    const heading = s.gun ? w.rarity.scenario.gunOwned(t.upgrades[s.gun].name) : w.rarity.scenario[s.id === 'newGun' ? 'newGun' : 'start'](d.newGunUnlockLevel);
+    blocks.push({ type: 'h3', text: heading });
     blocks.push({
       type: 'table',
       head: w.rarity.cardHead,
@@ -184,7 +185,10 @@ function cards(d: WikiData, t: Strings, w: WikiText): Section {
     }
     blocks.push({ type: 'h3', text: t.upgrades[id].name, sub: w.cards.kindRarity(kind, t.rarity[rarity]) });
     if (id === 'pistol') blocks.push({ type: 'p', text: w.cards.pistolWhen });
-    if (id === 'piercing') blocks.push({ type: 'p', text: w.cards.piercingWhen });
+    if (id === 'piercing') {
+      const names = (works: boolean) => w.list(d.weapons.filter((g) => g.highCaliber === works).map((g) => t.upgrades[g.id].name));
+      blocks.push({ type: 'p', text: w.cards.piercingWhen(names(true), names(false)) });
+    }
     blocks.push({ type: 'table', head: w.cards.levelHead, rows: steps, widths: [1.4, 6], align: ['c', 'l'] });
     if (flavor) blocks.push({ type: 'quote', text: flavor });
   }
@@ -225,6 +229,11 @@ function cards(d: WikiData, t: Strings, w: WikiText): Section {
       blocks.push({ type: 'p', text: w.cards.speedloaderHow(sl.reloadCut, sl.shellSec, sl.shellSecWith, sl.tubeSec, sl.tubeSecWith) });
     }
     if (a.id === 'revive') blocks.push({ type: 'p', text: w.cards.reviveHow(d.revive.hp, d.revive.shieldSec) });
+    if (a.id === 'explosiveBullets') {
+      const e = d.explosiveBullets;
+      blocks.push({ type: 'p', text: w.cards.explosiveHow(e.damageShare, e.blast.radius, e.blast.edgeShare) });
+    }
+    if (a.id === 'napalm') blocks.push({ type: 'p', text: w.cards.napalmHow(d.napalm.sec, d.napalm.tickSec, d.napalm.tickShare) });
   }
   const heal = cardModel({ kind: 'heal' }, t);
   blocks.push({ type: 'h3', text: heal.name, sub: w.cards.kindRarity(heal.kind, t.rarity[heal.rarity]) });
@@ -245,21 +254,32 @@ function weapons(d: WikiData, t: Strings, w: WikiText): Section {
   const blocks: Block[] = [{ type: 'p', text: w.weapons.intro }];
   for (const g of d.weapons) {
     const id: WeaponId = g.id;
-    const pellets = g.pellets > 1;
+    const pellets = g.projectile === 'round' && g.pellets > 1;
     const shells = g.reload === 'shells';
+    const rocket = g.projectile === 'rocket' && g.blast !== null;
+    const flame = g.projectile === 'flame' && g.flame !== null;
     blocks.push({ type: 'h3', text: t.upgrades[id].name, sub: t.upgrades[id].kind });
+    const damageLabel = rocket ? w.weapons.rocketDamage : flame ? w.weapons.flameDamage : pellets ? w.weapons.damagePerPellet : w.weapons.damage;
     const rows: [string, string][] = [
       [w.weapons.howToGet, g.rarity ? w.weapons.cardGet(d.newGunUnlockLevel, t.rarity[g.rarity]) : w.weapons.pistolGet],
       [w.weapons.slot, w.weapons.slotName[g.slot]],
-      [pellets ? w.weapons.damagePerPellet : w.weapons.damage, u.count(g.damage)],
+      [damageLabel, u.count(g.damage)],
     ];
     if (pellets) rows.push([w.weapons.pellets, w.weapons.pelletsValue(g.pellets, g.spreadDeg)]);
+    if (rocket && g.blast) rows.push([w.weapons.blast, w.weapons.blastValue(g.blast.radius, g.blast.edgeShare)]);
+    if (flame && g.flame) {
+      rows.push([w.weapons.flames, w.weapons.flamesValue(g.pellets, g.spreadDeg, g.flame.radiusStart, g.flame.radiusEnd)]);
+      rows.push([w.weapons.burn, w.weapons.burnValue(g.flame.burnSec, g.flame.burnTickSec, g.flame.burnTickShare)]);
+    }
+    if (g.pierce > 0) rows.push([w.weapons.ownPierce, w.weapons.ownPierceValue(g.pierce)]);
+    rows.push([w.weapons.fireRate, u.perSec(g.fireRate)], [w.weapons.range, u.metres(g.range)]);
+    if (g.fuelPerShot > 0) {
+      rows.push([w.weapons.tank, w.weapons.tankValue(g.tankLitres, g.fuelPerShot, g.magazine)], [w.weapons.refuel, u.seconds(g.reloadSec)]);
+    } else {
+      rows.push([w.weapons.magazine, u.rounds(g.magazine)], [shells ? w.weapons.reloadShells : w.weapons.reload, u.seconds(g.reloadSec)]);
+    }
     rows.push(
-      [w.weapons.fireRate, u.perSec(g.fireRate)],
-      [w.weapons.range, u.metres(g.range)],
-      [w.weapons.magazine, u.rounds(g.magazine)],
-      [shells ? w.weapons.reloadShells : w.weapons.reload, u.seconds(g.reloadSec)],
-      [w.weapons.bulletSpeed, u.metresPerSec(g.bulletSpeed)],
+      [rocket ? w.weapons.rocketSpeed : flame ? w.weapons.flameSpeed : w.weapons.bulletSpeed, u.metresPerSec(g.bulletSpeed)],
       [w.weapons.turnSpeed, u.degPerSec(g.turnDegPerSec)],
       [w.weapons.heldMove, w.weapons.heldMoveValue(u.metresPerSec(g.heldMoveSpeed), g.carryMovePct)],
       [w.weapons.piercing, w.weapons.piercingWorks(g.highCaliber)],
@@ -281,6 +301,54 @@ function weapons(d: WikiData, t: Strings, w: WikiText): Section {
         widths: [1, 1.5, 1.3, 1.1, 1.6, 1.3, 1.4],
         align: ['c', 'r', 'r', 'r', 'r', 'r', 'r'],
       });
+    } else if (g.pierce > 0) {
+      blocks.push({
+        type: 'table',
+        head: w.weapons.sniperLevelHead,
+        rows: g.levels.map((l) => [
+          u.count(l.level),
+          w.signedPct(l.damageBonus),
+          w.signedPct(l.attackSpeedBonus),
+          w.num(l.damage, 1),
+          u.perSec(l.fireRate),
+          u.metres(l.range),
+          u.count(l.pierce),
+          w.num(l.burstDps, 1),
+        ]),
+        widths: [1, 1.5, 1.6, 1.2, 1.3, 1.2, 1.4, 1.3],
+        align: ['c', 'r', 'r', 'r', 'r', 'r', 'r', 'r'],
+      });
+    } else if (rocket) {
+      blocks.push({
+        type: 'table',
+        head: w.weapons.rocketLevelHead,
+        rows: g.levels.map((l) => [
+          u.count(l.level),
+          w.signedPct(l.damageBonus),
+          w.num(l.damage, 1),
+          u.metres(l.blastRadius),
+          u.perSec(l.fireRate),
+          w.num(l.burstDps, 1),
+        ]),
+        widths: [1, 1.6, 1.3, 1.6, 1.4, 1.4],
+        align: ['c', 'r', 'r', 'r', 'r', 'r'],
+      });
+    } else if (flame) {
+      blocks.push({
+        type: 'table',
+        head: w.weapons.flameLevelHead,
+        rows: g.levels.map((l) => [
+          u.count(l.level),
+          w.signedPct(l.damageBonus),
+          w.signedPct(l.attackSpeedBonus),
+          w.num(l.damage, 1),
+          u.perSec(l.burnPerSec),
+          u.perSec(l.fireRate),
+          w.num(l.burstDps, 1),
+        ]),
+        widths: [1, 1.5, 1.6, 1.4, 1.5, 1.3, 1.3],
+        align: ['c', 'r', 'r', 'r', 'r', 'r', 'r'],
+      });
     } else {
       blocks.push({
         type: 'table',
@@ -298,14 +366,25 @@ function weapons(d: WikiData, t: Strings, w: WikiText): Section {
       });
     }
     if (shells) blocks.push({ type: 'p', text: w.weapons.shellsHow });
+    if (rocket) blocks.push({ type: 'p', text: w.weapons.rocketHow });
+    if (flame) blocks.push({ type: 'p', text: w.weapons.flameHow });
     const named = t.upgrades[id];
     if ('flavor' in named && named.flavor) blocks.push({ type: 'quote', text: named.flavor });
   }
   blocks.push({ type: 'note', text: w.weapons.dpsNote });
+  const names = (ids: readonly WeaponId[]) => w.list(ids.map((g) => t.upgrades[g].name));
   blocks.push({ type: 'h3', text: w.weapons.carryTitle });
-  blocks.push({ type: 'p', text: w.weapons.carry(d.inventory.fullSlotWeight) });
+  blocks.push({
+    type: 'p',
+    text: w.weapons.carry(
+      d.inventory.fullSlotWeight,
+      names(d.weapons.filter((g) => g.slot === 'light').map((g) => g.id)),
+      names(d.weapons.filter((g) => g.slot === 'heavy').map((g) => g.id)),
+    ),
+  });
   blocks.push({ type: 'h3', text: w.weapons.turnTitle });
-  blocks.push({ type: 'p', text: w.weapons.turn(d.aimTurnDegPerSec) });
+  const byTurn = [...d.weapons].sort((a, b) => b.turnDegPerSec - a.turnDegPerSec).map((g) => g.id);
+  blocks.push({ type: 'p', text: w.weapons.turn(d.aimTurnDegPerSec, names(byTurn)) });
   blocks.push({ type: 'h3', text: w.weapons.weightTitle });
   blocks.push({ type: 'p', text: w.weapons.weight(u.metresPerSec(d.baseMoveSpeed)) });
   blocks.push({ type: 'h3', text: w.weapons.falloffTitle });
@@ -313,7 +392,7 @@ function weapons(d: WikiData, t: Strings, w: WikiText): Section {
   return { id: 'weapons', title: w.weapons.title, blocks };
 }
 
-function passives(d: WikiData, w: WikiText): Section {
+function passives(d: WikiData, t: Strings, w: WikiText): Section {
   const u = w.units;
   const blocks: Block[] = [{ type: 'p', text: w.passives.intro }];
   for (const id of PASSIVE_IDS) {
@@ -350,14 +429,24 @@ function passives(d: WikiData, w: WikiText): Section {
     if (id === 'dodge') blocks.push({ type: 'note', text: w.passives.dodgeNote(d.dodge.base) });
   }
   blocks.push({ type: 'h3', text: w.passives.pierceTitle });
+  const gun = (id: WeaponId) => t.upgrades[id].name;
   blocks.push({
     type: 'table',
-    head: w.passives.pierceHead,
-    rows: d.pierce.map((r) => [u.count(r.level), u.count(r.highCaliber), u.count(r.shotgun), u.count(r.pistol)]),
-    widths: [1, 2, 2.4, 1.3],
-    align: ['c', 'r', 'r', 'r'],
+    head: w.passives.pierceHead(w.list([gun('rifle'), gun('minigun')]), gun('shotgun'), w.list([gun('rocket'), gun('flamethrower')]), gun('pistol')),
+    rows: d.pierce.map((r) => [u.count(r.level), u.count(r.highCaliber), u.count(r.shotgun), u.count(r.areaGuns), u.count(r.pistol)]),
+    widths: [1, 2.4, 2, 2.2, 1.2],
+    align: ['c', 'r', 'r', 'r', 'r'],
   });
   blocks.push({ type: 'note', text: w.passives.pierceNote });
+  blocks.push({ type: 'h3', text: w.passives.sniperPierceTitle });
+  blocks.push({ type: 'p', text: w.passives.sniperPierce(d.pierceLimit.max, d.pierceLimit.overflowDamagePct) });
+  blocks.push({
+    type: 'table',
+    head: w.passives.sniperPierceHead(SNIPER_PIERCE_CARD_LEVELS),
+    rows: d.sniperPierce.map((r) => [u.count(r.level), ...r.cells.map((c) => w.passives.sniperPierceCell(c.pierce, c.damagePct))]),
+    widths: [1.3, ...SNIPER_PIERCE_CARD_LEVELS.map(() => 1.5)],
+    align: ['c', ...SNIPER_PIERCE_CARD_LEVELS.map((): 'r' => 'r')],
+  });
   return { id: 'passives', title: w.passives.title, blocks };
 }
 
@@ -709,7 +798,7 @@ export function wikiDocument(lang: Lang, meta: WikiMeta | null, data: WikiData =
       rarities(data, t, w),
       cards(data, t, w),
       weapons(data, t, w),
-      passives(data, w),
+      passives(data, t, w),
       combat(data, w),
       xp(data, w),
       enemies(data, w),
