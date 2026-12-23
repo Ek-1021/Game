@@ -247,6 +247,7 @@ Diğer adres parametreleri:
 - `src/sim/`: oyun kuralları; three.js'e dokunmaz, testlerle sürülür.
 - `src/render/`, `src/fx/`, `src/audio/`, `src/ui/`, `src/input/`: çizim, efekt, ses,
   arayüz, girdi.
+- `src/audio/samples/`: CC0 ses kayıtları ve kaynakları (`CREDITS.md`); `scripts/sounds/build_sounds.py` keser.
 - `src/config/`: renkler yalnızca `palette.ts`'de, denge sayıları yalnızca `balance.ts`'de,
   oyuncunun gördüğü metinler yalnızca `strings/` klasöründe: `en.ts` (varsayılan, biçimi belirler)
   ve `tr.ts`. Yeni bir metin her dile birlikte eklenir; `tests/config/strings.test.ts` iki dilin

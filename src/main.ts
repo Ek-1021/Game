@@ -3,6 +3,7 @@ import { bindDebugKeys, parseAt, spawnDebugCrowd, teleportDebug } from './app/de
 import { registerOffline } from './app/offline';
 import { AudioEngine } from './audio/audio-engine';
 import { connectAudio } from './audio/connect';
+import { fetchBytes, loadSamples } from './audio/samples';
 import { SoundSystem } from './audio/sound-director';
 import type { WeaponId } from './config/balance';
 import { gunPicture } from './render/art/models/guns';
@@ -39,6 +40,8 @@ const audio = new AudioEngine(() => {
   return new AudioCtor();
 });
 connectAudio(audio, app.settings, window, document);
+// The recordings come once the page itself has loaded; until then every sound is synthesised.
+window.addEventListener('load', () => void loadSamples(audio, fetchBytes), { once: true });
 app.addSystem(new SoundSystem(audio));
 // Each gun's card picture is drawn once, the first time it is needed.
 const gunPictures = new Map<WeaponId, string | null>();

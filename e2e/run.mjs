@@ -114,6 +114,18 @@ function watchErrors(page, into) {
 }
 
 const screen = (page) => page.evaluate(() => window.__app.screen);
+
+/** Whether every recording has been decoded by this browser and the wind is blowing (after the first touch). */
+async function soundsReady(page) {
+  const want = { sounds: 6, loops: 4 };
+  const read = () => page.evaluate(() => ({ sounds: window.__audio.samples.size, loops: [...window.__audio.loops.values()].filter((l) => l.source).length, wind: !!window.__audio.loops.get('wind')?.node }));
+  let got = await read();
+  for (let i = 0; i < 60 && !(got.sounds === want.sounds && got.loops === want.loops && got.wind); i++) {
+    await page.waitForTimeout(250);
+    got = await read();
+  }
+  return { ok: got.sounds === want.sounds && got.loops === want.loops && got.wind, detail: JSON.stringify(got) };
+}
 /**
  * Waits up to `ms` for `fn` (run in the page with `arg`) to hold, and says whether it did. The game
  * writes its HUD and menus on its own frames, and in CI it renders in software, where one frame can
@@ -853,6 +865,8 @@ async function offline(browser) {
     t1 = await page.evaluate(() => window.__app.run.time);
     playing = (await screen(page)) === 'playing';
   }
+  const sounds = playing ? await soundsReady(page) : { ok: false, detail: 'no run' };
+  check('offline: the recorded sounds load from the cache', sounds.ok, sounds.detail);
   check('offline: a run starts and the clock runs', playing && t1 > t0, `t ${t0.toFixed(1)} → ${t1.toFixed(1)}`);
   check(
     'offline: nothing failed to load and the city worker started',
@@ -1448,6 +1462,8 @@ async function guns(browser, engine) {
   await run(() => window.__app.pause());
   await until(page, () => window.__app.screen === 'paused');
   await page.click('.menus button:has-text("CHEATS")');
+  const sounds = await soundsReady(page);
+  check(`guns (${engine}): the first touch brings in every recorded sound`, sounds.ok, sounds.detail);
   await page.click('[data-cheat="guns"] button');
   await page.click('.gun-tile[data-gun="shotgun"]');
   const asked = await until(page, () => !!document.querySelector('.menu-cheat-swap [data-key="swap:yes"]'));

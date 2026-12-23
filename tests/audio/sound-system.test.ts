@@ -6,7 +6,7 @@ import { Run } from '../../src/sim/run';
 
 function setup() {
   const calls: { name: SfxName; opts: PlayOptions }[] = [];
-  const sys = new SoundSystem({ play: (name, opts = {}) => void calls.push({ name, opts }) });
+  const sys = new SoundSystem({ play: (name, opts = {}) => void calls.push({ name, opts }), loop: () => undefined });
   const run = new Run({ seed: 2, aimMode: 'auto', spawning: false });
   let screen = 'playing';
   const ctx = () => ({ run, alpha: 1, dt: 1 / 60, time: run.time, screen, quality: {} }) as unknown as FrameContext;

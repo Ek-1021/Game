@@ -1,0 +1,26 @@
+# Sesler: ne, neden
+
+2026-12-23'te Gemini oyunun 3 dakikalık kaydını dinledi; Eren aşağıdaki beş maddeyi onayladı.
+
+1. **Karışık yol.** Zombi, kalp, rüzgâr ve ateş gerçek kayıt; silahlar ve arayüz kodla. Beğenilen sniper, pompalı,
+   silah değiştirme ve yenilgi melodisine dokunulmaz.
+2. **Hasar sesi hep duyulur.** `PRIORITY` (`sfx.ts`): ses yeri dolunca en önemsiz ve en eski ses kesilir; `hurt` anında
+   dünya kısılır (`DUCK`, `audio-engine.ts`).
+3. **Tek melodi.** Seviye atlama, yenilgi melodisinin yukarı çıkan hâli: sol–do–mi–sol, mi bemol yerine mi.
+4. **Sessizlikle gerilim.** Sürüden ve Dev'den 5 sn önce rüzgâr diner, inilti kesilir; can %30'un altında kalp atar
+   (`soundscape.ts`).
+5. **Müzik yalnız menüde ve boss'ta.** `musicMenu` ve `musicBoss` döngüleri hazır, dosyaları yok.
+
+## Ölçülenler
+
+- 90 zombi ve 40 sn'de hiçbir hasar sesi atılmıyordu (en çok 19 ses, sınır 32). Sorun tınıydı: enerjisi 200 Hz altındaydı,
+  telefon hoparlörü orayı çalmaz. 300 Hz üstünde kalabalığın 1,3 dB üstündeydi, şimdi yaklaşık 5,5 dB.
+- İnilti eskisinden yaklaşık 3 dB kısık. Yeni bir kayıt eklenince düzeyini `MIX`'te yeniden ayarla: kayıtlar sentezden gürültülü gelir.
+- Kulakla dinlenmedi.
+
+## Kayıt eklemek
+
+- Yalnızca CC0. Sonniss GDC paketi gibi "oyunda ücretsiz" sesler bu herkese açık depoya konamaz.
+- `src/audio/samples/<ad>-<n>.mp3`, `samples.ts` içindeki `TAKES`, `CREDITS.md`. Toplam 600 KB sınırını test denetler.
+- Müzik gelince `LOOP_FILES`'a eklenir. Uzun stereo parça çözülünce dakikası ~20 MB bellek tutar: 60–90 sn'lik döngü kullan;
+  600 KB sınırını müziği saymayacak biçimde ayır.

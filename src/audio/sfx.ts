@@ -1,8 +1,8 @@
 /**
- * Every sound effect, synthesised with Web Audio nodes (no audio files, no
- * licences). A recipe builds one voice from oscillators, noise and filters,
- * starts it at `v.t` and returns how long it rings. The engine can swap any
- * recipe for a real recording later (AudioEngine.setSample).
+ * Every sound effect, synthesised with Web Audio nodes. A recipe builds one
+ * voice from oscillators, noise and filters, starts it at `v.t` and returns
+ * how long it rings. Zombie voices, the heartbeat and the loops are real
+ * recordings (samples.ts); their recipes here play until those have loaded.
  *
  * Frequencies are in Hz, times in seconds from the voice's start; `v.rate`
  * scales every pitch (1 = as written).
@@ -51,6 +51,7 @@ export const SFX_NAMES = [
   'dodge',
   'crit',
   'revive',
+  'heartbeat',
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -62,6 +63,8 @@ export interface PlayOptions {
   pitch?: number;
   /** Stereo position −1 (left) … 1 (right). */
   pan?: number;
+  /** Seconds to wait before it starts. */
+  delay?: number;
 }
 
 /** Mix level of each sound before the player's volume. */
@@ -70,7 +73,7 @@ export const MIX: Readonly<Record<SfxName, number>> = {
   rifle: 0.52,
   shotgun: 0.6,
   sniper: 0.62,
-  minigun: 0.34,
+  minigun: 0.27,
   rocket: 0.66,
   flamethrower: 0.42,
   refuel: 0.36,
@@ -80,23 +83,23 @@ export const MIX: Readonly<Record<SfxName, number>> = {
   equip: 0.42,
   reloadOut: 0.34,
   reloadIn: 0.4,
-  moan: 0.32,
+  moan: 0.15,
   hit: 0.38,
   ricochet: 0.22,
-  death: 0.4,
+  death: 0.2,
   spitCharge: 0.3,
-  spitFire: 0.36,
+  spitFire: 0.75,
   acidSizzle: 0.26,
-  hurt: 0.6,
+  hurt: 0.95,
   xp: 0.24,
   levelUp: 0.42,
   cardPick: 0.38,
   reroll: 0.36,
   menu: 0.22,
-  bossRoar: 0.7,
+  bossRoar: 0.44,
   bossStep: 0.6,
-  runnerShriek: 0.34,
-  tankGrowl: 0.55,
+  runnerShriek: 0.2,
+  tankGrowl: 0.38,
   tankSlam: 0.7,
   explosion: 0.75,
   victory: 0.5,
@@ -108,6 +111,7 @@ export const MIX: Readonly<Record<SfxName, number>> = {
   dodge: 0.34,
   crit: 0.3,
   revive: 0.55,
+  heartbeat: 0.24,
 };
 
 /** Copies of one sound that may ring at once; extra requests are dropped. */
@@ -154,6 +158,62 @@ export const MAX_VOICES: Readonly<Record<SfxName, number>> = {
   dodge: 2,
   crit: 4,
   revive: 1,
+  heartbeat: 2,
+};
+
+/**
+ * How much a sound matters to the player. When every voice is taken, a new
+ * sound takes the place of the oldest one that matters less. FRONT sounds
+ * always play and are not lowered when the survivor is hurt.
+ */
+export const FRONT = 3;
+const CROWD = 0;
+const GUNS = 1;
+const THREAT = 2;
+export const PRIORITY: Readonly<Record<SfxName, number>> = {
+  pistol: GUNS,
+  rifle: GUNS,
+  shotgun: GUNS,
+  sniper: GUNS,
+  minigun: GUNS,
+  rocket: GUNS,
+  flamethrower: GUNS,
+  refuel: GUNS,
+  ignite: GUNS,
+  pump: GUNS,
+  shellIn: GUNS,
+  equip: GUNS,
+  reloadOut: GUNS,
+  reloadIn: GUNS,
+  moan: CROWD,
+  hit: CROWD,
+  ricochet: CROWD,
+  death: CROWD,
+  spitCharge: THREAT,
+  spitFire: THREAT,
+  acidSizzle: CROWD,
+  hurt: FRONT,
+  xp: CROWD,
+  levelUp: FRONT,
+  cardPick: FRONT,
+  reroll: FRONT,
+  menu: FRONT,
+  bossRoar: THREAT,
+  bossStep: THREAT,
+  runnerShriek: THREAT,
+  tankGrowl: THREAT,
+  tankSlam: THREAT,
+  explosion: THREAT,
+  victory: FRONT,
+  defeat: FRONT,
+  radio: THREAT,
+  woodHit: CROWD,
+  woodBreak: GUNS,
+  loot: THREAT,
+  dodge: THREAT,
+  crit: CROWD,
+  revive: FRONT,
+  heartbeat: FRONT,
 };
 
 /** Shared noise for one AudioContext. */
@@ -299,6 +359,8 @@ const pistol: Recipe = (v) => {
   // Crack: bright noise, gone in a tenth of a second.
   const crack = burst(v, 'white', 'bandpass', 2400 * r, 0.9, t, 0.001, 1, 0.09);
   crack.frequency.exponentialRampToValueAtTime(900 * r, t + 0.09);
+  // Snap: the sharp edge that makes it a gun and not a knock.
+  burst(v, 'white', 'highpass', 4200 * r, 0.7, t, 0.0005, 0.6, 0.03);
   // Body: a falling thump.
   const body = tone(v, 'sine', 170 * r, t, 0.002, 0.9, 0.12);
   body.frequency.exponentialRampToValueAtTime(48 * r, t + 0.1);
@@ -315,10 +377,14 @@ const pistol: Recipe = (v) => {
  */
 const rifle: Recipe = (v) => {
   const { t, rate: r } = v;
-  const crack = burst(v, 'white', 'bandpass', 3200 * r, 0.8, t, 0.0008, 1, 0.075);
+  // No two rounds alike: in automatic fire an exact repeat sounds like a drum machine.
+  const bright = 0.8 + v.rnd() * 0.45;
+  const weight = 0.85 + v.rnd() * 0.3;
+  const crack = burst(v, 'white', 'bandpass', 3200 * r * bright, 0.8, t, 0.0008, 1, 0.075);
   crack.frequency.exponentialRampToValueAtTime(1100 * r, t + 0.075);
-  const body = tone(v, 'sine', 140 * r, t, 0.002, 1, 0.14);
-  body.frequency.exponentialRampToValueAtTime(42 * r, t + 0.12);
+  const body = tone(v, 'sine', 140 * r * weight, t, 0.002, 1, 0.16);
+  body.frequency.exponentialRampToValueAtTime(42 * r, t + 0.13);
+  burst(v, 'brown', 'lowpass', 420 * r * weight, 0.6, t, 0.002, 0.7, 0.12);
   // Bolt carrier and buffer spring: a quick ring a moment after the crack.
   tone(v, 'triangle', 2650 * r, t + 0.012, 0.001, 0.07, 0.06);
   tone(v, 'square', 3600 * r, t + 0.006, 0.001, 0.06, 0.015);
@@ -366,18 +432,18 @@ const sniper: Recipe = (v) => {
 };
 
 /**
- * One round of the minigun (beta 1.2): a short, dry, low crack; at its rate
- * they run together into a buzz. A whine of the turning barrels rides on it.
+ * One round of the minigun (beta 1.2): a short, heavy, low crack; at its rate
+ * they run together into a roar. The turning barrels are the 'spin' loop.
  */
 const minigun: Recipe = (v) => {
   const { t, rate: r } = v;
-  const crack = burst(v, 'white', 'bandpass', 2000 * r, 0.9, t, 0.0008, 0.9, 0.045);
-  crack.frequency.exponentialRampToValueAtTime(800 * r, t + 0.045);
-  const body = tone(v, 'sine', 150 * r, t, 0.001, 0.7, 0.06);
-  body.frequency.exponentialRampToValueAtTime(60 * r, t + 0.06);
-  tone(v, 'sawtooth', 820 * r, t, 0.002, 0.05, 0.09);
-  burst(v, 'brown', 'lowpass', 700 * r, 0.5, t + 0.01, 0.005, 0.2, 0.15);
-  return 0.2;
+  const heavy = 0.85 + v.rnd() * 0.3;
+  const crack = burst(v, 'white', 'bandpass', 1700 * r * heavy, 0.8, t, 0.0008, 0.9, 0.05);
+  crack.frequency.exponentialRampToValueAtTime(600 * r, t + 0.05);
+  const body = tone(v, 'sine', 170 * r * heavy, t, 0.001, 0.9, 0.09);
+  body.frequency.exponentialRampToValueAtTime(58 * r, t + 0.08);
+  burst(v, 'brown', 'lowpass', 520 * r, 0.6, t, 0.002, 0.8, 0.14);
+  return 0.22;
 };
 
 /**
@@ -396,18 +462,19 @@ const rocket: Recipe = (v) => {
 };
 
 /**
- * A burst of flame (beta 1.2): a soft whoosh as the fuel lights, a roar that
- * swells and dies, and a crackle in it.
+ * A burst of flame (beta 1.2): fuel catching, a soft low whoosh with a crackle
+ * in it. The roar that joins the bursts together is the 'flame' loop.
  */
 const flamethrower: Recipe = (v) => {
   const { t, rate: r } = v;
-  const whoosh = burst(v, 'white', 'bandpass', 600 * r, 0.6, t, 0.04, 0.9, 0.45);
-  whoosh.frequency.exponentialRampToValueAtTime(1500 * r, t + 0.2);
-  burst(v, 'brown', 'lowpass', 400 * r, 0.6, t, 0.05, 0.8, 0.45);
-  for (let i = 0; i < 4; i++) {
-    burst(v, 'white', 'bandpass', 2500 * r * (0.7 + v.rnd() * 0.6), 4, t + 0.05 + v.rnd() * 0.35, 0.001, 0.12, 0.02);
+  const whoosh = burst(v, 'white', 'lowpass', 420 * r, 0.6, t, 0.09, 0.6, 0.45);
+  whoosh.frequency.linearRampToValueAtTime(900 * r, t + 0.12);
+  whoosh.frequency.exponentialRampToValueAtTime(320 * r, t + 0.5);
+  burst(v, 'brown', 'lowpass', 300 * r, 0.6, t, 0.06, 0.9, 0.5);
+  for (let i = 0; i < 3; i++) {
+    burst(v, 'white', 'bandpass', 1500 * r * (0.7 + v.rnd() * 0.6), 4, t + 0.08 + v.rnd() * 0.35, 0.001, 0.1, 0.02);
   }
-  return 0.55;
+  return 0.6;
 };
 
 /** The flamethrower's tank filled again (beta 1.2): a valve's click, a hiss of pressure, a second click. */
@@ -538,6 +605,15 @@ const ricochet: Recipe = (v) => {
   return 0.22;
 };
 
+/** The wet end of a zombie, under its voice whether recorded or not. */
+const splat: Recipe = (v) => {
+  const { t, rate: r } = v;
+  burst(v, 'white', 'bandpass', 520 * r, 1.4, t, 0.002, 0.7, 0.16);
+  const thud = tone(v, 'sine', 130 * r, t, 0.002, 0.6, 0.1);
+  thud.frequency.exponentialRampToValueAtTime(60 * r, t + 0.09);
+  return 0.2;
+};
+
 const death: Recipe = (v) => {
   const { t, rate: r } = v;
   const len = 0.55;
@@ -549,8 +625,7 @@ const death: Recipe = (v) => {
   const amp = gainNode(v, 0);
   envelope(amp, t, 0.02, 0.7, len);
   chain(o, filter(v, 'lowpass', 750 * r, 2), trem, amp, v.out);
-  // Splat.
-  burst(v, 'white', 'bandpass', 520 * r, 1.4, t, 0.002, 0.7, 0.16);
+  splat(v);
   return len + 0.1;
 };
 
@@ -578,11 +653,15 @@ const spitCharge: Recipe = (v) => {
   return len + 0.08;
 };
 
+/** A mouthful spat out: a wet cough of air and a few bubbles, no falling tone (that is a laser). */
 const spitFire: Recipe = (v) => {
   const { t, rate: r } = v;
-  burst(v, 'white', 'bandpass', 950 * r, 2, t, 0.002, 0.9, 0.08);
-  const pop = tone(v, 'sine', 330 * r, t, 0.002, 0.7, 0.14);
-  pop.frequency.exponentialRampToValueAtTime(110 * r, t + 0.12);
+  const cough = burst(v, 'white', 'bandpass', 620 * r, 1.1, t, 0.006, 1, 0.13);
+  cough.frequency.linearRampToValueAtTime(900 * r, t + 0.05);
+  burst(v, 'brown', 'lowpass', 500 * r, 0.7, t, 0.004, 0.9, 0.12);
+  for (let i = 0; i < 4; i++) {
+    burst(v, 'white', 'bandpass', (450 + v.rnd() * 900) * r, 5, t + 0.03 + i * 0.03 + v.rnd() * 0.02, 0.003, 0.5, 0.025);
+  }
   return 0.25;
 };
 
@@ -600,18 +679,37 @@ const acidSizzle: Recipe = (v) => {
   return len + 0.1;
 };
 
+/**
+ * Kerem is hit. A phone's speaker plays next to nothing below 200 Hz, so the
+ * blow is carried by its middle: a hard smack, a thump whose start is high
+ * enough to hear, and a short grunt.
+ */
 const hurt: Recipe = (v) => {
   const { t, rate: r } = v;
-  const thump = tone(v, 'sine', 96 * r, t, 0.002, 1, 0.18);
-  thump.frequency.exponentialRampToValueAtTime(58 * r, t + 0.15);
-  burst(v, 'white', 'lowpass', 1300 * r, 0.7, t, 0.002, 0.7, 0.12);
-  // A rough, short grunt.
-  const o = osc(v, 'square', 175 * r, t + 0.01, 0.16);
-  o.frequency.linearRampToValueAtTime(140 * r, t + 0.15);
-  const a = gainNode(v, 0);
-  envelope(a, t + 0.01, 0.01, 0.35, 0.12);
-  chain(o, filter(v, 'lowpass', 850, 1.5), a, v.out);
-  return 0.3;
+  const smack = burst(v, 'white', 'bandpass', 1500 * r, 0.8, t, 0.001, 1, 0.07);
+  smack.frequency.exponentialRampToValueAtTime(500 * r, t + 0.07);
+  const thump = tone(v, 'triangle', 330 * r, t, 0.002, 1, 0.2);
+  thump.frequency.exponentialRampToValueAtTime(85 * r, t + 0.14);
+  burst(v, 'brown', 'lowpass', 700 * r, 0.7, t, 0.002, 0.9, 0.16);
+  const len = 0.24;
+  const o = osc(v, 'sawtooth', 165 * r, t + 0.02, len);
+  o.frequency.linearRampToValueAtTime(118 * r, t + 0.02 + len);
+  const throat = gainNode(v, 0);
+  envelope(throat, t + 0.02, 0.015, 0.75, len - 0.03);
+  o.connect(throat);
+  chain(throat, filter(v, 'bandpass', 620 * r, 3), v.out);
+  chain(throat, filter(v, 'bandpass', 1080 * r, 4), v.out);
+  return 0.32;
+};
+
+/** Two soft beats, high enough for a phone to play. */
+const heartbeat: Recipe = (v) => {
+  const { t, rate: r } = v;
+  for (const [at, f, peak] of [[0, 150, 1], [0.24, 125, 0.75]] as const) {
+    const beat = tone(v, 'triangle', f * r, t + at, 0.008, peak, 0.14);
+    beat.frequency.exponentialRampToValueAtTime(f * 0.55 * r, t + at + 0.12);
+  }
+  return 0.45;
 };
 
 const xp: Recipe = (v) => {
@@ -623,14 +721,18 @@ const xp: Recipe = (v) => {
   return 0.26;
 };
 
+/**
+ * The end melody (`defeat`: G E♭ C G, falling, minor) turned around: the same
+ * voice climbs the same notes, and the E♭ opens to E. One theme for the game:
+ * it falls when the watch is lost and rises when the survivor grows stronger.
+ */
 const levelUp: Recipe = (v) => {
   const { t, rate: r } = v;
-  const notes = [523.25, 659.25, 783.99, 1046.5];
-  notes.forEach((n, i) => {
-    tone(v, 'triangle', n * r, t + i * 0.07, 0.005, 0.55, 0.38);
-    tone(v, 'sine', n * 2 * r, t + i * 0.07, 0.005, 0.12, 0.25);
-  });
-  return 0.8;
+  const notes = [196.0, 261.63, 329.63, 392.0];
+  notes.forEach((n, i) => pad(v, 'triangle', n * r, t + i * 0.1, i === 3 ? 0.3 : 0.12, i === 3 ? 0.7 : 0.4, 0.34));
+  pad(v, 'sine', 784 * r, t + 0.3, 0.2, 0.7, 0.1);
+  pad(v, 'triangle', 130.81 * r, t, 0.4, 0.8, 0.16);
+  return 1.35;
 };
 
 const cardPick: Recipe = (v) => {
@@ -913,4 +1015,50 @@ export const RECIPES: Readonly<Record<SfxName, Recipe>> = {
   dodge,
   crit,
   revive,
+  heartbeat,
 };
+
+/** Recipes that play along with a recording of the same sound. */
+export const LAYERS: Readonly<Partial<Record<SfxName, Recipe>>> = { death: splat };
+
+// ── loops ───────────────────────────────────────────────────────────────────
+
+/** Sounds that go on until told to stop: the night, fires, held triggers and music. */
+export const LOOP_NAMES = ['wind', 'fire', 'flame', 'spin', 'musicMenu', 'musicBoss'] as const;
+export type LoopName = (typeof LOOP_NAMES)[number];
+
+/** Mix level of each loop at full strength. */
+export const LOOP_MIX: Readonly<Record<LoopName, number>> = {
+  wind: 0.22,
+  fire: 0.5,
+  flame: 0.4,
+  spin: 0.2,
+  musicMenu: 0.4,
+  musicBoss: 0.35,
+};
+
+/** A loop's recording and the part of it that repeats (s). */
+export interface LoopSource {
+  buffer: AudioBuffer;
+  start: number;
+  end: number;
+}
+
+const SPIN_RATE = 22050;
+
+/**
+ * The minigun's turning barrels, one second that repeats without a seam:
+ * every partial is a whole number of hertz.
+ */
+export function makeSpin(ctx: AudioContext, rnd: () => number): LoopSource {
+  const buffer = ctx.createBuffer(1, SPIN_RATE, SPIN_RATE);
+  const out = buffer.getChannelData(0);
+  const partials: [freq: number, level: number][] = [[96, 0.5], [192, 0.4], [288, 0.24], [384, 0.2], [576, 0.16], [768, 0.08]];
+  // Bearings: a rough hiss made of partials too, so that it repeats as cleanly.
+  for (let i = 0; i < 16; i++) partials.push([Math.round(500 + rnd() * 1300), 0.035]);
+  for (const [f, level] of partials) {
+    const phase = rnd() * Math.PI * 2;
+    for (let i = 0; i < SPIN_RATE; i++) out[i]! += level * Math.sin((2 * Math.PI * f * i) / SPIN_RATE + phase);
+  }
+  return { buffer, start: 0, end: 1 };
+}

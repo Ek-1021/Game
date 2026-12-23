@@ -7,7 +7,7 @@
 
 - Yayındaki sürüm: **beta 1.2** (`src/config/version.ts`), 2026-12-23.
 - Harita ekranında Eren'in resmi ve bulanık arka planı da beta 1.2 adıyla yayında (`docs/handover/tasks-2026-12-23.md`, C1).
-- 1274 birim testi geçiyor.
+- 1291 birim testi geçiyor.
 - Gereken model ve görsellerin listesi Eren'e gönderildi (`docs/handover/model-listesi.md`). Modelleri Eren bulup gönderecek;
   o göndermeden hiçbir model değişmez, model önerilmez.
 
@@ -24,8 +24,8 @@
 - Kamera uzaklığı ve karakter boyutu telefonda yeterli mi?
 - "SON NÖBET", "Kerem" ve "Dev" adları kalıcı mı?
 - İlk dakikaların zorluğu nasıl?
-- Sentez sesler yeterli mi, gerçek kayıt mı eklensin? Sesler bugüne dek yalnızca ölçüldü, kulakla
-  dinlenmedi; Eren'den Gemini'ye dinletip raporunu getirmesi istendi. Oyunda müzik yok.
+- Yeni sesler (`docs/handover/sesler.md`) nasıl? Yalnızca ölçüldüler; Eren dinleyip söyleyecek. Menü ve boss
+  müziğini Eren Gemini'de yaptırıp getirecek; oyun yerini hazır tutuyor, dosya gelene dek müzik yok.
 - Arayüz görünümü beğenildi mi?
 
 ## Geçmiş

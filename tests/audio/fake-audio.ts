@@ -146,6 +146,10 @@ export class FakeAudioContext {
     return { numberOfChannels: channels, length, sampleRate: rate, duration: length / rate, getChannelData: (c: number) => data[c]! };
   }
 
+  decodeAudioData(bytes: ArrayBuffer) {
+    return Promise.resolve(this.createBuffer(1, Math.max(1, bytes.byteLength), this.sampleRate));
+  }
+
   /** Sources started so far. */
   started(): FakeSource[] {
     return this.nodes.filter((n): n is FakeSource => n instanceof FakeSource && n.started);

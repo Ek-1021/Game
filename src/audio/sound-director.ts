@@ -4,18 +4,24 @@
  * a crowd from drowning the mix (moans at most once a second, a few hits per
  * frame), and climbs the XP pitch while pickups come in quick succession.
  *
- * `SoundSystem` hooks a director and an AudioEngine into the App.
+ * `SoundSystem` hooks a director, the soundscape and an AudioEngine into the App.
  */
 import type { App, AppSystem, FrameContext, Screen } from '../app/app';
 import { Rng } from '../core/rng';
 import type { RunEvent } from '../sim/events';
 import type { Run } from '../sim/run';
 import type { PlayOptions, SfxName } from './sfx';
+import { type ScapePlayer, Soundscape } from './soundscape';
 
 /** Presentation tuning (not game balance). Times in seconds, distances in metres. */
 export const SOUND = {
   /** Shortest time between two zombie moans. */
   moanCooldown: 1,
+  /** Pitch spread of moans; the recordings differ among themselves already. */
+  moanSpread: 0.12,
+  /** A horde answers from three sides: how far off each voice stands (m) and when it comes in (s). */
+  hordeAt: 9,
+  hordeDelays: [0, 0.22, 0.5],
   /** XP pickups closer together than this keep climbing in pitch. */
   xpChainGap: 0.4,
   /** Semitones per pickup and the highest step of the climb. */
@@ -206,7 +212,7 @@ export class SoundDirector {
         this.emit('ignite', this.at(ev.x, ev.z, this.vary(0.08), true));
         break;
       case 'surge':
-        this.moan(now, this.lx, this.lz);
+        this.horde(now);
         break;
       case 'crateDropped':
         this.emit('radio', {});
@@ -237,7 +243,17 @@ export class SoundDirector {
     this.lastMoan = now;
     // The cooldown already limits moans; the per-batch cap would also block
     // ambient moans, which come between event batches.
-    this.out.play('moan', this.at(x, z, this.vary(0.18)));
+    this.out.play('moan', this.at(x, z, this.vary(SOUND.moanSpread)));
+  }
+
+  /** A horde has come: moans from the left, the right and ahead, one after another. */
+  private horde(now: number): void {
+    this.lastMoan = now;
+    for (const [i, delay] of SOUND.hordeDelays.entries()) {
+      const side = [-1, 1, 0][i] ?? 0;
+      const at = this.at(this.lx + side * SOUND.hordeAt, this.lz - (side === 0 ? SOUND.hordeAt : 0), this.vary(SOUND.moanSpread), true);
+      this.out.play('moan', { ...at, delay });
+    }
   }
 
   /** Pan and distance fade for a sound at (x, z); `loud` sounds (boss) keep more volume far away. */
@@ -272,15 +288,18 @@ export class SoundSystem implements AppSystem {
   readonly director: SoundDirector;
   private run: Run | null = null;
   private lastTime = 0;
+  readonly scape: Soundscape;
 
-  constructor(readonly engine: SfxPlayer) {
+  constructor(readonly engine: ScapePlayer) {
     this.director = new SoundDirector(engine);
+    this.scape = new Soundscape(engine);
   }
 
   onRunStart(run: Run, _app?: App): void {
     this.run = run;
     this.lastTime = run.time;
     this.director.reset();
+    this.scape.reset();
   }
 
   onEvents(events: readonly RunEvent[], ctx: FrameContext): void {
@@ -288,6 +307,7 @@ export class SoundSystem implements AppSystem {
     const p = ctx.run.player;
     this.director.setListener(p.x, p.z);
     this.director.handle(events, ctx.run.time);
+    for (const ev of events) if (ev.type === 'shot') this.scape.shot(ev.weapon, ctx.run.time);
   }
 
   frame(ctx: FrameContext): void {
@@ -295,7 +315,8 @@ export class SoundSystem implements AppSystem {
     if (run !== this.run) this.onRunStart(run);
     const dt = Math.max(0, Math.min(0.25, run.time - this.lastTime));
     this.lastTime = run.time;
-    if (dt <= 0 || ctx.screen !== 'playing') return;
+    this.scape.update(run, ctx.screen, ctx.dt);
+    if (dt <= 0 || ctx.screen !== 'playing' || this.scape.hush) return;
     const p = run.player;
     const r2 = SOUND.ambientRadius ** 2;
     let near = 0;
