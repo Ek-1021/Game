@@ -257,8 +257,9 @@ export class Menus {
   /**
    * The character screen, after PLAY and before the maps: a tile for each
    * character and, for the one picked, who they are, their starting gun and
-   * their weapon set. The pick is kept for
-   * the next run, so a player who changes nothing goes on with one tap.
+   * the kind of weapons they use, without naming the guns still to be found.
+   * The pick is kept for the next run, so a player who changes nothing goes on
+   * with one tap.
    */
   showCharacters(back: () => void): void {
     const t = this.t;
@@ -324,11 +325,7 @@ export class Menus {
           gunName,
         ]),
         h('h4', { class: 'character-label' }, C.weapons),
-        h(
-          'ul',
-          { class: 'character-guns' },
-          def.weapons.map((g) => h('li', { 'data-gun': g }, [icon(g), t.upgrades[g].name])),
-        ),
+        h('p', { class: 'character-set' }, C.weaponSets[id]),
       ]),
     ];
   }

@@ -73,12 +73,14 @@ export const en = {
     names: { soldier: 'Soldier' } satisfies Record<CharacterId, string>,
     roles: { soldier: 'The last watch' } satisfies Record<CharacterId, string>,
     descs: {
-      soldier: 'At home with every gun in the city, from a pistol to a rocket launcher.',
+      soldier: 'Hand him a gun and he knows what to do with it.',
     } satisfies Record<CharacterId, string>,
     /** Spoken name of a character's picture. */
     picture: (name: string): string => `${name}, standing ready`,
     startsWith: 'Starts with',
     weapons: 'Weapon set',
+    /** The kind of weapons, never their names: which guns there are is for the run to show. */
+    weaponSets: { soldier: 'Modern firearms' } satisfies Record<CharacterId, string>,
     choose: 'CHOOSE MAP',
   },
 

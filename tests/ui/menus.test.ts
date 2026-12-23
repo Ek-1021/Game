@@ -216,14 +216,18 @@ describe('Menus', () => {
       byText(menus.el, STR.menu.play).click();
     };
 
-    it('shows the soldier picked: name, starting gun and every gun of the weapon set', () => {
+    it('shows the soldier picked: name, starting gun and the kind of weapons, no other gun named', () => {
       open();
       const tiles = [...menus.el.querySelectorAll<HTMLButtonElement>('.character-tile')];
       expect(tiles.map((b) => [b.dataset.character, b.getAttribute('aria-pressed')])).toEqual([['soldier', 'true']]);
       expect(menus.el.querySelector('.character-name')?.textContent).toBe('Soldier');
       expect(menus.el.querySelector('.character-start')?.textContent).toBe('Glock 17');
-      const guns = [...menus.el.querySelectorAll<HTMLElement>('.character-guns li')].map((e) => e.dataset.gun);
-      expect(guns).toEqual(CHARACTERS.soldier.weapons);
+      expect(menus.el.querySelector('.character-set')?.textContent).toBe('Modern firearms');
+      // Which guns there are is for the run to show (Eren, 2026-12-23).
+      const says = menus.el.querySelector('.character-detail')!.innerHTML;
+      for (const g of CHARACTERS.soldier.weapons) {
+        if (g !== CHARACTERS.soldier.startingGun) expect(says).not.toContain(STR.upgrades[g].name);
+      }
       // A returning player goes on with one tap.
       expect(document.activeElement).toBe(byText(menus.el, STR.characters.choose));
     });
@@ -234,6 +238,7 @@ describe('Menus', () => {
       other.showCharacters(() => {});
       expect(other.el.querySelector('h2')?.textContent).toBe('KARAKTERLER');
       expect(other.el.querySelector('.character-name')?.textContent).toBe('Asker');
+      expect(other.el.querySelector('.character-set')?.textContent).toBe('Modern ateşli silahlar');
       expect(other.el.querySelector('.character-portrait img')?.getAttribute('src')).toBe('data:soldier');
       other.el.querySelector<HTMLButtonElement>('.character-tile')!.click();
       expect(settings.get().character).toBe('soldier');

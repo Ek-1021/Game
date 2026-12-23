@@ -47,11 +47,12 @@ export const tr = {
     names: { soldier: 'Asker' },
     roles: { soldier: 'Son nöbetçi' },
     descs: {
-      soldier: 'Tabancadan roketatara, şehirdeki her silahı kullanır.',
+      soldier: 'Eline geçen her silahı kullanmayı bilir.',
     },
     picture: (name: string): string => `${name}, nöbette`,
     startsWith: 'Başlangıç silahı',
     weapons: 'Silah seti',
+    weaponSets: { soldier: 'Modern ateşli silahlar' },
     choose: 'HARİTA SEÇ',
   },
 

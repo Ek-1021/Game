@@ -200,9 +200,9 @@ async function desktop(browser) {
   const who = await page.evaluate(() => {
     const art = document.querySelector('.character-portrait img');
     const box = art?.getBoundingClientRect();
-    return { name: document.querySelector('.character-name')?.textContent, art: !!art?.complete && art.naturalWidth > 0 && box.height > 80, guns: document.querySelectorAll('.character-guns li').length };
+    return { name: document.querySelector('.character-name')?.textContent, art: !!art?.complete && art.naturalWidth > 0 && box.height > 80, start: document.querySelector('.character-start')?.textContent, set: document.querySelector('.character-set')?.textContent };
   });
-  check('desktop: PLAY opens the characters, the soldier with his picture and his guns', who.name === 'Soldier' && who.art && who.guns === 7, JSON.stringify(who));
+  check('desktop: PLAY opens the characters, the soldier with his picture, his starting gun and the kind of weapons', who.name === 'Soldier' && who.art && who.start === 'Glock 17' && who.set === 'Modern firearms', JSON.stringify(who));
   await page.click('.menu-characters .btn.primary');
   await page.waitForSelector('.menus .map-card');
   const maps = await page.evaluate(() => {
@@ -997,7 +997,7 @@ const endReport = (page, sel) =>
     const sc = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0 && !e.closest('[hidden]'));
     const sr = sc.getBoundingClientRect();
     const sticky = [...sc.querySelectorAll('nav.actions')].find((n) => getComputedStyle(n).position === 'sticky');
-    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .howto li, .stats > div, .card, .gun-tile, .character-tile, .character-guns li, .wiki-p, .wiki-note')].filter(
+    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .howto li, .stats > div, .card, .gun-tile, .character-tile, .character-info p, .wiki-p, .wiki-note')].filter(
       (e) => e.getClientRects().length > 0 && !(sticky && sticky.contains(e)),
     );
     const last = content.at(-1);

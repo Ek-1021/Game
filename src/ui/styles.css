@@ -1935,8 +1935,7 @@
 
 .character-name,
 .character-label,
-.character-info p,
-.character-info ul {
+.character-info p {
   margin: 0;
 }
 
@@ -1954,11 +1953,6 @@
 
 .character-desc {
   max-width: 34rem;
-}
-
-.character-info ul {
-  padding: 0;
-  list-style: none;
 }
 
 .character-label {
@@ -1988,23 +1982,8 @@
   height: 28px;
 }
 
-.character-guns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-}
-
-.character-guns li {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 15px;
-}
-
-.character-guns .icon {
-  width: 20px;
-  height: 20px;
-  color: var(--c-text-dim);
+.character-set {
+  font-size: 16px;
 }
 
 /* The maps screen (Y6): each map a card, its picture beside its name (above
