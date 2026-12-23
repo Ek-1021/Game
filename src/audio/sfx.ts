@@ -680,7 +680,7 @@ const acidSizzle: Recipe = (v) => {
 };
 
 /**
- * Kerem is hit. A phone's speaker plays next to nothing below 200 Hz, so the
+ * The soldier is hit. A phone's speaker plays next to nothing below 200 Hz, so the
  * blow is carried by its middle: a hard smack, a thump whose start is high
  * enough to hear, and a short grunt.
  */

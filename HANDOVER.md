@@ -7,10 +7,10 @@
 
 - Yayındaki sürüm: **beta 1.2** (`src/config/version.ts`), 2026-12-23.
 - Harita ekranında Eren'in resmi ve bulanık arka planı da beta 1.2 adıyla yayında (`docs/handover/tasks-2026-12-23.md`, C1).
-- 1291 birim testi geçiyor.
+- 1299 birim testi geçiyor.
 - Gereken model ve görsellerin listesi Eren'e gönderildi (`docs/handover/model-listesi.md`). Modelleri Eren bulup gönderecek;
   o göndermeden hiçbir model değişmez, model önerilmez.
-- Yayında değil, `claude/sonraki-beta-iyilestirme` dalında: karakter seçimi (şimdilik yalnız Asker), hilelerde nadirlik,
+- Yayında değil, `claude/lucid-ptolemy-5aoz16` dalında birleşti: yeni sesler (`docs/handover/sesler.md`), karakter seçimi (şimdilik yalnız Asker), hilelerde nadirlik,
   roketin menzille hasar kaybetmemesi (`docs/handover/tasks-2026-12-23.md`, C3).
 
 ## Bilinen sorunlar
@@ -27,8 +27,8 @@
 - Kamera uzaklığı ve karakter boyutu telefonda yeterli mi?
 - "SON NÖBET" ve "Dev" adları kalıcı mı?
 - İlk dakikaların zorluğu nasıl?
-- Yeni sesler (`docs/handover/sesler.md`) nasıl? Yalnızca ölçüldüler; Eren dinleyip söyleyecek. Menü ve boss
-  müziğini Eren Gemini'de yaptırıp getirecek; oyun yerini hazır tutuyor, dosya gelene dek müzik yok.
+- Yeni sesleri dinledi ve onayladı (2026-12-23). Menü ve boss müziğini Gemini'de yaptırdı, dosyalarını getirecek;
+  gelince eklenir ve hepsi tek sürümde yayınlanır.
 - Arayüz görünümü beğenildi mi?
 
 ## Geçmiş

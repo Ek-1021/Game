@@ -16,7 +16,7 @@
 - 90 zombi ve 40 sn'de hiçbir hasar sesi atılmıyordu (en çok 19 ses, sınır 32). Sorun tınıydı: enerjisi 200 Hz altındaydı,
   telefon hoparlörü orayı çalmaz. 300 Hz üstünde kalabalığın 1,3 dB üstündeydi, şimdi yaklaşık 5,5 dB.
 - İnilti eskisinden yaklaşık 3 dB kısık. Yeni bir kayıt eklenince düzeyini `MIX`'te yeniden ayarla: kayıtlar sentezden gürültülü gelir.
-- Kulakla dinlenmedi.
+- Eren örnek dosyaları dinleyip onayladı (2026-12-23); gerçek telefonda oyun içinde henüz denenmedi.
 
 ## Kayıt eklemek
 
