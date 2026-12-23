@@ -205,10 +205,13 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
   silah başına kart senaryosu), sürüm "beta 1.2". E2E'de yeni `arsenal` akışı (`e2e/run.mjs`; Chromium'da desktop-phone
   parçasında, WebKit'te `webkit-arsenal` parçasında).
 - Kararlar B-1 … B-16 görev dosyasında (Eren'e son raporda listelenir).
-- **Durum:** bitti; npm test 1276/1276, tsc ve derleme temiz, E2E 146/146 (Chromium + WebKit, 8 parça). main'e alındı.
+- **Durum:** bitti; npm test 1276/1276, tsc ve derleme temiz, E2E 154/154 (Chromium + WebKit, 8 parça). main'e alındı.
 - E2E'de öğrenilenler: bir silahın atış sayısını, yürüyenleri koyan aynı `page.evaluate` içinde oku; sonraki bir
   çağrıda okunursa sniper'ın bir sonraki karede attığı ilk mermi sayılmaz (bir kez bu yüzden kırmızı çıktı). Her yeni silah
   için ayrıca "yürüyen sırası tamamen inene kadar ateşe devam eder" denetimi var (ilk atıştan sonra duran bir silahı yakalar).
+  Bu denetimlerin pencereleri saatle değil oyun zamanıyla sayılır (`run.time`; saat sınırı yalnızca hiç ilerlemeyen bir
+  oyunu durdurur): yoğun bir CI makinesinde 6 sn'lik saat penceresine iki karelik oyun sığdı ve minigun bir kez ateş etti.
+  Ayrıca "savaş sırasında hiçbir Kerem görünümü kurulmaz" denetimi (`?debug` altında `window.__gameView`).
 
 ### beta 1.1 (2026-12-21): `docs/handover/tasks-2026-12-21.md`
 
