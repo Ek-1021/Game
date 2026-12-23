@@ -148,7 +148,7 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   yanına girince ya da vurulunca patlar, diğer zombilere zarar vermez; **Tank** (5. dakikadan) yavaş ama çok
   güçlüdür ve zamanla güçlenir, yumruklarını yere vurup çevresine hasar verir; vuracağı yer kırmızı halkayla
   görünür. Dev her zaman Tank'tan güçlüdür.
-- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an beta 1.2).
+- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an beta 1.3).
 
 **Oyun wikisi**
 
@@ -250,7 +250,7 @@ Diğer adres parametreleri:
 - `src/sim/`: oyun kuralları; three.js'e dokunmaz, testlerle sürülür.
 - `src/render/`, `src/fx/`, `src/audio/`, `src/ui/`, `src/input/`: çizim, efekt, ses,
   arayüz, girdi.
-- `src/audio/samples/`: CC0 ses kayıtları ve kaynakları (`CREDITS.md`); `scripts/sounds/build_sounds.py` keser.
+- `src/audio/samples/`: CC0 ses kayıtları ve kaynakları (`CREDITS.md`); `scripts/sounds/build_sounds.py` keser, müziği `build_music.py`.
 - `src/config/`: renkler yalnızca `palette.ts`'de, denge sayıları yalnızca `balance.ts`'de,
   oyuncunun gördüğü metinler yalnızca `strings/` klasöründe: `en.ts` (varsayılan, biçimi belirler)
   ve `tr.ts`. Yeni bir metin her dile birlikte eklenir; `tests/config/strings.test.ts` iki dilin

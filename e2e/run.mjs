@@ -117,7 +117,7 @@ const screen = (page) => page.evaluate(() => window.__app.screen);
 
 /** Whether every recording has been decoded by this browser and the wind is blowing (after the first touch). */
 async function soundsReady(page) {
-  const want = { sounds: 6, loops: 4 };
+  const want = { sounds: 6, loops: 6 };
   const read = () => page.evaluate(() => ({ sounds: window.__audio.samples.size, loops: [...window.__audio.loops.values()].filter((l) => l.source).length, wind: !!window.__audio.loops.get('wind')?.node }));
   let got = await read();
   for (let i = 0; i < 60 && !(got.sounds === want.sounds && got.loops === want.loops && got.wind); i++) {
@@ -193,7 +193,7 @@ async function desktop(browser) {
     const r = el?.getBoundingClientRect();
     return { text: el?.textContent, bottomLeft: !!r && r.left < 80 && r.bottom > window.innerHeight - 60 && r.height > 0 };
   });
-  check('desktop: the version label sits small in the bottom-left corner (beta 1.2)', version.text === 'beta 1.2' && version.bottomLeft, `"${version.text}"`);
+  check('desktop: the version label sits small in the bottom-left corner (beta 1.3)', version.text === 'beta 1.3' && version.bottomLeft, `"${version.text}"`);
 
   await page.click('.menus .btn.primary');
   await page.waitForSelector('.menu-characters .character-detail');

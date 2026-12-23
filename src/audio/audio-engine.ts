@@ -337,7 +337,7 @@ export class AudioEngine {
     gain.connect(this.world);
     src.onended = () => gain.disconnect();
     // Music starts at its beginning, everything else anywhere.
-    src.start(t, name.startsWith('music') ? l.source.start : l.source.start + this.rnd() * (l.source.end - l.source.start));
+    src.start(t, name.startsWith('music') ? (l.source.from ?? l.source.start) : l.source.start + this.rnd() * (l.source.end - l.source.start));
     l.node = { src, gain };
   }
 

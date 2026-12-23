@@ -1042,6 +1042,8 @@ export interface LoopSource {
   buffer: AudioBuffer;
   start: number;
   end: number;
+  /** Where music begins, when it has an opening before the part that repeats (s). */
+  from?: number;
 }
 
 const SPIN_RATE = 22050;

@@ -30,9 +30,11 @@ describe('recordings', () => {
     for (const f of loops) expect(files).toContain(f);
   });
 
-  it('stays small enough for a phone (under 600 KB in all)', () => {
-    const bytes = files.reduce((n, f) => n + statSync(resolve(DIR, `${f}.mp3`)).size, 0);
-    expect(bytes).toBeLessThan(600 * 1024);
+  it('stays small enough for a phone (the sounds under 600 KB in all, the music under 2 MB)', () => {
+    const bytes = (music: boolean) =>
+      files.filter((f) => f.startsWith('music-') === music).reduce((n, f) => n + statSync(resolve(DIR, `${f}.mp3`)).size, 0);
+    expect(bytes(false)).toBeLessThan(600 * 1024);
+    expect(bytes(true)).toBeLessThan(2 * 1024 * 1024);
   });
 
   it('hands every sound its takes and every loop its repeating part', async () => {
@@ -46,6 +48,8 @@ describe('recordings', () => {
       const l = b.loops.get(name as LoopName)!;
       expect(l.end - l.start).toBeCloseTo(sec, 6);
     }
+    const boss = b.loops.get('musicBoss')!;
+    expect(boss.start - boss.from!).toBeCloseTo(LOOP_FILES.musicBoss!.intro!, 6);
   });
 
   it('keeps the synthesised sound of a file that does not load, and loads the rest', async () => {

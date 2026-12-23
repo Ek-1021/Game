@@ -9,7 +9,8 @@
 3. **Tek melodi.** Seviye atlama, yenilgi melodisinin yukarı çıkan hâli: sol–do–mi–sol, mi bemol yerine mi.
 4. **Sessizlikle gerilim.** Sürüden ve Dev'den 5 sn önce rüzgâr diner, inilti kesilir; can %30'un altında kalp atar
    (`soundscape.ts`).
-5. **Müzik yalnız menüde ve boss'ta.** `musicMenu` ve `musicBoss` döngüleri hazır, dosyaları yok.
+5. **Müzik yalnız menüde ve boss'ta.** Eren'in Gemini'de ürettiği iki parça (2026-12-23). Menününki her ölçüde değiştiği
+   için bütünü çalar (63 sn, 76 BPM, 10 ölçü). Boss'unki 9,3 sn'lik girişten sonra 41,5 sn'lik kısmı tekrarlar (104 BPM, 72 vuruş).
 
 ## Ölçülenler
 
@@ -22,5 +23,5 @@
 
 - Yalnızca CC0. Sonniss GDC paketi gibi "oyunda ücretsiz" sesler bu herkese açık depoya konamaz.
 - `src/audio/samples/<ad>-<n>.mp3`, `samples.ts` içindeki `TAKES`, `CREDITS.md`. Toplam 600 KB sınırını test denetler.
-- Müzik gelince `LOOP_FILES`'a eklenir. Uzun stereo parça çözülünce dakikası ~20 MB bellek tutar: 60–90 sn'lik döngü kullan;
-  600 KB sınırını müziği saymayacak biçimde ayır.
+- Müzik `scripts/sounds/build_music.py` ile kesilir, sınırı ayrı: toplam 2 MB. Çözülünce stereo dakikası ~20 MB bellek
+  tutar; yeni parça eklerken 60 sn civarında kal.

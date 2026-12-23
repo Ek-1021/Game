@@ -2,7 +2,8 @@
  * The recorded sounds: which file is which sound, and loading them. Until a
  * file has arrived (or if it never does) the synthesised recipe of the same
  * name plays, so nothing waits for this. Sources and licences:
- * samples/CREDITS.md. The files are cut by scripts/sounds/build_sounds.py.
+ * samples/CREDITS.md. The files are cut by scripts/sounds/build_sounds.py and
+ * build_music.py.
  */
 import type { LoopName, LoopSource, SfxName } from './sfx';
 
@@ -19,11 +20,22 @@ export const TAKES: Readonly<Record<string, SfxName>> = {
   heartbeat: 'heartbeat',
 };
 
-/** `samples/<file>.mp3` of each loop and the length of the part that repeats (s), as cut by the script. */
-export const LOOP_FILES: Readonly<Partial<Record<LoopName, { file: string; sec: number }>>> = {
+interface LoopFile {
+  file: string;
+  /** Length of the part that repeats (s), as cut by the script. */
+  sec: number;
+  /** Length of an opening heard once, before that part (s). */
+  intro?: number;
+}
+
+/** `samples/<file>.mp3` of each loop, in the order they are fetched after the short sounds. */
+export const LOOP_FILES: Readonly<Partial<Record<LoopName, LoopFile>>> = {
   wind: { file: 'wind-loop', sec: 24 },
   fire: { file: 'fire-loop', sec: 9.2 },
   flame: { file: 'flame-loop', sec: 5 },
+  // Ten bars of eight beats at 76 a minute; an opening, then 72 beats at 104.
+  musicMenu: { file: 'music-menu', sec: 63.158 },
+  musicBoss: { file: 'music-boss', sec: 41.538, intro: 9.306 },
 };
 
 /** Each loop file holds this much more of the loop on both sides (s), so MP3 padding is never heard. */
@@ -56,8 +68,9 @@ export async function loadSamples(
     const takes = [...urls.keys()].filter((f) => f.replace(/-\d+$/, '') === prefix).sort();
     jobs.push(Promise.all(takes.map(read)).then((buffers) => bank.setSamples(name, buffers)));
   }
-  for (const [name, { file, sec }] of Object.entries(LOOP_FILES)) {
-    jobs.push(read(file).then((buffer) => bank.setLoop(name as LoopName, { buffer, start: LOOP_PAD, end: LOOP_PAD + sec })));
+  for (const [name, { file, sec, intro = 0 }] of Object.entries(LOOP_FILES)) {
+    const start = LOOP_PAD + intro;
+    jobs.push(read(file).then((buffer) => bank.setLoop(name as LoopName, { buffer, start, end: start + sec, from: LOOP_PAD })));
   }
   for (const r of await Promise.allSettled(jobs)) if (r.status === 'rejected') warn('A recording did not load:', r.reason);
 }

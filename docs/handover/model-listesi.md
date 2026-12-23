@@ -168,7 +168,7 @@ Arayüzdeki küçük tek renk simgeler. Aynı setten gelirse iyi durur (SVG ya d
 
 ## 13. Sesler ve müzik
 
-Zombi, kalp, rüzgâr ve ateş sesleri artık gerçek kayıt (CC0); kalanlar kodla üretiliyor, müzik yok.
+Zombi, kalp, rüzgâr ve ateş sesleri artık gerçek kayıt (CC0); kalanlar kodla üretiliyor. Menüde ve boss'ta müzik var.
 
 | No | Ad | Oyundaki İngilizcesi | Açıklama | Boyut ve adet | Aranacak kelimeler |
 |---|---|---|---|---|---|
