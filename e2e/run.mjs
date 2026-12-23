@@ -1717,7 +1717,7 @@ async function arsenal(browser, engine) {
     // gun can hurt them (a napalm fire left by the rockets would).
     // The shot count is read in the same task as the walkers appear: a gun that fires on the next frame (the
     // sniper's first round can take two of them at once) is counted, not missed.
-    const { ids, shots0 } = await run(() => {
+    const { ids, shots0, looks0, time0 } = await run(() => {
       const r = window.__app.run;
       const p = r.player;
       r.enemies.length = 0;
@@ -1732,11 +1732,15 @@ async function arsenal(browser, engine) {
         e.speed = 0;
         out.push(e.id);
       }
-      return { ids: out, shots0: r.tally.shotsFired };
+      return { ids: out, shots0: r.tally.shotsFired, looks0: window.__gameView.survivorLooksBuilt(), time0: r.time };
     });
+    // The windows are in game time, not on the clock: the CI machine draws in software and its frames come
+    // slower on a busy runner (a 6 s clock window once held two frames' worth of play). A clock cap stops a run
+    // that does not advance at all.
+    const playedSince = () => run(() => window.__app.run.time);
     const seen = { hurt: 0, burning: 0, fire: false, litres: '', states: new Set() };
-    const end = Date.now() + 6000;
-    while (Date.now() < end) {
+    const end = Date.now() + 60000;
+    while (Date.now() < end && (await playedSince()) - time0 < 6) {
       const s = await run((list) => {
         const r = window.__app.run;
         const alive = r.enemies.filter((e) => list.includes(e.id));
@@ -1788,9 +1792,9 @@ async function arsenal(browser, engine) {
     );
     // And it keeps on: the gun goes on firing (reloading or refilling when it must) until the whole file is down,
     // so a gun that stops after its first shot is caught.
-    const downBy = Date.now() + 12000;
+    const downBy = Date.now() + 90000;
     let down = null;
-    while (Date.now() < downBy) {
+    while (Date.now() < downBy && (await playedSince()) - time0 < 18) {
       down = await run((list) => {
         const r = window.__app.run;
         const p = r.player;
@@ -1799,6 +1803,7 @@ async function arsenal(browser, engine) {
           shots: r.tally.shotsFired,
           state: r.state,
           ammo: `${p.ammo}/${p.stats.magazine}`,
+          played: r.time,
         };
       }, ids);
       if (down.left === 0 || down.state !== 'playing') break;
@@ -1807,7 +1812,16 @@ async function arsenal(browser, engine) {
     check(
       `arsenal (${engine}): the ${gun} keeps firing until the whole file is down`,
       down !== null && down.left === 0,
-      down ? `${down.left} left, ${down.shots - shots0} shots, state ${down.state}, load ${down.ammo}` : 'no reading',
+      down
+        ? `${down.left} left, ${down.shots - shots0} shots in ${(down.played - time0).toFixed(1)} s of play, state ${down.state}, load ${down.ammo}`
+        : 'no reading',
+    );
+    // The gun's looks were built while the game was paused (the Guns cheat), none during the fight.
+    const looks = await run(() => window.__gameView.survivorLooksBuilt());
+    check(
+      `arsenal (${engine}): no survivor look is built while the ${gun} fights`,
+      looks === looks0,
+      `${looks0} looks when the walkers came, ${looks} after`,
     );
   }
   check(`arsenal (${engine}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));

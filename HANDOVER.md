@@ -21,7 +21,7 @@
    Aynı geçmişi sürdürürsün. `main`'e push yok, PR yok (Eren istemedikçe).
 2. **Kurulum ve doğrulama.** Hepsi temiz olmalı:
    - `npm ci`
-   - `npm test`: **1271 test geçmeli** (denge testi ~30 sn sürer)
+   - `npm test`: **1276 test geçmeli** (denge testi ~30 sn sürer)
    - `npx tsc --noEmit`
    - `npx vite build`
 3. **Kayıt defterini geri koy.** `.superpowers/` git dışıdır; kopyası depoda:
@@ -194,6 +194,10 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
   `STANCES`, alev makinesinin hortumu `hose-view.ts` (yolu `HOSE_ROUTE`/`WAND_HOSE`, gövdeye girmediği test edilir),
   roket uçuşu ve dumanı `fx/rockets.ts`, sesler `sfx.ts`. Testler: `tests/render/new-guns.test.ts`,
   `tests/sim/gun-order.test.ts` (Eren'in sıralamaları her seviye 1–10'da), fx, ses ve wiki testleri.
+- Kerem'in görünümleri (elde/sırtta silah, çift tabanca, tambur) `src/render/survivor-rigs.ts` `SurvivorRigs` ile gerektiğinde
+  kurulur: açılışta yalnız tabanca, seviye atlama ekranında kartların getireceği görünümler (`GameView.onScreen`), taşınan
+  değişince iki silahın iki yönü. Hepsini açılışta kurmak dört yeni silahla ~4 sn sürüyordu ve yayın işindeki testleri
+  5 sn sınırının dışına itti (2026-12-21). Yeni silah ya da eklenti eklerken görünümünü buradan geçir.
 - B7: sıralamalar (atış hızı, menzil, şarjör, dönüş hızı, tek mermi hasarı) `balance.ts`'te yorumlu; yeni silah eklerken
   `gun-order.test.ts`'e de koy.
 - B8: hileler (Silahlar listesinde 7 silah, Eklentiler listesinde 6 eklenti), istatistik ekranı (patlama, alev, yanma,
@@ -201,7 +205,7 @@ Arayüz ekran görüntüleriyle denetlendi: masaüstü 1440×900, Pixel 7 dikey 
   silah başına kart senaryosu), sürüm "beta 1.2". E2E'de yeni `arsenal` akışı (`e2e/run.mjs`; Chromium'da desktop-phone
   parçasında, WebKit'te `webkit-arsenal` parçasında).
 - Kararlar B-1 … B-16 görev dosyasında (Eren'e son raporda listelenir).
-- **Durum:** bitti; npm test 1271/1271, tsc ve derleme temiz, E2E 146/146 (Chromium + WebKit, 8 parça). main'e alındı.
+- **Durum:** bitti; npm test 1276/1276, tsc ve derleme temiz, E2E 146/146 (Chromium + WebKit, 8 parça). main'e alındı.
 - E2E'de öğrenilenler: bir silahın atış sayısını, yürüyenleri koyan aynı `page.evaluate` içinde oku; sonraki bir
   çağrıda okunursa sniper'ın bir sonraki karede attığı ilk mermi sayılmaz (bir kez bu yüzden kırmızı çıktı). Her yeni silah
   için ayrıca "yürüyen sırası tamamen inene kadar ateşe devam eder" denetimi var (ilk atıştan sonra duran bir silahı yakalar).

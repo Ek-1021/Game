@@ -28,7 +28,8 @@ const cityBuilder = new WorkerChunkBuilder(() =>
 );
 const cityView = new CityView(app.setup.scene, app.quality, { builder: cityBuilder });
 app.addSystem(cityView);
-app.addSystem(new GameView(app.setup.scene, app.quality));
+const gameView = new GameView(app.setup.scene, app.quality);
+app.addSystem(gameView);
 app.addSystem(new FxView(app.setup.scene, app.quality, { onVignette: createDamageOverlay(root) }));
 // Audio waits for the first touch, click or key (browsers forbid sound before one).
 const AudioCtor =
@@ -57,6 +58,7 @@ app.start();
 if (params.has('autostart')) app.newRun(seedParam ? Number(seedParam) >>> 0 : undefined);
 if (debug) {
   (window as unknown as { __app: App }).__app = app;
+  (window as unknown as { __gameView: GameView }).__gameView = gameView;
   (window as unknown as { __audio: AudioEngine }).__audio = audio;
   const colliders = new ColliderOverlay(app.setup.scene);
   app.addSystem(colliders);
