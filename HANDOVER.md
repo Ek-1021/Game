@@ -21,7 +21,7 @@
 
 ## Eren'in kararını bekleyenler
 
-- Yeni sürümün adı (beta 1.3?).
+- Harita ekranı değişikliği (C1) yayınlansın mı? Sürüm adı beta 1.2 kalacak.
 - Kamera uzaklığı ve karakter boyutu telefonda yeterli mi?
 - "SON NÖBET", "Kerem" ve "Dev" adları kalıcı mı?
 - İlk dakikaların zorluğu nasıl?
