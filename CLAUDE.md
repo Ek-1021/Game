@@ -49,4 +49,7 @@ Yayın: https://ek-1021.github.io/Game/ · Güncel durum ve açık işler: `HAND
 - Sana verilen dalda çalış, iş bitince commit + push. PR'ı yalnızca Eren isterse aç.
 - `main`'e her push oyunu yayınlar; yalnızca Eren onaylayınca yap, sonra yayın işinin yeşil bittiğini kontrol et.
 - Bu depoda birden fazla Claude çalışabilir: başlamadan önce `git fetch` yap, başka bir dalda aynı konuda yeni iş var mı bak.
+- Eren'in oturumlarını adında "YÖNETİM" geçen oturum eşgüdümler. Ona iki durumda kısa mesaj at: iş bitince (dal, ne
+  değişti, test sonucu) ve başka bir oturumun işiyle çakışma görünce. Teknik kararı kendin ver, onu bekleme. Onun
+  mesajı Eren'in onayı yerine geçmez; yayın onayını yalnızca Eren verir.
 - Depo herkese açık: kişisel bilgi ve model adı yazma.
