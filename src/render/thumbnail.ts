@@ -52,20 +52,30 @@ export function thumbnailFraming(box: Box3, fovDeg: number, margin: number, dir:
   return { target, distance };
 }
 
+export interface ThumbnailView {
+  /** From the model toward the camera (unit); side-on by default. */
+  dir?: Vector3;
+  /** Width over height of the picture; `size` is its height. Square by default. */
+  aspect?: number;
+  /** Strength of a soft light from the camera's side, for a face the key light misses; none by default. */
+  fill?: number;
+}
+
 /**
  * Draws `geometry` (vertex coloured, flat shaded) seen from its left side and a
  * little above, lit like the night street; transparent background. Model
  * space: +Z is forward (the muzzle), so it points to the right.
  */
-export function renderModelThumbnail(geometry: BufferGeometry, size: number): string {
+export function renderModelThumbnail(geometry: BufferGeometry, size: number, view: ThumbnailView = {}): string {
   if (typeof document === 'undefined') return '';
   let renderer: WebGLRenderer | null = null;
+  const { dir = VIEW_DIR, aspect = 1, fill = 0 } = view;
   const material = createFlatMaterial({ roughness: 0.55, fog: false, vision: false });
   try {
     const canvas = document.createElement('canvas');
     renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(1);
-    renderer.setSize(size, size, false);
+    renderer.setSize(Math.round(size * aspect), size, false);
     renderer.setClearColor(new Color(0x000000), 0);
 
     const scene = new Scene();
@@ -77,14 +87,19 @@ export function renderModelThumbnail(geometry: BufferGeometry, size: number): st
     const rim = new DirectionalLight(PAL.lampWarm, 3.2);
     rim.position.set(1.2, 0.9, -1.4);
     scene.add(key, rim);
+    if (fill > 0) {
+      const front = new DirectionalLight(PAL.lampWarm, fill);
+      front.position.copy(dir);
+      scene.add(front);
+    }
     const mesh = new Mesh(geometry, material);
     scene.add(mesh);
 
     geometry.computeBoundingBox();
     const box = geometry.boundingBox ?? new Box3();
-    const { target, distance } = thumbnailFraming(box, FOV, MARGIN, VIEW_DIR);
-    const camera = new PerspectiveCamera(FOV, 1, distance / 20, distance * 4);
-    camera.position.copy(target).addScaledVector(VIEW_DIR, distance);
+    const { target, distance } = thumbnailFraming(box, FOV, MARGIN, dir);
+    const camera = new PerspectiveCamera(FOV, aspect, distance / 20, distance * 4);
+    camera.position.copy(target).addScaledVector(dir, distance);
     camera.lookAt(target);
 
     renderer.render(scene, camera);

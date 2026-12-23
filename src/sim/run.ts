@@ -1,6 +1,8 @@
 import {
   ATTACHMENTS,
+  CHARACTERS,
   CHEATS,
+  DEFAULT_CHARACTER,
   ENEMIES,
   ENEMY_KINDS,
   HEAL_FRACTION,
@@ -10,12 +12,12 @@ import {
   RUN,
   SIM,
   SPAWN,
-  STARTING_GUN,
   WEAPON_IDS,
   WEAPONS,
   XP_VALUE,
   DIFFICULTY_MODES,
   type AttachmentId,
+  type CharacterId,
   type DifficultyId,
   type DifficultyMode,
   type EnemyKind,
@@ -81,6 +83,8 @@ export interface RunOptions {
   chunks?: ChunkGenerator;
   /** False: no supply crates drop by themselves (default: as `spawning`). */
   crates?: boolean;
+  /** Who is played, from start to end; DEFAULT_CHARACTER if left out. */
+  character?: CharacterId;
   /** The run's difficulty (Y6), in force from start to end; Normal by default. */
   difficulty?: DifficultyId;
   /** Day or night (Y6/Y7); day by default. */
@@ -149,6 +153,8 @@ export class Run {
   invulnerable = false;
   /** Cheats in force (V3); all off unless the player turns them on from the pause menu. */
   readonly cheats: CheatState = noCheats();
+  /** Who is played: their starting gun and weapon set. */
+  readonly character: CharacterId;
   /** The run's difficulty (Y6): picked before the run, the same to its end. */
   readonly difficulty: DifficultyId;
   /** Day or night (Y6/Y7). */
@@ -200,12 +206,14 @@ export class Run {
     this.dodgeRng = root.fork(6);
     this.critRng = root.fork(7);
     this.aimMode = opts.aimMode;
+    this.character = opts.character ?? DEFAULT_CHARACTER;
     this.difficulty = opts.difficulty ?? 'normal';
     this.timeOfDay = opts.timeOfDay ?? 'day';
     this.spawning = opts.spawning ?? true;
     this.dropping = opts.crates ?? this.spawning;
-    const levels = initialLevels();
-    const stats = this.statsFor(levels, STARTING_GUN, NO_ATTACHMENTS);
+    const { startingGun } = CHARACTERS[this.character];
+    const levels = initialLevels(startingGun);
+    const stats = this.statsFor(levels, startingGun, NO_ATTACHMENTS);
     this.player = {
       x: PLAYER_START.x,
       z: PLAYER_START.z,
@@ -857,6 +865,7 @@ export class Run {
     const p = this.player;
     return rollChoices(p.levels, this.cardRng, {
       playerLevel: p.xp.level,
+      weapons: CHARACTERS[this.character].weapons,
       attachments: p.attachments,
       spent: { revive: p.reviveUsed },
     });

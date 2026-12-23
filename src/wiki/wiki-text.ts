@@ -60,8 +60,8 @@ export const wikiEn = {
   overview: {
     title: 'Overview',
     goal: (bossClock: string): string =>
-      `Kerem has to hold out until dawn. At ${bossClock} the Giant comes; defeat it and the night is won. Zombies come from every side, more and stronger as the minutes pass. Each one killed drops XP; every level up deals three cards to choose from.`,
-    survivorTitle: 'The survivor at the start',
+      `The soldier has to hold out until dawn. At ${bossClock} the Giant comes; defeat it and the night is won. Zombies come from every side, more and stronger as the minutes pass. Each one killed drops XP; every level up deals three cards to choose from.`,
+    survivorTitle: 'The soldier at the start',
     maxHp: 'Max health',
     moveSpeed: 'Move speed',
     pickupRadius: 'Orbs are pulled in from',
@@ -102,7 +102,7 @@ export const wikiEn = {
     newGunWhen: (unlock: number, slot: string, fullWeight: number): string =>
       `from level ${unlock} on, while this gun is not owned. It goes in the ${slot}; if that slot holds another gun, the card says which, comes ${pctEn(1 - fullWeight)} less often, and taking it asks first whether to throw that gun away.`,
     healWhen: 'only when fewer than three upgrades are left to raise',
-    pistolWhen: 'Kerem starts the run with it, at level 1.',
+    pistolWhen: 'The soldier starts the run with it, at level 1.',
     piercingWhen: (guns: string, not: string): string =>
       `Comes up only once a gun it works with is owned: ${guns}. It does nothing for ${not}.`,
     rerollTitle: 'Rerolling the cards',
@@ -120,11 +120,11 @@ export const wikiEn = {
     speedloaderHow: (cut: number, shell: number, shellWith: number, tube: number, tubeWith: number): string =>
       `Cuts the combat shotgun’s loading time by ${pctEn(cut)}: one shell takes ${n(shellWith, 2)} s instead of ${n(shell, 2)} s, a full tube ${n(tubeWith, 1)} s instead of ${n(tube, 1)} s. The tube’s size, the damage and the fire rate stay as they are. If the shotgun is thrown away it is kept, resting, and works again once the shotgun is taken back.`,
     reviveHow: (hp: number, sec: number): string =>
-      `When health reaches zero, Kerem gets back up with ${n(hp, 0)} health (never more than his max health) and cannot be hurt for ${n(sec, 0)} s, a green glow around him; then everything is as before. It works once: after that the card never comes again in that run.`,
+      `When health reaches zero, the soldier gets back up with ${n(hp, 0)} health (never more than his max health) and cannot be hurt for ${n(sec, 0)} s, a green glow around him; then everything is as before. It works once: after that the card never comes again in that run.`,
     explosiveHow: (share: number, radius: number, edge: number): string =>
-      `A zombie a sniper round kills bursts: every other zombie within ${n(radius, 1)} m of it takes ${pctEn(share)} of the blow that killed it at the middle, ${pctEn(edge)} of that at the edge, and is pushed away. A round that pierces on bursts every zombie it kills. A zombie the burst itself kills does not burst in turn. Each blow of the burst rolls its own critical hit. The burst never harms Kerem. If the sniper rifle is thrown away it is kept, resting, and works again once the sniper rifle is taken back.`,
+      `A zombie a sniper round kills bursts: every other zombie within ${n(radius, 1)} m of it takes ${pctEn(share)} of the blow that killed it at the middle, ${pctEn(edge)} of that at the edge, and is pushed away. A round that pierces on bursts every zombie it kills. A zombie the burst itself kills does not burst in turn. Each blow of the burst rolls its own critical hit. The burst never harms the soldier. If the sniper rifle is thrown away it is kept, resting, and works again once the sniper rifle is taken back.`,
     napalmHow: (sec: number, tick: number, share: number): string =>
-      `Every rocket’s burst leaves fire over the burst’s whole area for ${n(sec, 0)} s. Every ${n(tick, 1)} s each zombie standing in it loses ${pctEn(share)} of the rocket’s damage, ${pctEn((share * sec) / tick)} of it over the whole fire for a zombie that stays in it. Fires that overlap each burn. A fire’s bites are never critical hits, and fire never harms Kerem. If the rocket launcher is thrown away it is kept, resting, and works again once the rocket launcher is taken back.`,
+      `Every rocket’s burst leaves fire over the burst’s whole area for ${n(sec, 0)} s. Every ${n(tick, 1)} s each zombie standing in it loses ${pctEn(share)} of the rocket’s damage, ${pctEn((share * sec) / tick)} of it over the whole fire for a zombie that stays in it. Fires that overlap each burn. A fire’s bites are never critical hits, and fire never harms the soldier. If the rocket launcher is thrown away it is kept, resting, and works again once the rocket launcher is taken back.`,
   },
 
   weapons: {
@@ -160,7 +160,7 @@ export const wikiEn = {
     ownPierceValue: (first: number): string =>
       `passes through ${n(first, 0)} ${first === 1 ? 'zombie' : 'zombies'} at level 1, one more with each level (see Piercing)`,
     turnSpeed: 'Turn speed onto a new target',
-    heldMove: 'Kerem’s move speed with it in the hands',
+    heldMove: 'The soldier’s move speed with it in the hands',
     heldMoveValue: (speed: string, pct: number): string => (pct === 0 ? `${speed} (no slowdown)` : `${speed} (${signedEn(pct)})`),
     piercing: 'Piercing',
     piercingWorks: (works: boolean): string => (works ? 'works (a high-calibre gun)' : 'does not work'),
@@ -175,7 +175,7 @@ export const wikiEn = {
     rocketLevelHead: ['Level', 'Damage bonus', 'Damage', 'Burst radius', 'Fire rate', 'Damage/s'],
     flameLevelHead: ['Level', 'Damage bonus', 'Fire rate bonus', 'Burst damage', 'Burn a second', 'Fire rate', 'Damage/s'],
     rocketHow:
-      'The rocket bursts on the first zombie it strikes, on a wall, on the crate, or at the end of its range. Every zombie the burst reaches takes the damage, the most at its middle and less towards its edge, and is pushed away from the middle. The Tank and the Giant take the burst like any other zombie. The burst never harms Kerem.',
+      'The rocket bursts on the first zombie it strikes, on a wall, on the crate, or at the end of its range. Every zombie the burst reaches takes the damage, the most at its middle and less towards its edge, and is pushed away from the middle. The Tank and the Giant take the burst like any other zombie. The burst never harms the soldier.',
     flameHow:
       'Each burst sends its puffs of flame over the cone; a puff grows as it flies, passes through zombies and stops at a wall. Every zombie a burst’s puffs touch is scorched once for that burst, however many reach it, and set burning. A zombie that is scorched again while it burns starts its burn over, at the larger of the two bites. When the tank runs dry it is refilled at once, on its own.',
     shellsHow:
@@ -184,16 +184,16 @@ export const wikiEn = {
       'Damage/s is damage × pellets × fire rate while the magazine or the tank lasts, on one zombie, with every round striking and none losing damage to distance; reloading is not counted. For the rocket launcher it is the damage at a burst’s middle to one zombie, every zombie in the burst taking its own share; for the flamethrower, the bursts’ damage to one zombie, the burn not counted.',
     carryTitle: 'Carrying guns',
     carry: (fullWeight: number, light: string, heavy: string): string =>
-      `Kerem carries two guns at most: one light gun (${light}) and one heavy gun (${heavy}). A new gun’s card still comes when its slot is taken, ${pctEn(1 - fullWeight)} less often, and says which gun it would replace. Picking it asks first, with the two guns side by side; yes throws the old gun away. The thrown-away gun’s own levels are lost: taken again, it starts at level 1. Its attachment and the upgrades that act on it (Piercing) are kept, resting, and work again when the gun comes back. Kerem’s own upgrades (damage, attack speed, health and the others) never change. On a keyboard, 1 takes out the light gun, 2 the heavy one and Q the other one.`,
+      `The soldier carries two guns at most: one light gun (${light}) and one heavy gun (${heavy}). A new gun’s card still comes when its slot is taken, ${pctEn(1 - fullWeight)} less often, and says which gun it would replace. Picking it asks first, with the two guns side by side; yes throws the old gun away. The thrown-away gun’s own levels are lost: taken again, it starts at level 1. Its attachment and the upgrades that act on it (Piercing) are kept, resting, and work again when the gun comes back. The soldier’s own upgrades (damage, attack speed, health and the others) never change. On a keyboard, 1 takes out the light gun, 2 the heavy one and Q the other one.`,
     turnTitle: 'Turn speed',
     turn: (base: number, order: string): string =>
       `When a zombie dies the gun turns onto the next one and fires once it points at it. The turn rate starts from ${n(base, 0)}°/s and depends on the gun’s size and weight; from the fastest to the slowest: ${order}. The stats screen shows it, and the cheats can raise or lower it.`,
     weightTitle: 'Weight',
     weight: (base: string): string =>
-      `The gun in the hands slows Kerem by its weight. With the pistol he moves at ${base}, as if he carried nothing; every other gun takes a share of that away, shown with each gun above, and the bigger and heavier the gun the larger the share. The share joins the Move card and the cheats in the same sum. Only the gun in the hands counts, so taking out the pistol makes him faster at once. The stats screen shows it under move speed as Weight.`,
+      `The gun in the hands slows the soldier by its weight. With the pistol he moves at ${base}, as if he carried nothing; every other gun takes a share of that away, shown with each gun above, and the bigger and heavier the gun the larger the share. The share joins the Move card and the cheats in the same sum. Only the gun in the hands counts, so taking out the pistol makes him faster at once. The stats screen shows it under move speed as Weight.`,
     falloffTitle: 'Damage over distance',
     falloff: (atMax: number): string =>
-      `Every round, rocket and puff of flame loses a little damage as it flies: it strikes for its full damage at the muzzle and ${pctEn(atMax)} less at the end of the gun’s range, evenly in between. A rocket’s burst deals what the rocket had left where it burst; a puff scorches for what it had left where it reached the zombie. Nothing goes farther than its range. A burn’s and a fire’s bites lose nothing to distance.`,
+      `Every round and puff of flame loses a little damage as it flies: it strikes for its full damage at the muzzle and ${pctEn(atMax)} less at the end of the gun’s range, evenly in between. The rocket is the exception: it bursts for its full damage however far it flew. A puff scorches for what it had left where it reached the zombie. Nothing goes farther than its range. A burn’s and a fire’s bites lose nothing to distance.`,
   },
 
   passives: {
@@ -232,9 +232,9 @@ export const wikiEn = {
     rangeNote:
       'Every gun’s range grows by the same share, added to the gun’s own range bonus; a round still loses its damage over distance up to the new range.',
     critNote: (base: number): string =>
-      `Each card adds points to the chance, on top of the ${pctEn(base)} Kerem starts with. See Dodging and critical hits.`,
+      `Each card adds points to the chance, on top of the ${pctEn(base)} the soldier starts with. See Dodging and critical hits.`,
     dodgeNote: (base: number): string =>
-      `Each card adds points to the chance, on top of the ${pctEn(base)} Kerem starts with. See Dodging and critical hits.`,
+      `Each card adds points to the chance, on top of the ${pctEn(base)} the soldier starts with. See Dodging and critical hits.`,
     pierceTitle: 'Piercing',
     pierceHead: (rounds: string, shotgun: string, area: string, pistol: string): string[] => [
       'Level',
@@ -256,7 +256,7 @@ export const wikiEn = {
     title: 'Dodging and critical hits',
     dodgeTitle: 'Dodging',
     dodge: (base: number): string =>
-      `Every blow that would hurt Kerem first rolls against his dodge chance (${pctEn(base)} at the start; the Dodge card raises it). A dodge means no damage at all and no safe time after it, so the next blow rolls again; a dodged spit flies on past him. A blow that is not dodged does its full damage. With Extra info on, DODGE shows above Kerem.`,
+      `Every blow that would hurt the soldier first rolls against his dodge chance (${pctEn(base)} at the start; the Dodge card raises it). A dodge means no damage at all and no safe time after it, so the next blow rolls again; a dodged spit flies on past him. A blow that is not dodged does its full damage. With Extra info on, DODGE shows above the soldier.`,
     dodgeable: 'Can be dodged',
     dodgeableList: 'a zombie’s strike from close by (the Giant’s too) and a spitter’s spit',
     unavoidable: 'Cannot be dodged',
@@ -277,15 +277,15 @@ export const wikiEn = {
     title: 'Enemies',
     name: { walker: 'Walker', spitter: 'Spitter', runner: 'Runner', tank: 'Tank', exploder: 'Exploder', boss: 'Giant' },
     head: ['Enemy', 'Health', 'Speed', 'Damage', 'Between attacks', 'XP'],
-    walker: 'Walks up to Kerem and strikes from close by.',
+    walker: 'Walks up to the soldier and strikes from close by.',
     spitter: (min: number, max: number, fire: number, speed: number, reach: number): string =>
       `Keeps ${n(min, 1)}–${n(max, 1)} m away and spits from ${n(fire, 1)} m; the spit flies ${n(speed, 0)} m/s and reaches ${n(reach, 1)} m.`,
     runner: (speed: number, topPlayer: number): string =>
-      `Gallops on all fours at ${n(speed, 1)} m/s, faster than Kerem can ever run (${n(topPlayer, 1)} m/s with move speed at its top level), and springs at him as it strikes. Little health; the curve raises its health and damage but not its speed.`,
+      `Gallops on all fours at ${n(speed, 1)} m/s, faster than the soldier can ever run (${n(topPlayer, 1)} m/s with move speed at its top level), and springs at him as it strikes. Little health; the curve raises its health and damage but not its speed.`,
     exploder: (radius: number, cap: number): string =>
-      `No melee: it bursts when Kerem comes within reach, and when it is shot dead. The blast hits Kerem within ${n(radius, 1)} m and never the other zombies; it never takes more than ${pctEn(cap)} of his max health, so one blast from full health never kills. Bursting by itself it leaves no XP.`,
+      `No melee: it bursts when the soldier comes within reach, and when it is shot dead. The blast hits the soldier within ${n(radius, 1)} m and never the other zombies; it never takes more than ${pctEn(cap)} of his max health, so one blast from full health never kills. Bursting by itself it leaves no XP.`,
     tank: (radius: number, crack: number, alive: number): string =>
-      `The slowest walk and attack. It raises both fists, then slams them into the ground in front of it even if Kerem steps away; everything within ${n(radius, 1)} m of the slam is hit, and the crack stays ${n(crack, 1)} s. It cannot be pushed back. The curve raises its health and damage like the others’, never its speed; at most ${n(alive, 0)} live at once.`,
+      `The slowest walk and attack. It raises both fists, then slams them into the ground in front of it even if the soldier steps away; everything within ${n(radius, 1)} m of the slam is hit, and the crack stays ${n(crack, 1)} s. It cannot be pushed back. The curve raises its health and damage like the others’, never its speed; at most ${n(alive, 0)} live at once.`,
     boss: (clock: string): string =>
       `Comes at ${clock}. It cannot be pushed back and does not grow with time, but it is made stronger than a Tank ever gets: no Tank reaches its health or its damage, on any difficulty. Defeating it wins the night.`,
     scalingNote: (names: string): string => `The values above are the values at the start for ${names}; they rise with the difficulty curve.`,
@@ -300,29 +300,29 @@ export const wikiEn = {
     enemyTitle: 'Zombies at the start of each minute',
     enemyHead: ['Minute', 'Walker health', 'Walker damage', 'Walker speed', 'Spitter health', 'Spitter damage'],
     surgeNote: (second: number, radius: number): string =>
-      `Wave: at second ${n(second, 0)} of every minute a ring of zombies rises from the ground ${n(radius, 0)} m around Kerem.`,
+      `Wave: at second ${n(second, 0)} of every minute a ring of zombies rises from the ground ${n(radius, 0)} m around the soldier.`,
     bossNote: (clock: string, alive: number, perSec: number, share: number): string =>
       `From ${clock}, while the Giant lives, the trickle keeps ${n(alive, 0)} zombies alive at once, ${n(perSec, 1)} arrivals a second, ${pctEn(share)} of them spitters.`,
     speedNote: (player: number, runner: string): string =>
-      `Kerem walks ${n(player, 1)} m/s: even at the top of the curve every zombie but the ${runner} stays slower than him.`,
+      `The soldier walks ${n(player, 1)} m/s: even at the top of the curve every zombie but the ${runner} stays slower than him.`,
     newTitle: 'The new zombies by minute',
     newHead: ['Minute', 'Runners', 'Runner health', 'Exploders', 'Blast', 'Tanks', 'Tank health'],
     newNote: (alive: number): string =>
-      `The shares are of the zombies that arrive; the rest are walkers. At most ${n(alive, 0)} Tanks live at once. The blast is before the cap on Kerem’s max health. The wave at second 30 is walkers and spitters only.`,
+      `The shares are of the zombies that arrive; the rest are walkers. At most ${n(alive, 0)} Tanks live at once. The blast is before the cap on the soldier’s max health. The wave at second 30 is walkers and spitters only.`,
     normalNote: 'These tables are for Normal; the other difficulties multiply them (see Difficulties and the night).',
   },
 
   modes: {
     title: 'Difficulties and the night',
     intro:
-      'PLAY opens the maps. Under a map, DIFFICULTY opens its options: the time (day or night) and one of four difficulties. They are kept for every run until changed, and they hold from the start of a run to its end, on top of the difficulty curve.',
+      'PLAY opens the characters: for now the soldier, with his starting gun and weapon set. CHOOSE MAP goes on to the maps. Under a map, DIFFICULTY opens its options: the time (day or night) and one of four difficulties. They are kept for every run until changed, and they hold from the start of a run to its end, on top of the difficulty curve.',
     head: ['Difficulty', 'Health', 'Damage', 'Attack speed', 'Move speed', 'Numbers'],
     speedNote: (names: string): string =>
-      `The move speed column leaves the ${names} alone: the Runner already outruns Kerem, and the slow ones stay slow, so everything but the Runner can still be outrun on Nightmare.`,
+      `The move speed column leaves the ${names} alone: the Runner already outruns the soldier, and the slow ones stay slow, so everything but the Runner can still be outrun on Nightmare.`,
     bossNote: 'The Giant is the strongest zombie on every difficulty.',
     nightTitle: 'The night',
     nightIntro:
-      'By day the city is as it always was. At night Kerem sees only a cone ahead, tinted like a torch; the sides and the back are dark, and the zombies there are not drawn at all. What shines by itself still shows in the dark: muzzle flashes, XP orbs, acid spit, street lamps, the crates’ beacons. Walls do not cut the sight.',
+      'By day the city is as it always was. At night the soldier sees only a cone ahead, tinted like a torch; the sides and the back are dark, and the zombies there are not drawn at all. What shines by itself still shows in the dark: muzzle flashes, XP orbs, acid spit, street lamps, the crates’ beacons. Walls do not cut the sight.',
     xpBonus: 'Extra XP per orb',
     cone: 'Cone of sight',
     coneValue: (deg: number, range: number): string => `${n(deg, 0)}°, ${n(range, 0)} m`,
@@ -332,17 +332,17 @@ export const wikiEn = {
     hurtTurn: 'Turn toward a hit from the dark',
     hurtTurnValue: (rate: number, sec: number): string => `${n(rate, 0)} rad/s, held ${n(sec, 0)} s`,
     aimNote:
-      'Auto aim fires only at zombies in sight. With none in the cone, Kerem sweeps slowly left and right of the way he walked; hit from out of sight, he turns toward the blow and fires. With manual aim the cone follows the aim, or the walk.',
+      'Auto aim fires only at zombies in sight. With none in the cone, the soldier sweeps slowly left and right of the way he walked; hit from out of sight, he turns toward the blow and fires. With manual aim the cone follows the aim, or the walk.',
   },
 
   crates: {
     title: 'Supply crates',
     intro:
-      'A military supply crate drops near Kerem now and then. Shoot it open, then walk over the loot to take it. Only one crate is out at a time.',
+      'A military supply crate drops near the soldier now and then. Shoot it open, then walk over the loot to take it. Only one crate is out at a time.',
     first: 'First crate',
     next: 'Next crate',
     nextValue: (a: number, b: number): string => `${n(a, 0)}–${n(b, 0)} s after the last one broke`,
-    distance: 'Drops this far from Kerem',
+    distance: 'Drops this far from the soldier',
     health: 'Crate health',
     pickup: 'Loot is taken from',
     lootHead: ['Loot', 'Chance', 'What it gives'],
@@ -357,7 +357,7 @@ export const wikiEn = {
   map: {
     title: 'The map',
     intro:
-      'The city is a square held by invisible walls. The streets go on beyond them to look at, but nothing walks or appears there; zombies, XP orbs and Kerem stay inside, and bullets fly over the wall. Every run builds a new city from the same parts, around a plaza with a fountain at the start.',
+      'The city is a square held by invisible walls. The streets go on beyond them to look at, but nothing walks or appears there; zombies, XP orbs and the soldier stay inside, and bullets fly over the wall. Every run builds a new city from the same parts, around a plaza with a fountain at the start.',
     name: (name: string): string => `Its name on the maps screen: ${name}.`,
     side: 'One side',
     area: 'Area',
@@ -446,8 +446,8 @@ export const wikiTr: WikiText = {
   overview: {
     title: 'Genel bakış',
     goal: (bossClock: string): string =>
-      `Kerem şafağa kadar dayanmalı. Saat ${bossClock} olunca Dev gelir; onu yenince gece kazanılır. Zombiler her yandan gelir, dakikalar geçtikçe hem çoğalır hem güçlenir. Ölen her zombi XP bırakır; her seviye atlayışta seçmek için üç kart gelir.`,
-    survivorTitle: 'Başlangıçta Kerem',
+      `Asker şafağa kadar dayanmalı. Saat ${bossClock} olunca Dev gelir; onu yenince gece kazanılır. Zombiler her yandan gelir, dakikalar geçtikçe hem çoğalır hem güçlenir. Ölen her zombi XP bırakır; her seviye atlayışta seçmek için üç kart gelir.`,
+    survivorTitle: 'Başlangıçta asker',
     maxHp: 'Maksimum can',
     moveSpeed: 'Hareket hızı',
     pickupRadius: 'Kürelerin çekildiği mesafe',
@@ -488,7 +488,7 @@ export const wikiTr: WikiText = {
     newGunWhen: (unlock: number, slot: string, fullWeight: number): string =>
       `${unlock}. seviyeden itibaren, bu silah alınmamışken. Girdiği yer: ${slot}. O yuvada başka bir silah varsa kart hangisi olduğunu yazar, ${pctTr(1 - fullWeight)} daha seyrek gelir ve alınırken önce o silahın atılıp atılmayacağı sorulur.`,
     healWhen: 'yalnızca yükseltilecek geliştirme üçten az kaldığında',
-    pistolWhen: 'Kerem oyuna onunla, 1. seviyede başlar.',
+    pistolWhen: 'Asker oyuna onunla, 1. seviyede başlar.',
     piercingWhen: (guns: string, not: string): string => `Yalnızca işlediği bir silah alındıktan sonra gelir: ${guns}. ${not} için işe yaramaz.`,
     rerollTitle: 'Kartları yenileme',
     reroll: (n: number): string =>
@@ -505,11 +505,11 @@ export const wikiTr: WikiText = {
     speedloaderHow: (cut: number, shell: number, shellWith: number, tube: number, tubeWith: number): string =>
       `Pompalının doldurma süresini ${pctTr(cut)} kısaltır: bir fişek ${nTr(shell, 2)} sn yerine ${nTr(shellWith, 2)} sn, dolu bir hazne ${nTr(tube, 1)} sn yerine ${nTr(tubeWith, 1)} sn sürer. Haznenin büyüklüğü, hasar ve atış hızı değişmez. Pompalı atılırsa saklanır, bekler ve pompalı yeniden alınınca yine çalışır.`,
     reviveHow: (hp: number, sec: number): string =>
-      `Can sıfıra inince Kerem ${nTr(hp, 0)} canla ayağa kalkar (maksimum canından fazla değil) ve ${nTr(sec, 0)} sn boyunca hasar almaz, çevresinde yeşil bir ışık olur; sonra her şey eskisi gibidir. Bir kez işe yarar: ondan sonra kart o oyunda bir daha gelmez.`,
+      `Can sıfıra inince asker ${nTr(hp, 0)} canla ayağa kalkar (maksimum canından fazla değil) ve ${nTr(sec, 0)} sn boyunca hasar almaz, çevresinde yeşil bir ışık olur; sonra her şey eskisi gibidir. Bir kez işe yarar: ondan sonra kart o oyunda bir daha gelmez.`,
     explosiveHow: (share: number, radius: number, edge: number): string =>
-      `Sniper mermisinin öldürdüğü zombi patlar: ${nTr(radius, 1)} m içindeki diğer her zombi, onu öldüren darbenin ortada ${pctTr(share)} kadarını, kenarda bunun ${pctTr(edge)} kadarını alır ve dışarı itilir. Delip geçen mermi, öldürdüğü her zombiyi patlatır. Patlamanın kendisinin öldürdüğü zombi ayrıca patlamaz. Patlamanın her darbesi ayrı ayrı kritik zarı atar. Patlama Kerem’e hiç zarar vermez. Sniper tüfeği atılırsa saklanır, bekler ve sniper tüfeği yeniden alınınca yine çalışır.`,
+      `Sniper mermisinin öldürdüğü zombi patlar: ${nTr(radius, 1)} m içindeki diğer her zombi, onu öldüren darbenin ortada ${pctTr(share)} kadarını, kenarda bunun ${pctTr(edge)} kadarını alır ve dışarı itilir. Delip geçen mermi, öldürdüğü her zombiyi patlatır. Patlamanın kendisinin öldürdüğü zombi ayrıca patlamaz. Patlamanın her darbesi ayrı ayrı kritik zarı atar. Patlama askere hiç zarar vermez. Sniper tüfeği atılırsa saklanır, bekler ve sniper tüfeği yeniden alınınca yine çalışır.`,
     napalmHow: (sec: number, tick: number, share: number): string =>
-      `Her roketin patlaması, patlama alanının tamamında ${nTr(sec, 0)} sn yanan bir ateş bırakır. Ateşin içinde duran her zombi her ${nTr(tick, 1)} sn’de roket hasarının ${pctTr(share)} kadarını kaybeder; ateş boyunca içinde kalan zombi bunun ${pctTr((share * sec) / tick)} kadarını. Üst üste binen ateşlerin her biri ayrı yakar. Ateşin ısırıkları hiç kritik olmaz ve ateş Kerem’e hiç zarar vermez. Roketatar atılırsa saklanır, bekler ve roketatar yeniden alınınca yine çalışır.`,
+      `Her roketin patlaması, patlama alanının tamamında ${nTr(sec, 0)} sn yanan bir ateş bırakır. Ateşin içinde duran her zombi her ${nTr(tick, 1)} sn’de roket hasarının ${pctTr(share)} kadarını kaybeder; ateş boyunca içinde kalan zombi bunun ${pctTr((share * sec) / tick)} kadarını. Üst üste binen ateşlerin her biri ayrı yakar. Ateşin ısırıkları hiç kritik olmaz ve ateş askere hiç zarar vermez. Roketatar atılırsa saklanır, bekler ve roketatar yeniden alınınca yine çalışır.`,
   },
 
   weapons: {
@@ -544,7 +544,7 @@ export const wikiTr: WikiText = {
     ownPierce: 'Kendi delmesi',
     ownPierceValue: (first: number): string => `1. seviyede ${nTr(first, 0)} zombinin içinden geçer, her seviyede bir fazlası (bkz. Delme)`,
     turnSpeed: 'Yeni hedefe dönüş hızı',
-    heldMove: 'Eldeyken Kerem’in hareket hızı',
+    heldMove: 'Eldeyken askerin hareket hızı',
     heldMoveValue: (speed: string, pct: number): string => (pct === 0 ? `${speed} (yavaşlatmaz)` : `${speed} (${signedTr(pct)})`),
     piercing: 'Delme',
     piercingWorks: (works: boolean): string => (works ? 'işler (yüksek kalibreli)' : 'işlemez'),
@@ -559,7 +559,7 @@ export const wikiTr: WikiText = {
     rocketLevelHead: ['Seviye', 'Hasar bonusu', 'Hasar', 'Patlama yarıçapı', 'Atış hızı', 'Hasar/sn'],
     flameLevelHead: ['Seviye', 'Hasar bonusu', 'Atış hızı bonusu', 'Atış hasarı', 'Saniyede yanma', 'Atış hızı', 'Hasar/sn'],
     rocketHow:
-      'Roket çarptığı ilk zombide, duvarda, sandıkta ya da menzilinin sonunda patlar. Patlamanın ulaştığı her zombi hasarı alır, en çoğunu ortada, kenara doğru daha azını, ve ortadan dışarı itilir. Tank ve Dev de patlamayı diğer zombiler gibi alır. Patlama Kerem’e hiç zarar vermez.',
+      'Roket çarptığı ilk zombide, duvarda, sandıkta ya da menzilinin sonunda patlar. Patlamanın ulaştığı her zombi hasarı alır, en çoğunu ortada, kenara doğru daha azını, ve ortadan dışarı itilir. Tank ve Dev de patlamayı diğer zombiler gibi alır. Patlama askere hiç zarar vermez.',
     flameHow:
       'Her atış alev toplarını koniye yayar; top uçtukça büyür, zombilerin içinden geçer ve duvarda durur. Bir atışın toplarının değdiği her zombi, kaç top ulaşırsa ulaşsın o atış için bir kez yanar ve tutuşur. Yanarken yeniden alev alan zombinin yanması baştan başlar, iki ısırıktan büyüğüyle. Depo boşalınca hemen, kendiliğinden doldurulur.',
     shellsHow:
@@ -568,21 +568,21 @@ export const wikiTr: WikiText = {
       'Hasar/sn, şarjör ya da depo bitene kadar tek bir zombiye hasar × saçma sayısı × atış hızıdır; her merminin isabet ettiği ve mesafeden hasar kaybetmediği varsayılır. Dolum süresi sayılmadı. Roketatarda bir patlamanın ortasında tek bir zombiye verdiği hasardır, patlamadaki her zombi kendi payını alır; alev makinesinde atışların tek bir zombiye verdiği hasardır, yanma sayılmadı.',
     carryTitle: 'Silah taşıma',
     carry: (fullWeight: number, light: string, heavy: string): string =>
-      `Kerem en fazla iki silah taşır: bir hafif silah (${light}) ve bir ağır silah (${heavy}). Yuvası dolu olsa da yeni silahın kartı gelir; ${pctTr(1 - fullWeight)} daha seyrek gelir ve hangi silahın yerine geçeceğini yazar. Seçince önce iki silahı yan yana gösteren bir soru açılır; Evet eski silahı atar. Atılan silahın kendi seviyeleri silinir: yeniden alınırsa 1. seviyeden başlar. Eklentisi ve ona işleyen geliştirmeler (Delme) saklanır, bekler ve silah geri gelince yine çalışır. Kerem’in kendi geliştirmeleri (hasar, saldırı hızı, can ve diğerleri) hiç değişmez. Klavyede 1 hafif silahı, 2 ağır silahı, Q diğerini ele alır.`,
+      `Asker en fazla iki silah taşır: bir hafif silah (${light}) ve bir ağır silah (${heavy}). Yuvası dolu olsa da yeni silahın kartı gelir; ${pctTr(1 - fullWeight)} daha seyrek gelir ve hangi silahın yerine geçeceğini yazar. Seçince önce iki silahı yan yana gösteren bir soru açılır; Evet eski silahı atar. Atılan silahın kendi seviyeleri silinir: yeniden alınırsa 1. seviyeden başlar. Eklentisi ve ona işleyen geliştirmeler (Delme) saklanır, bekler ve silah geri gelince yine çalışır. Askerin kendi geliştirmeleri (hasar, saldırı hızı, can ve diğerleri) hiç değişmez. Klavyede 1 hafif silahı, 2 ağır silahı, Q diğerini ele alır.`,
     turnTitle: 'Dönüş hızı',
     turn: (base: number, order: string): string =>
       `Bir zombi ölünce silah bir sonrakine döner ve ona doğrulunca ateş eder. Dönüş hızı ${nTr(base, 0)}°/sn’den başlar ve silahın büyüklüğüne ve ağırlığına göre değişir; en hızlıdan en yavaşa: ${order}. İstatistik ekranında görünür; hilelerle artırılıp azaltılabilir.`,
     weightTitle: 'Ağırlık',
     weight: (base: string): string =>
-      `Eldeki silah, ağırlığı kadar Kerem’i yavaşlatır. Tabancayla hiçbir şey taşımıyormuş gibi ${base} hızla yürür; diğer her silah bunun bir payını alır, payı yukarıda her silahın yanında yazar ve silah büyüdükçe, ağırlaştıkça pay da büyür. Bu pay, Hareket kartı ve hilelerle aynı toplama girer. Yalnızca eldeki silah sayılır; tabancayı ele alınca Kerem hemen hızlanır. İstatistik ekranında hareket hızının altında Ağırlık olarak görünür.`,
+      `Eldeki silah, ağırlığı kadar askeri yavaşlatır. Tabancayla hiçbir şey taşımıyormuş gibi ${base} hızla yürür; diğer her silah bunun bir payını alır, payı yukarıda her silahın yanında yazar ve silah büyüdükçe, ağırlaştıkça pay da büyür. Bu pay, Hareket kartı ve hilelerle aynı toplama girer. Yalnızca eldeki silah sayılır; tabancayı ele alınca asker hemen hızlanır. İstatistik ekranında hareket hızının altında Ağırlık olarak görünür.`,
     falloffTitle: 'Mesafeyle hasar',
     falloff: (atMax: number): string =>
-      `Her mermi, roket ve alev topu uçtukça biraz hasar kaybeder: namluda tam hasarla vurur, silahın menzilinin sonunda ${pctTr(atMax)} daha az; arada eşit olarak azalır. Roketin patlaması, roketin patladığı yerde kalan hasarını verir; alev topu, zombiye ulaştığı yerde kalan hasarla yakar. Hiçbiri menzilinden öteye gitmez. Yanmanın ve ateşin ısırıkları mesafeyle hasar kaybetmez.`,
+      `Her mermi ve alev topu uçtukça biraz hasar kaybeder: namluda tam hasarla vurur, silahın menzilinin sonunda ${pctTr(atMax)} daha az; arada eşit olarak azalır. Roket bunun dışındadır: ne kadar uçarsa uçsun tam hasarıyla patlar. Alev topu, zombiye ulaştığı yerde kalan hasarla yakar. Hiçbiri menzilinden öteye gitmez. Yanmanın ve ateşin ısırıkları mesafeyle hasar kaybetmez.`,
   },
 
   passives: {
     title: 'Pasif geliştirmeler',
-    intro: 'Pasif kartlar, eldeki silah hangisi olursa olsun, Kerem’in bir değerini oyunun sonuna kadar artırır.',
+    intro: 'Pasif kartlar, eldeki silah hangisi olursa olsun, askerin bir değerini oyunun sonuna kadar artırır.',
     name: {
       damage: 'Hasar',
       attackSpeed: 'Saldırı hızı',
@@ -616,9 +616,9 @@ export const wikiTr: WikiText = {
     rangeNote:
       'Her silahın menzili aynı oranda artar; bu artış silahın kendi menzil bonusuna eklenir. Mermi yeni menzilin sonuna kadar yine mesafeyle hasar kaybeder.',
     critNote: (base: number): string =>
-      `Her kart, Kerem’in başta sahip olduğu ${pctTr(base)} şansın üstüne puan ekler. Ayrıntı: Kaçınma ve kritik vuruş.`,
+      `Her kart, askerin başta sahip olduğu ${pctTr(base)} şansın üstüne puan ekler. Ayrıntı: Kaçınma ve kritik vuruş.`,
     dodgeNote: (base: number): string =>
-      `Her kart, Kerem’in başta sahip olduğu ${pctTr(base)} şansın üstüne puan ekler. Ayrıntı: Kaçınma ve kritik vuruş.`,
+      `Her kart, askerin başta sahip olduğu ${pctTr(base)} şansın üstüne puan ekler. Ayrıntı: Kaçınma ve kritik vuruş.`,
     pierceTitle: 'Delme',
     pierceHead: (rounds: string, shotgun: string, area: string, pistol: string): string[] => [
       'Seviye',
@@ -640,7 +640,7 @@ export const wikiTr: WikiText = {
     title: 'Kaçınma ve kritik vuruş',
     dodgeTitle: 'Kaçınma',
     dodge: (base: number): string =>
-      `Kerem’e hasar verecek her darbe önce onun kaçınma şansına karşı zar atar (başta ${pctTr(base)}; Kaçınma kartı artırır). Kaçınınca hiç hasar alınmaz ve ardından korunma süresi başlamaz, yani sonraki darbe yine zar atar; kaçınılan tükürük Kerem’in yanından geçip uçmaya devam eder. Kaçınılamayan darbe tam hasarını verir. Ek bilgi açıkken Kerem’in üstünde KAÇINDI yazar.`,
+      `Askere hasar verecek her darbe önce onun kaçınma şansına karşı zar atar (başta ${pctTr(base)}; Kaçınma kartı artırır). Kaçınınca hiç hasar alınmaz ve ardından korunma süresi başlamaz, yani sonraki darbe yine zar atar; kaçınılan tükürük askerin yanından geçip uçmaya devam eder. Kaçınılamayan darbe tam hasarını verir. Ek bilgi açıkken askerin üstünde KAÇINDI yazar.`,
     dodgeable: 'Kaçınılabilir',
     dodgeableList: 'bir zombinin yakından vuruşu (Dev’inki de) ve Tükürgen’in tükürüğü',
     unavoidable: 'Kaçınılamaz',
@@ -661,15 +661,15 @@ export const wikiTr: WikiText = {
     title: 'Düşmanlar',
     name: { walker: 'Yürüyen', spitter: 'Tükürgen', runner: 'Koşucu', tank: 'Tank', exploder: 'Patlayan', boss: 'Dev' },
     head: ['Düşman', 'Can', 'Hız', 'Hasar', 'Saldırı arası', 'XP'],
-    walker: 'Kerem’e yürüyerek yaklaşır ve yakından vurur.',
+    walker: 'Askere yürüyerek yaklaşır ve yakından vurur.',
     spitter: (min: number, max: number, fire: number, speed: number, reach: number): string =>
       `${nTr(min, 1)}–${nTr(max, 1)} m uzakta durur ve ${nTr(fire, 1)} m’den tükürür; tükürük saniyede ${nTr(speed, 0)} m gider, ${nTr(reach, 1)} m’ye kadar ulaşır.`,
     runner: (speed: number, topPlayer: number): string =>
-      `Dört ayak üstünde saniyede ${nTr(speed, 1)} m dörtnala koşar, Kerem’in ulaşabileceği en yüksek hızdan (hareket hızı en üst seviyedeyken ${nTr(topPlayer, 1)} m/sn) hızlıdır ve saldırırken üstüne atılır. Canı azdır; zorluk eğrisi canını ve hasarını artırır, hızını artırmaz.`,
+      `Dört ayak üstünde saniyede ${nTr(speed, 1)} m dörtnala koşar, askerin ulaşabileceği en yüksek hızdan (hareket hızı en üst seviyedeyken ${nTr(topPlayer, 1)} m/sn) hızlıdır ve saldırırken üstüne atılır. Canı azdır; zorluk eğrisi canını ve hasarını artırır, hızını artırmaz.`,
     exploder: (radius: number, cap: number): string =>
-      `Yakın saldırısı yoktur: Kerem yanına girince ya da vurulup ölünce patlar. Patlama Kerem’i ${nTr(radius, 1)} m içinde vurur, diğer zombilere dokunmaz; Kerem’in maksimum canının ${pctTr(cap)} kadarından fazlasını hiçbir zaman almaz, yani can doluyken tek patlama öldürmez. Kendiliğinden patlarsa XP bırakmaz.`,
+      `Yakın saldırısı yoktur: asker yanına girince ya da vurulup ölünce patlar. Patlama askeri ${nTr(radius, 1)} m içinde vurur, diğer zombilere dokunmaz; askerin maksimum canının ${pctTr(cap)} kadarından fazlasını hiçbir zaman almaz, yani can doluyken tek patlama öldürmez. Kendiliğinden patlarsa XP bırakmaz.`,
     tank: (radius: number, crack: number, alive: number): string =>
-      `En yavaş yürüyen ve en yavaş saldıran zombidir. İki yumruğunu kaldırır, Kerem uzaklaşsa bile önüne vurur; vurduğu yerin ${nTr(radius, 1)} m çevresindeki her şey hasar alır, yerdeki çatlak ${nTr(crack, 1)} sn kalır. Geri itilemez. Zorluk eğrisi canını ve hasarını diğerleri gibi artırır, hızını hiç artırmaz; aynı anda en fazla ${nTr(alive, 0)} tane olur.`,
+      `En yavaş yürüyen ve en yavaş saldıran zombidir. İki yumruğunu kaldırır, asker uzaklaşsa bile önüne vurur; vurduğu yerin ${nTr(radius, 1)} m çevresindeki her şey hasar alır, yerdeki çatlak ${nTr(crack, 1)} sn kalır. Geri itilemez. Zorluk eğrisi canını ve hasarını diğerleri gibi artırır, hızını hiç artırmaz; aynı anda en fazla ${nTr(alive, 0)} tane olur.`,
     boss: (clock: string): string =>
       `Saat ${clock} olunca gelir. Geri itilemez ve zamanla güçlenmez, ama hiçbir Tank’ın ulaşamayacağı kadar güçlü yapılmıştır: hiçbir zorlukta hiçbir Tank onun canına ya da hasarına varmaz. Onu yenmek geceyi kazandırır.`,
     scalingNote: (names: string): string => `${names} için yukarıda yazılanlar başlangıç değerleridir; zorluk eğrisiyle artarlar.`,
@@ -684,29 +684,29 @@ export const wikiTr: WikiText = {
     enemyTitle: 'Her dakikanın başında zombiler',
     enemyHead: ['Dakika', 'Yürüyen canı', 'Yürüyen hasarı', 'Yürüyen hızı', 'Tükürgen canı', 'Tükürgen hasarı'],
     surgeNote: (second: number, radius: number): string =>
-      `Dalga: her dakikanın ${nTr(second, 0)}. saniyesinde Kerem’in ${nTr(radius, 0)} m çevresinde yerden bir halka zombi çıkar.`,
+      `Dalga: her dakikanın ${nTr(second, 0)}. saniyesinde askerin ${nTr(radius, 0)} m çevresinde yerden bir halka zombi çıkar.`,
     bossNote: (clock: string, alive: number, perSec: number, share: number): string =>
       `Dev geldikten sonra (${clock}), o yaşadıkça aynı anda ${nTr(alive, 0)} zombi tutulur, saniyede ${nTr(perSec, 1)} zombi gelir ve gelenlerin ${pctTr(share)} kadarı Tükürgen’dir.`,
     speedNote: (player: number, runner: string): string =>
-      `Kerem saniyede ${nTr(player, 1)} m yürür: eğrinin en üstünde bile ${runner} dışındaki bütün zombiler ondan yavaştır.`,
+      `Asker saniyede ${nTr(player, 1)} m yürür: eğrinin en üstünde bile ${runner} dışındaki bütün zombiler ondan yavaştır.`,
     newTitle: 'Yeni zombiler dakika dakika',
     newHead: ['Dakika', 'Koşucu', 'Koşucu canı', 'Patlayan', 'Patlama', 'Tank', 'Tank canı'],
     newNote: (alive: number): string =>
-      `Paylar gelen zombilerin payıdır; geri kalanı Yürüyen’dir. Aynı anda en fazla ${nTr(alive, 0)} Tank olur. Patlama değeri, Kerem’in maksimum canına göre konan sınırdan öncedir. 30. saniyedeki dalga yalnızca Yürüyen ve Tükürgen’den oluşur.`,
+      `Paylar gelen zombilerin payıdır; geri kalanı Yürüyen’dir. Aynı anda en fazla ${nTr(alive, 0)} Tank olur. Patlama değeri, askerin maksimum canına göre konan sınırdan öncedir. 30. saniyedeki dalga yalnızca Yürüyen ve Tükürgen’den oluşur.`,
     normalNote: 'Bu tablolar Normal içindir; diğer zorluklar bunları çarpar (bkz. Zorluklar ve gece).',
   },
 
   modes: {
     title: 'Zorluklar ve gece',
     intro:
-      'BAŞLA haritaları açar. Haritanın altındaki ZORLUK, onun seçeneklerini açar: zaman (gündüz ya da gece) ve dört zorluktan biri. Değiştirilene kadar her oyunda kalırlar ve oyunun başından sonuna, zorluk eğrisinin üstüne geçerlidirler.',
+      'BAŞLA karakterleri açar: şimdilik asker, başlangıç silahı ve silah setiyle. HARİTA SEÇ haritalara geçer. Haritanın altındaki ZORLUK, onun seçeneklerini açar: zaman (gündüz ya da gece) ve dört zorluktan biri. Değiştirilene kadar her oyunda kalırlar ve oyunun başından sonuna, zorluk eğrisinin üstüne geçerlidirler.',
     head: ['Zorluk', 'Can', 'Hasar', 'Saldırı hızı', 'Hareket hızı', 'Sayı'],
     speedNote: (names: string): string =>
-      `Hareket hızı sütunu ${names} için geçerli değildir: Koşucu zaten Kerem’den hızlıdır, yavaşlar da yavaş kalır; böylece Kâbus’ta bile Koşucu dışındaki her zombiden kaçılabilir.`,
+      `Hareket hızı sütunu ${names} için geçerli değildir: Koşucu zaten askerden hızlıdır, yavaşlar da yavaş kalır; böylece Kâbus’ta bile Koşucu dışındaki her zombiden kaçılabilir.`,
     bossNote: 'Dev, her zorlukta en güçlü zombidir.',
     nightTitle: 'Gece',
     nightIntro:
-      'Gündüz şehir her zamanki gibidir. Gece Kerem yalnızca önündeki, fener ışığı gibi renklenmiş bir koniyi görür; yanlar ve arka karanlıktır ve oradaki zombiler hiç çizilmez. Kendiliğinden parlayanlar karanlıkta da görünür: namlu ateşi, XP küreleri, asit tükürüğü, sokak lambaları, sandıkların işaret ışıkları. Duvarlar görüşü kesmez.',
+      'Gündüz şehir her zamanki gibidir. Gece asker yalnızca önündeki, fener ışığı gibi renklenmiş bir koniyi görür; yanlar ve arka karanlıktır ve oradaki zombiler hiç çizilmez. Kendiliğinden parlayanlar karanlıkta da görünür: namlu ateşi, XP küreleri, asit tükürüğü, sokak lambaları, sandıkların işaret ışıkları. Duvarlar görüşü kesmez.',
     xpBonus: 'Küre başına ek XP',
     cone: 'Görüş konisi',
     coneValue: (deg: number, range: number): string => `${nTr(deg, 0)}°, ${nTr(range, 0)} m`,
@@ -716,17 +716,17 @@ export const wikiTr: WikiText = {
     hurtTurn: 'Karanlıktan gelen darbeye dönüş',
     hurtTurnValue: (rate: number, sec: number): string => `${nTr(rate, 0)} rad/sn, ${nTr(sec, 0)} sn tutulur`,
     aimNote:
-      'Otomatik nişan yalnızca görülen zombilere ateş eder. Konide zombi yoksa Kerem yürüdüğü yönün sağına soluna yavaşça bakarak tarar; görmediği yerden vurulursa darbeye döner ve ateş eder. Elle nişanda koni nişan alınan ya da yürünen yöne bakar.',
+      'Otomatik nişan yalnızca görülen zombilere ateş eder. Konide zombi yoksa asker yürüdüğü yönün sağına soluna yavaşça bakarak tarar; görmediği yerden vurulursa darbeye döner ve ateş eder. Elle nişanda koni nişan alınan ya da yürünen yöne bakar.',
   },
 
   crates: {
     title: 'İkmal sandıkları',
     intro:
-      'Arada bir Kerem’in yakınına askerî bir ikmal sandığı düşer. Ateş ederek kırılır, ganimet üstünden yürüyerek alınır. Aynı anda yalnızca bir sandık olur.',
+      'Arada bir askerin yakınına askerî bir ikmal sandığı düşer. Ateş ederek kırılır, ganimet üstünden yürüyerek alınır. Aynı anda yalnızca bir sandık olur.',
     first: 'İlk sandık',
     next: 'Sonraki sandık',
     nextValue: (a: number, b: number): string => `öncekinin kırılmasından ${nTr(a, 0)}–${nTr(b, 0)} sn sonra`,
-    distance: 'Kerem’e uzaklığı',
+    distance: 'Askere uzaklığı',
     health: 'Sandığın canı',
     pickup: 'Ganimetin alındığı mesafe',
     lootHead: ['Ganimet', 'Şans', 'Ne verir'],
@@ -741,7 +741,7 @@ export const wikiTr: WikiText = {
   map: {
     title: 'Harita',
     intro:
-      'Şehir, görünmez duvarlarla çevrili bir karedir. Sokaklar duvarın ötesinde de görünür ama orada hiçbir şey yürümez ya da ortaya çıkmaz; zombiler, XP küreleri ve Kerem içeride kalır, mermiler duvarın üstünden geçer. Her oyun aynı parçalardan yeni bir şehir kurar; başlangıç noktası çeşmeli bir meydandır.',
+      'Şehir, görünmez duvarlarla çevrili bir karedir. Sokaklar duvarın ötesinde de görünür ama orada hiçbir şey yürümez ya da ortaya çıkmaz; zombiler, XP küreleri ve asker içeride kalır, mermiler duvarın üstünden geçer. Her oyun aynı parçalardan yeni bir şehir kurar; başlangıç noktası çeşmeli bir meydandır.',
     name: (name: string): string => `Harita ekranındaki adı: ${name}.`,
     side: 'Bir kenarı',
     area: 'Alanı',

@@ -2,7 +2,7 @@
  * Every gun's model and the points the survivor holds it by (beta 1.0, Z0):
  * one table, so the hands, the poses, the holster and the sling read the gun
  * from here instead of naming the pistol and the rifle. A pistol is held in
- * both hands in front; a long gun has its `butt` against Kerem (in the right
+ * both hands in front; a long gun has its `butt` against the soldier (in the right
  * shoulder for a shouldered gun, on top of it for the rocket launcher, at his
  * right side for the minigun and the flamethrower's wand, beta 1.2) and the
  * left hand forward on it: under a handguard or pump, or round a front grip.
@@ -24,7 +24,7 @@ import {
   FLAMETHROWER_MUZZLE,
 } from './flamethrower';
 
-/** How a gun is held: a pistol in front in both hands, or a long gun braced against Kerem. */
+/** How a gun is held: a pistol in front in both hands, or a long gun braced against the soldier. */
 export type GunHold = 'pistol' | 'long';
 
 /**
@@ -110,7 +110,7 @@ export const GUN_MODELS: Readonly<Record<WeaponId, GunModelDef>> = {
   },
 };
 
-/** The gun's picture for cards and buttons: its own picture, or the gun as Kerem holds it, in detail. */
+/** The gun's picture for cards and buttons: its own picture, or the gun as the soldier holds it, in detail. */
 export function gunPicture(gun: WeaponId): BufferGeometry {
   const m = GUN_MODELS[gun];
   return m.picture ? m.picture() : m.build('hero');

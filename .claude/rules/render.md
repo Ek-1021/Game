@@ -14,5 +14,5 @@ paths:
 - Uzun bir silahın `STANCES` duruşunda sol elin silaha yetiştiği test edilir.
 - Modeli `lab.html`'de incele. Araçlar `docs/handover/tools/`: `shot.mjs` tek kare, `sheet.sh` dört açı,
   `tsheet.sh` animasyon şeridi. Dönmemesi için `&angle=0&still` ekle. Görüntüleri depoya koyma.
-- Kerem'in yeni silah ya da eklenti görünümü `src/render/survivor-rigs.ts` üzerinden, oyun duraklamışken kurulur; açılışta
+- Askerin yeni silah ya da eklenti görünümü `src/render/survivor-rigs.ts` üzerinden, oyun duraklamışken kurulur; açılışta
   ya da savaş sırasında kurma (açılışı ~4 sn uzatmıştı).

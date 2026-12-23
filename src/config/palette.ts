@@ -259,7 +259,7 @@ export const PAL = {
   hitFlash: 0xfff2e6,
   /** The faint outline of a Runner gone stealthy (the cheat, Y4): cold, like the night air. */
   ghostRim: 0x9fb4c8,
-  /** The night's cone of sight (Y7): the warm cast of a torch on what Kerem sees. */
+  /** The night's cone of sight (Y7): the warm cast of a torch on what the soldier sees. */
   nightCone: 0xffd9a8,
   /** Contact shadow under characters. */
   blobShadow: 0x05070c,

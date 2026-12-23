@@ -2,7 +2,7 @@
  * Bursts and fire (beta 1.2): the rocket launcher's burst (B3) and the fire
  * the Napalm Rocket leaves, the burst a zombie killed by a sniper round with
  * Explosive Bullets sets off (B1), and the flamethrower's scorch and the burn
- * it sets (B4). None of them ever harms Kerem.
+ * it sets (B4). None of them ever harms the soldier.
  */
 import { CRATE, CRIT, type BlastDef } from '../config/balance';
 import type { Bullet, Enemy, FireZone, ShotRecord } from './entities';

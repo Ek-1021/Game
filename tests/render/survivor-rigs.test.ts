@@ -1,7 +1,7 @@
 /**
  * The survivor's looks, built when first needed (beta 1.2): only the pistol's
  * rig as the game opens, every other look while the game is paused (the cards
- * dealt, what Kerem carries), never in the middle of a fight. Building them all
+ * dealt, what the soldier carries), never in the middle of a fight. Building them all
  * up front took about four seconds as the game opened once four guns were added.
  */
 import { Scene } from 'three';

@@ -10,6 +10,8 @@
 - 1274 birim testi geçiyor.
 - Gereken model ve görsellerin listesi Eren'e gönderildi (`docs/handover/model-listesi.md`). Modelleri Eren bulup gönderecek;
   o göndermeden hiçbir model değişmez, model önerilmez.
+- Yayında değil, `claude/sonraki-beta-iyilestirme` dalında: karakter seçimi (şimdilik yalnız Asker), hilelerde nadirlik,
+  roketin menzille hasar kaybetmemesi (`docs/handover/tasks-2026-12-23.md`, C3).
 
 ## Bilinen sorunlar
 
@@ -21,8 +23,9 @@
 
 ## Eren'in kararını bekleyenler
 
+- Asker'e hangi başka başlangıç tabancaları gelsin, yüksek kalibreli olan var mı? (C3)
 - Kamera uzaklığı ve karakter boyutu telefonda yeterli mi?
-- "SON NÖBET", "Kerem" ve "Dev" adları kalıcı mı?
+- "SON NÖBET" ve "Dev" adları kalıcı mı?
 - İlk dakikaların zorluğu nasıl?
 - Sentez sesler yeterli mi, gerçek kayıt mı eklensin? Sesler bugüne dek yalnızca ölçüldü, kulakla
   dinlenmedi; Eren'den Gemini'ye dinletip raporunu getirmesi istendi. Oyunda müzik yok.

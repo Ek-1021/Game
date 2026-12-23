@@ -157,7 +157,7 @@ export class App {
     this.seedCounter = seed ?? (this.seedCounter * 1664525 + 1013904223) >>> 0;
     // The map's options picked before the run (Y6) hold for all of it.
     const s = this.settings.get();
-    this.run = new Run({ seed: this.seedCounter, aimMode: s.aimMode, difficulty: s.difficulty, timeOfDay: s.timeOfDay });
+    this.run = new Run({ seed: this.seedCounter, aimMode: s.aimMode, character: s.character, difficulty: s.difficulty, timeOfDay: s.timeOfDay });
     this.run.setView(this.cameraRig.view);
     this.loop.reset();
     this.input.reset();

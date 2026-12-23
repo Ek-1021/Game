@@ -236,7 +236,7 @@ const POLE_L_RIFLE = new Vector3(0.6, -0.9, -0.1);
 /** Every gun held as a long gun. */
 export type LongGun = Exclude<WeaponId, 'pistol'>;
 
-/** How far the torso turns, where a long gun's butt sits against Kerem, aimed and at the low ready, and how far its muzzle dips there. */
+/** How far the torso turns, where a long gun's butt sits against the soldier, aimed and at the low ready, and how far its muzzle dips there. */
 export interface LongGunStance {
   /** Torso turn to the right (rad): the longer the reach to the handguard or pump, the more the left shoulder leads. */
   blade: number;

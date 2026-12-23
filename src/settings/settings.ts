@@ -1,4 +1,14 @@
-import { DIFFICULTY_IDS, MAP_IDS, TIMES_OF_DAY, type DifficultyId, type MapId, type TimeOfDay } from '../config/balance';
+import {
+  CHARACTER_IDS,
+  DEFAULT_CHARACTER,
+  DIFFICULTY_IDS,
+  MAP_IDS,
+  TIMES_OF_DAY,
+  type CharacterId,
+  type DifficultyId,
+  type MapId,
+  type TimeOfDay,
+} from '../config/balance';
 import { DEFAULT_LANG, isLang, type Lang } from '../config/strings';
 import type { AimMode } from '../sim/input';
 
@@ -17,6 +27,8 @@ export interface Settings {
   lang: Lang;
   /** Cheats (V3): with this on, the pause menu leads to the cheat panel; off, cheats cannot be reached at all. */
   cheats: boolean;
+  /** The character last played, kept for the next run. */
+  character: CharacterId;
   /** Y6: the map last played, and the options picked for it (kept for the next run). */
   map: MapId;
   difficulty: DifficultyId;
@@ -32,6 +44,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   extraInfo: true,
   lang: DEFAULT_LANG,
   cheats: false,
+  character: DEFAULT_CHARACTER,
   map: 'demirkent',
   difficulty: 'normal',
   timeOfDay: 'day',
@@ -63,6 +76,8 @@ function sanitize(raw: unknown): Settings {
     lang: isLang(r.lang) ? r.lang : DEFAULT_LANG,
     // A save from before cheats existed has none: off.
     cheats: typeof r.cheats === 'boolean' ? r.cheats : DEFAULT_SETTINGS.cheats,
+    // A save from before characters existed: the default one.
+    character: oneOf(CHARACTER_IDS, r.character, DEFAULT_SETTINGS.character),
     // A save from before maps existed: the city, at Normal, by day (the game as it was).
     map: oneOf(MAP_IDS, r.map, DEFAULT_SETTINGS.map),
     difficulty: oneOf(DIFFICULTY_IDS, r.difficulty, DEFAULT_SETTINGS.difficulty),

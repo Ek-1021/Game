@@ -29,7 +29,7 @@ const COLLAR_Z = 0.52;
 const NOZZLE_Z = 0.675;
 export const FLAMETHROWER_LENGTH = NOZZLE_Z - WAND_REAR;
 export const FLAMETHROWER_MUZZLE: readonly [number, number, number] = [0, WAND_Y, NOZZLE_Z];
-/** The back of the valve body, which Kerem keeps against his right side. */
+/** The back of the valve body, which the soldier keeps against his right side. */
 export const FLAMETHROWER_BUTT: readonly [number, number, number] = [0, WAND_Y, WAND_REAR];
 /** The top-back of the front grip, where the support hand closes round it. */
 export const FLAMETHROWER_GRAB: readonly [number, number, number] = [0, 0, 0.405];
@@ -64,7 +64,7 @@ function grip(z: number, trigger: boolean): BufferGeometry[] {
   return g;
 }
 
-/** The wand Kerem holds. */
+/** The wand the soldier holds. */
 export function buildFlamethrower(detail: GunDetail): BufferGeometry {
   const hero = detail === 'hero';
   const parts: BufferGeometry[] = [];

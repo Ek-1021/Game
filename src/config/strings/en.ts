@@ -7,7 +7,7 @@
  * every other language, nowhere else.
  */
 import type { StatKey } from '../../sim/stat-breakdown';
-import type { AttachmentId, DifficultyId, LootKind, MapId, SupplyBoost, TimeOfDay, UpgradeId } from '../balance';
+import type { AttachmentId, CharacterId, DifficultyId, LootKind, MapId, SupplyBoost, TimeOfDay, UpgradeId } from '../balance';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
 /** A share with its sign: +25%, −10%. */
@@ -35,10 +35,8 @@ export const en = {
   /** The brand: the same in every language. */
   gameTitle: 'SON NÖBET',
   tagline: 'Hold out until dawn.',
-  /** A name: the same in every language. */
-  heroName: 'Kerem',
   story:
-    'The forty-first night of the outbreak. The evacuation convoys left long ago; the only corner of the city with a light still on is where Kerem stands. An old pistol in hand, ten minutes until dawn.',
+    'The forty-first night of the outbreak. The evacuation convoys left long ago; the only corner of the city with a light still on is where one soldier stands watch. An old pistol in hand, ten minutes until dawn.',
   loading: 'Preparing the city…',
 
   menu: {
@@ -68,7 +66,23 @@ export const en = {
     toTop: 'Back to the contents',
   },
 
-  /** The maps screen after PLAY, and each map's options (Y6). */
+  /** The character screen after PLAY: who holds out, before the map. */
+  characters: {
+    title: 'CHARACTERS',
+    hint: 'Who holds out tonight?',
+    names: { soldier: 'Soldier' } satisfies Record<CharacterId, string>,
+    roles: { soldier: 'The last watch' } satisfies Record<CharacterId, string>,
+    descs: {
+      soldier: 'At home with every gun in the city, from a pistol to a rocket launcher.',
+    } satisfies Record<CharacterId, string>,
+    /** Spoken name of a character's picture. */
+    picture: (name: string): string => `${name}, standing ready`,
+    startsWith: 'Starts with',
+    weapons: 'Weapon set',
+    choose: 'CHOOSE MAP',
+  },
+
+  /** The maps screen after the character, and each map's options (Y6). */
   maps: {
     title: 'MAPS',
     hint: 'Tap a map to start.',
@@ -85,7 +99,7 @@ export const en = {
     times: { day: 'Day', night: 'Night' } satisfies Record<TimeOfDay, string>,
     dayHint: 'The city as you know it.',
     nightHint: (xpPct: number): string =>
-      `Orbs give ${pct(xpPct)} more XP, but Kerem sees only a cone ahead: the sides and the back are dark.`,
+      `Orbs give ${pct(xpPct)} more XP, but you see only a cone ahead: the sides and the back are dark.`,
     difficulty: 'Difficulty',
     difficulties: { easy: 'Easy', normal: 'Normal', hard: 'Hard', nightmare: 'Nightmare' } satisfies Record<DifficultyId, string>,
     normalHint: 'The zombies as they are.',
@@ -197,6 +211,7 @@ export const en = {
   howTo: {
     title: 'HOW TO PLAY',
     desktop: [
+      'Pick a character, then a map: tap the map to begin.',
       'Move with WASD or the arrow keys.',
       'With auto aim the gun fires at the nearest zombie by itself.',
       'With manual aim, aim with the mouse and hold the left button to fire.',
@@ -205,6 +220,7 @@ export const en = {
       'Press Esc to pause. At minute 10 the Giant comes: defeat it.',
     ],
     touch: [
+      'Pick a character, then a map: tap the map to begin.',
       'Touch the screen and drag to move.',
       'With auto aim the gun fires at the nearest zombie by itself.',
       'With manual aim the left stick moves and the right stick aims; holding the right side fires.',
@@ -268,7 +284,9 @@ export const en = {
     guns: 'Guns',
     gunsOpen: '+ GET',
     gunsTitle: 'GUNS',
-    gunsHint: 'Tap a gun to get it at level 1, straight into your hands. One light and one heavy gun at most.',
+    gunsHint: 'Tap a gun to get it at level 1, straight into your hands. One light and one heavy gun at most. The rarer the gun, the less often its card comes.',
+    /** In place of a rarity, for the gun every run starts with. */
+    startingGun: 'Starting gun',
     get: 'Get',
     owned: 'Owned',
     gunGet: (name: string): string => `Get the ${name}`,
@@ -295,7 +313,7 @@ export const en = {
     stealth: 'Stealth',
     stealthHint: 'All but invisible while it runs, until it attacks.',
     oneShot: 'One-shot blast',
-    oneShotHint: 'Its blast kills Kerem at any health. God mode still holds.',
+    oneShotHint: 'Its blast kills you at any health. God mode still holds.',
     slamArea: 'Slam area',
     spitSpeed: 'Spit speed',
     /** Spoken names of the step buttons. */

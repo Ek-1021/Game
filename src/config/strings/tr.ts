@@ -13,9 +13,8 @@ const num = (v: number, digits: number): string => v.toLocaleString('tr-TR', { m
 export const tr = {
   gameTitle: 'SON NÖBET',
   tagline: 'Sabaha kadar dayan.',
-  heroName: 'Kerem',
   story:
-    'Salgının kırk birinci gecesi. Tahliye konvoyları çoktan gitti; şehirde ışığı yanan tek köşe Kerem’in durduğu yer. Elinde eski bir tabanca var, şafağa on dakika.',
+    'Salgının kırk birinci gecesi. Tahliye konvoyları çoktan gitti; şehirde ışığı yanan tek köşe bir askerin nöbet tuttuğu yer. Elinde eski bir tabanca var, şafağa on dakika.',
   loading: 'Şehir hazırlanıyor…',
 
   menu: {
@@ -42,6 +41,20 @@ export const tr = {
     toTop: 'İçindekilere dön',
   },
 
+  characters: {
+    title: 'KARAKTERLER',
+    hint: 'Bu gece kim dayanacak?',
+    names: { soldier: 'Asker' },
+    roles: { soldier: 'Son nöbetçi' },
+    descs: {
+      soldier: 'Tabancadan roketatara, şehirdeki her silahı kullanır.',
+    },
+    picture: (name: string): string => `${name}, nöbette`,
+    startsWith: 'Başlangıç silahı',
+    weapons: 'Silah seti',
+    choose: 'HARİTA SEÇ',
+  },
+
   maps: {
     title: 'HARİTALAR',
     hint: 'Başlamak için bir haritaya dokun.',
@@ -55,7 +68,7 @@ export const tr = {
     times: { day: 'Gündüz', night: 'Gece' },
     dayHint: 'Şehir bildiğin gibi.',
     nightHint: (xpPct: number): string =>
-      `Küreler ${pct(xpPct)} daha çok XP verir ama Kerem yalnızca önündeki bir koniyi görür: yanları ve arkası karanlıktır.`,
+      `Küreler ${pct(xpPct)} daha çok XP verir ama yalnızca önündeki bir koniyi görürsün: yanların ve arkan karanlıktır.`,
     difficulty: 'Zorluk',
     difficulties: { easy: 'Kolay', normal: 'Normal', hard: 'Zor', nightmare: 'Kâbus' },
     normalHint: 'Zombiler oldukları gibi.',
@@ -151,6 +164,7 @@ export const tr = {
   howTo: {
     title: 'NASIL OYNANIR',
     desktop: [
+      'Önce karakterini, sonra haritayı seç: haritaya dokununca oyun başlar.',
       'WASD ya da ok tuşlarıyla hareket et.',
       'Otomatik nişanda silah en yakın zombiye kendisi ateş eder.',
       'Manuel nişanda fareyle nişan al, sol tıkı basılı tutarak ateş et.',
@@ -159,6 +173,7 @@ export const tr = {
       'Esc ile duraklat. 10. dakikada Dev gelir: onu yen.',
     ],
     touch: [
+      'Önce karakterini, sonra haritayı seç: haritaya dokununca oyun başlar.',
       'Ekrana dokunup sürükleyerek hareket et.',
       'Otomatik nişanda silah en yakın zombiye kendisi ateş eder.',
       'Manuel nişanda sol joystick hareket, sağ joystick nişan; sağa basılı tuttukça ateş eder.',
@@ -218,7 +233,8 @@ export const tr = {
     guns: 'Silahlar',
     gunsOpen: '+ EDİN',
     gunsTitle: 'SİLAHLAR',
-    gunsHint: 'Bir silaha dokun: 1. seviyeden doğrudan eline gelir. En fazla bir hafif ve bir ağır silah.',
+    gunsHint: 'Bir silaha dokun: 1. seviyeden doğrudan eline gelir. En fazla bir hafif ve bir ağır silah. Silah ne kadar nadirse kartı o kadar seyrek gelir.',
+    startingGun: 'Başlangıç silahı',
     get: 'Edin',
     owned: 'Sahipsin',
     gunGet: (name: string): string => `${name} edin`,
@@ -241,7 +257,7 @@ export const tr = {
     stealth: 'Gizlilik',
     stealthHint: 'Koşarken, saldırana kadar neredeyse görünmez.',
     oneShot: 'Tek atış',
-    oneShotHint: 'Patlaması Kerem’i canı ne olursa olsun öldürür. Ölümsüzlük yine korur.',
+    oneShotHint: 'Patlaması canın ne olursa olsun seni öldürür. Ölümsüzlük yine korur.',
     slamArea: 'Yumruk alanı',
     spitSpeed: 'Tükürük hızı',
     raise: (name: string): string => `${name}: bir adım artır`,

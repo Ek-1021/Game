@@ -69,7 +69,7 @@ export function updateWeapon(run: Run, dt: number, input: InputState): void {
   const spreadHalf = p.stats.spread / 2;
 
   if (run.aimMode === 'auto') {
-    // At night only what Kerem can see (Y7).
+    // At night only what the soldier can see (Y7).
     const seen = isNight(run) ? (x: number, z: number) => canSee(run, x, z) : undefined;
     findTargets(p.x, p.z, p.stats.range, run.enemies, run.hash, run.map, dual ? 2 : 1, targets, seen);
     const near = targets[0] ?? null;
@@ -302,7 +302,7 @@ function rollCrit(run: Run, b: Bullet): boolean {
   return crit;
 }
 
-/** A round's damage where it is now: it falls off as it flies (Z7), to −DAMAGE_FALLOFF.atMaxRange at the end of its range. */
+/** A round's or a flame's damage where it is now (not a rocket's: that loses nothing): it falls off as it flies (Z7), to −DAMAGE_FALLOFF.atMaxRange at the end of its range. */
 export function damageAt(b: Pick<Bullet, 'damage' | 'traveled' | 'range'>): number {
   const share = b.range > 0 ? Math.min(1, Math.max(0, b.traveled / b.range)) : 0;
   return b.damage * (1 - DAMAGE_FALLOFF.atMaxRange * share);
@@ -462,13 +462,13 @@ function expire(run: Run, b: Bullet): void {
 
 /**
  * A rocket bursts where it is now (B3): the burst deals the rocket's damage
- * there (less with the distance it flew, Z7), and with the Napalm Rocket
+ * whole, however far it flew (no falloff for the rocket), and with the Napalm Rocket
  * leaves fire over the burst's whole area.
  */
 function explode(run: Run, b: Bullet): void {
   const blast = b.blast;
   if (!blast) return;
-  blastAt(run, b.x, b.z, blast, damageAt(b), b.critChance, 'rocket', null, b.dirX, b.dirZ, b.shot);
+  blastAt(run, b.x, b.z, blast, b.damage, b.critChance, 'rocket', null, b.dirX, b.dirZ, b.shot);
   if (b.napalm) startFire(run, b.x, b.z, blast.radius, b.napalm);
 }
 

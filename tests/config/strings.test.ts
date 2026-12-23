@@ -78,21 +78,20 @@ describe('string tables', () => {
 
   it('writes English without Turkish letters, except the names kept in both languages', () => {
     const en = stringsFor('en');
-    const kept = new Set([en.gameTitle, en.heroName]);
+    const kept = new Set([en.gameTitle]);
     const bad = texts(en).filter((t) => TURKISH.test(t.text) && !kept.has(t.text));
     expect(bad).toEqual([]);
   });
 
-  it('keeps the game title and the hero name the same in both languages', () => {
+  it('keeps the game title the same in both languages', () => {
     expect(stringsFor('tr').gameTitle).toBe(stringsFor('en').gameTitle);
-    expect(stringsFor('tr').heroName).toBe(stringsFor('en').heroName);
   });
 
   it('actually translates: no player text is identical in both languages except names and units', () => {
     const en = texts(stringsFor('en'));
     const tr = new Map(texts(stringsFor('tr')).map((t) => [t.path, t.text]));
     const same = en.filter((t) => tr.get(t.path) === t.text).map((t) => t.path);
-    // Brand, hero, gun model, the Tank (Eren's name for it in both), the city's name, "Normal" (a Turkish word too),
+    // Brand, gun model, the Tank (Eren's name for it in both), the city's name, "Normal" (a Turkish word too),
     // the options line and an attachment's spoken lock (they only join translated words), the frame-rate unit
     // and key numbers read the same in both. "WIKI" is the word in Turkish too (beta 1.2), so are the
     // sniper's and the minigun's names (Eren's words in both), litres ("L") and the dash for a value a gun lacks.
@@ -101,7 +100,6 @@ describe('string tables', () => {
       '.cheats.zombieNames.tank',
       '.debug.fps',
       '.gameTitle',
-      '.heroName',
       '.hud.litres',
       '.levelUp.keyHint',
       '.levelUp.rerollKey',

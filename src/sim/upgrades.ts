@@ -62,14 +62,18 @@ export function availableUpgrades(levels: UpgradeLevels): UpgradeId[] {
 
 /**
  * Guns whose card can be dealt: not owned, with a card rarity (the starting gun
- * has none), the survivor at NEW_GUN_UNLOCK. The gun now in the slot the new
+ * has none), in the character's weapon set, the survivor at NEW_GUN_UNLOCK. The gun now in the slot the new
  * one would take is the one it replaces (Z3).
  */
-export function availableNewGuns(levels: UpgradeLevels, playerLevel: number): { id: WeaponId; replaces?: WeaponId }[] {
+export function availableNewGuns(
+  levels: UpgradeLevels,
+  playerLevel: number,
+  weapons: readonly WeaponId[] = WEAPON_IDS,
+): { id: WeaponId; replaces?: WeaponId }[] {
   if (playerLevel < NEW_GUN_UNLOCK.minPlayerLevel) return [];
   const out: { id: WeaponId; replaces?: WeaponId }[] = [];
   for (const id of WEAPON_IDS) {
-    if (levels[id] > 0 || NEW_WEAPON_RARITY[id] === null) continue;
+    if (levels[id] > 0 || NEW_WEAPON_RARITY[id] === null || !weapons.includes(id)) continue;
     const replaces = gunInSlot(levels, WEAPONS[id].slot);
     out.push(replaces ? { id, replaces } : { id });
   }
@@ -86,6 +90,8 @@ export interface RollOptions {
   count?: number;
   /** The survivor's level: a new gun's card needs NEW_GUN_UNLOCK.minPlayerLevel. */
   playerLevel?: number;
+  /** The character's weapon set: only these guns' cards are dealt (every gun by default). */
+  weapons?: readonly WeaponId[];
   /** Attachments already taken: they are not dealt again (X7). */
   attachments?: Readonly<Record<AttachmentId, boolean>>;
   /**
@@ -143,7 +149,7 @@ export function cardWeight(choice: UpgradeChoice | Entry): number {
 export function rollChoices(levels: UpgradeLevels, rng: Rng, opts: RollOptions = {}): UpgradeChoice[] {
   const count = opts.count ?? 3;
   const pool: Entry[] = availableUpgrades(levels).map((id) => ({ kind: 'upgrade', id }));
-  for (const g of availableNewGuns(levels, opts.playerLevel ?? 1)) pool.push({ kind: 'weapon', ...g });
+  for (const g of availableNewGuns(levels, opts.playerLevel ?? 1, opts.weapons)) pool.push({ kind: 'weapon', ...g });
   for (const id of availableAttachments(levels, opts.playerLevel ?? 1, opts.attachments, opts.spent)) {
     pool.push({ kind: 'attachment', id });
   }

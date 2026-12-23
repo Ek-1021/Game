@@ -532,7 +532,7 @@ export class FxView implements AppSystem {
     return whole + (this.fxRng.next() < n - whole ? 1 : 0);
   }
 
-  /** The rocket leaves the tube (B3): smoke and fire out of the venturi behind Kerem. */
+  /** The rocket leaves the tube (B3): smoke and fire out of the venturi behind the soldier. */
   private backblast(x: number, y: number, z: number, dirX: number, dirZ: number): void {
     const R = FX.rocket.backblast;
     const bx = x - dirX * R.behind;

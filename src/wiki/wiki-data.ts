@@ -276,9 +276,9 @@ export interface WeaponInfo {
   bulletSpeed: number;
   /** How fast it turns onto a new target (degrees a second; Z2). */
   turnDegPerSec: number;
-  /** How much it slows Kerem while in the hands (a fraction, B6): 0 for the pistol. */
+  /** How much it slows the soldier while in the hands (a fraction, B6): 0 for the pistol. */
   carryMovePct: number;
-  /** Kerem's move speed with it in the hands and no other boost (metres a second, B6). */
+  /** The soldier's move speed with it in the hands and no other boost (metres a second, B6). */
   heldMoveSpeed: number;
   /** Whether Piercing works with it (X3). */
   highCaliber: boolean;
@@ -711,7 +711,7 @@ export interface WikiData {
   falloff: typeof DAMAGE_FALLOFF;
   /** The aim's turn rate (Z2), before each gun's factor. */
   aimTurnDegPerSec: number;
-  /** Kerem's move speed with nothing raising or lowering it (metres a second). */
+  /** The soldier's move speed with nothing raising or lowering it (metres a second). */
   baseMoveSpeed: number;
   rerollsPerRun: number;
   xp: XpRow[];

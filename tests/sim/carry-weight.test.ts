@@ -1,5 +1,5 @@
 /**
- * The weight of the gun in the hands slows Kerem (beta 1.2, B6). Eren: "Aynı
+ * The weight of the gun in the hands slows the soldier (beta 1.2, B6). Eren: "Aynı
  * mantığı movement speed için de uygulayacağız. Aynı kıyas movement speed için
  * de geçerli. Yani movement speed'i en az düşüren tabanca olsun, en çok düşüren
  * silah ise minigun olsun" and "Tabanca yavaşlatmayan olsun. Diğer silahlar
@@ -39,7 +39,7 @@ describe('the weight of the gun in the hands (B6)', () => {
     }
   });
 
-  it('slows Kerem in the same order the guns turn: the faster a gun turns, the less it slows him', () => {
+  it('slows the soldier in the same order the guns turn: the faster a gun turns, the less it slows him', () => {
     const byTurn = [...WEAPON_IDS].sort((a, b) => WEAPONS[b].turnFactor - WEAPONS[a].turnFactor);
     for (let i = 1; i < byTurn.length; i++) {
       const lighter = WEAPONS[byTurn[i - 1]!];
@@ -81,13 +81,13 @@ describe('the weight of the gun in the hands (B6)', () => {
     }
   });
 
-  it('keeps every zombie but the Runner slower than Kerem with any gun in his hands, even at Nightmare at the curve’s top', () => {
+  it('keeps every zombie but the Runner slower than the soldier with any gun in his hands, even at Nightmare at the curve’s top', () => {
     const top = DIFFICULTY[DIFFICULTY.length - 1]!;
-    const slowestKerem = Math.min(...WEAPON_IDS.map((id) => PLAYER.moveSpeed * (1 + WEAPONS[id].carryMovePct)));
+    const slowestSoldier = Math.min(...WEAPON_IDS.map((id) => PLAYER.moveSpeed * (1 + WEAPONS[id].carryMovePct)));
     for (const [kind, def] of Object.entries(ENEMIES)) {
       if (kind === 'runner') continue;
       const fastest = def.speed * (1 + def.speedJitter) * (def.speedScales ? top.speedMul * DIFFICULTY_MODES.nightmare.speed : 1);
-      expect(fastest, kind).toBeLessThan(slowestKerem);
+      expect(fastest, kind).toBeLessThan(slowestSoldier);
     }
   });
 

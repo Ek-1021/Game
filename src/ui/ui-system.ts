@@ -17,7 +17,7 @@ import { swapPreview, type UpgradeChoice } from '../sim/upgrades';
 import { cheatBonus } from '../sim/cheats';
 import { gunInSlot, supplyBonus } from '../sim/stats';
 import type { SfxPlayer } from '../audio/sound-director';
-import { WEAPONS, type WeaponId } from '../config/balance';
+import { WEAPONS, type CharacterId, type WeaponId } from '../config/balance';
 import { GAME_VERSION } from '../config/version';
 import { DamageNumbers } from './damage-numbers';
 import { applyTheme, h } from './dom';
@@ -65,6 +65,8 @@ export interface UiDeps {
   sfx?: SfxPlayer;
   /** Picture of a gun for its card (data URL), or null. */
   thumbnail?: (gun: WeaponId) => string | null;
+  /** Picture of a character for the character screen (data URL), or null. */
+  portrait?: (character: CharacterId) => string | null;
   /** True while the city around the survivor is still being built. */
   loading?: () => boolean;
   /** ?debug: the frame rate readout is always on. */
@@ -150,6 +152,7 @@ export class UiSystem implements AppSystem {
       settings: host.settings,
       isTouch: () => this.el.getAttribute('data-device') === 'touch',
       ...(deps.thumbnail ? { thumbnail: deps.thumbnail } : {}),
+      ...(deps.portrait ? { portrait: deps.portrait } : {}),
     });
     this.loadingText = h('span', {});
     this.loadingEl = h('div', { class: 'loading', role: 'status' }, [

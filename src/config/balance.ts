@@ -138,7 +138,7 @@ export interface WeaponDef {
    */
   turnFactor: number;
   /**
-   * How much the gun in the hands slows Kerem (B6), as a fraction of his move
+   * How much the gun in the hands slows the soldier (B6), as a fraction of his move
    * speed: 0 for the pistol, more negative for heavier guns. One more percentage
    * in the move-speed sum (the user rule in stats.ts). Eren: "Aynı mantığı movement
    * speed için de uygulayacağız ... Tabanca yavaşlatmayan olsun. Diğer silahlar
@@ -172,7 +172,7 @@ export interface WeaponDef {
   /**
    * Height its rounds, rocket or flames fly at (m above the ground): the muzzle
    * on the survivor rig's aim pose. SHOT_HEIGHT for every gun held at the
-   * chest; the rocket leaves the tube on Kerem's shoulder (beta 1.2), higher.
+   * chest; the rocket leaves the tube on the soldier's shoulder (beta 1.2), higher.
    * Props lower than this are shot over. Aim lines are checked at SHOT_HEIGHT
    * for every gun, so a higher flight never meets a prop the check let through.
    */
@@ -189,7 +189,7 @@ export interface WeaponDef {
  * A burst (the rocket's, B3; the Explosive Bullets', B1): every zombie within
  * `radius` metres of the burst takes damage, the full amount at its middle
  * and `edgeShare` of it at its edge, straight down in between, and is pushed
- * away from the middle by up to `knockback` metres. It never harms Kerem.
+ * away from the middle by up to `knockback` metres. It never harms the soldier.
  */
 export interface BlastDef {
   radius: number;
@@ -431,7 +431,7 @@ export const SHOTGUN_LEVELS: readonly WeaponLevel[] = [
  * - magazine (shots a fill holds): minigun > flamethrower > M4A1 (even with its 100-round
  *   drum) > Glock 17 > shotgun > sniper > rocket launcher;
  * - turn speed: Glock 17 > shotgun > M4A1 > sniper > rocket launcher > flamethrower > minigun,
- *   and the weight on Kerem's move speed in the same order (B6, Eren: "en çok düşüren silah
+ *   and the weight on the soldier's move speed in the same order (B6, Eren: "en çok düşüren silah
  *   ise minigun olsun");
  * - one round's damage: the sniper's the highest, the rocket's a little under it.
  * Every gun is heavy: the light slot keeps only the pistol.
@@ -585,7 +585,7 @@ export const ROCKET = {
   blast: { radius: 3, edgeShare: 0.5, knockback: 1.2 },
   flame: null,
   fuelPerShot: 0,
-  /** The tube rests on Kerem's right shoulder: the rocket leaves it higher than a round (tests/render/new-guns.test.ts). */
+  /** The tube rests on the soldier's right shoulder: the rocket leaves it higher than a round (tests/render/new-guns.test.ts). */
   flightHeight: 1.56,
 } as const;
 
@@ -676,12 +676,14 @@ export const FLAMETHROWER_LEVELS: readonly WeaponLevel[] = [
 export const PIERCE = { max: 10, overflowDamagePct: 0.1 } as const;
 
 /**
- * Damage falls off as a round flies (beta 1.0, Z7), for every gun and every
- * pellet. Eren: "Mermiler mesafe aldıkça çok minik ama çok minik ... hasarları
+ * Damage falls off as a round flies (beta 1.0, Z7), for every gun's
+ * rounds and every pellet but the rocket. Eren: "Mermiler mesafe aldıkça çok minik ama çok minik ... hasarları
  * düşsün. Yani maksimum menzildeyken maksimum %20'lik falan bir azalma olsun."
  * Straight down from the muzzle to −15% at the end of the range: kept under
  * his rough 20% because he stressed "çok minik" three times; half-way out a
- * round still deals 92.5%.
+ * round still deals 92.5%. The rocket loses nothing on its way (Eren:
+ * "Roketatarın menzil ile birlikte hasar düşmesi olmasın kaldır onu"); only
+ * its burst is weaker towards the edge (BlastDef.edgeShare).
  */
 export const DAMAGE_FALLOFF = { atMaxRange: 0.15 } as const;
 
@@ -1280,10 +1282,10 @@ export const TIMES_OF_DAY: readonly TimeOfDay[] = ['day', 'night'];
 /**
  * The night (Y7). Eren: "belli bir yüzdelik XP bonus alacak her orb için ...
  * karakterin bir koni şeklinde görüş alanı çiz ... arkasını veya yanlarını
- * tam göremesin." Kerem sees a cone ahead; outside it the city is dark and
+ * tam göremesin." The soldier sees a cone ahead; outside it the city is dark and
  * zombies cannot be seen (one that comes within `senseRadius` is felt and
  * shows). With auto aim the gun only fires at what is seen; with no zombie in
- * the cone Kerem slowly scans left and right, and turns at once (but not in
+ * the cone the soldier slowly scans left and right, and turns at once (but not in
  * a blink) toward whatever hit him from out of sight.
  */
 export const NIGHT = {
@@ -1297,7 +1299,7 @@ export const NIGHT = {
   /** The scan with auto aim: radians a second, and how far either side of the walking direction (degrees). */
   scanRate: 1.1,
   scanHalfDeg: 60,
-  /** Radians a second Kerem turns toward a hit from out of sight. */
+  /** Radians a second the soldier turns toward a hit from out of sight. */
   hurtTurnRate: 7,
   /** Seconds the turn toward a hit holds before the scan takes over again. */
   hurtLookSec: 2,
@@ -1306,6 +1308,31 @@ export const NIGHT = {
 /** The maps to play on (Y6). One city for now; each run builds its streets anew from the same rules. */
 export type MapId = 'demirkent';
 export const MAP_IDS: readonly MapId[] = ['demirkent'];
+
+/**
+ * The characters to play as, picked before the map. Eren: "Brotato gibi farklı
+ * yeteneklerde character seçim ekranı ve starting gun ... Her karakterin farklı
+ * weapon seti olsun."
+ */
+export type CharacterId = 'soldier';
+export const CHARACTER_IDS: readonly CharacterId[] = ['soldier'];
+/** Who is played when nothing else is said. */
+export const DEFAULT_CHARACTER: CharacterId = 'soldier';
+
+export interface CharacterDef {
+  /** The gun a run starts with, at level 1. */
+  startingGun: WeaponId;
+  /** Every gun this character can be dealt a card for, the starting gun included. */
+  weapons: readonly WeaponId[];
+}
+
+/**
+ * The soldier is the survivor the game always had, under that name: the pistol
+ * first, a card for every gun, and PLAYER's own values.
+ */
+export const CHARACTERS: Readonly<Record<CharacterId, CharacterDef>> = {
+  soldier: { startingGun: STARTING_GUN, weapons: WEAPON_IDS },
+};
 
 /** What the trickle spawns now: how many to keep alive, how fast, and the share of each kind (walkers make up the rest). */
 export type SpawnRow = Pick<DifficultyRow, 'targetAlive' | 'perSec' | 'spitterShare' | 'runnerShare' | 'exploderShare' | 'tankShare'>;

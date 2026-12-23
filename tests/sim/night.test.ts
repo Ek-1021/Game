@@ -1,5 +1,5 @@
 /**
- * The night (Y7): orbs give 30% more XP; Kerem sees a cone ahead and the
+ * The night (Y7): orbs give 30% more XP; the soldier sees a cone ahead and the
  * rest is dark. With auto aim the gun fires only at what he sees; with
  * nothing in sight he scans slowly left and right, and a hit from out of
  * sight turns him toward it, fast but never in a blink.
@@ -26,13 +26,13 @@ function runAt(timeOfDay: 'day' | 'night', aimMode: 'auto' | 'manual' = 'auto'):
   return run;
 }
 
-/** A point `d` metres from Kerem at `angle` radians off the way he faces. */
+/** A point `d` metres from the soldier at `angle` radians off the way he faces. */
 function at(run: Run, angle: number, d: number): { x: number; z: number } {
   const h = run.player.facing + angle;
   return { x: run.player.x + Math.sin(h) * d, z: run.player.z + Math.cos(h) * d };
 }
 
-describe('what Kerem sees', () => {
+describe('what the soldier sees', () => {
   it('everything by day', () => {
     const run = runAt('day');
     const behind = at(run, Math.PI, 20);
