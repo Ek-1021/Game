@@ -320,35 +320,13 @@ export const UI = {
   /** Darkening behind menus and cards so text reads over the city. */
   scrim: 'rgba(11, 13, 17, 0.9)',
   scrimSoft: 'rgba(11, 13, 17, 0.62)',
+  /** Laid over a map's picture (multiplied) while the night is picked for it. */
+  mapNight: '#6579ad',
   /** Text shadow for HUD numbers over the 3D view. */
   shadow: 'rgba(5, 6, 8, 0.9)',
   /** Touch joystick ring and knob. */
   stickBase: 'rgba(236, 230, 216, 0.1)',
   stickKnob: 'rgba(236, 230, 216, 0.5)',
-} as const;
-
-/**
- * The map's picture on the maps screen (Y6): the city seen from above, in
- * the city's own colours, lifted a little so it reads small on a phone.
- */
-export const MAP_PREVIEW = {
-  road: PAL.asphaltDark,
-  sidewalk: PAL.sidewalkDark,
-  buildingsGround: PAL.plazaBorder,
-  building: PAL.concreteLight,
-  buildingRuined: PAL.concreteDark,
-  park: PAL.grass,
-  tree: PAL.foliage,
-  plaza: PAL.foundation,
-  water: 0x3f6b6e,
-  parking: PAL.asphaltPatch,
-  parkingLine: PAL.crosswalk,
-  rubble: PAL.dirt,
-  car: PAL.metalLight,
-  /** The invisible walls (W3), drawn as a thin line round the playable square. */
-  edge: 0xffb25e,
-  /** Where Kerem starts. */
-  start: 0xffb25e,
 } as const;
 
 export function hexToCss(hex: number): string {

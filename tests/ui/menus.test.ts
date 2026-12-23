@@ -8,6 +8,7 @@ import { Run } from '../../src/sim/run';
 import { chunksWith } from '../sim/prop-scene';
 import { Menus, type CheatSource, type MenuActions, type ResultSource, type StatsSource } from '../../src/ui/menus';
 import { attachmentDesc } from '../../src/ui/levelup';
+import { MAP_ART } from '../../src/ui/map-art';
 
 const STR = stringsFor('en');
 
@@ -214,12 +215,36 @@ describe('Menus', () => {
       const cards = [...menus.el.querySelectorAll<HTMLButtonElement>('.map-card')];
       expect(cards.map((c) => c.dataset.map)).toEqual(['demirkent']);
       const card = cards[0]!;
-      expect(card.querySelector('svg.map-preview')).not.toBeNull();
+      const art = card.querySelector<HTMLImageElement>('img.map-art');
+      expect(art?.getAttribute('src')).toBe(MAP_ART.demirkent.picture);
+      expect(art?.alt).toBe(STR.maps.picture('Demirkent'));
       expect(card.querySelector('.map-card-name')?.textContent).toBe('Demirkent');
       expect(card.querySelector('.map-card-picked')?.textContent).toBe(STR.maps.picked(STR.maps.times.day, STR.maps.difficulties.normal));
       expect(card.getAttribute('aria-label')).toBe(STR.maps.playOn('Demirkent'));
       expect(menus.el.querySelector('.map-options-open')?.textContent).toBe(STR.maps.options);
       expect(document.activeElement).toBe(card);
+    });
+
+    it('stands the map’s own blurred picture behind the maps and their options, not the 3D city', () => {
+      const backdrop = () => menus.el.querySelector<HTMLElement>('.screen')!.style.getPropertyValue('--map-backdrop');
+      menus.showMaps(() => menus.showMain());
+      expect(backdrop()).toContain(MAP_ART.demirkent.backdrop);
+      menus.el.querySelector<HTMLButtonElement>('.map-options-open')!.click();
+      expect(backdrop()).toContain(MAP_ART.demirkent.backdrop);
+      byText(menus.el, STR.menu.back).click();
+      byText(menus.el, STR.menu.back).click();
+      expect(backdrop()).toBe('');
+    });
+
+    it('turns the picture and its backdrop to night with the time picked, at once', () => {
+      const time = () => menus.el.querySelector<HTMLElement>('.screen')!.dataset.time;
+      menus.showMaps(() => menus.showMain());
+      expect(time()).toBe('day');
+      menus.el.querySelector<HTMLButtonElement>('.map-options-open')!.click();
+      menus.el.querySelector<HTMLButtonElement>('[data-key="map-time:night"]')!.click();
+      expect(time()).toBe('night');
+      byText(menus.el, STR.menu.back).click();
+      expect(time()).toBe('night');
     });
 
     it('a tap on the map starts the run with the menu sound', () => {

@@ -69,7 +69,7 @@ const isAttachmentId = (id: string): id is AttachmentId => id in ATTACHMENTS;
 import { clear, h } from './dom';
 import { holdRepeat, type StepFn } from './hold-repeat';
 import { icon } from './icons';
-import { mapPreview } from './map-preview';
+import { MAP_ART, mapPicture } from './map-art';
 
 export interface MenuActions {
   play(): void;
@@ -264,7 +264,7 @@ export class Menus {
         'button',
         { type: 'button', class: 'map-card cut', 'data-map': id, 'data-key': `map:${id}`, 'aria-label': M.playOn(name) },
         [
-          h('span', { class: 'map-card-art' }, mapPreview(M.picture(name))),
+          h('span', { class: 'map-card-art' }, mapPicture(id, M.picture(name))),
           h('span', { class: 'map-card-name' }, name),
           h('span', { class: 'map-card-desc' }, M.descs[id]),
           h('span', { class: 'map-card-picked' }, M.picked(M.times[s.timeOfDay], M.difficulties[s.difficulty])),
@@ -288,6 +288,7 @@ export class Menus {
         h('nav', { class: 'actions' }, [this.button(t.menu.back, back)]),
       ]),
     ]);
+    this.standMapBehind(s.map);
     // The map is the thing to pick here, so it takes the focus rather than BACK.
     this.el.querySelector<HTMLButtonElement>('.map-card')?.focus({ preventScroll: true });
     this.back = back;
@@ -337,6 +338,7 @@ export class Menus {
     ]);
     const sync = () => {
       const s = this.deps.settings.get();
+      this.standMapBehind(map);
       time.set(s.timeOfDay);
       difficulty.set(s.difficulty);
       timeHint.textContent = s.timeOfDay === 'night' ? M.nightHint(NIGHT.xpBonusPct) : M.dayHint;
@@ -345,6 +347,14 @@ export class Menus {
     sync();
     this.back = back;
     this.redrawOpen = () => this.showMapOptions(map, back);
+  }
+
+  /** Puts a map's blurred picture behind the open screen, by day or by night as picked. */
+  private standMapBehind(map: MapId): void {
+    const screen = this.el.querySelector<HTMLElement>('.screen');
+    if (!screen) return;
+    screen.style.setProperty('--map-backdrop', `url("${MAP_ART[map].backdrop}")`);
+    screen.dataset.time = this.deps.settings.get().timeOfDay;
   }
 
   showHowTo(back: () => void): void {

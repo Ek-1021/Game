@@ -187,8 +187,9 @@ async function desktop(browser) {
   await page.waitForSelector('.menus .map-card');
   const maps = await page.evaluate(() => {
     const card = document.querySelector('.map-card');
-    const art = card?.querySelector('svg.map-preview')?.getBoundingClientRect();
-    return { cards: document.querySelectorAll('.map-card').length, art: !!art && art.width > 100 && art.height > 80, name: card?.querySelector('.map-card-name')?.textContent };
+    const art = card?.querySelector('img.map-art');
+    const box = art?.getBoundingClientRect();
+    return { cards: document.querySelectorAll('.map-card').length, art: !!art?.complete && art.naturalWidth > 0 && box.width > 100 && box.height > 80, name: card?.querySelector('.map-card-name')?.textContent };
   });
   check('desktop: PLAY opens the maps, the city card with its picture (0.9v)', maps.cards === 1 && maps.art && maps.name === 'Demirkent', JSON.stringify(maps));
   await page.click('.menus .map-card');

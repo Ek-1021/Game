@@ -1825,11 +1825,36 @@
 /* ── cheats (V3) ─────────────────────────────────────────── */
 
 /* The Guns cheat's list (W2): a tile per gun, its picture over its name. */
-/* The maps screen (Y6): each map a card, its picture from above on top,
-   the options picked for it under the name, DIFFICULTY under the card. */
+/* The maps screen (Y6): each map a card, its picture beside its name (above
+   it where the screen is narrow), DIFFICULTY and BACK under it. Behind the
+   maps and their options stands the map's own picture, blurred, not the 3D
+   city; a night picked turns both to night. */
+.menus .menu-maps.screen,
+.menus .menu-map-options.screen {
+  --map-tint: linear-gradient(transparent, transparent);
+  background:
+    linear-gradient(90deg, var(--c-scrim-soft) 0%, var(--c-scrim-soft) 45%, transparent 130%),
+    var(--map-tint),
+    var(--map-backdrop) center / cover no-repeat,
+    var(--c-panel-solid);
+  background-blend-mode: normal, multiply, normal, normal;
+}
+
+.menus .screen[data-time='night'] {
+  --map-tint: linear-gradient(var(--c-map-night), var(--c-map-night));
+}
+
+.menu-maps .menu-panel {
+  width: min(100%, 60rem);
+}
+
+.menu-maps .hint,
+.menu-map-options .hint {
+  color: var(--c-text);
+}
+
 .map-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
   gap: 16px;
   margin-top: 4px;
 }
@@ -1837,17 +1862,18 @@
 .map-entry {
   display: grid;
   gap: 8px;
-  align-content: start;
 }
 
 .map-card {
   --cut: 14px;
   --fill: var(--c-panel-solid);
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  padding: 10px 10px 14px;
+  display: grid;
+  /* The picture is 16:9 and as wide as leaves the buttons under it on the screen. */
+  grid-template-columns: clamp(46%, calc((100vh - 21rem) * 16 / 9), 64%) 1fr;
+  grid-template-rows: 1fr auto auto auto;
+  column-gap: 20px;
+  row-gap: 6px;
+  padding: 10px 20px 10px 10px;
   text-align: left;
 }
 
@@ -1857,32 +1883,45 @@
 }
 
 .map-card-art {
+  position: relative;
+  grid-row: 1 / -1;
   display: block;
-  /* A short landscape phone keeps the picture small enough to see the button under it. */
-  height: min(42vh, 15rem);
+  aspect-ratio: 16 / 9;
   overflow: hidden;
 }
 
-.map-card-art .map-preview {
+.map-card-art .map-art {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: cover;
   pointer-events: none;
 }
 
+.screen[data-time='night'] .map-card-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--c-map-night);
+  mix-blend-mode: multiply;
+}
+
 .map-card-name {
+  grid-row: 2;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 26px;
-  letter-spacing: 0.02em;
+  font-size: clamp(26px, 3.4vw, 40px);
+  line-height: 1.05;
 }
 
 .map-card-desc {
+  grid-row: 3;
   font-size: 15px;
   color: var(--c-text-dim);
 }
 
 .map-card-picked {
+  grid-row: 4;
   font-family: var(--font-display);
   font-weight: 600;
   font-size: 15px;
@@ -2634,6 +2673,12 @@
   .menus .screen {
     align-items: flex-end;
     background: linear-gradient(0deg, var(--c-scrim) 0%, var(--c-scrim) 46%, var(--c-scrim-soft) 68%, transparent 92%);
+  }
+
+  .map-card {
+    display: flex;
+    flex-direction: column;
+    padding: 10px 10px 14px;
   }
 
   /* Low, by the thumbs, while the panel fits; taller, it starts at the top and scrolls (V1). */
