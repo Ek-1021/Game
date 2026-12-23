@@ -37,7 +37,7 @@ describe('the swap comparison', () => {
     ]);
     const by = Object.fromEntries(rows.map((r) => [r.key, r]));
     // Nine pellets a shot hit harder than one rifle round; the shotgun fires slower, holds fewer, reaches less,
-    // turns faster and, being lighter, lets Kerem move faster (B6).
+    // turns faster and, being lighter, lets the soldier move faster (B6).
     expect(by.damagePerShot!.trend).toBe('up');
     expect(by.pellets!.trend).toBe('up');
     expect(by.fireRate!.trend).toBe('down');

@@ -1,7 +1,7 @@
 # SON NÖBET
 
 Tarayıcıda oynanan, low poly 3B bir hayatta kalma oyunu. Salgının kırk birinci gecesinde
-Kerem şehirde tek başına nöbet tutuyor: zombiler dalga dalga gelir, silah kendiliğinden
+Asker şehirde tek başına nöbet tutuyor: zombiler dalga dalga gelir, silah kendiliğinden
 ateş eder, sen hareket eder, yeşil küreleri toplar, seviye atladıkça bir geliştirme seçersin.
 Şafağa on dakika var; onuncu dakikada Dev gelir ve onu yenince gece biter.
 
@@ -47,7 +47,7 @@ bir adım atar; basılı tutulunca kısa bir beklemeden sonra hızlanarak adım 
   - **Canı doldur**, **Ölümsüzlük**, **Sınırsız mermi** (şarjör hiç bitmez).
   - **Silahlar** satırındaki **+ EDİN** oyundaki bütün silahların listesini açar: birine dokununca
     o silah 1. seviyeden doğrudan ele gelir. Zaten sahip olunan silah soluk görünür, "Sahipsin"
-    yazar ve seçilemez. Silahın yuvası doluysa önce kartlardaki gibi kıyaslı değiştirme sorusu açılır.
+    yazar ve seçilemez. Her silahın ve eklentinin altında nadirliği yazar. Silahın yuvası doluysa önce kartlardaki gibi kıyaslı değiştirme sorusu açılır.
   - **Eklentiler** satırındaki **+ EDİN** bütün eklentileri açar: birine dokununca hemen takılır. Takılı olan
     soluktur; silahı alınmamış olan o silah alınana kadar kilitlidir; kullanılmış bir Diriliş yeniden alınamaz.
 - **Oyun**: **Oyun hızı** 1×, 1,5×, 2×, 3×; **Sandık sıklığı** (±%25).
@@ -60,7 +60,7 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
 
 **Silahlar, kartlar ve sandıklar**
 
-- Kerem bir Glock 17 ile başlar: 17 mermilik şarjör, boşalınca kendiliğinden değişir.
+- Asker bir Glock 17 ile başlar: 17 mermilik şarjör, boşalınca kendiliğinden değişir.
 - 5. seviyeden sonra kartlarda M4A1 Carbine çıkabilir (efsanevi, seyrek): 30 mermilik şarjör,
   aynı seviyede tabancadan daha çok hasar, daha hızlı atış ve daha uzun menzil. Her silah kendi
   seviyesiyle ilerler: tüfek 1. seviyeden başlar, tabanca bacaktaki kılıfa geçer ve seviyesini korur.
@@ -80,7 +80,7 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
     alan hasarı verir. Seviyeleri yalnız hasarı ve patlama alanını büyütür. Delme işlemez.
   - **Alev makinesi** (epik): mermi yerine kısa bir koniye alev püskürtür; alev değdiği her zombiyi yakar (yanma
     birikmez, birkaç saniye tik tik hasar verir). Şarjörü yerine litreli bir yakıt deposu var. Delme işlemez.
-- **İki yuva:** Kerem en fazla bir hafif (tabanca) ve bir ağır silah (tüfek, pompalı, sniper, minigun, roketatar
+- **İki yuva:** Asker en fazla bir hafif (tabanca) ve bir ağır silah (tüfek, pompalı, sniper, minigun, roketatar
   ya da alev makinesi) taşır. Yuvası
   dolu yeni silahın kartı da gelir ama daha seyrek; seçilince önce iki silahı yan yana kıyaslayan bir soru
   açılır (iyi değerler yeşil, kötüler kırmızı). Evet derse eski silah atılır: kendi seviyesi silinir,
@@ -90,9 +90,10 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   alınınca baştan başlar. Tabanca eldeyken ağır silah sırtta görünür.
 - **Dönüş hızı:** silah yeni hedefe dönerken büyüklüğüne ve ağırlığına göre döner: en hızlıdan yavaşa tabanca,
   pompalı, tüfek, sniper, roketatar, alev makinesi, minigun. İstatistik ekranında "Dönüş hızı" satırı var.
-- **Ağırlık:** eldeki silah Kerem'i aynı sırayla yavaşlatır: tabanca hiç, pompalı %3, tüfek %6, sniper %9, roketatar
+- **Ağırlık:** eldeki silah askeri aynı sırayla yavaşlatır: tabanca hiç, pompalı %3, tüfek %6, sniper %9, roketatar
   %12, alev makinesi %15, minigun %18. İstatistik ekranında hareket hızı satırının ayrıntısında görünür.
-- **Mesafeyle hasar:** her mermi uçtukça biraz hasar kaybeder; menzilin sonunda %15 daha az vurur.
+- **Mesafeyle hasar:** her mermi uçtukça biraz hasar kaybeder; menzilin sonunda %15 daha az vurur. Roket bunun
+  dışındadır: ne kadar uçarsa uçsun tam hasarıyla patlar.
 - Kartlarda sahip olunan her silahın geliştirmesi çıkar, elde olsun olmasın; kılıftaki silahın kartında silahın nerede olduğu yazar.
 - Beğenmediğin kartları kartların altındaki dairesel oklu düğmeyle (ya da R) yenileyebilirsin: her oyunda 3 hak var,
   aynı kart yine gelebilir.
@@ -107,9 +108,9 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   şarjörü 30'dan 100'e çıkar, dolum süresi aynı kalır.
 - **Hızlı Doldurucu** (epik pompalı eklentisi): 5. seviyeden sonra pompalı sahipken çıkar, bir kez alınır. Fişek başına
   dolum süresini %50 kısaltır (dolu hazne 4 sn yerine 2 sn).
-- **Diriliş** (efsanevi eklenti, silaha bağlı değil): 5. seviyeden sonra çıkar, bir kez alınır. Can sıfıra inince Kerem
+- **Diriliş** (efsanevi eklenti, silaha bağlı değil): 5. seviyeden sonra çıkar, bir kez alınır. Can sıfıra inince asker
   50 canla ayağa kalkar ve 3 saniye hasar almaz; bir kez işe yarar, sonra kart bir daha gelmez.
-- **Kaçınma:** Kerem'e vuran her darbe önce zar atar; tutarsa hiç hasar almaz. Başta %5; **Kaçınma** kartı (çok nadir)
+- **Kaçınma:** askere vuran her darbe önce zar atar; tutarsa hiç hasar almaz. Başta %5; **Kaçınma** kartı (çok nadir)
   seviye başına +%4. Tank'ın yer yumruğu ve Patlayan'ın patlaması kaçınılmazdır.
 - **Kritik vuruş:** her mermi ve her saçma isabette zar atar; tutarsa son hasarın 2 katını verir (bütün bonuslardan
   sonra). Başta %5; **Kritik vuruş** kartı (nadir) seviye başına +%5.
@@ -129,11 +130,13 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
 
 **Haritalar, zorluk ve gece**
 
-- **BAŞLA** haritalar ekranını açar; harita kartına dokununca oyun başlar. Şimdilik tek harita var:
+- **BAŞLA** önce karakter ekranını açar. Şimdilik tek karakter var: **Asker**. Ekranda resmi, başlangıç
+  silahı ve silah seti görünür. Seçilen karakter saklanır.
+- **HARİTA SEÇ** haritalar ekranını açar; harita kartına dokununca oyun başlar. Şimdilik tek harita var:
   **Demirkent**. Kartın altındaki **ZORLUK** düğmesi haritanın seçeneklerini açar; seçimler saklanır:
   - **Zaman:** Gündüz (oyun her zamanki gibi) ya da Gece. Gece her XP küresi %30 fazla XP verir,
-    ama Kerem yalnızca önündeki ışıklı koniyi görür; yanlar ve arka karanlıktır, oradaki zombiler
-    görünmez. Otomatik nişanda Kerem konide zombi yoksa yavaşça sağa sola bakar, görmediği yerden
+    ama asker yalnızca önündeki ışıklı koniyi görür; yanlar ve arka karanlıktır, oradaki zombiler
+    görünmez. Otomatik nişanda asker konide zombi yoksa yavaşça sağa sola bakar, görmediği yerden
     vurulunca o yöne döner ve ateş eder.
   - **Zorluk:** Kolay, Normal, Zor, Kâbus: oyunun başından sonuna zombilerin canını, hasarını,
     saldırı ve hareket hızını ve sayısını değiştirir.
@@ -159,7 +162,7 @@ açılır).
 
 **Telefonda ve tablette**
 
-- Ekranda bir yere dokunup sürükle: başparmağın altında bir joystick açılır, Kerem o yöne yürür.
+- Ekranda bir yere dokunup sürükle: başparmağın altında bir joystick açılır, asker o yöne yürür.
 - Manuel nişanda ekran ikiye ayrılır: sol yarı hareket, sağ yarı nişan; sağda basılı
   tuttukça ateş eder.
 - Kartlara dokunarak geliştirme seçilir; sağ üstteki düğme oyunu duraklatır.

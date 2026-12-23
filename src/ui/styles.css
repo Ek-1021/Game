@@ -1825,6 +1825,188 @@
 /* ── cheats (V3) ─────────────────────────────────────────── */
 
 /* The Guns cheat's list (W2): a tile per gun, its picture over its name. */
+/* The character screen, between PLAY and the maps: a tile for each character,
+   and the one picked in full beside their picture. */
+.menu-characters .menu-panel {
+  width: min(100%, 60rem);
+}
+
+.menu-characters .hint {
+  margin: 0;
+  color: var(--c-text);
+}
+
+/* Both ways on stay in reach, however long the character's list is. */
+.menu-characters .actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex-direction: row;
+  width: 100%;
+  margin-top: 0;
+  padding: 14px 0 calc(var(--safe-b) + 24px);
+  background: linear-gradient(to bottom, transparent 0, var(--c-bg) 18px);
+}
+
+.menu-characters .actions .btn {
+  flex: 1 1 0;
+  max-width: 20rem;
+}
+
+.menu-characters.screen {
+  padding-bottom: 0;
+}
+
+.character-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.character-tile {
+  --cut: 10px;
+  --fill: var(--c-panel-solid);
+  display: grid;
+  grid-template-columns: 52px auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 2px 18px 2px 4px;
+  text-align: left;
+}
+
+.character-tile:hover,
+.character-tile:focus-visible,
+.character-tile[aria-pressed='true'] {
+  --edge: var(--c-warm);
+}
+
+.character-tile[aria-pressed='true'] {
+  --fill: var(--c-panel-raised);
+}
+
+/* The head and shoulders of the same picture. */
+.character-tile-art {
+  display: block;
+  height: 52px;
+  overflow: hidden;
+}
+
+.character-tile-art .character-art {
+  display: block;
+  width: 150%;
+  margin: -2% 0 0 -25%;
+}
+
+.character-tile-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.character-detail {
+  --cut: 14px;
+  --fill: var(--c-panel-solid);
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  gap: 24px;
+  padding: 18px 24px 18px 18px;
+}
+
+.character-portrait {
+  display: grid;
+  place-items: end center;
+  background: radial-gradient(ellipse at 50% 40%, var(--c-warm-dim), transparent 70%);
+}
+
+.character-portrait .character-art {
+  display: block;
+  max-width: 100%;
+  max-height: 22rem;
+  object-fit: contain;
+}
+
+.character-info {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+
+.character-name,
+.character-label,
+.character-info p,
+.character-info ul {
+  margin: 0;
+}
+
+.character-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(28px, 3.4vw, 40px);
+  line-height: 1;
+}
+
+.character-role {
+  color: var(--c-brass);
+  font-size: 15px;
+}
+
+.character-desc {
+  max-width: 34rem;
+}
+
+.character-info ul {
+  padding: 0;
+  list-style: none;
+}
+
+.character-label {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-text-dim);
+}
+
+.character-start {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.character-start img {
+  width: 56px;
+  height: 40px;
+  object-fit: cover;
+}
+
+.character-start .icon {
+  width: 28px;
+  height: 28px;
+}
+
+.character-guns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.character-guns li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+}
+
+.character-guns .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--c-text-dim);
+}
+
 /* The maps screen (Y6): each map a card, its picture beside its name (above
    it where the screen is narrow), DIFFICULTY and BACK under it. Behind the
    maps and their options stands the map's own picture, blurred, not the 3D
@@ -1991,6 +2173,33 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--c-warm);
+}
+
+/* How rare the card is (Eren: "Hangi silah daha nadir anlaşılmıyor"), in the cards' own colours. */
+.gun-tile-rarity {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--rarity, var(--c-rarity-common));
+}
+
+.gun-tile[data-rarity='uncommon'] {
+  --rarity: var(--c-rarity-uncommon);
+}
+
+.gun-tile[data-rarity='rare'] {
+  --rarity: var(--c-rarity-rare);
+}
+
+.gun-tile[data-rarity='veryRare'] {
+  --rarity: var(--c-rarity-very-rare);
+}
+
+.gun-tile[data-rarity='epic'] {
+  --rarity: var(--c-rarity-epic);
+}
+
+.gun-tile[data-rarity='legendary'] {
+  --rarity: var(--c-rarity-legendary);
 }
 
 /* A gun already owned: faded, and it takes no tap (Eren: "soluklaştırabilirsin"). */
@@ -2681,6 +2890,16 @@
     padding: 10px 10px 14px;
   }
 
+  .character-detail {
+    grid-template-columns: minmax(0, 7rem) minmax(0, 1fr);
+    gap: 14px;
+    padding: 14px;
+  }
+
+  .character-portrait {
+    align-self: start;
+  }
+
   /* Low, by the thumbs, while the panel fits; taller, it starts at the top and scrolls (V1). */
   .menu-panel {
     margin: auto 0 0;
@@ -2884,6 +3103,24 @@
   .menu-wiki .actions {
     padding-top: 12px;
     padding-bottom: calc(var(--safe-b) + 14px);
+  }
+
+  .menu-characters .actions {
+    padding-top: 10px;
+    padding-bottom: calc(var(--safe-b) + 14px);
+  }
+
+  .character-detail {
+    grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+    padding: 12px 18px 12px 12px;
+  }
+
+  .character-portrait {
+    align-self: start;
+  }
+
+  .character-portrait .character-art {
+    max-height: 13rem;
   }
 
   /* The wide panel takes most of a phone held sideways: the scrim covers all of it. */

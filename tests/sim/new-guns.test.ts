@@ -2,7 +2,7 @@
  * The guns of beta 1.2 in play: the rocket launcher's burst and the Napalm
  * Rocket's fire (B3), the flamethrower's scorch and burn (B4), the sniper's
  * own piercing and its limit, and Explosive Bullets (B1), the minigun's
- * rounds (B2). Nothing they fire ever harms Kerem.
+ * rounds (B2). Nothing they fire ever harms the soldier.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -30,7 +30,7 @@ const DT = RUN.fixedDt;
 const EAST: InputState = { move: { x: 0, z: 0 }, aim: { x: 1, z: 0 }, fire: true };
 const IDLE: InputState = { move: { x: 0, z: 0 }, aim: null, fire: false };
 
-/** A run on an empty plaza with `gun` in the hands at `level`, crits off, Kerem at AT facing east. */
+/** A run on an empty plaza with `gun` in the hands at `level`, crits off, the soldier at AT facing east. */
 function armed(gun: WeaponId, level = 1, chunks = chunksWith([])): Run {
   const run = new Run({ seed: 4, aimMode: 'manual', spawning: false, crates: false, chunks });
   const p = run.player;
@@ -45,7 +45,7 @@ function armed(gun: WeaponId, level = 1, chunks = chunksWith([])): Run {
   return run;
 }
 
-/** A zombie standing still at (dx, dz) from Kerem, with health to spare unless `hp` says otherwise. */
+/** A zombie standing still at (dx, dz) from the soldier, with health to spare unless `hp` says otherwise. */
 function stand(run: Run, dx: number, dz = 0, kind: Enemy['kind'] = 'walker', hp = 1e6): Enemy {
   const e = run.spawnEnemy(kind, AT.x + dx, AT.z + dz);
   e.speed = 0;
@@ -70,7 +70,7 @@ function fire(run: Run, shots: number, steps = 600): RunEvent[] {
 const lost = (e: Enemy) => e.maxHp - e.hp;
 
 describe('the rocket launcher (B3)', () => {
-  it('bursts on the first zombie it strikes; the burst strikes all round it, less towards its edge, and never Kerem', () => {
+  it('bursts on the first zombie it strikes; the burst strikes all round it, less towards its edge, and never the soldier', () => {
     const run = armed('rocket');
     const first = stand(run, 6);
     const beside = stand(run, 6, 1.5);
@@ -92,7 +92,7 @@ describe('the rocket launcher (B3)', () => {
     expect(Math.hypot(b.x - firstAt.x, b.z - firstAt.z)).toBeLessThanOrEqual(first.radius + 0.15 + 1e-6);
     const flown = events.find((e) => e.type === 'shot');
     if (!flown || flown.type !== 'shot') throw new Error('no shot');
-    const dmg = damageAt({ damage: ROCKET.damage, traveled: Math.hypot(b.x - run.player.x, b.z - run.player.z) - 0.2, range: ROCKET.range });
+    const dmg = ROCKET.damage;
     expect(lost(first)).toBeCloseTo(dmg * burstShare(ROCKET.blast, Math.hypot(firstAt.x - b.x, firstAt.z - b.z)), 0);
     expect(lost(beside)).toBeCloseTo(dmg * burstShare(ROCKET.blast, Math.hypot(besideAt.x - b.x, besideAt.z - b.z)), 0);
     expect(lost(beside)).toBeLessThan(lost(first));
@@ -100,6 +100,19 @@ describe('the rocket launcher (B3)', () => {
     expect(run.player.hp).toBe(hp);
     // One rocket in the tube: the reload starts with the shot.
     expect(events.some((e) => e.type === 'reloadStart')).toBe(true);
+  });
+
+  it('loses no damage on its way, however far it flew (Eren)', () => {
+    const middle = (dist: number): number => {
+      const run = armed('rocket');
+      const e = stand(run, dist);
+      const [x, z] = [e.x, e.z];
+      const b = fire(run, 1, 120).find((ev) => ev.type === 'blast');
+      if (!b || b.type !== 'blast') throw new Error('no blast');
+      return lost(e) / burstShare(ROCKET.blast, Math.hypot(x - b.x, z - b.z));
+    };
+    expect(middle(3)).toBeCloseTo(ROCKET.damage, 0);
+    expect(middle(ROCKET.range - 0.5)).toBeCloseTo(ROCKET.damage, 0);
   });
 
   it('bursts at the end of its range when it strikes nothing, and on a wall', () => {
@@ -171,6 +184,22 @@ describe('the Napalm Rocket (B3)', () => {
     });
     expect(s.napalm).toEqual({ sec: NAPALM.sec, tickSec: NAPALM.tickSec, tickDamage: ROCKET.damage * NAPALM.tickShare });
     expect(computeStats({ ...initialLevels(), rocket: 1 }, undefined, 'pistol').napalm).toBeNull();
+  });
+});
+
+describe('attachments grow with the damage of their gun (Eren)', () => {
+  const none = { dualPistols: false, militaryDrum: false, speedloader: false, revive: false, explosiveBullets: false, napalm: false };
+
+  it('the napalm fire bites harder with the Damage card, the launcher’s level and a crate’s boost', () => {
+    const bite = (up: Partial<ReturnType<typeof initialLevels>>, boost = 0) => {
+      const s = computeStats({ ...initialLevels(), rocket: 1, ...up }, { damagePct: boost, attackSpeedPct: 0 }, 'rocket', undefined, false, { ...none, napalm: true });
+      expect(s.napalm!.tickDamage).toBeCloseTo(s.damage * NAPALM.tickShare, 9);
+      return s.napalm!.tickDamage;
+    };
+    const plain = bite({});
+    expect(bite({ damage: 5 })).toBeGreaterThan(plain);
+    expect(bite({ rocket: 5 })).toBeGreaterThan(plain);
+    expect(bite({}, 0.5)).toBeCloseTo(plain * 1.5, 9);
   });
 });
 

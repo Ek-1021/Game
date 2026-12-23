@@ -5,8 +5,9 @@ import { AudioEngine } from './audio/audio-engine';
 import { connectAudio } from './audio/connect';
 import { fetchBytes, loadSamples } from './audio/samples';
 import { SoundSystem } from './audio/sound-director';
-import type { WeaponId } from './config/balance';
+import { CHARACTERS, type CharacterId, type WeaponId } from './config/balance';
 import { gunPicture } from './render/art/models/guns';
+import { characterPicture } from './render/character-picture';
 import { WorkerChunkBuilder } from './render/city-builders';
 import { CityView } from './render/city-view';
 import { ColliderOverlay } from './render/debug-colliders';
@@ -45,12 +46,17 @@ window.addEventListener('load', () => void loadSamples(audio, fetchBytes), { onc
 app.addSystem(new SoundSystem(audio));
 // Each gun's card picture is drawn once, the first time it is needed.
 const gunPictures = new Map<WeaponId, string | null>();
+const portraits = new Map<CharacterId, string | null>();
 app.addSystem(
   new UiSystem(root, app, {
     sfx: audio,
     thumbnail: (gun) => {
       if (!gunPictures.has(gun)) gunPictures.set(gun, renderModelThumbnail(gunPicture(gun), 256) || null);
       return gunPictures.get(gun) ?? null;
+    },
+    portrait: (id) => {
+      if (!portraits.has(id)) portraits.set(id, characterPicture(gameView.survivorRig(CHARACTERS[id].startingGun), 640) || null);
+      return portraits.get(id) ?? null;
     },
     loading: () => cityView.loading,
     debug,

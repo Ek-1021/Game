@@ -13,16 +13,20 @@ import type { AimMode } from '../sim/input';
 import {
   ATTACHMENT_IDS,
   ATTACHMENTS,
+  CHARACTER_IDS,
+  CHARACTERS,
   CHEATS,
   DIFFICULTY_IDS,
   DIFFICULTY_MODES,
   ENEMY_KINDS,
   MAP_IDS,
+  NEW_WEAPON_RARITY,
   NIGHT,
   PIERCE,
   TIMES_OF_DAY,
   WEAPON_IDS,
   WEAPONS,
+  type CharacterId,
   type DifficultyId,
   type MapId,
   type TimeOfDay,
@@ -153,6 +157,8 @@ export interface MenusDeps {
   isTouch: () => boolean;
   /** Picture of a gun (data URL) for the Guns cheat's tiles, or null for its icon. */
   thumbnail?: (gun: WeaponId) => string | null;
+  /** Picture of a character (data URL), or null. */
+  portrait?: (character: CharacterId) => string | null;
 }
 
 /** Live controls of the open settings screen. */
@@ -238,7 +244,7 @@ export class Menus {
         h('p', { class: 'tagline' }, t.tagline),
         h('p', { class: 'story' }, t.story),
         h('nav', { class: 'actions' }, [
-          this.button(t.menu.play, () => this.showMaps(() => this.showMain()), 'primary'),
+          this.button(t.menu.play, () => this.showCharacters(() => this.showMain()), 'primary'),
           this.button(t.menu.howTo, () => this.showHowTo(() => this.showMain())),
           this.button(t.menu.settings, () => this.showSettings(() => this.showMain())),
           this.wikiButton(() => this.showMain()),
@@ -249,7 +255,86 @@ export class Menus {
   }
 
   /**
-   * The maps screen (Y6), after PLAY: each map a card with its picture and
+   * The character screen, after PLAY and before the maps: a tile for each
+   * character and, for the one picked, who they are, their starting gun and
+   * their weapon set. The pick is kept for
+   * the next run, so a player who changes nothing goes on with one tap.
+   */
+  showCharacters(back: () => void): void {
+    const t = this.t;
+    const C = t.characters;
+    const detail = h('div', { class: 'character-detail cut', 'aria-live': 'polite' });
+    const tiles = CHARACTER_IDS.map((id) => {
+      const tile = h('button', { type: 'button', class: 'character-tile cut', 'data-character': id, 'data-key': `character:${id}` }, [
+        h('span', { class: 'character-tile-art' }, this.portrait(id, '')),
+        h('span', { class: 'character-tile-name' }, C.names[id]),
+      ]);
+      tile.addEventListener('click', () => {
+        this.deps.actions.sound?.();
+        this.deps.settings.update({ character: id });
+        sync();
+      });
+      return tile;
+    });
+    this.open('menu-characters', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, C.title),
+        h('p', { class: 'hint' }, C.hint),
+        h('div', { class: 'character-tiles', role: 'group', 'aria-label': C.title }, tiles),
+        detail,
+        h('nav', { class: 'actions' }, [
+          this.button(C.choose, () => this.showMaps(() => this.showCharacters(back)), 'primary'),
+          this.button(t.menu.back, back),
+        ]),
+      ]),
+    ]);
+    const sync = () => {
+      const picked = this.deps.settings.get().character;
+      for (const tile of tiles) tile.setAttribute('aria-pressed', String(tile.dataset.character === picked));
+      clear(detail);
+      detail.append(...this.characterDetail(picked));
+    };
+    sync();
+    this.back = back;
+    this.redrawOpen = () => this.showCharacters(back);
+  }
+
+  /** A character's picture, or their name's place left empty where none can be drawn. */
+  private portrait(id: CharacterId, alt: string): HTMLElement {
+    const src = this.deps.portrait?.(id);
+    return src ? h('img', { class: 'character-art', src, alt, draggable: 'false' }) : h('span', { class: 'character-art' });
+  }
+
+  /** Everything the character screen says about one character; every number is read from CHARACTERS. */
+  private characterDetail(id: CharacterId): HTMLElement[] {
+    const t = this.t;
+    const C = t.characters;
+    const def = CHARACTERS[id];
+    const gunName = t.upgrades[def.startingGun].name;
+    const picture = this.deps.thumbnail?.(def.startingGun);
+    return [
+      h('div', { class: 'character-portrait' }, this.portrait(id, C.picture(C.names[id]))),
+      h('div', { class: 'character-info' }, [
+        h('h3', { class: 'character-name' }, C.names[id]),
+        h('p', { class: 'character-role' }, C.roles[id]),
+        h('p', { class: 'character-desc' }, C.descs[id]),
+        h('h4', { class: 'character-label' }, C.startsWith),
+        h('p', { class: 'character-start' }, [
+          picture ? h('img', { src: picture, alt: '', draggable: 'false' }) : icon(def.startingGun),
+          gunName,
+        ]),
+        h('h4', { class: 'character-label' }, C.weapons),
+        h(
+          'ul',
+          { class: 'character-guns' },
+          def.weapons.map((g) => h('li', { 'data-gun': g }, [icon(g), t.upgrades[g].name])),
+        ),
+      ]),
+    ];
+  }
+
+  /**
+   * The maps screen (Y6), after the character: each map a card with its picture and
    * name, the options picked for it under the name. A tap on the card starts
    * the run; the DIFFICULTY button under it opens the map's options.
    */
@@ -625,7 +710,7 @@ export class Menus {
           return [t.cheats.source];
         case 'night':
           return [t.maps.times.night];
-        // The gun in the hands slows Kerem by its weight (B6).
+        // The gun in the hands slows the soldier by its weight (B6).
         case 'weight':
           return [S.weight, ' ', h('span', { class: 'stat-lv' }, t.upgrades[gun].name)];
         // The sniper turns piercing past the cap into damage (B1).
@@ -1005,6 +1090,9 @@ export class Menus {
     const C = t.cheats;
     const tiles = WEAPON_IDS.map((id) => {
       const owned = run.player.levels[id] > 0;
+      // How rare the gun's card is, as the cards say it; the starting gun has no card.
+      const rarity = NEW_WEAPON_RARITY[id];
+      const rarityText = rarity ? t.rarity[rarity] : C.startingGun;
       const picture = this.deps.thumbnail?.(id) ?? null;
       const art = picture ? h('img', { src: picture, alt: '', draggable: 'false' }) : icon(id);
       const tile = h(
@@ -1014,11 +1102,13 @@ export class Menus {
           class: `gun-tile cut${owned ? ' owned' : ''}`,
           'data-gun': id,
           'data-key': `cheat-gun:${id}`,
-          'aria-label': owned ? C.gunOwned(t.upgrades[id].name) : C.gunGet(t.upgrades[id].name),
+          'data-rarity': rarity ?? undefined,
+          'aria-label': `${owned ? C.gunOwned(t.upgrades[id].name) : C.gunGet(t.upgrades[id].name)} (${rarityText})`,
         },
         [
           h('span', { class: 'gun-tile-art' }, art),
           h('span', { class: 'gun-tile-name' }, t.upgrades[id].name),
+          h('span', { class: 'gun-tile-rarity' }, rarityText),
           h('span', { class: 'gun-tile-state' }, owned ? C.owned : C.get),
         ],
       );
@@ -1072,12 +1162,14 @@ export class Menus {
           type: 'button',
           class: `gun-tile attachment-tile cut ${ATTACHMENTS[id].rarity}${isTaken ? ' owned' : !can ? ' locked' : ''}`,
           'data-attachment': id,
+          'data-rarity': ATTACHMENTS[id].rarity,
           'data-key': `cheat-attachment:${id}`,
           'aria-label': label,
         },
         [
           h('span', { class: 'gun-tile-art' }, icon(id)),
           h('span', { class: 'gun-tile-name' }, A.name),
+          h('span', { class: 'gun-tile-rarity' }, t.rarity[ATTACHMENTS[id].rarity]),
           h('span', { class: 'gun-tile-state' }, state),
         ],
       );

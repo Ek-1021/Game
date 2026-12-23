@@ -60,7 +60,7 @@ describe('the four difficulties', () => {
     }
   });
 
-  it('even at Nightmare, at the curve’s top, no zombie but the Runner outruns Kerem', () => {
+  it('even at Nightmare, at the curve’s top, no zombie but the Runner outruns the soldier', () => {
     const top = DIFFICULTY[DIFFICULTY.length - 1]!;
     for (const kind of ENEMY_KINDS) {
       if (kind === 'runner') continue;

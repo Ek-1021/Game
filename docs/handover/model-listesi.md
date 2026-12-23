@@ -7,17 +7,17 @@ göndermeden hiçbir model değişmez. İngilizce adlar oyunun kendi İngilizce 
 
 - Dosya türü: tercihen GLB. glTF, FBX ve OBJ de olur.
 - Modelin sayfa bağlantısını da gönder; ücretsiz kullanım iznine (lisans) oradan bakarım.
-- Kerem ve zombilerde “rigged” ve “animated” yazanları seç. Gerisi hareketsiz olabilir.
+- Asker ve zombilerde “rigged” ve “animated” yazanları seç. Gerisi hareketsiz olabilir.
 - Hepsini benzer tarzda seç: ya hepsi yıpranmış ve dokulu low poly ya da hepsi düz renkli, sade low poly.
 - Boyut ve rengi dert etme, onları ben ayarlarım. Hepsini birden bulman da gerekmez; geldikçe eklerim.
 
-## 1. Kerem
+## 1. Asker
 
 Tek karakter. İskeletli (rigged) ve animasyonlu olmalı; en önemli model bu.
 
 | No | Ad | Oyundaki İngilizcesi | Açıklama | Boyut ve adet | Aranacak kelimeler |
 |---|---|---|---|---|---|
-| 1.1 | Kerem |  | Hayatta kalan, oynadığımız karakter. Şu an: sakallı, kolları sıvalı zeytin ceket, koyu kargo pantolon, parmaksız eldiven, bot, sırt çantası, bacakta tabanca kılıfı. Gereken hareketler: silahla bekleme, koşma (ileri, geri, yana), nişan alma, ateş etme. Şu an oyunda olmayan ama gelirse iyi olacaklar: şarjör değiştirme, vurulma, ölme. | 1 model | survivor rigged, soldier rigged, post apocalyptic character |
+| 1.1 | Asker (Soldier) |  | Hayatta kalan, oynadığımız karakter. Şu an: sakallı, kolları sıvalı zeytin ceket, koyu kargo pantolon, parmaksız eldiven, bot, sırt çantası, bacakta tabanca kılıfı. Gereken hareketler: silahla bekleme, koşma (ileri, geri, yana), nişan alma, ateş etme. Şu an oyunda olmayan ama gelirse iyi olacaklar: şarjör değiştirme, vurulma, ölme. | 1 model | survivor rigged, soldier rigged, post apocalyptic character |
 
 ## 2. Zombiler (Zombies)
 

@@ -24,6 +24,7 @@ describe('SettingsStore', () => {
       extraInfo: true,
       lang: 'en',
       cheats: false,
+      character: 'soldier',
       map: 'demirkent',
       difficulty: 'normal',
       timeOfDay: 'day',

@@ -150,7 +150,7 @@ export const FX = {
   /**
    * The rocket (B3): its body flies with a smoke trail left every `trailSpacing`
    * metres and a glow at its motor; leaving the tube, a back-blast of smoke and
-   * fire out of the venturi behind Kerem.
+   * fire out of the venturi behind the soldier.
    */
   rocket: {
     max: 8,

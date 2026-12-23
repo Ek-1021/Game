@@ -79,7 +79,7 @@ export function swapRows(s: SwapStats, t: Strings): SwapRow[] {
     ammoRow(s, t),
     plain('range', s.drop.range, s.take.range),
     plain('turnSpeed', s.drop.turnRate, s.take.turnRate),
-    // How fast Kerem moves with each gun in the hands: the heavier the slower (B6).
+    // How fast the soldier moves with each gun in the hands: the heavier the slower (B6).
     plain('moveSpeed', s.drop.moveSpeed, s.take.moveSpeed),
   );
   return rows;

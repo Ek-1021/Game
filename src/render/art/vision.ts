@@ -2,7 +2,7 @@
  * The night's sight in the shaders (Y7): one patch, shared by every lit
  * surface of the world (all flat materials, the ground, blood and scorch
  * decals, gore). After fog it darkens what lies outside the cone of sight and
- * the small circle round Kerem, and gives what is inside the cone the warm
+ * the small circle round the soldier, and gives what is inside the cone the warm
  * cast of a torch. The edges are soft on their inner side, so the light is
  * already down to the dark at the very line where a zombie stops being drawn
  * (the game view hides what is out of sight). What shines by itself (muzzle
@@ -23,7 +23,7 @@ import { insertAfter, type ShaderPatch } from './shader-patch';
 export const NIGHT_VIEW = {
   /** Brightness left outside the sight (0 = black): the streets still read, dimly. */
   dark: 0.16,
-  /** The edges fade over these on their inner side: degrees of the cone, metres of its reach and of the circle round Kerem. */
+  /** The edges fade over these on their inner side: degrees of the cone, metres of its reach and of the circle round the soldier. */
   edgeDeg: 12,
   rangeSoft: 3,
   senseSoft: 0.8,

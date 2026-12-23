@@ -196,6 +196,14 @@ async function desktop(browser) {
   check('desktop: the version label sits small in the bottom-left corner (beta 1.2)', version.text === 'beta 1.2' && version.bottomLeft, `"${version.text}"`);
 
   await page.click('.menus .btn.primary');
+  await page.waitForSelector('.menu-characters .character-detail');
+  const who = await page.evaluate(() => {
+    const art = document.querySelector('.character-portrait img');
+    const box = art?.getBoundingClientRect();
+    return { name: document.querySelector('.character-name')?.textContent, art: !!art?.complete && art.naturalWidth > 0 && box.height > 80, guns: document.querySelectorAll('.character-guns li').length };
+  });
+  check('desktop: PLAY opens the characters, the soldier with his picture and his guns', who.name === 'Soldier' && who.art && who.guns === 7, JSON.stringify(who));
+  await page.click('.menu-characters .btn.primary');
   await page.waitForSelector('.menus .map-card');
   const maps = await page.evaluate(() => {
     const card = document.querySelector('.map-card');
@@ -203,7 +211,7 @@ async function desktop(browser) {
     const box = art?.getBoundingClientRect();
     return { cards: document.querySelectorAll('.map-card').length, art: !!art?.complete && art.naturalWidth > 0 && box.width > 100 && box.height > 80, name: card?.querySelector('.map-card-name')?.textContent };
   });
-  check('desktop: PLAY opens the maps, the city card with its picture (0.9v)', maps.cards === 1 && maps.art && maps.name === 'Demirkent', JSON.stringify(maps));
+  check('desktop: CHOOSE MAP opens the maps, the city card with its picture (0.9v)', maps.cards === 1 && maps.art && maps.name === 'Demirkent', JSON.stringify(maps));
   await page.click('.menus .map-card');
   await page.waitForFunction(() => window.__app.screen === 'playing');
   check('desktop: the map card begins a run', (await screen(page)) === 'playing');
@@ -697,6 +705,7 @@ async function phone(browser) {
   await page.goto(`${BASE}?debug&seed=5`);
   await page.waitForSelector('#app[data-ready="1"]');
   await page.tap('.menus .btn.primary');
+  await page.tap('.menu-characters .btn.primary');
   await page.waitForSelector('.menus .map-card');
   await page.tap('.menus .map-card');
   await page.waitForFunction(() => window.__app.screen === 'playing');
@@ -857,6 +866,7 @@ async function offline(browser) {
   let t1 = 0;
   if (opened) {
     await page.tap('.menus .btn.primary');
+    await page.tap('.menu-characters .btn.primary');
     await page.waitForSelector('.menus .map-card');
     await page.tap('.menus .map-card');
     await page.waitForTimeout(500);
@@ -987,7 +997,7 @@ const endReport = (page, sel) =>
     const sc = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0 && !e.closest('[hidden]'));
     const sr = sc.getBoundingClientRect();
     const sticky = [...sc.querySelectorAll('nav.actions')].find((n) => getComputedStyle(n).position === 'sticky');
-    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .howto li, .stats > div, .card, .gun-tile, .wiki-p, .wiki-note')].filter(
+    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .howto li, .stats > div, .card, .gun-tile, .character-tile, .character-guns li, .wiki-p, .wiki-note')].filter(
       (e) => e.getClientRects().length > 0 && !(sticky && sticky.contains(e)),
     );
     const last = content.at(-1);
@@ -1103,6 +1113,10 @@ async function layouts(browser, engine, only = null) {
       await page.goto(`${BASE}?debug&seed=5`);
       await page.waitForSelector('#app[data-ready="1"]', { timeout: 30000 });
       await examine('main');
+      await press('PLAY');
+      await page.waitForSelector('.menu-characters');
+      await examine('characters');
+      await press('BACK');
       await press('HOW TO PLAY');
       await examine('howto');
       await press('BACK');
@@ -1183,7 +1197,7 @@ async function layouts(browser, engine, only = null) {
     }
     check(
       `layout (${engine}, ${label}): every screen starts in reach, fits, takes taps and scrolls to its end`,
-      problems.length === 0 && seen.length === 15,
+      problems.length === 0 && seen.length === 16,
       problems.length ? problems.slice(0, 4).join(' | ') : `${seen.length} screens`,
     );
     check(`layout (${engine}, ${label}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
@@ -1208,6 +1222,7 @@ async function cheats(browser) {
   const run = (fn) => page.evaluate(fn);
 
   await page.click('.menus .btn.primary');
+  await page.click('.menu-characters .btn.primary');
   await page.click('.menus .map-card');
   await page.waitForFunction(() => window.__app.screen === 'playing');
   await page.keyboard.press('Escape');
@@ -1571,7 +1586,7 @@ async function guns(browser, engine) {
   );
 
   // The Attachments cheat (beta 1.1): the Speedloader halves the shotgun's shell time and its tile turns to owned;
-  // the Revive brings Kerem back at zero health with 50 health and its shield.
+  // the Revive brings the soldier back at zero health with 50 health and its shield.
   await run(() => window.__app.pause());
   await until(page, () => window.__app.screen === 'paused');
   await page.click('.menus button:has-text("CHEATS")');
@@ -1611,7 +1626,7 @@ async function guns(browser, engine) {
     banner: document.querySelector('.banner')?.textContent ?? '',
   }));
   check(
-    `guns (${engine}): the Attachments cheat fits the Speedloader (half the shell time) and the Revive, which brings Kerem back once`,
+    `guns (${engine}): the Attachments cheat fits the Speedloader (half the shell time) and the Revive, which brings the soldier back once`,
     fitted.speedloader === true &&
       fitted.revive === true &&
       Math.abs(fitted.shell - shell0 * 0.5) < 1e-9 &&
@@ -1850,7 +1865,7 @@ async function arsenal(browser, engine) {
 /**
  * The night (Y7), in a real WebGL context (Chromium, and WebKit as on Eren's
  * iPhone and iPad): chosen on the map's options, it starts a night run; the
- * patched shaders compile with no error; the ground ahead of Kerem, in the
+ * patched shaders compile with no error; the ground ahead of the soldier, in the
  * cone, is drawn clearly brighter than the same distance behind him; and the
  * auto aim leaves a zombie in the dark behind him alone.
  */
@@ -1863,6 +1878,7 @@ async function night(browser, engine) {
   await page.goto(`${BASE}?debug&seed=5`);
   await page.waitForSelector('.menus h1.title');
   await page.click('.menus .btn.primary');
+  await page.click('.menu-characters .btn.primary');
   await page.waitForSelector('.menus .map-options-open');
   await page.click('.menus .map-options-open');
   await page.click('[data-key="map-time:night"]');
@@ -1880,7 +1896,7 @@ async function night(browser, engine) {
   }));
   check(`night (${engine}): the run is played at night`, started, JSON.stringify(startState));
   // The measure below is of the cone, not of the city's lamps: street lamps and fires light their own pools at night,
-  // as they should, so where Kerem stands decides how many of the spots behind him fall in one. Kerem is moved to the
+  // as they should, so where the soldier stands decides how many of the spots behind him fall in one. The soldier is moved to the
   // walkable spot nearest the start that has no lamp or fire within 22 m (a street lamp's light reaches 13 m, its pool
   // 6.5 m), so every spot measured, 9 m out at most, is out of any lamp's reach and only the cone can light it.
   const placed = await page.evaluate(() => {
@@ -1910,7 +1926,7 @@ async function night(browser, engine) {
   await page.keyboard.press('Escape');
   await until(page, () => window.__app.screen === 'paused');
   await page.waitForTimeout(500);
-  // What the player sees: screenshots of the ground ahead of Kerem and behind him, with the pause menu hidden for
+  // What the player sees: screenshots of the ground ahead of the soldier and behind him, with the pause menu hidden for
   // the moment (it is only drawn over the canvas; the paused scene below stays still). Several spots each way and
   // their median, so one spot that falls on a street lamp's pool of light (which shines in the dark, as lamps do)
   // or on a dark roof decides nothing.
@@ -1944,7 +1960,7 @@ async function night(browser, engine) {
   });
   const light = { ahead: median(aheadL), behind: median(behindL) };
   check(
-    `night (${engine}): the cone ahead is lit and behind Kerem it is dark`,
+    `night (${engine}): the cone ahead is lit and behind the soldier it is dark`,
     light.ahead > 2.5 * Math.max(1, light.behind),
     `median ahead ${light.ahead.toFixed(1)} [${aheadL.map((v) => v.toFixed(0)).join(' ')}], behind ${light.behind.toFixed(1)} [${behindL.map((v) => v.toFixed(0)).join(' ')}]`,
   );

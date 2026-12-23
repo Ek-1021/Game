@@ -1,5 +1,5 @@
 /**
- * The flamethrower's hose while the wand is in Kerem's hands (beta 1.2, B4):
+ * The flamethrower's hose while the wand is in the soldier's hands (beta 1.2, B4):
  * from the pack on his back, round his right hip and hanging free to the back
  * of the wand, drawn again every frame as he and the wand move. One instanced
  * segment per piece of the curve, so nothing is built while it moves. Put

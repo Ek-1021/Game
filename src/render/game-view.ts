@@ -47,7 +47,7 @@ import {
   type TankPoseInput,
   type WalkerPoseInput,
 } from './rig/poses';
-import { createPose, type Pose } from './rig/rig';
+import { createPose, type Pose, type RigDef } from './rig/rig';
 import { RigView } from './rig/rig-view';
 
 
@@ -143,7 +143,7 @@ export class GameView implements AppSystem {
    * without the dual pistols (X7), the M4A1 with or without its drum (Z4).
    */
   private readonly survivorRigs: SurvivorRigs;
-  /** What Kerem carried when his looks were last prepared ("guns|dual|drum"). */
+  /** What the soldier carried when his looks were last prepared ("guns|dual|drum"). */
   private carriedKey = '';
   private readonly walkerPose: Pose;
   private readonly spitterPose: Pose;
@@ -182,7 +182,7 @@ export class GameView implements AppSystem {
 
     const survivorRig = buildSurvivorRig('pistol');
     // Only the pistol's rig up front; every other look is built while the game
-    // is paused, never mid-fight (SurvivorRigs: the cards dealt, what Kerem carries).
+    // is paused, never mid-fight (SurvivorRigs: the cards dealt, what the soldier carries).
     this.survivorRigs = new SurvivorRigs(survivorRig);
     this.survivor = new RigView(survivorRig, createFlatMaterial(), quality.shadows);
     this.survivor.name = 'survivor';
@@ -215,6 +215,11 @@ export class GameView implements AppSystem {
     this.aimLeft = 0;
     this.recoil = 0;
     this.recoilLeft = 0;
+  }
+
+  /** The survivor holding `gun` and nothing else, for the character screen's picture. */
+  survivorRig(gun: WeaponId): RigDef {
+    return this.survivorRigs.get(gun, null, false);
   }
 
   onScreen(screen: Screen, app: App): void {
@@ -254,7 +259,7 @@ export class GameView implements AppSystem {
 
     this.blobs.begin();
     this.drawSurvivor(run, a, t, dt);
-    // At night only what Kerem sees is drawn, from where and the way he is drawn now.
+    // At night only what the soldier sees is drawn, from where and the way he is drawn now.
     this.night.update(run, ctx.screen, this.playerX, this.playerZ, this.playerFacing);
     const crowds = this.crowds();
     for (const c of crowds) c.begin();
@@ -303,7 +308,7 @@ export class GameView implements AppSystem {
     const owned = ownedGuns(p.levels);
     const stowed = owned.find((g) => g !== weapon) ?? null;
     const drum = attachmentActive('militaryDrum', p.levels, p.attachments);
-    // What Kerem carries changed (a card, a cheat: the game is paused for both): both
+    // What the soldier carries changed (a card, a cheat: the game is paused for both): both
     // ways round of his two guns are built now, so switching guns mid-fight builds nothing.
     const carried = `${owned.join(',')}|${p.attachments.dualPistols}|${drum}`;
     if (carried !== this.carriedKey) {

@@ -8,7 +8,7 @@
  * drawn by eye from the picture: the housing, the clamps, the hider, the box.
  *
  * Eren's picture shows a gun on a mount, with a spade handle on top at the
- * back. Kerem holds it in both hands in front of his chest, so it gets a
+ * back. The soldier holds it in both hands in front of his chest, so it gets a
  * pistol grip and a front grip under it (the support hand closes round the
  * front grip as the right hand does round the pistol grip); the top handle
  * and the sight frame stay as in the picture.
@@ -34,7 +34,7 @@ const BARREL_START = MUZZLE_Z - 0.5588;
 const CLUSTER_R = 0.028;
 export const MINIGUN_LENGTH = MUZZLE_Z - HOUSING_REAR;
 export const MINIGUN_MUZZLE: readonly [number, number, number] = [0, AXIS_Y, MUZZLE_Z];
-/** The back of the housing, which Kerem braces against his right side. */
+/** The back of the housing, which the soldier braces against his right side. */
 export const MINIGUN_BUTT: readonly [number, number, number] = [0, AXIS_Y - 0.02, HOUSING_REAR];
 /** The top-back of the front grip, where the support hand closes round it. */
 export const MINIGUN_GRAB: readonly [number, number, number] = [0, AXIS_Y - 0.072, 0.27];

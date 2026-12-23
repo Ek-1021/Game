@@ -5,7 +5,7 @@
  * rifle or the shotgun). A new gun's card still comes for a full slot, less
  * often; taken, it throws away the gun in that slot. Eren (Q2): the gun thrown
  * away loses its own level (taken again it starts at level 1); its attachments
- * and the upgrades acting on it rest and work again once it is back; Kerem's
+ * and the upgrades acting on it rest and work again once it is back; the soldier's
  * general upgrades are untouched.
  *
  * The military drum: the M4A1's legendary attachment, 100 rounds, reload time

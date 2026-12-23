@@ -97,9 +97,10 @@ export interface FlameStats {
   burnTick: number;
 }
 
-export function initialLevels(): UpgradeLevels {
+/** The levels a run starts with: the character's starting gun at level 1, nothing else. */
+export function initialLevels(startingGun: WeaponId = STARTING_GUN): UpgradeLevels {
   return {
-    pistol: 1,
+    pistol: 0,
     rifle: 0,
     shotgun: 0,
     sniper: 0,
@@ -117,6 +118,7 @@ export function initialLevels(): UpgradeLevels {
     range: 0,
     crit: 0,
     dodge: 0,
+    [startingGun]: 1,
   };
 }
 

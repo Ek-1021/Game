@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { stringsFor } from '../../src/config/strings';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings/settings';
-import { CHEATS, PLAYER, RIFLE, SHOTGUN } from '../../src/config/balance';
+import { CHARACTERS, CHEATS, NEW_WEAPON_RARITY, PLAYER, RIFLE, SHOTGUN, WEAPON_IDS } from '../../src/config/balance';
 import { noCheats } from '../../src/sim/cheats';
 import { Run } from '../../src/sim/run';
 import { chunksWith } from '../sim/prop-scene';
@@ -122,9 +122,11 @@ describe('Menus', () => {
     const actions = [...menus.el.querySelectorAll('nav.actions button')].map((b) => b.textContent);
     expect(actions).toEqual([STR.menu.play, STR.menu.howTo, STR.menu.settings, STR.menu.wiki]);
     expect(document.activeElement).toBe(byText(menus.el, STR.menu.play));
-    // PLAY leads to the maps (Y6); the run starts from a map.
+    // PLAY leads to the characters, they to the maps (Y6); the run starts from a map.
     byText(menus.el, STR.menu.play).click();
-    expect(calls).toEqual(['sound']);
+    expect(menus.el.querySelector('h2')?.textContent).toBe(STR.characters.title);
+    byText(menus.el, STR.characters.choose).click();
+    expect(calls).toEqual(['sound', 'sound']);
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.maps.title);
   });
 
@@ -208,10 +210,41 @@ describe('Menus', () => {
     });
   });
 
-  describe('maps (Y6)', () => {
-    it('PLAY opens the maps: one card with its picture, name and the options picked, and DIFFICULTY under it', () => {
+  describe('characters', () => {
+    const open = () => {
       menus.showMain();
       byText(menus.el, STR.menu.play).click();
+    };
+
+    it('shows the soldier picked: name, starting gun and every gun of the weapon set', () => {
+      open();
+      const tiles = [...menus.el.querySelectorAll<HTMLButtonElement>('.character-tile')];
+      expect(tiles.map((b) => [b.dataset.character, b.getAttribute('aria-pressed')])).toEqual([['soldier', 'true']]);
+      expect(menus.el.querySelector('.character-name')?.textContent).toBe('Soldier');
+      expect(menus.el.querySelector('.character-start')?.textContent).toBe('Glock 17');
+      const guns = [...menus.el.querySelectorAll<HTMLElement>('.character-guns li')].map((e) => e.dataset.gun);
+      expect(guns).toEqual(CHARACTERS.soldier.weapons);
+      // A returning player goes on with one tap.
+      expect(document.activeElement).toBe(byText(menus.el, STR.characters.choose));
+    });
+
+    it('keeps the pick, draws the picture it is given, and says it all in Turkish too', () => {
+      const other = new Menus(parent, { actions: { play() {}, resume() {}, retry() {}, mainMenu() {} }, settings, isTouch: () => false, portrait: (id) => `data:${id}` });
+      settings.update({ lang: 'tr' });
+      other.showCharacters(() => {});
+      expect(other.el.querySelector('h2')?.textContent).toBe('KARAKTERLER');
+      expect(other.el.querySelector('.character-name')?.textContent).toBe('Asker');
+      expect(other.el.querySelector('.character-portrait img')?.getAttribute('src')).toBe('data:soldier');
+      other.el.querySelector<HTMLButtonElement>('.character-tile')!.click();
+      expect(settings.get().character).toBe('soldier');
+    });
+  });
+
+  describe('maps (Y6)', () => {
+    it('CHOOSE MAP opens the maps: one card with its picture, name and the options picked, and DIFFICULTY under it', () => {
+      menus.showMain();
+      byText(menus.el, STR.menu.play).click();
+      byText(menus.el, STR.characters.choose).click();
       const cards = [...menus.el.querySelectorAll<HTMLButtonElement>('.map-card')];
       expect(cards.map((c) => c.dataset.map)).toEqual(['demirkent']);
       const card = cards[0]!;
@@ -254,9 +287,12 @@ describe('Menus', () => {
       expect(settings.get().map).toBe('demirkent');
     });
 
-    it('BACK goes to the main menu', () => {
+    it('BACK goes to the characters, and from there to the main menu', () => {
       menus.showMain();
       byText(menus.el, STR.menu.play).click();
+      byText(menus.el, STR.characters.choose).click();
+      byText(menus.el, STR.menu.back).click();
+      expect(menus.el.querySelector('h2')?.textContent).toBe(STR.characters.title);
       byText(menus.el, STR.menu.back).click();
       expect(menus.el.querySelector('h1')?.textContent).toBe(STR.gameTitle);
     });
@@ -273,7 +309,7 @@ describe('Menus', () => {
       expect(hint('difficulty')).toBe(STR.maps.normalHint);
       options('time')[1]!.click();
       expect(settings.get().timeOfDay).toBe('night');
-      expect(hint('time')).toBe('Orbs give 30% more XP, but Kerem sees only a cone ahead: the sides and the back are dark.');
+      expect(hint('time')).toBe('Orbs give 30% more XP, but you see only a cone ahead: the sides and the back are dark.');
       options('difficulty')[3]!.click();
       expect(settings.get().difficulty).toBe('nightmare');
       expect(hint('difficulty')).toBe('Zombie health +80%, damage +70%, attack speed +30%, move speed +15%, numbers +45%.');
@@ -313,12 +349,12 @@ describe('Menus', () => {
   it('explains the controls for the device in hand', () => {
     menus.showMain();
     byText(menus.el, STR.menu.howTo).click();
-    expect(menus.el.textContent).toContain(STR.howTo.desktop[0]);
+    expect(menus.el.textContent).toContain(STR.howTo.desktop[1]);
     byText(menus.el, STR.menu.back).click();
     touch = true;
     byText(menus.el, STR.menu.howTo).click();
-    expect(menus.el.textContent).toContain(STR.howTo.touch[0]);
-    expect(menus.el.textContent).not.toContain(STR.howTo.desktop[0]);
+    expect(menus.el.textContent).toContain(STR.howTo.touch[1]);
+    expect(menus.el.textContent).not.toContain(STR.howTo.desktop[1]);
   });
 
   it('pauses with resume, stats, settings, the wiki and main menu', () => {
@@ -1292,6 +1328,15 @@ describe('Menus', () => {
         expect(tile('rifle').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.get);
       });
 
+      it('says how rare each gun’s card is, in the cards’ words; the starting gun has none', () => {
+        openGuns(openRun());
+        for (const id of WEAPON_IDS) {
+          const r = NEW_WEAPON_RARITY[id];
+          expect(tile(id).querySelector('.gun-tile-rarity')?.textContent, id).toBe(r ? STR.rarity[r] : STR.cheats.startingGun);
+          expect(tile(id).dataset.rarity, id).toBe(r ?? undefined);
+        }
+      });
+
       it('shows a gun owned faded, marked Owned, and it cannot be picked', () => {
         const run = openRun();
         openGuns(run);
@@ -1299,7 +1344,7 @@ describe('Menus', () => {
         expect(pistol.disabled).toBe(true);
         expect(pistol.classList.contains('owned')).toBe(true);
         expect(pistol.querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.owned);
-        expect(pistol.getAttribute('aria-label')).toBe(STR.cheats.gunOwned('Glock 17'));
+        expect(pistol.getAttribute('aria-label')).toBe(`${STR.cheats.gunOwned('Glock 17')} (${STR.cheats.startingGun})`);
         const before = { ...run.player.levels };
         pistol.click();
         expect(run.player.levels).toEqual(before);

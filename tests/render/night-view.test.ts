@@ -1,6 +1,6 @@
 /**
  * The night as drawn (Y7): one shader patch darkens every lit surface outside
- * Kerem's sight and warms the cone; the game view draws only the zombies he
+ * the soldier's sight and warms the cone; the game view draws only the zombies he
  * sees; the sky darkens with them; the dawn of a victory lifts it all.
  */
 import { Color, MeshLambertMaterial, Scene, ShaderLib } from 'three';
@@ -58,7 +58,7 @@ describe('visionPatch', () => {
     expect(a.uniforms.uVisionOn).toBe(b.uniforms.uVisionOn);
   });
 
-  it('ends the light at the same line as the simulation: the cone’s edge, its reach and the circle round Kerem', () => {
+  it('ends the light at the same line as the simulation: the cone’s edge, its reach and the circle round the soldier', () => {
     expect(VISION.uVisionCosEdge.value).toBeCloseTo(Math.cos((NIGHT.coneDeg / 2) * (Math.PI / 180)), 10);
     expect(VISION.uVisionCosFull.value).toBeGreaterThan(VISION.uVisionCosEdge.value);
     expect(VISION.uVisionRange.value).toBe(NIGHT.coneRange);
@@ -133,7 +133,7 @@ describe('NightView', () => {
 });
 
 describe('GameView at night', () => {
-  it('draws the zombies Kerem sees, and neither the body nor the shadow of the rest', () => {
+  it('draws the zombies the soldier sees, and neither the body nor the shadow of the rest', () => {
     const view = new GameView(new Scene(), QUALITY.high);
     const run = nightRun();
     view.onRunStart(run);

@@ -1,5 +1,5 @@
 /**
- * The night (Y7): Kerem sees a cone ahead, the rest is dark. What the
+ * The night (Y7): the soldier sees a cone ahead, the rest is dark. What the
  * simulation needs of it: which points he can see (auto aim fires only at
  * those, the view draws only those zombies), the slow scan left and right
  * with auto aim when nothing is in sight, and the turn toward a hit from out
@@ -19,7 +19,7 @@ const SCAN_HALF = (NIGHT.scanHalfDeg * Math.PI) / 180;
 
 /** Where the scan and the turn toward a hit stand (the survivor's, at night with auto aim). */
 export interface NightLook {
-  /** The heading the scan sweeps around: the way Kerem last walked. */
+  /** The heading the scan sweeps around: the way the soldier last walked. */
   base: number;
   /** The scan's offset from `base` (radians, within ±scanHalfDeg), and which way it moves. */
   offset: number;
@@ -38,7 +38,7 @@ export function isNight(run: Run): boolean {
 }
 
 /**
- * True when Kerem can see the point: by day always; at night when it is
+ * True when the soldier can see the point: by day always; at night when it is
  * inside the cone ahead of him (the way his body faces) and within its
  * reach, or close enough to be felt wherever it is.
  */
@@ -71,7 +71,7 @@ function turnToward(from: number, to: number, step: number): number {
 /**
  * The body's heading at night with auto aim while the gun has nothing to aim
  * at (after the weapon's own step). Turned toward a recent hit from out of
- * sight first, fast; otherwise sweeping slowly round the way Kerem walks.
+ * sight first, fast; otherwise sweeping slowly round the way the soldier walks.
  * Never in a blink: the body turns at most NIGHT.hurtTurnRate a second.
  */
 export function updateNightLook(run: Run, dt: number, input: InputState): void {
@@ -104,7 +104,7 @@ export function updateNightLook(run: Run, dt: number, input: InputState): void {
 }
 
 /**
- * A hit at night with auto aim from somewhere Kerem cannot see: he turns
+ * A hit at night with auto aim from somewhere the soldier cannot see: he turns
  * toward where it came from, for NIGHT.hurtLookSec, and fires once it is in
  * sight (the auto aim does that).
  */

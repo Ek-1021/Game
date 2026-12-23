@@ -10,7 +10,7 @@
  * paused, never in the middle of a fight:
  * - on the level-up screen, for every card dealt (`prepareChoices`): the
  *   looks that card would bring are ready before it is picked;
- * - when what Kerem carries changes another way (the Guns and Attachments
+ * - when what the soldier carries changes another way (the Guns and Attachments
  *   cheats, used from the pause menu), for both ways round of the two guns
  *   carried (`prepare`), so a switch of guns mid-fight never builds anything.
  * The parts each look shares are built once: the M4A1's rig, every other gun
@@ -40,7 +40,7 @@ export function survivorLook(weapon: WeaponId, stowed: WeaponId | null, dualPist
   return `${gunLook(weapon, drum)}|${stowed ? gunLook(stowed, drum) : 'none'}|${dualPistols ? 'dual' : 'single'}`;
 }
 
-/** What Kerem carries, as far as his rig shows it. */
+/** What the soldier carries, as far as his rig shows it. */
 export interface Carried {
   levels: UpgradeLevels;
   attachments: Readonly<Record<AttachmentId, boolean>>;
@@ -78,7 +78,7 @@ export class SurvivorRigs {
     return rig;
   }
 
-  /** The looks of what Kerem carries: each of his guns in the hands, the other one put away. */
+  /** The looks of what the soldier carries: each of his guns in the hands, the other one put away. */
   prepare(carried: Carried): void {
     const guns = ownedGuns(carried.levels);
     const dual = carried.attachments.dualPistols;

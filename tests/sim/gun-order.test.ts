@@ -47,7 +47,7 @@ describe('Eren’s orders of the guns, at every level 1–10', () => {
     expectFalling(['pistol', 'shotgun', 'rifle', 'sniper', 'rocket', 'flamethrower', 'minigun'], (s) => s.turnRate);
   });
 
-  it('move speed with the gun in the hands, in the same order: the minigun slows Kerem the most (B6)', () => {
+  it('move speed with the gun in the hands, in the same order: the minigun slows the soldier the most (B6)', () => {
     expectFalling(['pistol', 'shotgun', 'rifle', 'sniper', 'rocket', 'flamethrower', 'minigun'], (s) => s.moveSpeed);
   });
 
