@@ -1,5 +1,7 @@
 # SON NÖBET — Tasarım Belgesi (v1, temel sürüm)
 
+> **Arşiv:** v1'in ilk belgesi; artık bağlayıcı değil. Güncel kurallar `CLAUDE.md`'de, güncel durum `HANDOVER.md`'de.
+
 > Tarih: 2026-12-16 · Durum: kullanıcı tüm önerileri onayladı, uygulamaya geçildi.
 > "SON NÖBET", "Kerem", "Dev" ve hikâye metni **geçici** adlardır; hepsi tek dosyadan
 > (`src/config/strings.tr.ts`) değiştirilebilir. *Dipnot: bu adların başka bir

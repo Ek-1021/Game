@@ -1,7 +1,7 @@
 /**
  * Languages of the game. English is the default; Turkish is the second
  * language. Every player-facing text comes from one of these tables, and a
- * new text is always added to every language (HANDOVER §2).
+ * new text is always added to every language (CLAUDE.md).
  */
 import { en } from './en';
 import { tr } from './tr';

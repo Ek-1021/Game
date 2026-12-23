@@ -260,7 +260,7 @@ Diğer adres parametreleri:
   (`offline.ts`) ve service worker'ın kendisi (`sw.js`). Yalnızca `npm run build` ile çalışır;
   geliştirme sunucusunda service worker yoktur.
 
-Ayrıntılı devir notları `HANDOVER.md`'de, tasarım belgesi `docs/superpowers/specs/`'te.
+Çalışma kuralları `CLAUDE.md`'de, güncel durum `HANDOVER.md`'de, eski notlar ve kararlar `docs/handover/`'da.
 
 ## Yayın
 
