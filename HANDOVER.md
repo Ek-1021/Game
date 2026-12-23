@@ -5,7 +5,7 @@
 
 ## Durum
 
-- Yayındaki sürüm: **beta 1.2** (`src/config/version.ts`), `main` `1f6ea82`, yayın işi yeşil (2026-12-23).
+- Yayındaki sürüm: **beta 1.2** (`src/config/version.ts`), 2026-12-23.
 - 1276 birim testi ve 154 tarayıcı denetimi (Chromium + WebKit) geçiyor.
 - Süren kod işi yok. Sıradaki iş Eren'den gelecek.
 
@@ -22,7 +22,8 @@
 - Kamera uzaklığı ve karakter boyutu telefonda yeterli mi?
 - "SON NÖBET", "Kerem" ve "Dev" adları kalıcı mı?
 - İlk dakikaların zorluğu nasıl?
-- Sentez sesler yeterli mi, gerçek kayıt mı eklensin?
+- Sentez sesler yeterli mi, gerçek kayıt mı eklensin? Sesler bugüne dek yalnızca ölçüldü, kulakla
+  dinlenmedi; Eren'den Gemini'ye dinletip raporunu getirmesi istendi. Oyunda müzik yok.
 - Arayüz görünümü beğenildi mi?
 
 ## Geçmiş

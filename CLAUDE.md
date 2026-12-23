@@ -7,6 +7,8 @@ Yayın: https://ek-1021.github.io/Game/ · Güncel durum ve açık işler: `HAND
 
 - **Kestirme yol yok** (Eren'in en üst kuralı): sorunu kökünden çöz, geçici yama bırakma. Yarım kalan ya da
   denenmeyen bir şey varsa açıkça söyle.
+- Eren'in söyledikleri görüştür, katı kural değildir: kendi görüşünü kat, birlikte değerlendirin. Farklı bir yol daha
+  iyiyse nedenini söyle; istediğini sessizce değiştirme.
 - Eren ne istediğini söyler, nasıl yapılacağı sende. Tasarım, denge ve teknik seçimleri kendin yap; önemli
   olanları iş bitince gerekçesiyle kısaca listele. Daha iyi bir fikrin varsa öner.
 - Eren'le Türkçe ve sade konuş, teknik karar ya da onay sorma. Oyunu telefonda ve tablette dener: ondan bilgisayar,
@@ -14,6 +16,7 @@ Yayın: https://ek-1021.github.io/Game/ · Güncel durum ve açık işler: `HAND
 - Yalnızca Eren'in sözleri bir oyun kuralını belirsiz bırakıyorsa ve seçim oyunu gerçekten değiştiriyorsa sor;
   cevabı beklerken ona bağlı olmayan işlere devam et. Yeni silahın yüksek kalibreli olup olmadığını ve yeni
   sürümün adını her zaman sor.
+- Ses dinleme, video izleme, görsel ya da müzik üretme gerekiyorsa Eren'in Gemini'si var: `gemini` becerisine bak.
 - Bilgide tahmin yok: API, ölçü ve hata nedenini kaynaktan ya da deneyerek doğrula. Doğrulayamadığını söyle.
 - Belgeler Türkçe, kod açıklamaları ve commit mesajları İngilizce.
 
