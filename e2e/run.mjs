@@ -1331,11 +1331,12 @@ async function cheats(browser) {
   await page.waitForTimeout(150);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(150);
-  await run(() => {
+  // The count is read as the walkers appear: read in a later call, a first shot in between would not count.
+  const shots0 = await run(() => {
     const r = window.__app.run;
     for (let i = 0; i < 6; i++) r.spawnEnemy('walker', r.player.x + 1.5 + i * 0.4, r.player.z + 0.5);
+    return r.tally.shotsFired;
   });
-  const shots0 = await run(() => window.__app.run.tally.shotsFired);
   await page.waitForTimeout(4000);
   const play = await run(() => {
     const r = window.__app.run;
@@ -1528,13 +1529,14 @@ async function guns(browser, engine) {
 
   // In play: walkers ahead; one shell left, so the first shot empties the tube and the shells go back in one by one,
   // the count showing as soon as one is in.
-  await run(() => {
+  // The shot count is read as the walkers appear: read in a later call, that one shot could already be in it.
+  const shots0 = await run(() => {
     const r = window.__app.run;
     r.player.ammo = 1;
     r.player.rounds.shotgun = 1;
     for (let i = 0; i < 5; i++) r.spawnEnemy('walker', r.player.x + (i - 2) * 0.8, r.player.z - 4.5);
+    return r.tally.shotsFired;
   });
-  const shots0 = await run(() => window.__app.run.tally.shotsFired);
   const loadingSeen = await until(page, () => {
     const a = document.querySelector('.ammo');
     return a?.classList.contains('reloading') && /^LOADING$/.test(a.querySelector('.ammo-num')?.textContent ?? '');
