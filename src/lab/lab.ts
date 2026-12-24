@@ -14,7 +14,7 @@
  *
  * Drag rotates, wheel zooms.
  */
-import { Box3, Color, MeshLambertMaterial, type Object3D, PerspectiveCamera, Sphere } from 'three';
+import { Box3, Color, MeshLambertMaterial, type Object3D, PerspectiveCamera, Sphere, Vector3 } from 'three';
 import { PAL, UI } from '../config/palette';
 import { CATALOG } from '../render/art/catalog';
 import { CAMERA } from '../render/camera-rig';
@@ -54,13 +54,15 @@ if (light === 'studio') {
 }
 
 const camera = new PerspectiveCamera(camMode === 'game' ? CAMERA.fovDeg : 35, 1, 0.05, 500);
-const built = entry.build(anim);
+const built = await entry.build(anim);
 const model: Object3D = built.object;
 built.update?.(frozenAt ?? 0);
 setup.scene.add(model);
 model.updateMatrixWorld(true);
 
-const bounds = new Box3().setFromObject(model);
+const bounds = built.bounds
+  ? new Box3(new Vector3(-built.bounds.radius, 0, -built.bounds.radius), new Vector3(built.bounds.radius, built.bounds.height, built.bounds.radius))
+  : new Box3().setFromObject(model);
 const sphere = bounds.getBoundingSphere(new Sphere());
 // The moon's shadow box covers the whole model (galleries and city blocks are large).
 const reach = Math.max(8, Math.ceil(Math.max(-bounds.min.x, bounds.max.x, -bounds.min.z, bounds.max.z)));
@@ -164,7 +166,8 @@ function tick(now: number): void {
   clock += dt;
   if (!still && dragX === null) yaw += dt * 0.5;
   model.rotation.y = yaw;
-  if (frozenAt === null) built.update?.(clock);
+  model.updateMatrix();
+  built.update?.(frozenAt ?? clock);
   view.render(setup.scene, camera);
   if (frames++ % 30 === 0) drawOverlay();
   if (frames === 2) root.dataset.ready = '1';

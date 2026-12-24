@@ -16,6 +16,7 @@ export const tr = {
   story:
     'Salgının kırk birinci gecesi. Tahliye konvoyları çoktan gitti; şehirde ışığı yanan tek köşe bir askerin nöbet tuttuğu yer. Elinde eski bir tabanca var, şafağa on dakika.',
   loading: 'Şehir hazırlanıyor…',
+  loadingCharacters: (percent) => `Karakterler yükleniyor… %${percent}`,
 
   menu: {
     play: 'BAŞLA',

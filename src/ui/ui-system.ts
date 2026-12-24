@@ -67,8 +67,8 @@ export interface UiDeps {
   thumbnail?: (gun: WeaponId) => string | null;
   /** Picture of a character for the character screen (data URL), or null. */
   portrait?: (character: CharacterId) => string | null;
-  /** True while the city around the survivor is still being built. */
-  loading?: () => boolean;
+  /** What play is waiting for: the characters' files (with the share that has come, 0..1), the city around the survivor, or nothing. */
+  loading?: () => { characters: number } | 'city' | null;
   /** ?debug: the frame rate readout is always on. */
   debug?: boolean;
   /** The game canvas, labelled for screen readers in the chosen language. */
@@ -98,7 +98,7 @@ export class UiSystem implements AppSystem {
   private readonly loadingEl: HTMLElement;
   private readonly fps: FpsView;
   private readonly point = new Vector3();
-  private loadingShown = false;
+  private loadingShown = '';
   private readonly loadingText: HTMLElement;
   private lang: Lang;
   /** Removes the window listeners (`dispose`). */
@@ -198,7 +198,6 @@ export class UiSystem implements AppSystem {
     const t = this.t;
     document.documentElement.lang = this.host.settings.get().lang;
     this.deps.canvas?.setAttribute('aria-label', t.a11y.gameCanvas);
-    this.loadingText.textContent = t.loading;
   }
 
   onScreen(screen: Screen): void {
@@ -302,10 +301,13 @@ export class UiSystem implements AppSystem {
     }
     this.sticks.update();
     this.fps.update(ctx.frameSec, this.deps.debug === true || this.host.settings.get().showFps);
-    const loading = this.deps.loading?.() ?? false;
-    if (loading !== this.loadingShown) {
-      this.loadingShown = loading;
-      this.loadingEl.hidden = !loading;
+    const loading = this.deps.loading?.() ?? null;
+    const t = this.t;
+    const line = loading === null ? '' : loading === 'city' ? t.loading : t.loadingCharacters(Math.floor(loading.characters * 100));
+    if (line !== this.loadingShown) {
+      this.loadingShown = line;
+      this.loadingText.textContent = line;
+      this.loadingEl.hidden = line === '';
     }
   }
 

@@ -450,3 +450,13 @@ export function merge(geos: BufferGeometry[]): BufferGeometry {
   }
   return out;
 }
+
+/** Place a piece at (x, y, z), optionally rotated (Euler XYZ). */
+export function at(g: BufferGeometry, x: number, y: number, z: number, rot?: Vec3): BufferGeometry {
+  return place(g, { pos: [x, y, z], ...(rot ? { rot } : {}) });
+}
+
+/** 12-triangle box (no bevel) for small details. */
+export function box(w: number, h: number, d: number, color: number): BufferGeometry {
+  return chamferBox(w, h, d, 0, color);
+}

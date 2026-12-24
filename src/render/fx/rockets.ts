@@ -4,11 +4,12 @@
  * interpolation puts it. Their smoke trails and motor glow are particles
  * (fx-view), laid from the same positions.
  */
-import { type BufferGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { BufferGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { WEAPONS } from '../../config/balance';
 import type { Bullet } from '../../sim/entities';
-import { createFlatMaterial, type FlatMaterial } from '../art/material';
-import { buildRocketShell } from '../art/models/rocket';
+import type { GunRack } from '../art/models/gun-rack';
+import { nightReflections } from '../skin/reflections';
+import { createRigidMaterial } from '../skin/skin-material';
 import { FX } from './fx-config';
 
 const FWD = new Vector3(0, 0, 1);
@@ -28,18 +29,24 @@ export interface RocketSpot {
 }
 
 export class Rockets {
-  readonly mesh: InstancedMesh<BufferGeometry, FlatMaterial>;
+  readonly mesh: InstancedMesh;
   /** Ground height under the shooter: rockets fly at their flight height above it. */
   baseY = 0;
   /** The rockets drawn on the last sync, for the trails. */
   readonly spots: RocketSpot[] = [];
 
   constructor(readonly max: number = FX.rocket.max) {
-    this.mesh = new InstancedMesh(buildRocketShell(), createFlatMaterial({ kind: 'lambert' }), max);
+    this.mesh = new InstancedMesh(new BufferGeometry(), undefined, max);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
     this.mesh.name = 'rockets';
+  }
+
+  /** Gives the rockets their model, once it has loaded. */
+  equip(rack: GunRack): void {
+    this.mesh.geometry = rack.gun('rocketShell');
+    this.mesh.material = createRigidMaterial({ textures: rack.textures, detail: 'full', reflections: nightReflections() });
   }
 
   /** Places a body on each live rocket at its interpolated position. */
@@ -61,8 +68,6 @@ export class Rockets {
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
     this.mesh.dispose();
   }
 }

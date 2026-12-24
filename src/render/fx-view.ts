@@ -22,6 +22,7 @@ import { DamageVignette } from './fx/damage';
 import { Decals } from './fx/decals';
 import { FX } from './fx/fx-config';
 import { MuzzleFlash } from './fx/muzzle';
+import type { GunRack } from './art/models/gun-rack';
 import { Rockets } from './fx/rockets';
 import { puffRadius } from '../sim/weapon-sim';
 import { OrbView } from './fx/orbs';
@@ -145,6 +146,11 @@ export class FxView implements AppSystem {
       this.crates.group,
     );
     this.onQuality(quality);
+  }
+
+  /** Gives the effects the models they draw, once these have loaded. */
+  equip(rack: GunRack): void {
+    this.rockets.equip(rack);
   }
 
   onRunStart(run: Run, _app?: App): void {

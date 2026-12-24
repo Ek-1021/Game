@@ -1,16 +1,19 @@
 /**
- * Simulation → scene for the characters: the survivor (one RigView), every
- * zombie (one CrowdRenderer per rig: walkers, spitters, Runners, Tanks,
- * Exploders, the boss), contact shadows and the warm light carried around
- * the survivor. An Exploder that burst leaves nothing to draw.
+ * Simulation → scene for the characters: the survivor (SoldierView), every
+ * zombie (one SkinnedCrowd per model: two kinds of walker, spitters,
+ * Runners, Tanks, Exploders, the boss), contact shadows and the warm light
+ * carried around the survivor. An Exploder that burst leaves nothing to draw.
+ *
+ * The models are files, so the view starts empty and draws the characters
+ * from the moment it is given them (`equip`).
  *
  * Positions blend between the last two fixed steps with ctx.alpha; headings
  * turn smoothly the short way round. Animation runs on simulation time, so
  * everything freezes while the game is paused or on the level-up cards.
  */
 import { Color, Matrix4, PointLight, type Scene, Vector3 } from 'three';
-import type { App, AppSystem, FrameContext, Screen } from '../app/app';
-import { RUN, type WeaponId } from '../config/balance';
+import type { AppSystem, FrameContext } from '../app/app';
+import { RUN } from '../config/balance';
 import { PAL } from '../config/palette';
 import { headingOf } from '../core/vec2';
 import { dualPistolsInHands } from '../sim/attachments';
@@ -18,41 +21,41 @@ import { enemySpeed } from '../sim/enemy-sim';
 import type { Enemy } from '../sim/entities';
 import type { RunEvent } from '../sim/events';
 import type { Run } from '../sim/run';
-import { groundHeightAt } from './art/ground';
-import { createFlatMaterial, flashPatch, ghostPatch } from './art/material';
-import { buildExploderRig } from './art/models/exploder';
-import { buildRunnerRig } from './art/models/runner';
-import { buildSpitterRig } from './art/models/spitter';
-import { buildSurvivorRig } from './art/models/survivor';
-import { HoseView } from './hose-view';
 import { attachmentActive, ownedGuns } from '../sim/stats';
-import { SurvivorRigs } from './survivor-rigs';
-import { buildTankRig } from './art/models/tank';
-import { buildWalkerRig } from './art/models/walker';
-import { CrowdRenderer } from './crowd';
+import { groundHeightAt } from './art/ground';
+import { ghostPatch } from './art/material';
 import { NightView } from './night-view';
 import { approachAngle, attackStage, enemyDying, enemyRootY, exploderFuse } from './enemy-anim';
 import { BlobShadows } from './fx/blob-shadows';
 import type { QualityProfile } from './quality';
+import { type Frame, frameOf } from './rig/gait';
+import { poseSurvivor } from './rig/poses';
+import { createPose, type Pose } from './rig/rig';
 import {
   type ExploderPoseInput,
+  exploderBeat,
+  poseBoss,
   poseExploder,
   poseRunner,
   poseSpitter,
-  poseSurvivor,
   poseTank,
   poseWalker,
   type RunnerPoseInput,
   type SpitterPoseInput,
   type TankPoseInput,
   type WalkerPoseInput,
-} from './rig/poses';
-import { createPose, type Pose, type RigDef } from './rig/rig';
-import { RigView } from './rig/rig-view';
-
+} from './rig/zombie-poses';
+import { actorMaterials, type ActorOptions, createActor } from './skin/actors';
+import type { Cast, CastName } from './skin/cast';
+import { nightReflections } from './skin/reflections';
+import { createRigidMaterial } from './skin/skin-material';
+import type { SkinnedCrowd } from './skin/skinned-crowd';
+import { SoldierView } from './soldier-view';
 
 /** Look of the character layer; tuned from screenshots. */
 export const CHARACTER_VIEW = {
+  /** A crowd of more bodies than this is drawn with the lighter model even on high quality: nobody tells them apart in it. */
+  fullDetailBodies: 40,
   maxWalkers: 320,
   maxSpitters: 160,
   maxRunners: 96,
@@ -95,6 +98,7 @@ interface EnemyVisual {
 }
 
 const _root = new Matrix4();
+const _body = { flash: 0, shade: 0, heat: 0 };
 const _scale = new Vector3();
 const walkerIn: WalkerPoseInput = { phase: 0, moving: 0, attack: 'none', attackT: 0, dying: 0, seed: 0 };
 const spitterIn: SpitterPoseInput = { phase: 0, moving: 0, attack: 'none', attackT: 0, dying: 0, seed: 0 };
@@ -107,18 +111,38 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Per-instance variety 0..1 from the zombie id (golden-ratio scatter). */
 const seedOf = (id: number) => (id * 0.6180339887) % 1;
 
+/** One crowd and what it takes to pose it. */
+interface Troop {
+  crowd: SkinnedCrowd;
+  pose: Pose;
+  frame: Frame;
+  /** Few and big: they cast real shadows wherever shadows are on, and are always drawn in full detail. */
+  big: boolean;
+  member: CastName;
+  ghost: boolean;
+}
+
+/** Everything that is drawn from the character files. */
+interface Actors {
+  cast: Cast;
+  soldier: SoldierView;
+  soldierPose: Pose;
+  walkerA: Troop;
+  walkerB: Troop;
+  spitters: Troop;
+  runners: Troop;
+  /** Runners under the stealth cheat while they run (Y4): the same model, drawn as ghosts. */
+  ghostRunners: Troop;
+  tanks: Troop;
+  exploders: Troop;
+  bosses: Troop;
+  /** Every crowd, in drawing order; the ghosts last: see-through bodies are drawn over what stands behind them. */
+  troops: Troop[];
+}
+
 export class GameView implements AppSystem {
-  readonly walkers: CrowdRenderer;
-  readonly spitters: CrowdRenderer;
-  readonly runners: CrowdRenderer;
-  /** Runners under the stealth cheat while they run (Y4): the same rig, drawn as ghosts. */
-  readonly ghostRunners: CrowdRenderer;
-  readonly tanks: CrowdRenderer;
-  readonly exploders: CrowdRenderer;
-  readonly bosses: CrowdRenderer;
-  readonly survivor: RigView;
-  /** The flamethrower's hose, drawn with the survivor (beta 1.2). */
-  readonly hose: HoseView;
+  /** The characters' models, once they have loaded. */
+  actors: Actors | null = null;
   readonly blobs: BlobShadows;
   /** The night's sight (Y7): writes the dark's uniforms and says which zombies are drawn. */
   readonly night = new NightView();
@@ -136,74 +160,69 @@ export class GameView implements AppSystem {
   private aim = 0;
   /** The left pistol's low ready ↔ aimed blend (X7). */
   private aimLeft = 0;
-  private readonly survivorPose: Pose;
-  /**
-   * Every survivor rig the game can show, by `survivorLook`: the gun in the
-   * hands, the gun put away (U8; beta 1.0: any long gun on the back), with or
-   * without the dual pistols (X7), the M4A1 with or without its drum (Z4).
-   */
-  private readonly survivorRigs: SurvivorRigs;
-  /** What the soldier carried when his looks were last prepared ("guns|dual|drum"). */
-  private carriedKey = '';
-  private readonly walkerPose: Pose;
-  private readonly spitterPose: Pose;
-  private readonly runnerPose: Pose;
-  private readonly tankPose: Pose;
-  private readonly exploderPose: Pose;
   /** The survivor's position this frame (Exploders pulse by their distance to it). */
   private playerX = 0;
   private playerZ = 0;
+  private readonly flash = new Color(PAL.hitFlash).multiplyScalar(CHARACTER_VIEW.hitFlash);
 
-  constructor(scene: Scene, quality: QualityProfile) {
-    const flash = new Color(PAL.hitFlash).multiplyScalar(CHARACTER_VIEW.hitFlash);
-    const crowdMaterial = createFlatMaterial({ patches: [flashPatch(flash)] });
-    const walkerRig = buildWalkerRig();
-    const spitterRig = buildSpitterRig();
-    this.walkers = new CrowdRenderer(walkerRig, CHARACTER_VIEW.maxWalkers, crowdMaterial);
-    this.spitters = new CrowdRenderer(spitterRig, CHARACTER_VIEW.maxSpitters, crowdMaterial);
-    const runnerRig = buildRunnerRig();
-    const tankRig = buildTankRig();
-    const exploderRig = buildExploderRig();
-    this.runners = new CrowdRenderer(runnerRig, CHARACTER_VIEW.maxRunners, crowdMaterial);
-    const ghostMaterial = createFlatMaterial({
-      transparent: true,
-      depthWrite: false,
-      patches: [flashPatch(flash), ghostPatch(new Color(PAL.ghostRim), CHARACTER_VIEW.stealth)],
-    });
-    this.ghostRunners = new CrowdRenderer(runnerRig, CHARACTER_VIEW.maxRunners, ghostMaterial);
-    this.tanks = new CrowdRenderer(tankRig, CHARACTER_VIEW.maxTanks, crowdMaterial);
-    this.exploders = new CrowdRenderer(exploderRig, CHARACTER_VIEW.maxExploders, crowdMaterial);
-    this.bosses = new CrowdRenderer(buildWalkerRig(), CHARACTER_VIEW.maxBosses, crowdMaterial);
-    this.walkerPose = createPose(walkerRig);
-    this.spitterPose = createPose(spitterRig);
-    this.runnerPose = createPose(runnerRig);
-    this.tankPose = createPose(tankRig);
-    this.exploderPose = createPose(exploderRig);
-
-    const survivorRig = buildSurvivorRig('pistol');
-    // Only the pistol's rig up front; every other look is built while the game
-    // is paused, never mid-fight (SurvivorRigs: the cards dealt, what the soldier carries).
-    this.survivorRigs = new SurvivorRigs(survivorRig);
-    this.survivor = new RigView(survivorRig, createFlatMaterial(), quality.shadows);
-    this.survivor.name = 'survivor';
-    this.hose = new HoseView(quality.shadows);
-    this.survivor.add(this.hose.mesh);
-    this.survivorPose = createPose(survivorRig);
-
+  constructor(
+    private readonly scene: Scene,
+    private quality: QualityProfile,
+  ) {
     const V = CHARACTER_VIEW;
     this.blobs = new BlobShadows(V.maxWalkers + V.maxSpitters + V.maxRunners + V.maxTanks + V.maxExploders + V.maxBosses + 1);
-
-    const L = CHARACTER_VIEW.playerLight;
+    const L = V.playerLight;
     this.light = new PointLight(PAL.playerLight, L.intensity, L.distance, L.decay);
     this.light.name = 'playerLight';
+    scene.add(this.blobs.mesh, this.light);
+  }
 
-    scene.add(
-      ...this.crowds().map((c) => c.group),
-      this.survivor,
-      this.blobs.mesh,
-      this.light,
-    );
-    this.onQuality(quality);
+  /** Gives the view its characters; from now on they are drawn. */
+  equip(cast: Cast): void {
+    const V = CHARACTER_VIEW;
+    const troop = (member: CastName, max: number, big = false, ghost = false): Troop => {
+      const crowd = createActor(ghost ? `${member}-ghost` : member, cast[member], max, this.look(ghost));
+      return { crowd, pose: createPose(crowd.rig), frame: frameOf(crowd.rig), big, member, ghost };
+    };
+    const body = createActor('soldier', cast.soldier, 1, this.look(false, true));
+    const soldier = new SoldierView(body, cast.guns, this.gunMaterial(cast));
+    const parts = {
+      walkerA: troop('walkerA', V.maxWalkers),
+      walkerB: troop('walkerB', V.maxWalkers),
+      spitters: troop('spitter', V.maxSpitters),
+      runners: troop('runner', V.maxRunners),
+      tanks: troop('tank', V.maxTanks, true),
+      exploders: troop('exploder', V.maxExploders),
+      bosses: troop('boss', V.maxBosses, true),
+      ghostRunners: troop('runner', V.maxRunners, false, true),
+    };
+    this.actors = { cast, soldier, soldierPose: createPose(soldier.rig), ...parts, troops: Object.values(parts) };
+    this.scene.add(soldier, ...this.actors.troops.map((t) => t.crowd.mesh));
+    this.applyQuality();
+  }
+
+  private look(ghost: boolean, shiny = false): ActorOptions {
+    return {
+      flash: this.flash,
+      quality: this.quality.level,
+      ...(shiny ? { reflections: nightReflections() } : {}),
+      ...(ghost
+        ? { transparent: true, depthWrite: false, patches: [ghostPatch(new Color(PAL.ghostRim), CHARACTER_VIEW.stealth)] }
+        : {}),
+    };
+  }
+
+  private gunMaterial(cast: Cast): ReturnType<typeof createRigidMaterial> {
+    return createRigidMaterial({
+      textures: cast.guns.textures,
+      detail: this.quality.level === 'low' ? 'plain' : 'full',
+      reflections: nightReflections(),
+    });
+  }
+
+  /** Nothing is played before the characters can be seen. */
+  holds(): boolean {
+    return this.actors === null;
   }
 
   onRunStart(run: Run): void {
@@ -217,17 +236,6 @@ export class GameView implements AppSystem {
     this.recoilLeft = 0;
   }
 
-  /** The survivor holding `gun` and nothing else, for the character screen's picture. */
-  survivorRig(gun: WeaponId): RigDef {
-    return this.survivorRigs.get(gun, null, false);
-  }
-
-  onScreen(screen: Screen, app: App): void {
-    // The cards are up and the game is paused: build now the looks each card would bring,
-    // so the frame after a pick draws at once (dealt again on a reroll, which calls this too).
-    if (screen === 'levelup') this.survivorRigs.prepareChoices(app.run.player, app.run.choices);
-  }
-
   onEvents(events: readonly RunEvent[]): void {
     for (const ev of events) {
       if (ev.type !== 'shot') continue;
@@ -237,14 +245,30 @@ export class GameView implements AppSystem {
   }
 
   onQuality(profile: QualityProfile): void {
+    const changed = profile.level !== this.quality.level;
+    this.quality = profile;
+    const a = this.actors;
+    if (!a) return;
+    if (changed) {
+      a.soldier.body.setMaterials(actorMaterials(a.cast.soldier, this.look(false, true))(a.soldier.body.bones));
+      a.soldier.setGunMaterial(this.gunMaterial(a.cast));
+      for (const t of a.troops) t.crowd.setMaterials(actorMaterials(a.cast[t.member], this.look(t.ghost))(t.crowd.bones));
+    }
+    this.applyQuality();
+  }
+
+  private applyQuality(): void {
+    const a = this.actors;
+    if (!a) return;
+    const { level, shadows } = this.quality;
     // Hundreds of zombies in the shadow pass only where the GPU can afford it;
-    // blob shadows ground them everywhere.
-    const crowdShadows = profile.shadows && profile.level === 'high';
-    for (const c of [this.walkers, this.spitters, this.runners, this.exploders]) c.setShadows(crowdShadows);
-    // The few big ones cast real shadows wherever shadows are on.
-    this.tanks.setShadows(profile.shadows);
-    this.bosses.setShadows(profile.shadows);
-    for (const m of this.survivor.meshes) m.castShadow = profile.shadows;
+    // blob shadows ground them everywhere. A ghost casts none.
+    const crowdShadows = shadows && level === 'high';
+    for (const t of a.troops) {
+      t.crowd.setShadows(!t.ghost && (t.big ? shadows : crowdShadows));
+    }
+    a.soldier.setShadows(shadows);
+    a.soldier.body.setLevel(level === 'low' ? 1 : 0);
   }
 
   frame(ctx: FrameContext): void {
@@ -261,26 +285,25 @@ export class GameView implements AppSystem {
     this.drawSurvivor(run, a, t, dt);
     // At night only what the soldier sees is drawn, from where and the way he is drawn now.
     this.night.update(run, ctx.screen, this.playerX, this.playerZ, this.playerFacing);
-    const crowds = this.crowds();
-    for (const c of crowds) c.begin();
+    const troops = this.actors?.troops ?? [];
+    for (const t of troops) t.crowd.begin();
     const turnK = 1 - Math.exp(-CHARACTER_VIEW.enemyTurnRate * dt);
     const moveK = 1 - Math.exp(-CHARACTER_VIEW.movingRate * dt);
     for (const e of run.enemies) this.drawEnemy(run, e, a, t, turnK, moveK);
-    for (const c of crowds) c.end();
+    for (const t of troops) {
+      t.crowd.setLevel(this.detailOf(t));
+      t.crowd.end();
+    }
     this.blobs.end();
 
     for (const [id, v] of this.visuals) if (v.seen !== this.stamp) this.visuals.delete(id);
   }
 
-  /** Every zombie crowd, in drawing order. */
-  crowds(): CrowdRenderer[] {
-    // The ghosts last: see-through bodies are drawn over what stands behind them.
-    return [this.walkers, this.spitters, this.runners, this.tanks, this.exploders, this.bosses, this.ghostRunners];
-  }
-
-  /** How many survivor looks are built so far (for tests and debugging). */
-  survivorLooksBuilt(): number {
-    return this.survivorRigs.built;
+  /** Which of its models a crowd is drawn with: from the game's camera a zombie is a few dozen pixels tall. */
+  private detailOf(t: Troop): 0 | 1 {
+    const { level } = this.quality;
+    if (level === 'high') return t.crowd.count > CHARACTER_VIEW.fullDetailBodies ? 1 : 0;
+    return level === 'medium' && t.big ? 0 : 1;
   }
 
   /** Zombies with a remembered heading/walk blend (for tests and debugging). */
@@ -305,22 +328,19 @@ export class GameView implements AppSystem {
     const moveRel = speed > 0.05 ? wrap(headingOf(p.vx, p.vz) - this.playerFacing) : 0;
     const aimRel = p.aiming ? clamp(wrap(headingOf(p.aimX, p.aimZ) - this.playerFacing), -V.maxAimTwist, V.maxAimTwist) : 0;
     const weapon = p.stats.weapon;
-    const owned = ownedGuns(p.levels);
-    const stowed = owned.find((g) => g !== weapon) ?? null;
-    const drum = attachmentActive('militaryDrum', p.levels, p.attachments);
-    // What the soldier carries changed (a card, a cheat: the game is paused for both): both
-    // ways round of his two guns are built now, so switching guns mid-fight builds nothing.
-    const carried = `${owned.join(',')}|${p.attachments.dualPistols}|${drum}`;
-    if (carried !== this.carriedKey) {
-      this.carriedKey = carried;
-      this.survivorRigs.prepare(p);
-    }
-    this.survivor.useRig(this.survivorRigs.get(weapon, stowed, p.attachments.dualPistols, drum));
+    const actors = this.actors;
+    const gy = groundHeightAt(x, z);
+    this.playerX = x;
+    this.playerZ = z;
+    const L = V.playerLight;
+    this.light.position.set(x, gy + L.height, z);
+    this.blobs.add(x, z, V.playerBlobRadius, gy);
+    if (!actors) return;
     // The left pistol points where it aims; idle, it follows the right one.
     const leftRel = p.offhand.aiming
       ? clamp(wrap(headingOf(p.offhand.aimX, p.offhand.aimZ) - this.playerFacing), -V.maxAimTwist, V.maxAimTwist)
       : aimRel;
-    poseSurvivor(this.survivorPose, t, {
+    poseSurvivor(actors.soldierPose, t, {
       phase: p.animPhase,
       moveSpeed: speed,
       moveAngleRel: moveRel,
@@ -330,30 +350,19 @@ export class GameView implements AppSystem {
       weapon,
       ...(dual ? { offhand: { aimAngleRel: leftRel, aim: this.aimLeft, recoil: this.recoilLeft } } : {}),
     });
-    const gy = groundHeightAt(x, z);
-    this.survivor.position.set(x, gy, z);
-    this.survivor.rotation.y = this.playerFacing;
-    this.survivor.apply(this.survivorPose);
-    this.drawHose(weapon);
-
-    this.playerX = x;
-    this.playerZ = z;
-    const L = V.playerLight;
-    this.light.position.set(x, gy + L.height, z);
-    this.blobs.add(x, z, V.playerBlobRadius, gy);
-  }
-
-  /** The flamethrower's hose from the pack to the wand (beta 1.2), while the wand is in the hands. */
-  private drawHose(weapon: WeaponId): void {
-    const shown = weapon === 'flamethrower';
-    this.hose.mesh.visible = shown;
-    if (!shown) return;
-    this.hose.follow(this.survivor);
+    actors.soldier.carry({
+      weapon,
+      stowed: ownedGuns(p.levels).find((g) => g !== weapon) ?? null,
+      dual: p.attachments.dualPistols,
+      drum: attachmentActive('militaryDrum', p.levels, p.attachments),
+    });
+    actors.soldier.draw(_root.makeRotationY(this.playerFacing).setPosition(x, gy, z), actors.soldierPose);
   }
 
   private drawEnemy(run: Run, e: Enemy, a: number, t: number, turnK: number, moveK: number): void {
     // An Exploder that burst is gone: the blast is all that is left of it.
-    if (e.burst) return;
+    const actors = this.actors;
+    if (e.burst || !actors) return;
     let v = this.visuals.get(e.id);
     if (!v) {
       v = { facing: e.facing, moving: 0, seen: 0 };
@@ -378,6 +387,9 @@ export class GameView implements AppSystem {
     const dying = enemyDying(e);
     const seed = seedOf(e.id);
     const melee = stage.attack === 'windup' || stage.attack === 'strike' ? stage.attack : 'none';
+    _body.flash = e.flash;
+    _body.shade = seed * 2 - 1;
+    _body.heat = 0;
     if (e.kind === 'spitter') {
       spitterIn.phase = e.animPhase;
       spitterIn.moving = v.moving;
@@ -385,8 +397,10 @@ export class GameView implements AppSystem {
       spitterIn.attackT = stage.attackT;
       spitterIn.dying = dying;
       spitterIn.seed = seed;
-      poseSpitter(this.spitterPose, t, spitterIn);
-      this.spitters.add(_root, this.spitterPose, e.flash);
+      const k = actors.spitters;
+      poseSpitter(k.pose, t, spitterIn, k.frame);
+      _body.heat = spitterIn.attack === 'charge' ? stage.attackT : 0;
+      k.crowd.add(_root, k.pose, _body);
     } else if (e.kind === 'runner') {
       runnerIn.phase = e.animPhase;
       runnerIn.moving = v.moving;
@@ -394,13 +408,12 @@ export class GameView implements AppSystem {
       runnerIn.attackT = stage.attackT;
       runnerIn.dying = dying;
       runnerIn.seed = seed;
-      poseRunner(this.runnerPose, t, runnerIn);
-      if (runnerHidden(run, e)) {
-        // A ghost: no contact shadow either, nothing on the ground gives it away.
-        this.ghostRunners.add(_root, this.runnerPose, e.flash);
-        return;
-      }
-      this.runners.add(_root, this.runnerPose, e.flash);
+      const hidden = runnerHidden(run, e);
+      const k = hidden ? actors.ghostRunners : actors.runners;
+      poseRunner(k.pose, t, runnerIn, k.frame);
+      k.crowd.add(_root, k.pose, _body);
+      // A ghost: no contact shadow either, nothing on the ground gives it away.
+      if (hidden) return;
     } else if (e.kind === 'tank') {
       tankIn.phase = e.animPhase;
       tankIn.moving = v.moving;
@@ -408,16 +421,20 @@ export class GameView implements AppSystem {
       tankIn.attackT = stage.attackT;
       tankIn.dying = dying;
       tankIn.seed = seed;
-      poseTank(this.tankPose, t, tankIn);
-      this.tanks.add(_root, this.tankPose, e.flash);
+      const k = actors.tanks;
+      poseTank(k.pose, t, tankIn, k.frame);
+      k.crowd.add(_root, k.pose, _body);
     } else if (e.kind === 'exploder') {
       exploderIn.phase = e.animPhase;
       exploderIn.moving = v.moving;
       exploderIn.fuse = exploderFuse(e, this.playerX, this.playerZ, CHARACTER_VIEW.exploderFuseRange);
       exploderIn.dying = dying;
       exploderIn.seed = seed;
-      poseExploder(this.exploderPose, t, exploderIn);
-      this.exploders.add(_root, this.exploderPose, e.flash);
+      const k = actors.exploders;
+      poseExploder(k.pose, t, exploderIn, k.frame);
+      // Its boils flare with every beat, the more the nearer it is.
+      _body.heat = exploderBeat(t, exploderIn.fuse, seed) * (0.25 + 0.75 * exploderIn.fuse);
+      k.crowd.add(_root, k.pose, _body);
     } else {
       walkerIn.phase = e.animPhase;
       walkerIn.moving = v.moving;
@@ -425,8 +442,15 @@ export class GameView implements AppSystem {
       walkerIn.attackT = stage.attackT;
       walkerIn.dying = dying;
       walkerIn.seed = seed;
-      poseWalker(this.walkerPose, t, walkerIn);
-      (e.kind === 'boss' ? this.bosses : this.walkers).add(_root, this.walkerPose, e.flash);
+      if (e.kind === 'boss') {
+        const k = actors.bosses;
+        poseBoss(k.pose, t, walkerIn, k.frame);
+        k.crowd.add(_root, k.pose, _body);
+      } else {
+        const k = e.id % 2 === 0 ? actors.walkerA : actors.walkerB;
+        poseWalker(k.pose, t, walkerIn, k.frame);
+        k.crowd.add(_root, k.pose, _body);
+      }
     }
 
     // Contact shadow: grows as the zombie surfaces, shrinks as the corpse sinks.
@@ -444,5 +468,3 @@ export class GameView implements AppSystem {
 export function runnerHidden(run: Run, e: Enemy): boolean {
   return run.cheats.runnerStealth && e.kind === 'runner' && e.alive && e.state === 'chase';
 }
-
-export { survivorLook, type GunLook } from './survivor-rigs';

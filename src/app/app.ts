@@ -46,6 +46,8 @@ export interface AppSystem {
   onScreen?(screen: Screen, app: App): void;
   onQuality?(profile: QualityProfile): void;
   onResize?(ctx: FrameContext): void;
+  /** True while play has to wait for it (the characters are still loading). */
+  holds?(): boolean;
 }
 
 const MENU_DRIFT_RADIUS = 3.5;
@@ -235,7 +237,7 @@ export class App {
     this.clock += dt;
     const run = this.run;
 
-    if (this.screen === 'playing') {
+    if (this.screen === 'playing' && !this.systems.some((s) => s.holds?.())) {
       // The game speed cheat (Y4) runs more fixed steps per frame, never longer ones.
       const steps = this.loop.advance(dt, run.cheats.gameSpeed);
       const input = this.input.read();

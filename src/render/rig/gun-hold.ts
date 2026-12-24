@@ -8,15 +8,15 @@ import type { WeaponId } from '../../config/balance';
 import type { Vec3 } from '../art/geo';
 import { GUN_MODELS } from '../art/models/guns';
 
-/** Gun origin (top-back of the grip) from the right wrist: the fist forward. */
-export const GUN_IN_HAND: Vec3 = [0, 0.012, 0.055];
+/** Gun origin (top-back of the grip) from the right wrist: the grip lies across the closed palm, inward of the wrist. */
+export const GUN_IN_HAND: Vec3 = [0.033, 0.026, 0.084];
 
 /**
  * Where a long gun's handguard or pump axis runs through the left hand, from
- * the left wrist: the same hold for the M4A1's handguard, the shotgun's pump
- * and the sniper's forend.
+ * the left wrist: over the open palm. The same hold for the M4A1's handguard,
+ * the shotgun's pump and the sniper's forend.
  */
-export const LONG_GUN_SUPPORT_GRIP: Vec3 = [0, 0.045, 0.075];
+export const LONG_GUN_SUPPORT_GRIP: Vec3 = [-0.065, 0.052, 0.081];
 
 /**
  * Where the top-back of a front grip sits in the left hand, from the left
@@ -24,6 +24,13 @@ export const LONG_GUN_SUPPORT_GRIP: Vec3 = [0, 0.045, 0.075];
  * minigun's, the rocket launcher's and the flamethrower's front grips).
  */
 export const FRONT_GRIP_IN_HAND: Vec3 = [-GUN_IN_HAND[0], GUN_IN_HAND[1], GUN_IN_HAND[2]];
+
+/**
+ * The left hand's turn (quaternion x, y, z, w, in the hand's frame) from
+ * lying palm up under a handguard, as it is modelled, to closed round a
+ * grip standing upright, palm inward (scripts/models/soldier.py prints it).
+ */
+export const LEFT_GRIP_TURN = [0.08654, 0.05325, 0.51706, 0.8499] as const;
 
 /** Where the left hand's grip point sits from the left wrist, for a long gun's support. */
 export function supportGripInHand(gun: WeaponId): Vec3 | null {

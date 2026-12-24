@@ -6,14 +6,13 @@ import { connectAudio } from './audio/connect';
 import { fetchBytes, loadSamples } from './audio/samples';
 import { SoundSystem } from './audio/sound-director';
 import { CHARACTERS, type CharacterId, type WeaponId } from './config/balance';
-import { gunPicture } from './render/art/models/guns';
-import { characterPicture } from './render/character-picture';
+import { characterPicture, gunPicture } from './render/character-picture';
 import { WorkerChunkBuilder } from './render/city-builders';
 import { CityView } from './render/city-view';
 import { ColliderOverlay } from './render/debug-colliders';
 import { FxView } from './render/fx-view';
 import { GameView } from './render/game-view';
-import { renderModelThumbnail } from './render/thumbnail';
+import { type Cast, loadCast } from './render/skin/cast';
 import { createDamageOverlay } from './ui/damage-overlay';
 import { UiSystem } from './ui/ui-system';
 
@@ -32,7 +31,11 @@ const cityView = new CityView(app.setup.scene, app.quality, { builder: cityBuild
 app.addSystem(cityView);
 const gameView = new GameView(app.setup.scene, app.quality);
 app.addSystem(gameView);
-app.addSystem(new FxView(app.setup.scene, app.quality, { onVignette: createDamageOverlay(root) }));
+const fxView = new FxView(app.setup.scene, app.quality, { onVignette: createDamageOverlay(root) });
+app.addSystem(fxView);
+// The characters and guns are files; the menu shows at once and play waits for them.
+let cast: Cast | null = null;
+let castShare = 0;
 // Audio waits for the first touch, click or key (browsers forbid sound before one).
 const AudioCtor =
   window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -51,19 +54,27 @@ app.addSystem(
   new UiSystem(root, app, {
     sfx: audio,
     thumbnail: (gun) => {
-      if (!gunPictures.has(gun)) gunPictures.set(gun, renderModelThumbnail(gunPicture(gun), 256) || null);
+      if (!cast) return null;
+      if (!gunPictures.has(gun)) gunPictures.set(gun, gunPicture(cast, gun, 256) || null);
       return gunPictures.get(gun) ?? null;
     },
     portrait: (id) => {
-      if (!portraits.has(id)) portraits.set(id, characterPicture(gameView.survivorRig(CHARACTERS[id].startingGun), 640) || null);
+      if (!cast) return null;
+      if (!portraits.has(id)) portraits.set(id, characterPicture(cast, CHARACTERS[id].startingGun, 640) || null);
       return portraits.get(id) ?? null;
     },
-    loading: () => cityView.loading,
+    loading: () => (!cast ? { characters: castShare } : cityView.loading ? 'city' : null),
     debug,
     canvas: app.renderer.renderer.domElement,
   }),
 );
 app.start();
+void loadCast({ onProgress: (share) => (castShare = share) }).then((loaded) => {
+  cast = loaded;
+  gameView.equip(loaded);
+  fxView.equip(loaded.guns);
+  root.dataset.cast = '1';
+});
 if (params.has('autostart')) app.newRun(seedParam ? Number(seedParam) >>> 0 : undefined);
 if (debug) {
   (window as unknown as { __app: App }).__app = app;

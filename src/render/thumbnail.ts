@@ -5,19 +5,17 @@
  * is unavailable; callers fall back to an icon.
  */
 import {
-  Box3,
-  type BufferGeometry,
+  type Box3,
   Color,
   DirectionalLight,
   HemisphereLight,
-  Mesh,
+  type Object3D,
   PerspectiveCamera,
   Scene,
   Vector3,
   WebGLRenderer,
 } from 'three';
 import { PAL } from '../config/palette';
-import { createFlatMaterial } from './art/material';
 
 /** Thumbnail camera: vertical field of view and how much room around the model. */
 const FOV = 26;
@@ -59,18 +57,19 @@ export interface ThumbnailView {
   aspect?: number;
   /** Strength of a soft light from the camera's side, for a face the key light misses; none by default. */
   fill?: number;
+  /** That light's colour; the street lamps' warm one by default. */
+  fillColor?: number;
 }
 
 /**
- * Draws `geometry` (vertex coloured, flat shaded) seen from its left side and a
- * little above, lit like the night street; transparent background. Model
- * space: +Z is forward (the muzzle), so it points to the right.
+ * Draws `model`, which fills `box`, seen from its left side and a little
+ * above, lit like the night street; transparent background. Model space: +Z
+ * is forward (the muzzle), so it points to the right.
  */
-export function renderModelThumbnail(geometry: BufferGeometry, size: number, view: ThumbnailView = {}): string {
+export function renderModelThumbnail(model: Object3D, box: Box3, size: number, view: ThumbnailView = {}): string {
   if (typeof document === 'undefined') return '';
   let renderer: WebGLRenderer | null = null;
-  const { dir = VIEW_DIR, aspect = 1, fill = 0 } = view;
-  const material = createFlatMaterial({ roughness: 0.55, fog: false, vision: false });
+  const { dir = VIEW_DIR, aspect = 1, fill = 0, fillColor = PAL.lampWarm } = view;
   try {
     const canvas = document.createElement('canvas');
     renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -88,15 +87,11 @@ export function renderModelThumbnail(geometry: BufferGeometry, size: number, vie
     rim.position.set(1.2, 0.9, -1.4);
     scene.add(key, rim);
     if (fill > 0) {
-      const front = new DirectionalLight(PAL.lampWarm, fill);
+      const front = new DirectionalLight(fillColor, fill);
       front.position.copy(dir);
       scene.add(front);
     }
-    const mesh = new Mesh(geometry, material);
-    scene.add(mesh);
-
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox ?? new Box3();
+    scene.add(model);
     const { target, distance } = thumbnailFraming(box, FOV, MARGIN, dir);
     const camera = new PerspectiveCamera(FOV, aspect, distance / 20, distance * 4);
     camera.position.copy(target).addScaledVector(dir, distance);
@@ -107,7 +102,6 @@ export function renderModelThumbnail(geometry: BufferGeometry, size: number, vie
   } catch {
     return '';
   } finally {
-    material.dispose();
     if (renderer) {
       renderer.dispose();
       renderer.forceContextLoss();

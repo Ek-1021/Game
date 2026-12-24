@@ -7,7 +7,7 @@ import type { Rng } from '../../../core/rng';
 import { computeFlatNormals, hull, jitter, place, type Vec3 } from '../geo';
 import type { TriBuilder } from '../tri-builder';
 
-export { at, box } from '../models/common';
+export { at, box } from '../geo';
 
 export type PropBuilder = (variant: number, rng: Rng, size: number) => BufferGeometry;
 

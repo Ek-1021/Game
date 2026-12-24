@@ -14,8 +14,7 @@ import type { BufferGeometry, Color } from 'three';
 import { PAL } from '../../config/palette';
 import { Rng } from '../../core/rng';
 import type { BuildingSpec } from '../../sim/city-layout';
-import { chamferBox, hull, limb, linear, merge, place, prism, type Vec3 } from './geo';
-import { at } from './models/common';
+import { at, chamferBox, hull, limb, linear, merge, place, prism, type Vec3 } from './geo';
 import { TriBuilder } from './tri-builder';
 
 /** Visual building dimensions (metres). Not gameplay: collision uses the footprint only. */

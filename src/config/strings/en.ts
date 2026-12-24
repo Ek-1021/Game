@@ -38,6 +38,7 @@ export const en = {
   story:
     'The forty-first night of the outbreak. The evacuation convoys left long ago; the only corner of the city with a light still on is where one soldier stands watch. An old pistol in hand, ten minutes until dawn.',
   loading: 'Preparing the city…',
+  loadingCharacters: (percent: number) => `Loading the characters… ${percent}%`,
 
   menu: {
     play: 'PLAY',

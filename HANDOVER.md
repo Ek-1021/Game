@@ -8,13 +8,14 @@
 - Yayındaki sürüm: **beta 1.3** (`src/config/version.ts`), 2026-12-23: yeni sesler ve müzik (`docs/handover/sesler.md`),
   karakter seçimi (şimdilik yalnız Asker), hilelerde nadirlik, roketin menzille hasar kaybetmemesi
   (`docs/handover/tasks-2026-12-23.md`, C3).
-- `claude/gelistirme`: beta 1.3'ün dört ses kusuru düzeltildi (sürüden önceki sessizlik, yüklenemeyen kayıtlar, döngülerin
-  başlangıcı, yavaşlatılmış alev silahı). Yayın için Eren'in onayı bekleniyor.
+- 2026-12-24: beta 1.3'ün dört ses kusuru düzeltildi ve yayınlandı (sürüm adı aynı).
+- **Yeni tarz: yarı gerçekçi** (Eren'in kararı, 2026-12-24). Oyun hâlâ low poly; geçiş başlamadı. İlk deneme bir asker
+  modeli, Eren'in değerlendirmesini bekliyor: `docs/handover/yari-gercekci.md`.
 - 1311 birim testi geçiyor.
 - `claude/hizlandirma-yarim` (yalnız `src/render/art/ao.ts`): yarım, denenmemiş hızlandırma işinin yedeği. Eren durdurdu;
   o istemeden sürdürülmez, `main`'e alınmaz, silinmez.
-- Gereken model ve görsellerin listesi Eren'e gönderildi (`docs/handover/model-listesi.md`). Modelleri Eren bulup gönderecek;
-  o göndermeden hiçbir model değişmez, model önerilmez.
+- Gereken model ve görsellerin listesi `docs/handover/model-listesi.md` (low poly döneminden, tarz satırı geçersiz). Eren
+  ilk modelleri gönderdi; hangisinin kullanılabileceği `docs/handover/yari-gercekci.md`'de. Onayı olmadan oyuna girmez.
 
 ## Bilinen sorunlar
 

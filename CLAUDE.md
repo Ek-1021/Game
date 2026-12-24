@@ -1,6 +1,6 @@
 # SON NÖBET
 
-Tarayıcıda oynanan, low poly 3B bir survivors-like: TypeScript, Three.js, Vite. PC, telefon ve tablet.
+Tarayıcıda oynanan 3B bir survivors-like: TypeScript, Three.js, Vite. PC, telefon ve tablet.
 Yayın: https://ek-1021.github.io/Game/ · Güncel durum ve açık işler: `HANDOVER.md`
 
 ## Nasıl çalışıyoruz
@@ -22,7 +22,9 @@ Yayın: https://ek-1021.github.io/Game/ · Güncel durum ve açık işler: `HAND
 
 ## Değişmeyen kararlar
 
-- Tasarım en önemli şey: özenli low poly. Kutu yığını, gerçekçi 3B ve jenerik neon/cam arayüz değil.
+- Tasarım en önemli şey. Hedef tarz **yarı gerçekçi** (Eren'in kararı, 2026-12-24): gerçek insan oranları, dokulu
+  kumaş, metal ve deri, okunaklı siluet. Yeni hiçbir şey low poly yapılmaz; oyundaki low poly parçalar sırayla
+  değiştirilecek. Kutu yığını ve jenerik neon/cam arayüz değil.
 - Zombiler koyu toksik yeşil, tükürük parlak turkuaz, XP açık yeşil. Tehlike ve ödül renkleri karışmaz.
 - Oyun varsayılan olarak İngilizce, ikinci dil Türkçe. Oyuncunun gördüğü her metin iki dilde birden yazılır.
 - Yüzdelik artışlar toplanır, temele bir kez uygulanır: `temel × (1 + Σ%)`.

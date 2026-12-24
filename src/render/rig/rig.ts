@@ -1,14 +1,13 @@
 /**
- * Rigid-part rig: a character is a list of parts (pelvis, torso, head,
- * upper arm …), each a separate geometry hung from its parent at a pivot.
+ * A character's skeleton: a list of parts (pelvis, torso, head, upper arm …),
+ * each hung from its parent at a pivot; its skin follows them (skin/).
  * A pose is a flat Float32Array so hundreds of zombies can be posed per
- * frame with no allocation, and every part can be drawn as one instanced
- * mesh across the whole crowd.
+ * frame with no allocation.
  *
  * Pose layout: per part [rx, ry, rz, scale] (Euler XYZ, radians), then the
  * root offset [x, y, z] in root space (bob, crouch, falling to the ground).
  */
-import { type BufferGeometry, Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import type { Vec3 } from '../art/geo';
 
 export interface PartDef {
@@ -17,8 +16,6 @@ export interface PartDef {
   parent: number;
   /** Pivot relative to the parent's pivot (the root's is in model space). */
   pivot: Vec3;
-  /** Geometry relative to this part's own pivot. */
-  geometry: BufferGeometry;
 }
 
 export interface RigDef {
@@ -85,39 +82,4 @@ export function composeRig(rig: RigDef, root: Matrix4, pose: Pose, out: Matrix4[
     if (part.parent < 0) target.multiplyMatrices(root, _offset).multiply(_local);
     else target.multiplyMatrices(out[part.parent]!, _local);
   }
-}
-
-export interface AuthoredPart {
-  name: string;
-  parent: string | null;
-  /** Pivot in model space (the joint the part rotates about). */
-  pivot: Vec3;
-  /** Geometry in model space, rest pose. Moved into pivot space in place. */
-  geometry: BufferGeometry;
-}
-
-/**
- * Author parts in model space (character standing on y = 0, facing +Z,
- * its right hand on −X) and get a rig whose rest pose reproduces them.
- */
-export function defineRig(authored: AuthoredPart[]): RigDef {
-  const index = new Map<string, number>();
-  const parts: PartDef[] = authored.map((a, i) => {
-    let parent = -1;
-    if (a.parent !== null) {
-      const p = index.get(a.parent);
-      if (p === undefined) throw new Error(`part "${a.name}": parent "${a.parent}" must be defined before it`);
-      parent = p;
-    }
-    index.set(a.name, i);
-    const base: Vec3 = parent < 0 ? [0, 0, 0] : authored[parent]!.pivot;
-    a.geometry.translate(-a.pivot[0], -a.pivot[1], -a.pivot[2]);
-    return {
-      name: a.name,
-      parent,
-      pivot: [a.pivot[0] - base[0], a.pivot[1] - base[1], a.pivot[2] - base[2]],
-      geometry: a.geometry,
-    };
-  });
-  return { parts };
 }
