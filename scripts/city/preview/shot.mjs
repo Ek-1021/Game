@@ -116,6 +116,8 @@ for (const j of jobs) {
   if (j.crate) run.crate = { id: 1, x: p.x + j.crate[0], z: p.z + j.crate[1], rot: j.crate[2] ?? 0.4, hp: 1, maxHp: 1, flash: 0, age: 5, alive: true };
   for (const [kind, x, z, gun] of j.loot ?? []) run.dropLoot(kind, p.x + x, p.z + z, gun ?? null).age = 3;
   run.drainEvents();
+  // Nothing opens in front of a camera of its own.
+  if (city.cutaway) city.cutaway.update = j.cam?.uncut ? () => {} : Object.getPrototypeOf(city.cutaway).update;
   // Blocks come one a frame.
   for (let i = 0; i < 12; i++) city.frame(ctx);
   for (const s of [game, fx]) for (let i = 0; i < 3; i++) s.frame(ctx);

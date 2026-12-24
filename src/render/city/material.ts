@@ -5,7 +5,9 @@
  *
  * - `ground` mixes two surfaces by height (dirt settles in the joints, grass
  *   breaks up at its edge) and can be wet: water fills what lies low.
- * - `building` shows one surface; what lies in a room is kept dim.
+ * - `building` shows one surface, on buildings and on what stands in the
+ *   streets; what lies in a room is kept dim. A painted picture (vehicles)
+ *   takes the corner's colour only where its paint is.
  * - `mark` is laid over the others, see-through where its picture is.
  *
  * The moon stands behind the walls the camera sees, so a fill light from the
@@ -17,7 +19,7 @@ import { PAL } from '../../config/palette';
 import { insertAfter, insertBefore, type ShaderPatch } from '../art/shader-patch';
 import { visionPatch } from '../art/vision';
 import { lampCode, LAMPS } from './lamp-light';
-import { type SurfaceName, SURFACES } from './pictures';
+import { type Surface, type SurfaceName, SURFACES } from './pictures';
 import type { CityUniforms } from './textures';
 
 /** Look of the city; tuned in the game's own light. */
@@ -53,6 +55,9 @@ const ROUGH: Partial<Record<SurfaceName, readonly [number, number]>> = {
   sheet: [0.5, 0.15],
 };
 
+/** The last number the shader has of a surface: what the blue of its detail picture means (0: height or cover). */
+const PICTURED: Partial<Record<Surface['kind'], number>> = { atlas: 1, painted: 2, cutout: 3 };
+
 export type CityMaterialKind = 'ground' | 'building' | 'mark';
 
 const f = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(n));
@@ -79,6 +84,16 @@ vec3 cityMirror( vec3 dir ) {
   return c + uCityMoon * pow( max( 0.0, dot( dir, normalize( vec3( -0.55, 1.0, -0.38 ) ) ) ), 48.0 );
 }`;
 
+/** Brightness (linear) of the paint in the pictures of painted things: a car of this grey looks as it was drawn. */
+const PAINT_GREY = 0.125;
+
+/** Leaves end where their picture does; paint takes the colour, what is not paint (glass, rubber, rust) keeps its own. */
+const PAINTED = `
+if ( cityS.w > 2.5 && cityDetail.b < 0.5 ) discard;
+if ( cityS.w > 1.5 && cityS.w < 2.5 ) cityTint = mix( vec3( 1.0 ), cityTint * ${f(1 / PAINT_GREY)}, smoothstep( 0.2, 0.32, cityDetail.b ) * ( 1.0 - smoothstep( 0.6, 0.74, cityDetail.b ) ) );
+cityTint *= vCityTint.a;
+`;
+
 function cityPatch(kind: CityMaterialKind, full: boolean, u: CityUniforms): ShaderPatch {
   const L = CITY_LOOK;
   const ground = kind === 'ground';
@@ -87,7 +102,7 @@ function cityPatch(kind: CityMaterialKind, full: boolean, u: CityUniforms): Shad
   const surfaces = {
     value: SURFACES.map((s) => {
       const [rough, polish] = ROUGH[s.name] ?? [0.92, 0.06];
-      return new Vector4(s.size, rough, polish, s.kind === 'atlas' ? 1 : 0);
+      return new Vector4(s.size, rough, polish, PICTURED[s.kind] ?? 0);
     }),
   };
   const uniforms = {
@@ -126,7 +141,7 @@ cityColor *= 1.0 - ${f(L.damp)} * smoothstep( 0.05, 0.6, cityWet ) - 0.25 * city
 float cityShine = smoothstep( 0.35, 1.0, cityWater );`;
   const paint = `
 vec3 cityTint = vCityTint.rgb * vCityTint.rgb;
-vec3 cityPaint = cityColor;
+${kind === 'building' ? PAINTED : ''}vec3 cityPaint = cityColor;
 cityColor *= ${f(L.lift[kind])} / ( 1.0 + cityColor * ${f(+(L.lift[kind] - 1).toFixed(3))} );
 diffuseColor.rgb = cityColor * cityTint;
 ${mark ? 'diffuseColor.a *= min( 1.0, cityDetail.b * 1.45 ) * vCityTint.a;\nif ( diffuseColor.a < 0.02 ) discard;' : ''}`;
@@ -152,7 +167,7 @@ ${lamps.fragmentHead}${full ? MIRROR : ''}`,
       );
       s = insertAfter(s, '#include <map_fragment>', [read, ground ? mixB : '', ground && full ? wet : '', paint].join('\n'));
       if (full) {
-        const gloss = mark ? '0.0' : 'cityS.w * cityDetail.b';
+        const gloss = mark ? '0.0' : '( cityS.w > 2.5 ? 0.0 : min( cityS.w, 1.0 ) * cityDetail.b )';
         s = insertAfter(
           s,
           '#include <roughnessmap_fragment>',

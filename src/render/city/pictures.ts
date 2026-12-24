@@ -10,12 +10,15 @@ import pictures from '../../assets/city/pictures.json';
 export type SurfaceName =
   | 'asphalt' | 'pavement' | 'plaza' | 'dirt' | 'grass' | 'rubble' | 'concrete'
   | 'brick' | 'plaster' | 'panels' | 'roof' | 'tiles' | 'parquet' | 'inner' | 'metal' | 'sheet'
-  | 'windows' | 'fronts' | 'marks' | 'stains';
+  | 'windows' | 'fronts' | 'marks' | 'stains' | 'vehicles' | 'leaves';
 
 export interface Surface {
   name: SurfaceName;
-  /** 'tiled': repeats, the detail picture's blue is height; 'atlas': blue is gloss; 'decal': blue is how much it covers. */
-  kind: 'tiled' | 'atlas' | 'decal';
+  /**
+   * What the detail picture's blue is. 'tiled' (repeats): height; 'atlas': gloss; 'painted': gloss, and where it is
+   * about .45 there is paint, which takes the corner's colour; 'decal': how much it covers; 'cutout': nothing is there below .5.
+   */
+  kind: 'tiled' | 'atlas' | 'painted' | 'decal' | 'cutout';
   /** Metres one picture covers. */
   size: number;
   /** Average colour, drawn until the picture has come. */
@@ -31,6 +34,8 @@ export const SURFACES: readonly Surface[] = pictures.layers.map((l) => ({
 
 /** Layer index by name. */
 export const LAYER = Object.fromEntries(SURFACES.map((s, i) => [s.name, i])) as Record<SurfaceName, number>;
+
+export const isPainted = (layer: number): boolean => SURFACES[layer]?.kind === 'painted';
 
 export const sizeOf = (layer: number): number => (SURFACES[layer] as Surface).size;
 

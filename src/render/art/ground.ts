@@ -557,7 +557,7 @@ class GroundBuilder {
       if (!clear(x, z)) continue;
       // Low enough to step over: nothing here stops a walker.
       const s = r.range(0.25, 0.6);
-      this.ground.piece(this.kit, pieceOf(this.kit, `chunk_${r.int(1, 6)}`), { x, y: SIDEWALK_Y - 0.03, z, yaw: r.range(0, 6.28), scale: s, tint: shade(WHITE, r.range(0.75, 1)) });
+      this.ground.piece(pieceOf(this.kit, `chunk_${r.int(1, 6)}`), { x, y: SIDEWALK_Y - 0.03, z, yaw: r.range(0, 6.28), scale: s, tint: shade(WHITE, r.range(0.75, 1)) });
     }
     for (let k = 0; k < WEAR.rubbleTufts; k++) this.tuft(r.range(lo, hi), r.range(lo, hi), r.range(0.16, 0.4), [1.4, 1.2, 0.85]);
     for (let k = r.int(12, 18); k > 0; k--) this.mark(r.pick(['rubble_scatter', 'dust', 'litter', 'leaves', 'oil_2']), r.range(lo, hi), r.range(lo, hi), r.range(0, 6.28), { scale: r.range(0.8, 1.4), mirror: r.chance(0.5) });

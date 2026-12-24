@@ -45,6 +45,8 @@ export const CUTAWAY = {
   hold: 0.6,
   /** A building this much (×) of the camera's near distance away from it opens as well. */
   lens: 1.1,
+  /** Share of a crown's leaves that stays. */
+  leaves: 0.22,
 } as const;
 
 /** Rows and columns of the texture: chunks (8 × 8 of them, by their number modulo 8), things that open in one chunk. */
@@ -53,16 +55,20 @@ export const CUT_SLOTS = 64;
 /** Height that cuts nothing. */
 const WHOLE = 1e4;
 
-/** What part of a building a face belongs to: see `cutCode`. */
-export type CutPart = 'shell' | 'room';
+/**
+ * What part of a thing a face belongs to: see `cutCode`. A tree does not open like a building: most of its
+ * leaves go, each at its own time (its `glow` byte says when), and the branches stay.
+ */
+export type CutPart = 'shell' | 'room' | 'leaf';
 
 /**
  * The byte a face carries: which thing of its chunk it belongs to (1.., 0 = nothing that opens), and
- * whether it is wholly gone once that is open (64) or only seen then (128: rooms, never cut themselves).
+ * whether it is wholly gone once that is open (64), only seen then (128: rooms, never cut themselves) or a leaf (192).
  */
 export function cutCode(slot: number, part: CutPart, lowest: number): number {
   if (slot === 0) return 0;
   if (slot < 0 || slot >= CUT_SLOTS) throw new Error(`no such cut slot: ${slot}`);
+  if (part === 'leaf') return slot + 192;
   return part === 'room' ? slot + 128 : lowest > CUTAWAY.low ? slot + 64 : slot;
 }
 
@@ -76,6 +82,8 @@ export interface Openable {
   nz: number;
   /** Height (m) of each column, row by row (west to east, north to south). */
   tops: readonly number[];
+  /** A tree's crown: starts at this height (m), and thins out instead of being taken down. */
+  crown?: number;
 }
 
 interface Cut extends Openable {
@@ -121,7 +129,8 @@ export function hides(o: Openable, x: number, z: number, cam: { x: number; y: nu
   for (let s = from + 1e-4; s < to; s += step) {
     const i = Math.min(o.nx - 1, Math.max(0, Math.floor((x + dx * s - x0) / cw)));
     const j = Math.min(o.nz - 1, Math.max(0, Math.floor((z + dz * s - z0) / cd)));
-    if (o.tops[j * o.nx + i]! > CUTAWAY.eye + rise * s) return true;
+    const y = CUTAWAY.eye + rise * s;
+    if (o.tops[j * o.nx + i]! > y && y > (o.crown ?? 0)) return true;
   }
   return false;
 }
@@ -208,10 +217,14 @@ export class Cutaway {
     if (open === c.open && !c.fresh) return;
     c.fresh = false;
     c.open = open;
+    this.texture.needsUpdate = true;
+    if (c.crown !== undefined) {
+      this.data[c.row * CUT_SLOTS + c.slot] = open === 0 ? WHOLE : 1 - (1 - CUTAWAY.leaves) * open;
+      return;
+    }
     // It is taken down from as high as the camera sees it.
     const from = Math.min(c.top + 0.6, eye * 0.85);
     this.data[c.row * CUT_SLOTS + c.slot] = open === 0 ? WHOLE : from + (CUTAWAY.low - from) * smooth(open);
-    this.texture.needsUpdate = true;
   }
 
   dispose(): void {
@@ -275,8 +288,12 @@ export function cutawayPatch(cut: { value: DataTexture }): ShaderPatch {
   vCut = texelFetch( uCut, ivec2( cutCode & ${CUT_SLOTS - 1}, cutChunk.x + cutChunk.y * ${SPAN} ), 0 ).r;
   vCutY = transformed.y;
   bool cutGone = ( cutCode & 64 ) != 0 && vCut < ${(CUTAWAY.low + 0.005).toFixed(3)};
-  // Rooms nobody can see into are not drawn; opened, they stand whole.
-  if ( ( cutCode & 128 ) != 0 ) {
+  if ( cutCode >= 192 ) {
+    cutGone = vCityMix.y > vCut;
+    vCityMix.y = 0.0;
+    vCut = ${WHOLE.toFixed(1)};
+  } else if ( ( cutCode & 128 ) != 0 ) {
+    // Rooms nobody can see into are not drawn; opened, they stand whole.
     cutGone = vCut > ${(WHOLE / 2).toFixed(1)};
     vCut = ${WHOLE.toFixed(1)};
   }

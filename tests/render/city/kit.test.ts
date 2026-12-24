@@ -5,18 +5,21 @@ import { LAYER, PICTURES, SURFACES } from '../../../src/render/city/pictures';
 import { CUTAWAY } from '../../../src/render/city/cutaway';
 import { kit, kitBytes } from '../city-stuff';
 
+/** Pieces that may have more triangles than usual: whole cars. */
+const BIG: Record<string, number> = { sedan: 1500, hatch: 1500, van_1: 1500, van_2: 1500, burnt: 1750 };
+
 describe('the kit file', () => {
   it('holds whole pieces: indices inside their piece, surfaces that exist, true bounds', () => {
     for (const [name, p] of Object.entries(kit.pieces)) {
       expect(p.indices % 3, name).toBe(0);
-      expect(p.indices / 3, `${name} triangles`).toBeLessThanOrEqual(560);
+      expect(p.indices / 3, `${name} triangles`).toBeLessThanOrEqual(BIG[name] ?? 560);
       let top = 0;
-      for (let k = 0; k < p.indices; k++) top = Math.max(top, kit.index[p.firstIndex + k]!);
+      for (let k = 0; k < p.indices; k++) top = Math.max(top, p.data.index[p.firstIndex + k]!);
       expect(top, name).toBe(p.count - 1);
       for (let k = p.first; k < p.first + p.count; k++) {
-        if (kit.colour[k * 4 + 3]! >= SURFACES.length) throw new Error(`${name}: surface ${kit.colour[k * 4 + 3]}`);
+        if (p.data.colour[k * 4 + 3]! >= SURFACES.length) throw new Error(`${name}: surface ${p.data.colour[k * 4 + 3]}`);
         for (let a = 0; a < 3; a++) {
-          const v = kit.position[k * 4 + a]! * kit.scale;
+          const v = p.data.position[k * 4 + a]! * p.data.scale;
           if (v < p.min[a]! - 1e-3 || v > p.max[a]! + 1e-3) throw new Error(`${name} out of bounds`);
         }
       }
@@ -51,7 +54,7 @@ describe('MeshBuilder', () => {
   it('turns, tips, stretches and mirrors a piece without turning it inside out', () => {
     for (const scale of [1, [1.3, 0.8, 1], [-1, 1, 1]] as const) {
       const b = new MeshBuilder();
-      b.piece(kit, pieceOf(kit, 'top_1'), { x: 3, y: 1, z: -2, yaw: 0.7, tip: 0.2, scale });
+      b.piece(pieceOf(kit, 'top_1'), { x: 3, y: 1, z: -2, yaw: 0.7, tip: 0.2, scale });
       expect(facing(b), String(scale)).toBeGreaterThan(0);
     }
   });
@@ -76,8 +79,8 @@ describe('MeshBuilder', () => {
     expect(codes((b) => b.floor(0, 0, 9, 3, CUTAWAY.low + 1, look))).toEqual([5 + 64]);
     expect(codes((b) => b.floor(0, 0, 9, 3, 0.1, look))).toEqual([5]);
     // A piece goes as a whole, or is cut through as a whole.
-    expect(codes((b) => b.piece(kit, pieceOf(kit, 'top_1'), { x: 0, y: CUTAWAY.low + 1, z: 0, yaw: 0.4 }))).toEqual([5 + 64]);
-    expect(codes((b) => b.piece(kit, pieceOf(kit, 'chunk_1'), { x: 0, y: 0, z: 0, yaw: 0 }))).toEqual([5]);
+    expect(codes((b) => b.piece(pieceOf(kit, 'top_1'), { x: 0, y: CUTAWAY.low + 1, z: 0, yaw: 0.4 }))).toEqual([5 + 64]);
+    expect(codes((b) => b.piece(pieceOf(kit, 'chunk_1'), { x: 0, y: 0, z: 0, yaw: 0 }))).toEqual([5]);
     // Rooms are only there when it is open; the ground keeps its second surface instead.
     expect(codes((b) => ((b.part = 'room'), b.floor(0, 0, 9, 3, 0.1, look)))).toEqual([5 + 128]);
     const ground = new MeshBuilder();

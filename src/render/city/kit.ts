@@ -1,12 +1,14 @@
 /**
- * The city's modelled parts (kit.bin, written by scripts/city/kit.py):
- * balconies, broken wall tops and floor edges, roof machinery, rubble and
- * wrecked furniture, all in one file. The chunk builder copies them into a
- * chunk's own geometry, so they cost no draw calls of their own.
+ * The city's modelled parts: what buildings are made of (kit.bin, written by
+ * scripts/city/kit.py) and what stands in the streets (props.bin, props.py).
+ * The chunk builder copies them into a chunk's own geometry, so they cost no
+ * draw calls of their own.
  */
 import { persist, Reconnections } from '../../core/persist';
 
 export interface KitPiece {
+  /** The file it lies in. */
+  data: KitData;
   first: number;
   count: number;
   firstIndex: number;
@@ -17,7 +19,8 @@ export interface KitPiece {
   cloth: readonly (readonly [number, number])[];
 }
 
-export interface Kit {
+/** The corners of all the pieces of one file. */
+export interface KitData {
   scale: number;
   uvScale: number;
   position: Int16Array;
@@ -26,6 +29,9 @@ export interface Kit {
   colour: Uint8Array;
   uv: Int16Array;
   index: Uint16Array;
+}
+
+export interface Kit {
   pieces: Readonly<Record<string, KitPiece>>;
 }
 
@@ -56,14 +62,17 @@ export function parseKit(file: ArrayBuffer): Kit {
   const colour = take((o) => new Uint8Array(file, o, n * 4), n * 4);
   const uv = take((o) => new Int16Array(file, o, n * 2), n * 4);
   const index = take((o) => new Uint16Array(file, o, h.indices), h.indices * 2);
+  const data: KitData = { scale: h.scale, uvScale: h.uvScale, position, normal, colour, uv, index };
   const pieces = Object.fromEntries(
     Object.entries(h.pieces).map(([name, p]) => [
       name,
-      { first: p.v[0], count: p.v[1], firstIndex: p.i[0], indices: p.i[1], min: p.min, max: p.max, cloth: p.tint ?? [] },
+      { data, first: p.v[0], count: p.v[1], firstIndex: p.i[0], indices: p.i[1], min: p.min, max: p.max, cloth: p.tint ?? [] },
     ]),
   );
-  return { scale: h.scale, uvScale: h.uvScale, position, normal, colour, uv, index, pieces };
+  return { pieces };
 }
+
+export const joinKits = (kits: readonly Kit[]): Kit => ({ pieces: Object.assign({}, ...kits.map((k) => k.pieces)) });
 
 export function pieceOf(kit: Kit, name: string): KitPiece {
   const p = kit.pieces[name];
@@ -71,18 +80,22 @@ export function pieceOf(kit: Kit, name: string): KitPiece {
   return p;
 }
 
-/** Fetches the kit; tried again for as long as it takes. Works in a worker too. */
-export async function loadKit(url: string, net: EventTarget = globalThis as unknown as EventTarget): Promise<Kit> {
+/** Fetches the files of the kit; tried again for as long as it takes. Works in a worker too. */
+export async function loadKit(urls: readonly string[], net: EventTarget = globalThis as unknown as EventTarget): Promise<Kit> {
   const link = new Reconnections(net);
-  const file = await persist(
-    async () => {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(`${r.status} ${url}`);
-      return r.arrayBuffer();
-    },
-    link,
-    (reason) => console.warn('The city parts did not load:', reason),
+  const files = await Promise.all(
+    urls.map((url) =>
+      persist(
+        async () => {
+          const r = await fetch(url);
+          if (!r.ok) throw new Error(`${r.status} ${url}`);
+          return r.arrayBuffer();
+        },
+        link,
+        (reason) => console.warn('The city parts did not load:', reason),
+      ),
+    ),
   );
   link.close();
-  return parseKit(file);
+  return joinKits(files.map(parseKit));
 }

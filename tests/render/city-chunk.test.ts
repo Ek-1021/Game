@@ -104,7 +104,7 @@ describe('buildChunkGeometry', () => {
     expect(withBuildings.buildings.length).toBeGreaterThan(0);
     const g = buildChunkGeometry(withBuildings, templates, kit);
     expect(triCount(g.buildings)).toBeGreaterThan(500);
-    const bare = buildChunkGeometry({ ...withBuildings, buildings: [] }, templates, kit);
+    const bare = buildChunkGeometry({ ...withBuildings, buildings: [], props: [] }, templates, kit);
     expect(triCount(bare.buildings)).toBe(0);
     expect(triCount(g.marks)).toBeGreaterThan(triCount(bare.marks) + 40);
   });
@@ -113,9 +113,9 @@ describe('buildChunkGeometry', () => {
 describe('PropTemplates', () => {
   it('reuses one template per type, variant and size bucket', () => {
     const t = new PropTemplates({ aoSamples: 2 });
-    const a = t.get('car', 2, 1);
-    expect(t.get('car', 2, 1)).toBe(a);
-    expect(t.get('car', 3, 1)).not.toBe(a);
+    const a = t.get('tree', 1, 1);
+    expect(t.get('tree', 1, 1)).toBe(a);
+    expect(t.get('tree', 2, 1)).not.toBe(a);
     expect(t.get('wallRuin', 0, 3.05)).toBe(t.get('wallRuin', 0, 3.1));
     expect(t.get('wallRuin', 0, 3.05)).not.toBe(t.get('wallRuin', 0, 4));
     expect(t.size).toBe(4);

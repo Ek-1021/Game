@@ -14,6 +14,7 @@ import { WorkerChunkBuilder } from './render/city-builders';
 import { loadKit } from './render/city/kit';
 import { CityView } from './render/city-view';
 import kitUrl from './assets/city/kit.bin?url';
+import propsUrl from './assets/city/props.bin?url';
 import { ColliderOverlay } from './render/debug-colliders';
 import { FxView } from './render/fx-view';
 import { GameView } from './render/game-view';
@@ -32,7 +33,7 @@ const app = new App(root, seedParam ? { seed: Number(seedParam) >>> 0 } : {});
 // City chunks are built in a worker so streaming never stalls a frame.
 const cityBuilder = new WorkerChunkBuilder(() =>
   typeof Worker === 'undefined' ? null : new Worker(new URL('./render/city-worker.ts', import.meta.url), { type: 'module' }),
-  kitUrl,
+  [kitUrl, propsUrl],
   loadKit,
 );
 const cityView = new CityView(app.setup.scene, app.quality, { builder: cityBuilder });

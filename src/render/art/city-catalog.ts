@@ -10,10 +10,12 @@ import { buildChunkGeometry, PropTemplates } from '../city-chunk';
 import { buildBuilding } from './buildings';
 import { createFlatMaterial } from './material';
 import kitUrl from '../../assets/city/kit.bin?url';
+import propsUrl from '../../assets/city/props.bin?url';
 import { createCityMaterial } from '../city/material';
 import { type Kit, loadKit } from '../city/kit';
 import { CityTextures } from '../city/textures';
-import { LAMP_HEADS, lampGlow, PROP_VARIANTS, type SolidProp } from './props';
+import { templateRng } from '../../sim/prop-shapes';
+import { isModelled, LAMP_HEADS, lampGlow, type PlainProp, PROP_VARIANTS, propAlone, type SolidProp } from './props';
 
 /** Prop types grouped as the lab shows them (one row per type, one column per variant). */
 export const PROP_CATEGORIES: Record<string, readonly SolidProp[]> = {
@@ -43,7 +45,7 @@ let stuff: Promise<CityStuff> | null = null;
 
 /** Fetches them once; the pictures fill in as they come. */
 export function cityStuff(): Promise<CityStuff> {
-  stuff ??= loadKit(kitUrl).then((kit) => {
+  stuff ??= loadKit([kitUrl, propsUrl]).then((kit) => {
     const textures = new CityTextures();
     void textures.load('high');
     return { kit, textures };
@@ -79,24 +81,27 @@ function centre(root: Group): Group {
 }
 
 /** Every variant of one prop category, in rows. `aoSamples` 0 skips the AO bake (tests). */
-export function propGallery(category: string, aoSamples = 24): Group {
+export function propGallery(category: string, stuff: CityStuff, aoSamples = 24): Group {
   const types = PROP_CATEGORIES[category] ?? PROP_CATEGORIES.vehicles!;
   const templates = new PropTemplates({ aoSamples });
   const solid = createFlatMaterial({ roughness: 0.9 });
+  const real = materials(stuff.textures).buildings;
   const root = new Group();
   root.name = `props:${category}`;
   let z = 0;
   for (const type of types) {
     const row: { geo: BufferGeometry; box: Box3; v: number }[] = [];
     for (let v = 0; v < PROP_VARIANTS[type]; v++) {
-      const geo = templates.get(type, v, GALLERY.size[type] ?? 1);
+      const size = GALLERY.size[type] ?? 1;
+      const geo = isModelled(type) ? propAlone(stuff.kit, type, v, templateRng(type, v, 0), size) : templates.get(type as PlainProp, v, size);
       geo.computeBoundingBox();
       row.push({ geo, box: geo.boundingBox!.clone(), v });
     }
     const depth = Math.max(...row.map((r) => r.box.max.z - r.box.min.z));
     let x = 0;
     for (const { geo, box, v } of row) {
-      const m = mesh(geo, solid, `${type}:${v}`);
+      const m = mesh(geo, isModelled(type) ? real : solid, `${type}:${v}`);
+      m.onBeforeRender = (renderer) => stuff.textures.upload(renderer);
       m.position.set(x - box.min.x, 0, z + depth / 2 - (box.min.z + box.max.z) / 2);
       root.add(m);
       if (type === 'streetlight') {

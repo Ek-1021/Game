@@ -5,15 +5,15 @@
  *
  *   position  3 × float32  metres, chunk space
  *   normal    4 × int8
- *   tint      4 × uint8    colour multiplier, stored as its square root; the 4th is wetness (ground) or opacity (marks)
+ *   tint      4 × uint8    colour multiplier, stored as its square root; the 4th is wetness (ground), opacity (marks) or shade
  *   uv        2 × float32  in pictures of layer A
- *   surf      4 × uint8    layer A, layer B (ground) or what opens it (buildings and marks, see cutaway.ts), share of B (0..255), glow (0..255)
+ *   surf      4 × uint8    layer A, layer B (ground) or what opens it (the rest, see cutaway.ts), share of B (0..255), glow (0..255)
  */
 import { BufferAttribute, BufferGeometry } from 'three';
 import type { Vec3 } from '../art/geo';
 import { cutCode, type CutPart } from './cutaway';
-import type { Kit, KitPiece } from './kit';
-import { type Picture, sizeOf } from './pictures';
+import type { KitPiece } from './kit';
+import { isPainted, type Picture, sizeOf } from './pictures';
 
 export type Tint = readonly [number, number, number];
 export const WHITE: Tint = [1, 1, 1];
@@ -53,6 +53,7 @@ export interface Placing {
   /** Layer for that part instead of its own. */
   clothLayer?: number;
   indoors?: number;
+  glow?: number;
 }
 
 /** Typed array that grows. */
@@ -77,9 +78,12 @@ export class MeshBuilder {
   private readonly tex = new Pile(new Float32Array(2 << 12));
   private readonly srf = new Pile(new Uint8Array(4 << 12));
   private readonly idx = new Pile(new Uint32Array(3 << 12));
-  /** Added to every position: lets a building be built about its own centre. */
-  ox = 0;
-  oz = 0;
+  /** Where the thing being built stands (its own centre on the ground): place, turn about the vertical, size. */
+  private at = { x: 0, y: 0, z: 0, cos: 1, sin: 0, scale: 1 };
+
+  stand(x: number, y: number, z: number, yaw = 0, scale = 1): void {
+    this.at = { x, y, z, cos: Math.cos(yaw), sin: Math.sin(yaw), scale };
+  }
 
   /** The thing being built, among those of its chunk that can be opened (0: none), and which part of it. */
   slot = 0;
@@ -109,12 +113,13 @@ export class MeshBuilder {
     col.room(4);
     tex.room(2);
     srf.room(4);
-    pos.a[pos.n++] = x + this.ox;
-    pos.a[pos.n++] = y;
-    pos.a[pos.n++] = z + this.oz;
-    nrm.a[nrm.n++] = Math.round(n[0] * 127);
+    const { at } = this;
+    pos.a[pos.n++] = at.x + (x * at.cos + z * at.sin) * at.scale;
+    pos.a[pos.n++] = at.y + y * at.scale;
+    pos.a[pos.n++] = at.z + (z * at.cos - x * at.sin) * at.scale;
+    nrm.a[nrm.n++] = Math.round((n[0] * at.cos + n[2] * at.sin) * 127);
     nrm.a[nrm.n++] = Math.round(n[1] * 127);
-    nrm.a[nrm.n++] = Math.round(n[2] * 127);
+    nrm.a[nrm.n++] = Math.round((n[2] * at.cos - n[0] * at.sin) * 127);
     nrm.a[nrm.n++] = 0;
     col.a[col.n++] = root(tint[0]);
     col.a[col.n++] = root(tint[1]);
@@ -198,7 +203,8 @@ export class MeshBuilder {
   }
 
   /** Copies a piece of the kit in. */
-  piece(kit: Kit, piece: KitPiece, at: Placing): void {
+  piece(piece: KitPiece, at: Placing): void {
+    const kit = piece.data;
     const [sx, sy, sz] = typeof at.scale === 'object' ? at.scale : [at.scale ?? 1, at.scale ?? 1, at.scale ?? 1];
     const yaw = at.yaw ?? 0;
     const c = Math.cos(yaw);
@@ -231,8 +237,10 @@ export class MeshBuilder {
       const own = kit.colour[i * 4 + 3]!;
       const layer = dyed && at.clothLayer !== undefined ? at.clothLayer : own;
       const m = kit.uvScale / sizeOf(layer);
-      const r = (o: number) => (kit.colour[i * 4 + o]! / 255) ** 2 * t[o]!;
-      this.vertex(at.x + X * c + Z * q, at.y + Y, at.z + Z * c - X * q, n, kit.uv[i * 2]! * m, kit.uv[i * 2 + 1]! * m, [r(0), r(1), r(2)], 1, layer, this.second(layer, lowest), at.indoors ?? 0);
+      const c2 = (o: number) => (kit.colour[i * 4 + o]! / 255) ** 2;
+      // On a painted picture the colour goes only where the paint is, so the shade is told apart from it.
+      const [look, shade]: [Tint, number] = isPainted(layer) ? [t, c2(1)] : [[c2(0) * t[0], c2(1) * t[1], c2(2) * t[2]], 1];
+      this.vertex(at.x + X * c + Z * q, at.y + Y, at.z + Z * c - X * q, n, kit.uv[i * 2]! * m, kit.uv[i * 2 + 1]! * m, look, shade, layer, this.second(layer, lowest), at.indoors ?? 0, at.glow ?? 0);
     }
     const { idx } = this;
     idx.room(piece.indices);

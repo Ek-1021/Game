@@ -5,9 +5,10 @@
  * - `ground`: asphalt, kerbs, pavements, block surfaces (textured);
  * - `marks`: what lies on the ground and the walls: cracks, paint, dirt,
  *   graffiti (textured, see-through);
- * - `buildings`: buildings with their rooms, roofs and rubble (textured);
- * - `props`: every solid prop, plus the glowing heads of lit streetlights
- *   (vertex colours).
+ * - `buildings`: buildings with their rooms, roofs and rubble, and the
+ *   modelled props (textured);
+ * - `props`: the props not modelled yet, plus the glowing heads of lit
+ *   streetlights (vertex colours).
  *
  * Props come from a template cache: one geometry per type, variant and size
  * bucket, with ambient occlusion baked into it once. A chunk only copies
@@ -15,11 +16,11 @@
  */
 import { BufferGeometry, Float32BufferAttribute, Matrix3, Matrix4, Vector3 } from 'three';
 import { CHUNK_SIZE, type ChunkLayout, type PropPlacement } from '../sim/city-layout';
-import { PROP_SIZE_STEP, sizeKeyOf, templateRng } from '../sim/prop-shapes';
+import { builtSize, PROP_SIZE_STEP, sizeKeyOf, templateRng } from '../sim/prop-shapes';
 import { bakeAO } from './art/ao';
 import { raiseBuilding } from './art/buildings';
 import { buildGround, groundHeightAt } from './art/ground';
-import { buildProp, isSolid, LAMP_HEADS, lampGlow, PROP_VARIANTS, propSizeKind, type SolidProp } from './art/props';
+import { buildProp, isModelled, isSolid, LAMP_HEADS, lampGlow, type PlainProp, PROP_VARIANTS, propSizeKind, raiseProp } from './art/props';
 import type { Kit } from './city/kit';
 import { MeshBuilder } from './city/mesh-builder';
 
@@ -53,7 +54,7 @@ export class PropTemplates {
     return this.cache.size;
   }
 
-  get(type: SolidProp, variant: number, size: number): BufferGeometry {
+  get(type: PlainProp, variant: number, size: number): BufferGeometry {
     const v = ((variant % PROP_VARIANTS[type]) + PROP_VARIANTS[type]) % PROP_VARIANTS[type];
     const step = PROP_SIZE_STEP[type] ?? 0;
     const sizeKey = sizeKeyOf(type, size);
@@ -167,14 +168,21 @@ export function buildChunkGeometry(layout: ChunkLayout, templates: PropTemplates
   buildGround(layout, kit, ground, marks);
   layout.buildings.forEach((spec, k) => {
     buildings.slot = marks.slot = k + 1;
-    buildings.ox = marks.ox = spec.x - ox;
-    buildings.oz = marks.oz = spec.z - oz;
+    buildings.stand(spec.x - ox, 0, spec.z - oz);
+    marks.stand(spec.x - ox, 0, spec.z - oz);
     raiseBuilding(spec, kit, buildings, marks);
   });
+  buildings.slot = marks.slot = 0;
   for (const p of layout.props) {
     if (!isSolid(p.type)) continue;
+    if (isModelled(p.type)) {
+      const sized = propSizeKind(p.type) === 'size';
+      buildings.stand(p.x - ox, groundHeightAt(p.x, p.z), p.z - oz, p.rot, sized ? 1 : p.scale);
+      raiseProp(buildings, kit, p.type, p.variant, templateRng(p.type, p.variant, sizeKeyOf(p.type, p.scale)), builtSize(p.type, p.scale));
+      continue;
+    }
     const m = propMatrix(p, ox, oz);
-    props.add(templates.get(p.type, p.variant, p.scale), m);
+    props.add(templates.get(p.type as PlainProp, p.variant, p.scale), m);
     if (p.type === 'streetlight' && lampIsLit(layout, p)) props.add(lampGlowOf(p.variant % LAMP_HEADS.length), m);
   }
   return { ground: ground.build(), marks: marks.build(), buildings: buildings.build(), props: props.build() };

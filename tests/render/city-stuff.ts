@@ -1,8 +1,11 @@
-/** The real kit file, read from the disk, for tests that build parts of the city. */
+/** The real kit files, read from the disk, for tests that build parts of the city. */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { type Kit, parseKit } from '../../src/render/city/kit';
+import { joinKits, type Kit, parseKit } from '../../src/render/city/kit';
 
-const file = readFileSync(fileURLToPath(new URL('../../src/assets/city/kit.bin', import.meta.url)));
-export const kitBytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.length) as ArrayBuffer;
-export const kit: Kit = parseKit(kitBytes);
+function read(name: string): ArrayBuffer {
+  const file = readFileSync(fileURLToPath(new URL(`../../src/assets/city/${name}.bin`, import.meta.url)));
+  return file.buffer.slice(file.byteOffset, file.byteOffset + file.length) as ArrayBuffer;
+}
+export const kitBytes = read('kit');
+export const kit: Kit = joinKits([parseKit(kitBytes), parseKit(read('props'))]);

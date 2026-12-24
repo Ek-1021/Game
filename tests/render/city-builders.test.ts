@@ -15,7 +15,7 @@ import { buildChunkGeometry, type ChunkGeometry, PropTemplates } from '../../src
 import { generateChunk } from '../../src/sim/city-layout';
 import { kit } from './city-stuff';
 
-const KIT_URL = '/kit.bin';
+const KIT_URLS = ['/kit.bin', '/props.bin'];
 
 const bytes = (a: ArrayLike<number>): Buffer => {
   const t = a as Float32Array;
@@ -66,8 +66,8 @@ class FakeWorker implements WorkerLike {
   constructor(private readonly mode: 'ok' | 'reply-error' | 'crash') {}
   readonly kits: string[] = [];
   postMessage(data: (ChunkRequest & { id: number }) | KitMessage): void {
-    if ('url' in data) {
-      this.kits.push(data.url);
+    if ('urls' in data) {
+      this.kits.push(...data.urls);
       return;
     }
     queueMicrotask(() => {
@@ -89,11 +89,11 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 describe('WorkerChunkBuilder', () => {
   it('delivers worker-built chunks to the caller, having told the worker where the kit is', async () => {
     const worker = new FakeWorker('ok');
-    const b = new WorkerChunkBuilder(() => worker, KIT_URL, loadKit);
+    const b = new WorkerChunkBuilder(() => worker, KIT_URLS, loadKit);
     const got: ChunkGeometry[] = [];
     b.build(req, (g) => got.push(g));
     expect(got).toHaveLength(0);
-    expect(worker.kits).toEqual(['http://localhost/kit.bin']);
+    expect(worker.kits).toEqual(['http://localhost/kit.bin', 'http://localhost/props.bin']);
     await flush();
     expect(got).toHaveLength(1);
     const direct = buildChunkGeometry(generateChunk(1, -2, 42), new PropTemplates({ aoSamples: 2 }), kit);
@@ -102,7 +102,7 @@ describe('WorkerChunkBuilder', () => {
 
   it('falls back to building on the main thread when the worker fails', async () => {
     for (const mode of ['reply-error', 'crash'] as const) {
-      const b = new WorkerChunkBuilder(() => new FakeWorker(mode), KIT_URL, loadKit, () => {});
+      const b = new WorkerChunkBuilder(() => new FakeWorker(mode), KIT_URLS, loadKit, () => {});
       const got: ChunkGeometry[] = [];
       b.build(req, (g) => got.push(g));
       b.build({ ...req, cx: 0 }, (g) => got.push(g));
@@ -112,7 +112,7 @@ describe('WorkerChunkBuilder', () => {
   });
 
   it('builds on the main thread when workers are unavailable', async () => {
-    const b = new WorkerChunkBuilder(() => null, KIT_URL, loadKit);
+    const b = new WorkerChunkBuilder(() => null, KIT_URLS, loadKit);
     const got: ChunkGeometry[] = [];
     b.build(req, (g) => got.push(g));
     await flush();

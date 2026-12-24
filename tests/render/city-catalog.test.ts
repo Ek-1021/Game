@@ -23,7 +23,7 @@ describe('city galleries for the lab', () => {
 
   it('shows every variant of a category side by side without overlap', () => {
     for (const [cat, types] of Object.entries(PROP_CATEGORIES)) {
-      const root = propGallery(cat, 0);
+      const root = propGallery(cat, stuff, 0);
       root.updateMatrixWorld(true);
       const shown = items(root);
       const expected = types.reduce((n, t) => n + PROP_VARIANTS[t], 0);

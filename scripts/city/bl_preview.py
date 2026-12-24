@@ -11,8 +11,8 @@ from bl_mesh import LAYERS, read
 from tex import WORK, lin
 
 FLAT = dict(asphalt='3d3e41', pavement='625e57', plaza='6a675f', dirt='4d4438', grass='474a33', rubble='5b564d', concrete='77726a', brick='6a4a3e', plaster='8f887b', panels='716d66', roof='3f3f42', tiles='6e6b64',
-            parquet='54402f', inner='77756a', metal='63666a', sheet='66696c')
-SIZE = dict(asphalt=8, pavement=4, plaza=4, dirt=5, grass=5, rubble=5, concrete=4, brick=4, plaster=6, panels=6, roof=6, tiles=3, parquet=3, inner=4, metal=2, sheet=2)
+            parquet='54402f', inner='77756a', metal='63666a', sheet='66696c', vehicles='5a6470')
+SIZE = dict(asphalt=8, pavement=4, plaza=4, dirt=5, grass=5, rubble=5, concrete=4, brick=4, plaster=6, panels=6, roof=6, tiles=3, parquet=3, inner=4, metal=2, sheet=2, vehicles=12.190476)
 
 
 def surface(name):
@@ -38,6 +38,24 @@ def surface(name):
             t.links.new(sc.outputs[0], x.inputs[0])
             if k == 'col':
                 t.links.new(x.outputs[0], mix.inputs[0])
+                if name == 'vehicles':        # as the game does: the car's colour where the paint is
+                    y, q = t.nodes.new('ShaderNodeTexImage'), t.nodes.new('ShaderNodeSeparateColor')
+                    y.image = bpy.data.images.load(f.replace('_col', '_nrm'))
+                    y.image.colorspace_settings.name = 'Non-Color'
+                    t.links.new(sc.outputs[0], y.inputs[0])
+                    t.links.new(y.outputs[0], q.inputs[0])
+                    ramp = t.nodes.new('ShaderNodeValToRGB')
+                    paint = (*(lin(os.environ.get('PAINT', '3e5465')) * 8), 1)
+                    e = ramp.color_ramp.elements
+                    e[0].position, e[1].position, e[0].color, e[1].color = .20, .74, (1, 1, 1, 1), (1, 1, 1, 1)
+                    for at in (.32, .60):
+                        e.new(at).color = paint
+                    t.links.new(q.outputs[2], ramp.inputs[0])
+                    dye = t.nodes.new('ShaderNodeVectorMath')
+                    dye.operation = 'MULTIPLY'
+                    t.links.new(x.outputs[0], dye.inputs[0])
+                    t.links.new(ramp.outputs[0], dye.inputs[1])
+                    t.links.new(dye.outputs[0], mix.inputs[0])
             else:
                 x.image.colorspace_settings.name = 'Non-Color'
                 s, a, n = t.nodes.new('ShaderNodeSeparateColor'), t.nodes.new('ShaderNodeCombineColor'), t.nodes.new('ShaderNodeNormalMap')
@@ -127,7 +145,7 @@ def main():
     cam = bpy.data.cameras.new('c')
     o = bpy.data.objects.new('c', cam)
     sc.collection.objects.link(o)
-    turn = 0 if view == 'game' else .35
+    turn = float(os.environ.get('TURN', 0 if view == 'game' else .35))
     d = V((-math.sin(turn) * math.cos(down), -math.cos(turn) * math.cos(down), math.sin(down)))
     R = d.to_track_quat('Z', 'Y').to_matrix()
     q = np.array([R.transposed() @ v for v in box])

@@ -82,7 +82,9 @@ export async function openGame() {
 
 /** The kit, or null in a version from before it. */
 export async function kitOf(load) {
-  const file = join(GAME, 'src/assets/city/kit.bin');
-  if (!existsSync(file)) return null;
-  return (await load('/src/render/city/kit.ts')).parseKit(bufferOf(file));
+  const files = ['kit', 'props'].map((n) => join(GAME, `src/assets/city/${n}.bin`)).filter((f) => existsSync(f));
+  if (files.length === 0) return null;
+  const { parseKit, joinKits } = await load('/src/render/city/kit.ts');
+  const kits = files.map((f) => parseKit(bufferOf(f)));
+  return joinKits ? joinKits(kits) : kits[0];
 }

@@ -93,7 +93,7 @@ export interface CancelMessage {
 /** Sent once, first: where the modelled parts are. */
 export interface KitMessage {
   type: 'kit';
-  url: string;
+  urls: string[];
 }
 export type WorkerReply = { id: number; arrays: ChunkArrays } | { id: number; error: string };
 
@@ -176,17 +176,17 @@ export class WorkerChunkBuilder implements ChunkBuilder {
 
   /**
    * @param create returns the worker, or null where workers are unavailable.
-   * @param kitUrl where the modelled parts are; the worker fetches them itself.
+   * @param kitUrls where the modelled parts are; the worker fetches them itself.
    * @param loadKit fetches them here, should the worker fail.
    * @param warn reports a worker failure (the chunk is then built in place).
    */
   constructor(
     create: () => WorkerLike | null,
-    kitUrl: string,
-    loadKit: (url: string) => Promise<Kit>,
+    kitUrls: readonly string[],
+    loadKit: (urls: readonly string[]) => Promise<Kit>,
     private readonly warn: (msg: string) => void = (m) => console.warn(m),
   ) {
-    this.fallback = new SyncChunkBuilder(() => loadKit(kitUrl));
+    this.fallback = new SyncChunkBuilder(() => loadKit(kitUrls));
     let w: WorkerLike | null = null;
     try {
       w = create();
@@ -197,7 +197,7 @@ export class WorkerChunkBuilder implements ChunkBuilder {
     if (w) {
       w.onmessage = (e) => this.onReply(e.data as WorkerReply);
       w.onerror = (e) => this.onCrash(e);
-      w.postMessage({ type: 'kit', url: new URL(kitUrl, globalThis.location?.href ?? 'http://localhost/').href } satisfies KitMessage);
+      w.postMessage({ type: 'kit', urls: kitUrls.map((u) => new URL(u, globalThis.location?.href ?? 'http://localhost/').href) } satisfies KitMessage);
     }
   }
 

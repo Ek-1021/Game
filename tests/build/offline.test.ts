@@ -56,7 +56,7 @@ describe('neededLater', () => {
   it('is the city\'s large pictures only', () => {
     expect(neededLater('src/assets/city/brick_col.webp')).toBe(true);
     expect(neededLater('src/assets/city/brick_nrm.jpg')).toBe(true);
-    for (const f of ['src/assets/city/brick_col.s.webp', 'src/assets/city/brick_nrm.s.jpg', 'src/assets/city/kit.bin', 'src/assets/models/soldier.webp']) expect(neededLater(f), f).toBe(false);
+    for (const f of ['src/assets/city/brick_col.s.webp', 'src/assets/city/brick_nrm.s.jpg', 'src/assets/city/kit.bin', 'src/assets/city/props.bin', 'src/assets/models/soldier.webp']) expect(neededLater(f), f).toBe(false);
   });
 });
 

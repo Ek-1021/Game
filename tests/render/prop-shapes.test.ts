@@ -8,13 +8,14 @@
  * - each shape's `top` is the model's highest point over that shape, so
  *   bullets and spit are stopped by what is drawn there.
  */
-import type { BufferGeometry } from 'three';
+import type { BufferAttribute, BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PAL } from '../../src/config/palette';
 import { linear } from '../../src/render/art/geo';
-import { buildProp, isSolid, PROP_TYPES, PROP_VARIANTS } from '../../src/render/art/props';
+import { isSolid, PROP_TYPES, PROP_VARIANTS, propAlone } from '../../src/render/art/props';
 import { PROP_AO } from '../../src/render/city-chunk';
 import type { PropType } from '../../src/sim/city-layout';
+import { kit } from './city-stuff';
 import {
   builtSize,
   PROP_SIZE_STEP,
@@ -53,9 +54,9 @@ interface Tri {
 function triangles(g: BufferGeometry): Tri[] {
   const pos = g.getAttribute('position');
   const glow = g.getAttribute('glow');
-  const color = g.getAttribute('color');
+  const color = g.getAttribute('color') as BufferAttribute | undefined;
   const rebar = linear(PAL.rebar);
-  const isRebar = (i: number) => Math.abs(color.getX(i) - rebar.r) < 1e-6 && Math.abs(color.getY(i) - rebar.g) < 1e-6 && Math.abs(color.getZ(i) - rebar.b) < 1e-6;
+  const isRebar = (i: number) => color !== undefined && Math.abs(color.getX(i) - rebar.r) < 1e-6 && Math.abs(color.getY(i) - rebar.g) < 1e-6 && Math.abs(color.getZ(i) - rebar.b) < 1e-6;
   const idx = g.getIndex();
   const n = idx ? idx.count : pos.count;
   const k = (i: number) => (idx ? idx.getX(i) : i);
@@ -205,7 +206,7 @@ describe('prop shapes follow the art', () => {
 
   it('keeps debris below the step-over height, so passing over it is honest', () => {
     for (let v = 0; v < PROP_VARIANTS.debris; v++) {
-      const g = buildProp('debris', v, templateRng('debris', v, 0), 1);
+      const g = propAlone(kit, 'debris', v, templateRng('debris', v, 0), 1);
       expect(bodyPoints(triangles(g)), `debris/${v}`).toEqual([]);
     }
   });
@@ -215,7 +216,7 @@ describe('prop shapes follow the art', () => {
       for (let v = 0; v < PROP_VARIANTS[type]; v++) {
         for (const size of sizesOf(type)) {
           const label = `${type}/${v}${size !== 1 ? ` @${size.toFixed(2)}` : ''}`;
-          const g = buildProp(type, v, templateRng(type, v, sizeKeyOf(type, size)), builtSize(type, size));
+          const g = propAlone(kit, type, v, templateRng(type, v, sizeKeyOf(type, size)), builtSize(type, size));
           const shapes = propShapes(type, v, size);
           expect(shapes.length, label).toBeGreaterThan(0);
           const tris = triangles(g);

@@ -64,7 +64,7 @@ export const CATALOG: Record<string, CatalogEntry> = {
     note: 'Araç seti örneği: pahlı kutu, incelen kutu, torna, prizma, profil, kaya',
   },
   props: {
-    build: (anim) => still(propGallery(anim)),
+    build: async (anim) => still(propGallery(anim, await cityStuff())),
     note: 'Şehir eşyaları — kategori başına her tür ve varyant (AO pişmiş)',
     anims: Object.keys(PROP_CATEGORIES),
     pitchDeg: 40,

@@ -47,8 +47,9 @@ class Piece:
         s.T = Matrix.Identity(4)
 
     # parts --------------------------------------------------------------
-    def add(s, bm, layer=None, tint='#ffffff', M=None, soft=48, drop=None, tag=None, two=False, close=True, shade=None, uv=None, grain=None, thin=.10):
-        """`tint`: a colour, or one per layer; `drop(centre, normal)`: faces not wanted; `two`: both sides of a sheet."""
+    def add(s, bm, layer=None, tint='#ffffff', M=None, soft=48, drop=None, tag=None, two=False, close=True, shade=None, uv=None, grain=None, thin=.10, look=None):
+        """`tint`: a colour, or one per layer; `drop(centre, normal)`: faces not wanted; `two`: both sides of a sheet;
+        `look(corners, normal)`: the corners' places on a page of pictures (vehicles.py), in metres of the page."""
         if layer is not None:
             for f in bm.faces:
                 f.material_index = LI['concrete' if layer in ('wood', 'cloth') else layer]
@@ -70,7 +71,9 @@ class Piece:
             if f.calc_area() < 2e-7:
                 continue
             n, c = f.normal, [l.vert.co for l in f.loops]
-            if uv:
+            if look:
+                t, off = look(c, n), (0, 0)
+            elif uv:
                 t = [uv(p) for p in c]
                 if max(a[0] for a in t) - min(a[0] for a in t) > uv.wrap / 2:
                     t = [(a[0] + (uv.wrap if a[0] < uv.wrap / 2 else 0), a[1]) for a in t]

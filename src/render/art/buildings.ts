@@ -201,7 +201,7 @@ class BuildingBuilder {
   }
 
   put(name: string, at: Placing): void {
-    this.solid.piece(this.kit, pieceOf(this.kit, name), at);
+    this.solid.piece(pieceOf(this.kit, name), at);
   }
 
   build(): void {

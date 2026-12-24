@@ -44,7 +44,7 @@ function pump(): void {
 scope.onmessage = (e) => {
   const msg = e.data;
   if (msg.type === 'kit') {
-    void loadKit(msg.url).then((k) => {
+    void loadKit(msg.urls).then((k) => {
       kit = k;
       schedule();
     });
