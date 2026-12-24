@@ -212,7 +212,7 @@ async function desktop(browser) {
     const box = art?.getBoundingClientRect();
     return { cards: document.querySelectorAll('.map-card').length, art: !!art?.complete && art.naturalWidth > 0 && box.width > 100 && box.height > 80, name: card?.querySelector('.map-card-name')?.textContent };
   });
-  check('desktop: CHOOSE MAP opens the maps, the city card with its picture (0.9v)', maps.cards === 1 && maps.art && maps.name === 'Demirkent', JSON.stringify(maps));
+  check('desktop: CHOOSE MAP opens the maps, the city card with its picture (0.9v)', maps.cards === 1 && maps.art && maps.name === 'Cinderfall', JSON.stringify(maps));
   await page.click('.menus .map-card');
   await page.waitForFunction(() => window.__app.screen === 'playing');
   check('desktop: the map card begins a run', (await screen(page)) === 'playing');

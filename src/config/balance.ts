@@ -1306,8 +1306,8 @@ export const NIGHT = {
 } as const;
 
 /** The maps to play on (Y6). One city for now; each run builds its streets anew from the same rules. */
-export type MapId = 'demirkent';
-export const MAP_IDS: readonly MapId[] = ['demirkent'];
+export type MapId = 'cinderfall';
+export const MAP_IDS: readonly MapId[] = ['cinderfall'];
 
 /**
  * The characters to play as, picked before the map. Eren: "Brotato gibi farklı

@@ -4,7 +4,9 @@
  * another language is a type error, and tests/config/strings.test.ts checks
  * the rest (line counts, empty texts, letters).
  * Names and story are placeholders (spec header): change them here and in
- * every other language, nowhere else.
+ * every other language, nowhere else. A name is a name of its own in each
+ * language, not always a translation; only the game's title is one and the
+ * same (Eren's ruling after beta 1.4).
  */
 import type { StatKey } from '../../sim/stat-breakdown';
 import type { AttachmentId, CharacterId, DifficultyId, LootKind, MapId, SupplyBoost, TimeOfDay, UpgradeId } from '../balance';
@@ -89,8 +91,8 @@ export const en = {
   maps: {
     title: 'MAPS',
     hint: 'Tap a map to start.',
-    names: { demirkent: 'Demirkent' } satisfies Record<MapId, string>,
-    descs: { demirkent: 'A ruined city: streets, parks, plazas with fountains, parking lots.' } satisfies Record<MapId, string>,
+    names: { cinderfall: 'Cinderfall' } satisfies Record<MapId, string>,
+    descs: { cinderfall: 'A ruined city: streets, parks, plazas with fountains, parking lots.' } satisfies Record<MapId, string>,
     /** Spoken name of a map's card. */
     playOn: (name: string): string => `Play on ${name}`,
     /** Spoken name of a map's picture. */
@@ -415,7 +417,7 @@ export const en = {
         `Damage +${pct(damagePct)}, fire rate +${pct(attackSpeedPct)}.`,
     },
     rifle: {
-      /** A gun model: the same in every language. */
+      /** The model's code is the same in every language, the word after it is not. */
       name: 'M4A1 Carbine',
       kind: 'Rifle',
       desc: (damagePct: number, attackSpeedPct: number): string =>
@@ -424,13 +426,12 @@ export const en = {
       flavor: 'Legendary Navy SEAL Marine Abdullah knew this gun inside out.',
     },
     shotgun: {
-      /** A gun's name: the same in every language (Eren: "combat shotgun"). */
       name: 'Combat Shotgun',
       kind: 'Shotgun',
       desc: (damagePct: number, pellets: number, rangePct: number): string =>
         `Damage +${pct(damagePct)}${pellets > 0 ? `, +${num(pellets, 0)} ${pellets === 1 ? 'pellet' : 'pellets'}` : ''}, range +${pct(rangePct)}.`,
     },
-    /** The guns of beta 1.2, named as Eren wrote them in each language. */
+    /** The guns of beta 1.2. */
     sniper: {
       name: 'Sniper Rifle',
       kind: 'Sniper',

@@ -58,7 +58,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   lang: DEFAULT_LANG,
   cheats: false,
   character: DEFAULT_CHARACTER,
-  map: 'demirkent',
+  map: 'cinderfall',
   difficulty: 'normal',
   timeOfDay: 'day',
   crates: DEFAULT_CRATE_SETTINGS,

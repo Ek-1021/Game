@@ -3,6 +3,31 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_LANG, isLang, LANG_NAMES, LANGS, stringsFor, type Lang } from '../../src/config/strings';
 import { attachmentValues } from '../../src/ui/levelup';
+import { wikiDocument } from '../../src/wiki/wiki-doc';
+
+/**
+ * The texts that may read the same in English and Turkish, each with its
+ * reason. Everything else has a wording of its own in each language, names
+ * included (Eren after beta 1.4: only the game's title stays the same).
+ */
+const SAME_IN_BOTH: Readonly<Record<string, string>> = {
+  '.gameTitle': 'the game’s title, the same on purpose',
+  '.upgrades.pistol.name': 'Glock 17: a real make and model, nothing in it to translate',
+  '.debug.fps': 'FPS: an abbreviation',
+  '.hud.litres': 'a number and its unit (L)',
+  '.supply.distance': 'a number and its unit (m)',
+  '.levelUp.keyHint': 'the number of a key',
+  '.levelUp.rerollKey': 'the letter of a key (R)',
+  '.levelUp.swapNone': 'a dash, for a value a gun does not have',
+  '.maps.picked': 'joins two translated words with a dot',
+  '.cheats.attachmentLocked': 'joins two translated texts with a colon',
+};
+
+/**
+ * English words that once stood in the Turkish texts, which have a Turkish one
+ * now: the guns, the Tank, the wiki, the sticks. With suffixes too ("wikiyi").
+ */
+const ENGLISH_IN_TURKISH = /(?<!\p{L})(sniper|minigun|shotgun|combat|carbine|rifle|tank|wiki|spoiler|joystick|ekstra|commit)/iu;
 
 /** Letters only Turkish uses; English text must not contain them. */
 const TURKISH = /[çğıöşüÇĞİÖŞÜ]/;
@@ -87,34 +112,23 @@ describe('string tables', () => {
     expect(stringsFor('tr').gameTitle).toBe(stringsFor('en').gameTitle);
   });
 
-  it('actually translates: no player text is identical in both languages except names and units', () => {
+  it('actually translates: no player text is identical in both languages except the ones listed, each for its reason', () => {
     const en = texts(stringsFor('en'));
     const tr = new Map(texts(stringsFor('tr')).map((t) => [t.path, t.text]));
     const same = en.filter((t) => tr.get(t.path) === t.text).map((t) => t.path);
-    // Brand, gun model, the Tank (Eren's name for it in both), the city's name, "Normal" (a Turkish word too),
-    // the options line and an attachment's spoken lock (they only join translated words), the frame-rate unit
-    // and key numbers read the same in both. "WIKI" is the word in Turkish too (beta 1.2), so are the
-    // sniper's and the minigun's names (Eren's words in both), litres ("L") and the dash for a value a gun lacks.
-    expect(same.sort()).toEqual([
-      '.cheats.attachmentLocked',
-      '.cheats.zombieNames.tank',
-      '.debug.fps',
-      '.gameTitle',
-      '.hud.litres',
-      '.levelUp.keyHint',
-      '.levelUp.rerollKey',
-      '.levelUp.swapNone',
-      '.maps.difficulties.normal',
-      '.maps.names.demirkent',
-      '.maps.picked',
-      '.menu.wiki',
-      '.supply.distance',
-      '.upgrades.minigun.name',
-      '.upgrades.pistol.name',
-      '.upgrades.rifle.name',
-      '.upgrades.shotgun.name',
-      '.upgrades.sniper.name',
-    ]);
+    expect(same.sort()).toEqual(Object.keys(SAME_IN_BOTH).sort());
+  });
+
+  it('leaves no English word in the Turkish texts, the wiki’s included', () => {
+    const wiki = texts(wikiDocument('tr', { date: '2026-12-24', commit: 'abc1234' })).filter((t) => !/\.(id|type|color)$/.test(t.path));
+    expect(wiki.length).toBeGreaterThan(500);
+    const left = [...texts(stringsFor('tr')), ...wiki].filter((t) => ENGLISH_IN_TURKISH.test(t.text));
+    expect(left.map((t) => `${t.path}: ${t.text}`)).toEqual([]);
+  });
+
+  it('gives the map a name of its own in each language', () => {
+    expect(stringsFor('en').maps.names.cinderfall).toBe('Cinderfall');
+    expect(stringsFor('tr').maps.names.cinderfall).toBe('Kül Mahallesi');
   });
 
   it('names the six rarities in both languages, as Eren listed them', () => {
@@ -164,11 +178,14 @@ describe('string tables', () => {
     expect(tr.stats.cratesOpened).toBe('Açılan sandık');
   });
 
-  it('names the rifle by its model in both languages', () => {
+  it('names the guns in each language, the rifle by its model in both', () => {
     const en = stringsFor('en');
     const tr = stringsFor('tr');
     expect(en.upgrades.rifle.name).toBe('M4A1 Carbine');
-    expect(tr.upgrades.rifle.name).toBe('M4A1 Carbine');
+    expect(tr.upgrades.rifle.name).toBe('M4A1 Karabina');
+    const names = (t: typeof en) => (['pistol', 'shotgun', 'sniper', 'minigun', 'rocket', 'flamethrower'] as const).map((g) => t.upgrades[g].name);
+    expect(names(en)).toEqual(['Glock 17', 'Combat Shotgun', 'Sniper Rifle', 'Minigun', 'Rocket Launcher', 'Flamethrower']);
+    expect(names(tr)).toEqual(['Glock 17', 'Taktik Pompalı', 'Nişancı Tüfeği', 'Altı Namlulu', 'Roketatar', 'Alev Makinesi']);
     expect(en.upgrades.rifle.kind).toBe('Rifle');
     expect(tr.upgrades.rifle.kind).toBe('Tüfek');
     expect(en.levelUp.newWeapon).toBe('New weapon');
@@ -178,7 +195,7 @@ describe('string tables', () => {
     expect(en.hud.weapons).toBe('Weapons');
     expect(tr.hud.weapons).toBe('Silahlar');
     expect(en.hud.weaponButton('M4A1 Carbine', 2)).toBe('M4A1 Carbine, key 2');
-    expect(tr.hud.weaponButton('M4A1 Carbine', 2)).toBe('M4A1 Carbine, tuş 2');
+    expect(tr.hud.weaponButton('M4A1 Karabina', 2)).toBe('M4A1 Karabina, tuş 2');
     expect(en.stats.slot).toEqual({ hands: 'In the hands', belt: 'On the belt', back: 'On the back' });
     expect(tr.stats.slot).toEqual({ hands: 'Elde', belt: 'Belde', back: 'Sırtta' });
     expect(en.stats.weapon).toBe('Weapon');

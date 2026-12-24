@@ -270,14 +270,14 @@ describe('Menus', () => {
       byText(menus.el, STR.menu.play).click();
       byText(menus.el, STR.characters.choose).click();
       const cards = [...menus.el.querySelectorAll<HTMLButtonElement>('.map-card')];
-      expect(cards.map((c) => c.dataset.map)).toEqual(['demirkent']);
+      expect(cards.map((c) => c.dataset.map)).toEqual(['cinderfall']);
       const card = cards[0]!;
       const art = card.querySelector<HTMLImageElement>('img.map-art');
-      expect(art?.getAttribute('src')).toBe(MAP_ART.demirkent.picture);
-      expect(art?.alt).toBe(STR.maps.picture('Demirkent'));
-      expect(card.querySelector('.map-card-name')?.textContent).toBe('Demirkent');
+      expect(art?.getAttribute('src')).toBe(MAP_ART.cinderfall.picture);
+      expect(art?.alt).toBe(STR.maps.picture('Cinderfall'));
+      expect(card.querySelector('.map-card-name')?.textContent).toBe('Cinderfall');
       expect(card.querySelector('.map-card-picked')?.textContent).toBe(STR.maps.picked(STR.maps.times.day, STR.maps.difficulties.normal));
-      expect(card.getAttribute('aria-label')).toBe(STR.maps.playOn('Demirkent'));
+      expect(card.getAttribute('aria-label')).toBe(STR.maps.playOn('Cinderfall'));
       expect(menus.el.querySelector('.map-options-open')?.textContent).toBe(STR.maps.options);
       expect(document.activeElement).toBe(card);
     });
@@ -285,9 +285,9 @@ describe('Menus', () => {
     it('stands the map’s own blurred picture behind the maps and their options, not the 3D city', () => {
       const backdrop = () => menus.el.querySelector<HTMLElement>('.screen')!.style.getPropertyValue('--map-backdrop');
       menus.showMaps(() => menus.showMain());
-      expect(backdrop()).toContain(MAP_ART.demirkent.backdrop);
+      expect(backdrop()).toContain(MAP_ART.cinderfall.backdrop);
       menus.el.querySelector<HTMLButtonElement>('.map-options-open')!.click();
-      expect(backdrop()).toContain(MAP_ART.demirkent.backdrop);
+      expect(backdrop()).toContain(MAP_ART.cinderfall.backdrop);
       byText(menus.el, STR.menu.back).click();
       byText(menus.el, STR.menu.back).click();
       expect(backdrop()).toBe('');
@@ -308,7 +308,7 @@ describe('Menus', () => {
       menus.showMaps(() => {});
       menus.el.querySelector<HTMLButtonElement>('.map-card')!.click();
       expect(calls).toEqual(['sound', 'play']);
-      expect(settings.get().map).toBe('demirkent');
+      expect(settings.get().map).toBe('cinderfall');
     });
 
     it('BACK goes to the characters, and from there to the main menu', () => {
@@ -324,7 +324,7 @@ describe('Menus', () => {
     it('DIFFICULTY opens the map’s options: day or night and four difficulties, each saying what it changes', () => {
       menus.showMaps(() => {});
       menus.el.querySelector<HTMLButtonElement>('.map-options-open')!.click();
-      expect(menus.el.querySelector('h2')?.textContent).toBe('Demirkent');
+      expect(menus.el.querySelector('h2')?.textContent).toBe('Cinderfall');
       const options = (key: string) => [...menus.el.querySelectorAll<HTMLButtonElement>(`[data-option="${key}"] [role="radio"]`)];
       expect(options('time').map((b) => b.textContent)).toEqual(['Day', 'Night']);
       expect(options('difficulty').map((b) => b.textContent)).toEqual(['Easy', 'Normal', 'Hard', 'Nightmare']);
@@ -800,7 +800,7 @@ describe('Menus', () => {
           ['value', '4.7 m/s'],
         ]);
         settings.update({ lang: 'tr' });
-        expect(statRows(menus.el, 'moveSpeed')[1]).toEqual(['source', 'Ağırlık M4A1 Carbine', '\u2212%6']);
+        expect(statRows(menus.el, 'moveSpeed')[1]).toEqual(['source', 'Ağırlık M4A1 Karabina', '\u2212%6']);
         // The pistol weighs nothing: no source, the move speed as its base.
         settings.update({ lang: 'en' });
         menus.showStats(RUN, () => {});

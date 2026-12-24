@@ -26,7 +26,7 @@ describe('SettingsStore', () => {
       lang: 'en',
       cheats: false,
       character: 'soldier',
-      map: 'demirkent',
+      map: 'cinderfall',
       difficulty: 'normal',
       timeOfDay: 'day',
       crates: DEFAULT_CRATE_SETTINGS,
@@ -99,11 +99,16 @@ describe('SettingsStore', () => {
   it('keeps the map’s options for the next run, and reads an older or broken save as the city, Normal, by day (Y6)', () => {
     const store = memory();
     new SettingsStore(store).update({ difficulty: 'nightmare', timeOfDay: 'night' });
-    expect(new SettingsStore(store).get()).toMatchObject({ map: 'demirkent', difficulty: 'nightmare', timeOfDay: 'night' });
+    expect(new SettingsStore(store).get()).toMatchObject({ map: 'cinderfall', difficulty: 'nightmare', timeOfDay: 'night' });
     const old = memory({ 'son-nobet.settings.v1': JSON.stringify({ aimMode: 'manual' }) });
-    expect(new SettingsStore(old).get()).toMatchObject({ map: 'demirkent', difficulty: 'normal', timeOfDay: 'day' });
+    expect(new SettingsStore(old).get()).toMatchObject({ map: 'cinderfall', difficulty: 'normal', timeOfDay: 'day' });
     const odd = memory({ 'son-nobet.settings.v1': JSON.stringify({ map: 'moon', difficulty: 'insane', timeOfDay: 7 }) });
-    expect(new SettingsStore(odd).get()).toMatchObject({ map: 'demirkent', difficulty: 'normal', timeOfDay: 'day' });
+    expect(new SettingsStore(odd).get()).toMatchObject({ map: 'cinderfall', difficulty: 'normal', timeOfDay: 'day' });
+  });
+
+  it('reads a save with the map’s first name in it as the same map, and keeps the rest of the save', () => {
+    const saved = memory({ 'son-nobet.settings.v1': JSON.stringify({ map: 'demirkent', difficulty: 'hard', timeOfDay: 'night', lang: 'tr', volume: 0.3 }) });
+    expect(new SettingsStore(saved).get()).toMatchObject({ map: 'cinderfall', difficulty: 'hard', timeOfDay: 'night', lang: 'tr', volume: 0.3 });
   });
 
   it('starts every visit with cheats off, whatever was picked in the last one', () => {

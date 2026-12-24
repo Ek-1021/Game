@@ -1,6 +1,6 @@
 /**
  * The wiki's own words (W5) in every language of the game. Names that the
- * game already has (cards, rarities, guns, loot, the Giant) come from the
+ * game already has (cards, rarities, guns, zombies, loot, maps) come from the
  * game's strings instead (src/config/strings), so the wiki and the game never
  * disagree. English defines the shape; Turkish must match it
  * (tests/wiki/wiki.test.ts). Numbers arrive as numbers and are written the
@@ -275,7 +275,6 @@ export const wikiEn = {
 
   enemies: {
     title: 'Enemies',
-    name: { walker: 'Walker', spitter: 'Spitter', runner: 'Runner', tank: 'Tank', exploder: 'Exploder', boss: 'Giant' },
     head: ['Enemy', 'Health', 'Speed', 'Damage', 'Between attacks', 'XP'],
     walker: 'Walks up to the soldier and strikes from close by.',
     spitter: (min: number, max: number, fire: number, speed: number, reach: number): string =>
@@ -423,12 +422,12 @@ export const wikiTr: WikiText = {
   clock,
   list: (items: readonly string[]): string =>
     items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} ve ${items.at(-1)}`,
-  subtitle: 'Oyun Wikisi',
+  subtitle: 'Oyun Rehberi',
   generated: (date: string, commit: string, version: string): string =>
-    `Oyunun ${version} sürümünün kodundan ${date} tarihinde üretildi (commit ${commit}).`,
+    `Oyunun ${version} sürümünün kodundan ${date} tarihinde üretildi (kod kaydı ${commit}).`,
   versionLabel: (version: string): string => `Sürüm ${version}`,
   tocTitle: 'İçindekiler',
-  footer: 'SON NÖBET · Oyun Wikisi',
+  footer: 'SON NÖBET · Oyun Rehberi',
   page: 'Sayfa {n}',
   none: 'henüz yok',
   yes: 'Evet',
@@ -498,7 +497,7 @@ export const wikiTr: WikiText = {
     rerollTitle: 'Kartları yenileme',
     reroll: (n: number): string =>
       `Her oyunda ${nTr(n, 0)} yenileme hakkı vardır. Kartların altındaki dairesel oklu düğme (klavyede R) aynı kurallarla üç yeni kart çeker, yani aynı kart yeniden gelebilir. Kullanılan hak o oyun için gider.`,
-    attachmentWhen: (level: number, gun: string): string => `${level}. seviyeden itibaren, ${gun} sahipken (elde ya da üstte), alınana kadar`,
+    attachmentWhen: (level: number, gun: string): string => `${level}. seviyeden itibaren, ${gun} askerdeyken (elde ya da üstte), alınana kadar`,
     attachmentWhenAny: (level: number): string =>
       `${level}. seviyeden itibaren, hangi silahlar olursa olsun, alınana kadar; bir kez kullanılınca o oyunda bir daha gelmez`,
     takes: 'Alınır',
@@ -512,7 +511,7 @@ export const wikiTr: WikiText = {
     reviveHow: (hp: number, sec: number): string =>
       `Can sıfıra inince asker ${nTr(hp, 0)} canla ayağa kalkar (maksimum canından fazla değil) ve ${nTr(sec, 0)} sn boyunca hasar almaz, çevresinde yeşil bir ışık olur; sonra her şey eskisi gibidir. Bir kez işe yarar: ondan sonra kart o oyunda bir daha gelmez.`,
     explosiveHow: (share: number, radius: number, edge: number): string =>
-      `Sniper mermisinin öldürdüğü zombi patlar: ${nTr(radius, 1)} m içindeki diğer her zombi, onu öldüren darbenin ortada ${pctTr(share)} kadarını, kenarda bunun ${pctTr(edge)} kadarını alır ve dışarı itilir. Delip geçen mermi, öldürdüğü her zombiyi patlatır. Patlamanın kendisinin öldürdüğü zombi ayrıca patlamaz. Patlamanın her darbesi ayrı ayrı kritik zarı atar. Patlama askere hiç zarar vermez. Sniper tüfeği atılırsa saklanır, bekler ve sniper tüfeği yeniden alınınca yine çalışır.`,
+      `Nişancı tüfeği mermisinin öldürdüğü zombi patlar: ${nTr(radius, 1)} m içindeki diğer her zombi, onu öldüren darbenin ortada ${pctTr(share)} kadarını, kenarda bunun ${pctTr(edge)} kadarını alır ve dışarı itilir. Delip geçen mermi, öldürdüğü her zombiyi patlatır. Patlamanın kendisinin öldürdüğü zombi ayrıca patlamaz. Patlamanın her darbesi ayrı ayrı kritik zarı atar. Patlama askere hiç zarar vermez. Nişancı tüfeği atılırsa saklanır, bekler ve nişancı tüfeği yeniden alınınca yine çalışır.`,
     napalmHow: (sec: number, tick: number, share: number): string =>
       `Her roketin patlaması, patlama alanının tamamında ${nTr(sec, 0)} sn yanan bir ateş bırakır. Ateşin içinde duran her zombi her ${nTr(tick, 1)} sn’de roket hasarının ${pctTr(share)} kadarını kaybeder; ateş boyunca içinde kalan zombi bunun ${pctTr((share * sec) / tick)} kadarını. Üst üste binen ateşlerin her biri ayrı yakar. Ateşin ısırıkları hiç kritik olmaz ve ateş askere hiç zarar vermez. Roketatar atılırsa saklanır, bekler ve roketatar yeniden alınınca yine çalışır.`,
   },
@@ -558,17 +557,17 @@ export const wikiTr: WikiText = {
     slotName: { light: 'hafif silah yuvası', heavy: 'ağır silah yuvası' },
     pistolGet: 'Oyunun başından beri elde.',
     cardGet: (unlock: number, rarity: string): string => `${rarity} bir kartla, ${unlock}. seviyeden itibaren; 1. seviyede ele gelir.`,
-    levelHead: ['Seviye', 'Hasar bonusu', 'Atış hızı bonusu', 'Hasar', 'Atış hızı', 'Hasar/sn'],
-    pelletLevelHead: ['Seviye', 'Hasar bonusu', 'Saçma hasarı', 'Saçma sayısı', 'Atış hasarı', 'Menzil', 'Hasar/sn'],
-    sniperLevelHead: ['Seviye', 'Hasar bonusu', 'Atış hızı bonusu', 'Hasar', 'Atış hızı', 'Menzil', 'İçinden geçtiği', 'Hasar/sn'],
-    rocketLevelHead: ['Seviye', 'Hasar bonusu', 'Hasar', 'Patlama yarıçapı', 'Atış hızı', 'Hasar/sn'],
-    flameLevelHead: ['Seviye', 'Hasar bonusu', 'Atış hızı bonusu', 'Atış hasarı', 'Saniyede yanma', 'Atış hızı', 'Hasar/sn'],
+    levelHead: ['Seviye', 'Hasar artışı', 'Atış hızı artışı', 'Hasar', 'Atış hızı', 'Hasar/sn'],
+    pelletLevelHead: ['Seviye', 'Hasar artışı', 'Saçma hasarı', 'Saçma sayısı', 'Atış hasarı', 'Menzil', 'Hasar/sn'],
+    sniperLevelHead: ['Seviye', 'Hasar artışı', 'Atış hızı artışı', 'Hasar', 'Atış hızı', 'Menzil', 'İçinden geçtiği', 'Hasar/sn'],
+    rocketLevelHead: ['Seviye', 'Hasar artışı', 'Hasar', 'Patlama yarıçapı', 'Atış hızı', 'Hasar/sn'],
+    flameLevelHead: ['Seviye', 'Hasar artışı', 'Atış hızı artışı', 'Atış hasarı', 'Saniyede yanma', 'Atış hızı', 'Hasar/sn'],
     rocketHow:
-      'Roket çarptığı ilk zombide, duvarda, sandıkta ya da menzilinin sonunda patlar. Patlamanın ulaştığı her zombi hasarı alır, en çoğunu ortada, kenara doğru daha azını, ve ortadan dışarı itilir. Tank ve Dev de patlamayı diğer zombiler gibi alır. Patlama askere hiç zarar vermez.',
+      'Roket çarptığı ilk zombide, duvarda, sandıkta ya da menzilinin sonunda patlar. Patlamanın ulaştığı her zombi hasarı alır, en çoğunu ortada, kenara doğru daha azını, ve ortadan dışarı itilir. Azman ve Dev de patlamayı diğer zombiler gibi alır. Patlama askere hiç zarar vermez.',
     flameHow:
       'Her atış alev toplarını koniye yayar; top uçtukça büyür, zombilerin içinden geçer ve duvarda durur. Bir atışın toplarının değdiği her zombi, kaç top ulaşırsa ulaşsın o atış için bir kez yanar ve tutuşur. Yanarken yeniden alev alan zombinin yanması baştan başlar, iki ısırıktan büyüğüyle. Depo boşalınca hemen, kendiliğinden doldurulur.',
     shellsHow:
-      'Fişekler tek tek doldurulur. Otomatik nişanda tüp dolana kadar doldurur, sonra ateş eder. Elle nişanda ateşe basınca dolum durur ve içerideki fişeklerle ateş eder; tüp boşalınca dolum yeniden başlar.',
+      'Fişekler tek tek doldurulur. Otomatik nişanda tüp dolana kadar doldurur, sonra ateş eder. Manuel nişanda ateşe basınca dolum durur ve içerideki fişeklerle ateş eder; tüp boşalınca dolum yeniden başlar.',
     dpsNote:
       'Hasar/sn, şarjör ya da depo bitene kadar tek bir zombiye hasar × saçma sayısı × atış hızıdır; her merminin isabet ettiği ve mesafeden hasar kaybetmediği varsayılır. Dolum süresi sayılmadı. Roketatarda bir patlamanın ortasında tek bir zombiye verdiği hasardır, patlamadaki her zombi kendi payını alır; alev makinesinde atışların tek bir zombiye verdiği hasardır, yanma sayılmadı.',
     carryTitle: 'Silah taşıma',
@@ -615,11 +614,11 @@ export const wikiTr: WikiText = {
     head: (value: string): string[] => ['Seviye', 'Bu seviye', 'Toplam', value],
     hpNote: 'Can kartı, eklediği kadar canı da doldurur.',
     xpGainNote: (night: number): string =>
-      `Her kürenin XP’si bununla çarpılır. Gece, gecenin ${pctTr(night)} bonusu buna eklenir, ikisi tek bir toplam olur.`,
+      `Her kürenin XP’si bununla çarpılır. Gece, gecenin ${pctTr(night)} artışı buna eklenir, ikisi tek bir toplam olur.`,
     regenNote: (pause: number): string =>
       `Can her an biraz geri gelir, maksimumu hiç geçmez. Her darbeden sonra ${nTr(pause, 0)} sn durur; yani çatışmanın ortasında değil, çatışmalar arasında işe yarar.`,
     rangeNote:
-      'Her silahın menzili aynı oranda artar; bu artış silahın kendi menzil bonusuna eklenir. Mermi yeni menzilin sonuna kadar yine mesafeyle hasar kaybeder.',
+      'Her silahın menzili aynı oranda artar; bu, silahın kendi menzil artışına eklenir. Mermi yeni menzilin sonuna kadar yine mesafeyle hasar kaybeder.',
     critNote: (base: number): string =>
       `Her kart, askerin başta sahip olduğu ${pctTr(base)} şansın üstüne puan ekler. Ayrıntı: Kaçınma ve kritik vuruş.`,
     dodgeNote: (base: number): string =>
@@ -633,11 +632,11 @@ export const wikiTr: WikiText = {
       pistol,
     ],
     pierceNote:
-      'Mermi içinden geçtiği her zombiye tam hasar verir, aynı zombiye iki kez değmez, yine de silahın menzilinin sonunda, duvarda ya da sandıkta durur. Pompalı atışının her saçması ayrı ayrı deler. Tank ve Dev mermiyi durdurur. Roketatar ve alev makinesi alana vurduğu için kart onlarda işe yaramaz.',
-    sniperPierceTitle: 'Sniper tüfeğinin delmesi',
+      'Mermi içinden geçtiği her zombiye tam hasar verir, aynı zombiye iki kez değmez, yine de silahın menzilinin sonunda, duvarda ya da sandıkta durur. Pompalı atışının her saçması ayrı ayrı deler. Azman ve Dev mermiyi durdurur. Roketatar ve alev makinesi alana vurduğu için kart onlarda işe yaramaz.',
+    sniperPierceTitle: 'Nişancı tüfeğinin delmesi',
     sniperPierce: (max: number, pct: number): string =>
-      `Sniper tüfeği kendiliğinden deler: mermisi 1. seviyede bir zombinin içinden geçer, her seviyesinde bir fazlasının. Delme kartı kendi zombilerini bunlara ekler. Bir mermi en çok ${nTr(max, 0)} zombinin içinden geçer; sniper tüfeğinde bunun ötesindeki her biri, delme yerine hasarına ${pctTr(pct)} ekler, bütün hasar bonuslarıyla aynı toplamda. Tabloda parantez içindeki pay, eklenen bu hasardır.`,
-    sniperPierceHead: (cards: readonly number[]): string[] => ['Sniper seviyesi', ...cards.map((c) => (c === 0 ? 'Kartsız' : `Delme ${nTr(c, 0)}`))],
+      `Nişancı tüfeği kendiliğinden deler: mermisi 1. seviyede bir zombinin içinden geçer, her seviyesinde bir fazlasının. Delme kartı kendi zombilerini bunlara ekler. Bir mermi en çok ${nTr(max, 0)} zombinin içinden geçer; nişancı tüfeğinde bunun ötesindeki her biri, delme yerine hasarına ${pctTr(pct)} ekler, bütün hasar artışlarıyla aynı toplamda. Tabloda parantez içindeki pay, eklenen bu hasardır.`,
+    sniperPierceHead: (cards: readonly number[]): string[] => ['Nişancı tüfeğinin seviyesi', ...cards.map((c) => (c === 0 ? 'Kartsız' : `Delme ${nTr(c, 0)}`))],
     sniperPierceCell: (pierce: number, damagePct: number): string => (damagePct > 0 ? `${nTr(pierce, 0)} (+${pctTr(damagePct)})` : nTr(pierce, 0)),
   },
 
@@ -649,10 +648,10 @@ export const wikiTr: WikiText = {
     dodgeable: 'Kaçınılabilir',
     dodgeableList: 'bir zombinin yakından vuruşu (Dev’inki de) ve Tükürgen’in tükürüğü',
     unavoidable: 'Kaçınılamaz',
-    unavoidableList: 'alana vuran Tank’ın yer yumruğu ve Patlayan’ın patlaması',
+    unavoidableList: 'alana vuran Azman’ın yer yumruğu ve Patlayan’ın patlaması',
     critTitle: 'Kritik vuruş',
     crit: (base: number, mult: number): string =>
-      `Her darbe ayrı ayrı zar atar (başta ${pctTr(base)}; Kritik vuruş kartı artırır): her mermi ve pompalı atışının her saçması bir zombiye ya da sandığa her değişinde, bir patlamanın yakaladığı her zombi ya da sandık, bir alev atışının yaktığı her zombi. Kritik vuruş, darbenin orada vereceği hasarın ${nTr(mult, 0)} katını verir: bütün bonuslardan (kartlar, sandık güçlendirmeleri, hileler) ve mesafeyle hasar kaybından sonra. Yanmanın ve ateşin ısırıkları hiç kritik olmaz. Ek bilgi açıkken daha büyük, turuncu bir sayı olarak görünür.`,
+      `Her darbe ayrı ayrı zar atar (başta ${pctTr(base)}; Kritik vuruş kartı artırır): her mermi ve pompalı atışının her saçması bir zombiye ya da sandığa her değişinde, bir patlamanın yakaladığı her zombi ya da sandık, bir alev atışının yaktığı her zombi. Kritik vuruş, darbenin orada vereceği hasarın ${nTr(mult, 0)} katını verir: bütün artışlardan (kartlar, sandık güçlendirmeleri, hileler) ve mesafeyle hasar kaybından sonra. Yanmanın ve ateşin ısırıkları hiç kritik olmaz. Ek bilgi açıkken daha büyük, turuncu bir sayı olarak görünür.`,
   },
 
   xp: {
@@ -664,7 +663,6 @@ export const wikiTr: WikiText = {
 
   enemies: {
     title: 'Düşmanlar',
-    name: { walker: 'Yürüyen', spitter: 'Tükürgen', runner: 'Koşucu', tank: 'Tank', exploder: 'Patlayan', boss: 'Dev' },
     head: ['Düşman', 'Can', 'Hız', 'Hasar', 'Saldırı arası', 'XP'],
     walker: 'Askere yürüyerek yaklaşır ve yakından vurur.',
     spitter: (min: number, max: number, fire: number, speed: number, reach: number): string =>
@@ -676,7 +674,7 @@ export const wikiTr: WikiText = {
     tank: (radius: number, crack: number, alive: number): string =>
       `En yavaş yürüyen ve en yavaş saldıran zombidir. İki yumruğunu kaldırır, asker uzaklaşsa bile önüne vurur; vurduğu yerin ${nTr(radius, 1)} m çevresindeki her şey hasar alır, yerdeki çatlak ${nTr(crack, 1)} sn kalır. Geri itilemez. Zorluk eğrisi canını ve hasarını diğerleri gibi artırır, hızını hiç artırmaz; aynı anda en fazla ${nTr(alive, 0)} tane olur.`,
     boss: (clock: string): string =>
-      `Saat ${clock} olunca gelir. Geri itilemez ve zamanla güçlenmez, ama hiçbir Tank’ın ulaşamayacağı kadar güçlü yapılmıştır: hiçbir zorlukta hiçbir Tank onun canına ya da hasarına varmaz. Onu yenmek geceyi kazandırır.`,
+      `Saat ${clock} olunca gelir. Geri itilemez ve zamanla güçlenmez, ama hiçbir Azman’ın ulaşamayacağı kadar güçlü yapılmıştır: hiçbir zorlukta hiçbir Azman onun canına ya da hasarına varmaz. Onu yenmek geceyi kazandırır.`,
     scalingNote: (names: string): string => `${names} için yukarıda yazılanlar başlangıç değerleridir; zorluk eğrisiyle artarlar.`,
     roundsNote: (names: string): string => `Mermi, Delme olsa da olmasa da ${names} içinde durur.`,
   },
@@ -695,10 +693,10 @@ export const wikiTr: WikiText = {
     speedNote: (player: number, runner: string): string =>
       `Asker saniyede ${nTr(player, 1)} m yürür: eğrinin en üstünde bile ${runner} dışındaki bütün zombiler ondan yavaştır.`,
     newTitle: 'Yeni zombiler dakika dakika',
-    newHead: ['Dakika', 'Koşucu', 'Koşucu canı', 'Patlayan', 'Patlama', 'Tank', 'Tank canı'],
+    newHead: ['Dakika', 'Koşucu', 'Koşucu canı', 'Patlayan', 'Patlama', 'Azman', 'Azman canı'],
     newNote: (alive: number): string =>
-      `Paylar gelen zombilerin payıdır; geri kalanı Yürüyen’dir. Aynı anda en fazla ${nTr(alive, 0)} Tank olur. Patlama değeri, askerin maksimum canına göre konan sınırdan öncedir. 30. saniyedeki dalga yalnızca Yürüyen ve Tükürgen’den oluşur.`,
-    normalNote: 'Bu tablolar Normal içindir; diğer zorluklar bunları çarpar (bkz. Zorluklar ve gece).',
+      `Paylar gelen zombilerin payıdır; geri kalanı Yürüyen’dir. Aynı anda en fazla ${nTr(alive, 0)} Azman olur. Patlama değeri, askerin maksimum canına göre konan sınırdan öncedir. 30. saniyedeki dalga yalnızca Yürüyen ve Tükürgen’den oluşur.`,
+    normalNote: 'Bu tablolar Standart zorluk içindir; diğer zorluklar bunları çarpar (bkz. Zorluklar ve gece).',
   },
 
   modes: {
@@ -721,7 +719,7 @@ export const wikiTr: WikiText = {
     hurtTurn: 'Karanlıktan gelen darbeye dönüş',
     hurtTurnValue: (rate: number, sec: number): string => `${nTr(rate, 0)} rad/sn, ${nTr(sec, 0)} sn tutulur`,
     aimNote:
-      'Otomatik nişan yalnızca görülen zombilere ateş eder. Konide zombi yoksa asker yürüdüğü yönün sağına soluna yavaşça bakarak tarar; görmediği yerden vurulursa darbeye döner ve ateş eder. Elle nişanda koni nişan alınan ya da yürünen yöne bakar.',
+      'Otomatik nişan yalnızca görülen zombilere ateş eder. Konide zombi yoksa asker yürüdüğü yönün sağına soluna yavaşça bakarak tarar; görmediği yerden vurulursa darbeye döner ve ateş eder. Manuel nişanda koni nişan alınan ya da yürünen yöne bakar.',
   },
 
   crates: {
@@ -797,7 +795,7 @@ export const wikiTr: WikiText = {
     zombies: (step: number, max: number, hpFloor: number, damageFloor: number): string =>
       `Her zombinin kendi grubu vardır: can, hasar, hareket hızı ve saldırı hızı; adım başına ±${pctTr(step)}, en çok +${pctTr(max)}. Can ve saldırı hızı en az ${signedTr(hpFloor)} değerine (zombi hâlâ ölebilmeli ve vurabilmeli), hasar ve hız ${signedTr(damageFloor)} değerine kadar iner. Değişiklik sahadaki zombilere de hemen işler. Patlayan’ın saldırı hızı yoktur: vurmaz, patlar.`,
     specials: (step: number, min: number, max: number): string =>
-      `Her türün kendi hilesi. Koşucu, Gizlilik: koşarken saldırana kadar neredeyse şeffaftır, yalnızca dış çizgisi çok hafif seçilir. Patlayan, Tek atış: patlaması can ne olursa olsun öldürür (ölümsüzlük yine korur). Tank, Yumruk alanı ve Tükürgen, Tükürük hızı: adım başına ±${pctTr(step)}, ×${nTr(min, 2)} ile ×${nTr(max, 0)} arası.`,
+      `Her türün kendi hilesi. Koşucu, Gizlilik: koşarken saldırana kadar neredeyse şeffaftır, yalnızca dış çizgisi çok hafif seçilir. Patlayan, Tek atış: patlaması can ne olursa olsun öldürür (ölümsüzlük yine korur). Azman, Yumruk alanı ve Tükürgen, Tükürük hızı: adım başına ±${pctTr(step)}, ×${nTr(min, 2)} ile ×${nTr(max, 0)} arası.`,
     offNote: 'Hileler yeniden Hayır yapılınca hileler çalışmaz, ama onlarla alınan seviyeler ve silahlar kalır.',
   },
 };
