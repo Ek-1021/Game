@@ -39,6 +39,8 @@ export const ALL_FLOWS = [
   'language',
   'loading',
   'cheats',
+  'challenges',
+  'supplies',
   ...LAYOUT_LABELS.chromium.map((l) => layout('chromium', l)),
   'lab',
   'night:chromium',
@@ -52,6 +54,7 @@ export const ALL_FLOWS = [
 
 /** The shards, each a list of flows; together every flow once. */
 export const SHARDS = {
+  runs: ['challenges', 'supplies'],
   'desktop-phone': ['desktop', 'phone', 'arsenal:chromium'],
   'chromium-flows': ['install', 'offline', 'language', 'loading', 'cheats', 'lab', 'night:chromium', 'guns:chromium'],
   'layout-chromium-phones': [layout('chromium', 'Pixel 7'), layout('chromium', 'Pixel 7 landscape')],

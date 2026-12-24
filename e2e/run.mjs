@@ -515,9 +515,10 @@ async function desktop(browser) {
   );
 
   // A supply crate (debug key P, a few metres away): the banner and the marker show, auto aim breaks it,
-  // and walking over the loot applies it (health, a level, or a timed boost chip).
+  // and walking over the loot applies it: here the damage boost, whose chip shows (every other loot: supplies()).
   await page.evaluate(() => {
     window.__app.run.invulnerable = true;
+    window.__app.run.crates.rollKind = () => 'damage';
   });
   await page.keyboard.press('KeyK');
   await page.keyboard.press('KeyP');
@@ -543,34 +544,23 @@ async function desktop(browser) {
     const run = window.__app.run;
     const l = run.loot[0];
     if (!l) return null;
-    run.player.hp = Math.round(run.player.maxHp / 2);
-    const before = { hp: run.player.hp, level: run.player.xp.level };
     run.player.x = run.player.prevX = l.x;
     run.player.z = run.player.prevZ = l.z;
-    return { kind: l.kind, before };
+    return { kind: l.kind };
   });
   await page.waitForTimeout(400);
   const took = await page.evaluate(() => {
     const run = window.__app.run;
     return {
       left: run.loot.length,
-      hp: run.player.hp,
-      pending: run.pendingLevels,
       screen: window.__app.screen,
       toast: document.querySelector('.loot-toast')?.textContent,
       chips: [...document.querySelectorAll('.boost')].filter((e) => !e.hidden).map((e) => e.dataset.boost),
     };
   });
-  const applied =
-    loot !== null &&
-    (loot.kind === 'heal'
-      ? took.hp > loot.before.hp
-      : loot.kind === 'xp'
-        ? took.screen === 'levelup' || took.pending > 0
-        : took.chips.includes(loot.kind));
   check(
     'desktop: auto aim breaks the crate and walking over its loot applies it',
-    broke && loot !== null && took.left === 0 && applied && (took.toast ?? '').length > 0,
+    broke && loot?.kind === 'damage' && took.left === 0 && took.chips.includes('damage') && (took.toast ?? '').length > 0,
     `broke ${broke}, loot ${loot?.kind}, toast "${took.toast}", chips [${took.chips.join(', ')}], screen ${took.screen}`,
   );
   if ((await screen(page)) === 'levelup') {
@@ -1911,6 +1901,191 @@ async function arsenal(browser, engine) {
   await ctx.close();
 }
 
+/** Opens the game with `window.__app` in reach on a page of its own, on its main menu, its characters loaded. */
+async function openGame(browser, size, errors) {
+  const ctx = await browser.newContext(size);
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await page.goto(`${BASE}?debug&seed=7`);
+  await page.waitForSelector('#app[data-cast="1"]', { timeout: 60000 });
+  return { ctx, page };
+}
+
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+
+/**
+ * A challenge from the menu to its end: PLAY, its rules read, START, the gun
+ * race's next gun and the count under the clock, the rules again from the pause
+ * menu, and TRY AGAIN, which starts the same challenge over.
+ */
+async function challenges(browser) {
+  const errors = [];
+  const { ctx, page } = await openGame(browser, PHONE, errors);
+  await page.tap('.menus .btn.primary');
+  await page.tap('.menu-modes [data-mode="challenges"]');
+  const listed = await page.evaluate(() => document.querySelectorAll('.challenge-tile').length);
+  await page.tap('[data-challenge="gunRace"]');
+  const rules = await page.evaluate(() => document.querySelectorAll('.challenge-rules li').length);
+  check('challenges: PLAY leads to seven challenges, and one opens with its rules', listed === 7 && rules === 6, `${listed} listed, ${rules} rules`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/challenge-rules.png` });
+  await page.tap('.menu-challenge .btn.primary');
+  await until(page, () => window.__app.screen === 'playing' && window.__app.run.time > 0.1, null, 15000);
+  const began = await page.evaluate(() => ({
+    challenge: window.__app.run.challenge,
+    banner: document.querySelector('.banner')?.hidden ? null : document.querySelector('.banner')?.textContent,
+    race: document.querySelector('.race')?.textContent,
+  }));
+  check('challenges: START plays it, its name on the banner and the race under the clock', began.challenge === 'gunRace' && began.banner === 'Arms Race' && began.race === 'GUN 1/725 to go', JSON.stringify(began));
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    run.invulnerable = true;
+    for (let i = 0; i < 27; i++) {
+      const e = run.spawnEnemy('walker', run.player.x + 14, run.player.z + (i % 9));
+      run.damageEnemy(e, 1e5, 0, 1, 0);
+    }
+  });
+  const moved = await until(page, () => document.querySelector('.race')?.textContent === 'GUN 2/733 to go', null, 10000);
+  const second = await page.evaluate(() => ({ weapon: window.__app.run.player.weapon, race: document.querySelector('.race')?.textContent }));
+  check('challenges: enough kills turn the gun into the next one, and spare kills count', moved && second.weapon === 'rifle', JSON.stringify(second));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/challenge-race.png` });
+  await page.tap('.pause-btn');
+  await page.tap('.menu-pause button:has-text("RULES")');
+  const again = await page.evaluate(() => ({
+    rules: document.querySelectorAll('.challenge-rules li').length,
+    start: [...document.querySelectorAll('.menu-challenge .actions button')].map((b) => b.textContent),
+  }));
+  await page.tap('.menu-challenge .btn.primary');
+  await page.tap('.menu-pause .btn.primary');
+  check('challenges: the pause menu shows the rules again, with only a way back', again.rules === 6 && again.start.join() === 'BACK', JSON.stringify(again));
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    run.invulnerable = false;
+    run.player.stats.dodge = 0;
+    run.player.hp = 0.01;
+    const e = run.spawnEnemy('walker', run.player.x, run.player.z + 0.8);
+    e.emerge = 0;
+  });
+  await page.waitForSelector('.menu-result', { timeout: 30000 });
+  const over = await page.textContent('.result-challenge');
+  await page.tap('.menu-result .btn.primary');
+  await until(page, () => window.__app.screen === 'playing', null, 10000);
+  const retried = await page.evaluate(() => ({ challenge: window.__app.run.challenge, step: window.__app.run.raceStep }));
+  check('challenges: the result names it, and TRY AGAIN starts the same one over', over === 'Arms Race' && retried.challenge === 'gunRace' && retried.step === 0, `"${over}", ${JSON.stringify(retried)}`);
+  check('challenges: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+/**
+ * The crates of a custom run: set on the map's options, kept, and in force in
+ * the run; then every loot that is more than a boost, taken off the ground:
+ * the freeze, the magnet, the level-up, and a gun, refused and taken.
+ */
+async function supplies(browser) {
+  const errors = [];
+  const { ctx, page } = await openGame(browser, PHONE, errors);
+  await page.tap('.menus .btn.primary');
+  await page.tap('.menu-modes [data-mode="main"]');
+  await page.tap('.menu-characters .btn.primary');
+  await page.tap('.menus .map-options-open');
+  await page.tap('[data-key="crates:rate:up"]');
+  const hidden = await page.evaluate(() => document.querySelector('#crates-rarities').hidden);
+  await page.tap('[data-key="crates:rarities"]');
+  await page.tap('[data-key="crates:gun:up"]');
+  await page.waitForTimeout(100);
+  const set = await page.evaluate(() => ({
+    rate: document.querySelector('[data-option="crate-rate"] .step-value')?.textContent,
+    gun: document.querySelector('[data-option="loot-gun"] .step-value')?.textContent,
+    note: !document.querySelector('.crates-custom').hidden,
+  }));
+  check('supplies: a tap moves a crate setting one step, the rarities behind their toggle, and the run is said to earn nothing', hidden && set.rate === '×1.5' && set.gun === 'Very rare' && set.note, JSON.stringify(set));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/crate-options.png` });
+  await page.tap('.menu-map-options .btn.primary');
+  await page.tap('.menus .map-card');
+  await until(page, () => window.__app.screen === 'playing' && window.__app.run.time > 0.1, null, 15000);
+  const inRun = await page.evaluate(() => ({ rate: window.__app.run.crateSettings.rate, gun: window.__app.run.crateSettings.rarity.gun }));
+  check('supplies: the run is played with them', inRun.rate === 1.5 && inRun.gun === 'veryRare', JSON.stringify(inRun));
+
+  /** Leaves loot under the survivor and waits until it is taken or asks. */
+  const take = async (kind, gun = null) => {
+    await page.evaluate(
+      ([k, g]) => {
+        const run = window.__app.run;
+        run.invulnerable = true;
+        run.spawning = false;
+        run.dropLoot(k, run.player.x, run.player.z, g);
+      },
+      [kind, gun],
+    );
+  };
+  // The freeze: a zombie on its way stands still while the clock runs on.
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    const e = run.spawnEnemy('runner', run.player.x + 9, run.player.z + 9);
+    e.emerge = 0;
+    window.__e = e;
+  });
+  await take('freeze');
+  await until(page, () => window.__app.run.boosts.freeze > 0);
+  const cold = await page.evaluate(() => ({ x: window.__e.x, z: window.__e.z, hp: window.__e.hp, time: window.__app.run.time }));
+  await page.waitForTimeout(700);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/freeze.png` });
+  const still = await page.evaluate((c) => ({ moved: Math.hypot(window.__e.x - c.x, window.__e.z - c.z), time: window.__app.run.time - c.time, alive: window.__e.alive, chip: !document.querySelector('.boost[data-boost="freeze"]').hidden }), cold);
+  check('supplies: the freeze stops the zombies while the clock runs on', (!still.alive || still.moved < 0.6) && still.time > 0.1 && still.chip, JSON.stringify(still));
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    run.damageEnemy(window.__e, 1e6, 0, 1, 0);
+    run.boosts.freeze = 0;
+  });
+
+  // The magnet: orbs all over the map come to the survivor, whatever stands between.
+  await settleLevelUps(page);
+  const far = await page.evaluate(() => {
+    const run = window.__app.run;
+    for (const o of run.orbs) o.alive = false;
+    const p = run.player;
+    for (let i = 0; i < 12; i++) {
+      const x = p.x + Math.sin(i) * 40;
+      const z = p.z + Math.cos(i) * 40;
+      run.orbs.push({ id: run.nextOrbId++, x, z, prevX: x, prevZ: z, value: 0.1, vx: 0, vz: 0, magnet: false, vacuum: false, alive: true, age: 0 });
+    }
+    return run.orbs.filter((o) => o.alive).length;
+  });
+  await take('magnet');
+  const all = await until(page, () => window.__app.run.orbs.every((o) => !o.alive), null, 20000);
+  check('supplies: the magnet brings every orb from 40 m away', far === 12 && all, `${far} orbs out, all in: ${all}`);
+
+  // The level-up opens the cards.
+  await settleLevelUps(page);
+  await take('levelUp');
+  const cards = await until(page, () => window.__app.screen === 'levelup', null, 8000);
+  check('supplies: the level-up opens the cards', cards);
+  await settleLevelUps(page);
+
+  // A gun for a full slot asks first; no leaves it lying, yes puts it in the hands.
+  await page.evaluate(() => window.__app.run.applyUpgrade({ kind: 'weapon', id: 'rifle', level: 1 }));
+  await take('gun', 'sniper');
+  const asked = await until(page, () => window.__app.screen === 'offer', null, 8000);
+  await page.waitForTimeout(400);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/gun-offer.png` });
+  await page.tap('[data-key="swap:no"]');
+  await until(page, () => window.__app.screen === 'playing');
+  const refused = await page.evaluate(() => ({ rifle: window.__app.run.player.levels.rifle, lying: window.__app.run.loot.length }));
+  check('supplies: a gun for a full slot asks first, and no leaves it lying', asked && refused.rifle === 1 && refused.lying === 1, JSON.stringify(refused));
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    run.loot.length = 0;
+    run.dropLoot('gun', run.player.x, run.player.z, 'sniper');
+  });
+  await until(page, () => window.__app.screen === 'offer', null, 8000);
+  await page.waitForTimeout(400);
+  await page.tap('[data-key="swap:yes"]');
+  await until(page, () => window.__app.screen === 'playing');
+  const taken = await page.evaluate(() => ({ weapon: window.__app.run.player.weapon, rifle: window.__app.run.player.levels.rifle, lying: window.__app.run.loot.length }));
+  check('supplies: yes puts it in the hands in place of the old one', taken.weapon === 'sniper' && taken.rifle === 0 && taken.lying === 0, JSON.stringify(taken));
+  check('supplies: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
 /**
  * The night (Y7), in a real WebGL context (Chromium, and WebKit as on Eren's
  * iPhone and iPad): chosen on the map's options, it starts a night run; the
@@ -2076,6 +2251,10 @@ function runFlow(flow, browser) {
       return language(browser);
     case 'cheats':
       return cheats(browser);
+    case 'challenges':
+      return challenges(browser);
+    case 'supplies':
+      return supplies(browser);
     case 'loading':
       return loading(browser);
     case 'lab':
