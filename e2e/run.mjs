@@ -29,7 +29,8 @@ import { ALL_FLOWS, checkShards, flowEngine, LAYOUT_LABELS, SHARDS } from './sha
 const require = createRequire(import.meta.url);
 const { chromium, devices, webkit } = require('playwright');
 
-const PORT = 4317;
+/** Two runs side by side each need a port of their own (E2E_PORT). */
+const PORT = Number(process.env.E2E_PORT ?? 4317);
 const BASE = `http://localhost:${PORT}/Game/`;
 const CHROMIUM_ARGS = ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'];
 
@@ -1142,6 +1143,13 @@ async function layouts(browser, engine, only = null) {
       await page.goto(`${BASE}?debug&seed=5`);
       await page.waitForSelector('#app[data-ready="1"]', { timeout: 30000 });
       await examine('main');
+      await press('ACHIEVEMENTS');
+      await page.waitForSelector('.menu-achievements');
+      await examine('achievements');
+      await press('RESET ACHIEVEMENTS');
+      await examine('achievements-reset');
+      await press('KEEP THEM');
+      await press('BACK');
       await press('PLAY');
       await page.waitForSelector('.menu-modes');
       await examine('modes');
@@ -2208,6 +2216,70 @@ async function supplies(browser) {
 }
 
 /**
+ * Achievements: earned in play with a notice, listed, kept over a reload; a run
+ * with Cheats on earns none and says so; the reset asks first and clears them.
+ */
+async function achievements(browser) {
+  const errors = [];
+  const { ctx, page } = await openGame(browser, PHONE, errors);
+  const earned = () => page.evaluate(() => [...document.querySelectorAll('.ach-row.earned')].map((e) => e.dataset.achievement));
+  const openList = () => page.tap('.menu-main button:has-text("ACHIEVEMENTS")');
+  const start = async (seed) => {
+    await page.evaluate((s) => window.__app.newRun(s), seed);
+    await until(page, () => window.__app.screen === 'playing' && window.__app.run.time > 0.1, null, 15000);
+  };
+  await openList();
+  const none = await earned();
+  check('achievements: the main menu lists fifty, none earned, none with its picture', none.length === 0 && (await page.locator('.ach-row').count()) === 50, `${none.length} earned`);
+  await page.tap('.menu-achievements .btn.primary');
+  await start(3);
+  const notice = await until(page, () => document.querySelector('.ach-notice.show')?.textContent.includes('Reporting for Duty'), null, 8000);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/achievement-notice.png` });
+  check('achievements: starting a run earns the first one, with a notice', notice);
+  await page.evaluate(() => window.__app.toMenu());
+  await page.reload();
+  await page.waitForSelector('#app[data-cast="1"]', { timeout: 60000 });
+  await openList();
+  const kept = await earned();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/achievements.png` });
+  check('achievements: it is in the list, and still there after a reload', kept.join() === 'reportIn', kept.join());
+  await page.tap('.menu-achievements .btn.primary');
+
+  // Cheats on: the run says it earns nothing, and a first kill earns nothing.
+  await start(4);
+  await page.tap('.pause-btn');
+  const before = await page.evaluate(() => document.querySelector('.menu-pause').textContent);
+  await page.tap('.menu-pause button:has-text("SETTINGS")');
+  await page.tap('[data-key="settings-cheats:yes"]');
+  await page.tap('.menu-settings .btn.primary');
+  await page.tap('.menu-pause .btn.primary');
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    const e = run.spawnEnemy('walker', run.player.x + 9, run.player.z);
+    run.damageEnemy(e, 1e5, 0, 1, 0);
+  });
+  await page.waitForTimeout(600);
+  await page.tap('.pause-btn');
+  const after = await page.evaluate(() => document.querySelector('.menu-pause').textContent);
+  await page.evaluate(() => window.__app.toMenu());
+  await openList();
+  const still = await earned();
+  const says = 'this run earns no achievements';
+  check('achievements: a run with Cheats on says so and earns none', !before.includes(says) && after.includes(says) && still.join() === 'reportIn', still.join());
+
+  // The reset asks first: KEEP leaves them, ERASE clears them.
+  await page.tap('.menu-achievements button:has-text("RESET ACHIEVEMENTS")');
+  await page.tap('button:has-text("KEEP THEM")');
+  const keptOn = await earned();
+  await page.tap('.menu-achievements button:has-text("RESET ACHIEVEMENTS")');
+  await page.tap('button:has-text("ERASE THEM")');
+  const cleared = await earned();
+  check('achievements: the reset asks first, then clears the list', keptOn.length === 1 && cleared.length === 0, `${keptOn.length} → ${cleared.length}`);
+  check('achievements: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+/**
  * The night (Y7), in a real WebGL context (Chromium, and WebKit as on Eren's
  * iPhone and iPad): chosen on the map's options, it starts a night run; the
  * patched shaders compile with no error; the ground ahead of the soldier, in the
@@ -2378,6 +2450,8 @@ function runFlow(flow, browser) {
       return challenges(browser);
     case 'supplies':
       return supplies(browser);
+    case 'achievements':
+      return achievements(browser);
     case 'loading':
       return loading(browser);
     case 'lab':
@@ -2397,7 +2471,8 @@ function runFlow(flow, browser) {
 
 /**
  * The flows to run: one shard's (`--shard <name>`, as CI runs them side by
- * side), or every flow in order, the WebKit ones only with `--webkit`.
+ * side), the ones named by `--flow <a,b>`, or every flow in order, the WebKit
+ * ones only with `--webkit`.
  */
 function flowsToRun() {
   checkShards();
@@ -2410,6 +2485,13 @@ function flowsToRun() {
     const name = process.argv[i + 1];
     if (!SHARDS[name]) throw new Error(`no shard "${name}"; shards: ${Object.keys(SHARDS).join(', ')}`);
     return SHARDS[name];
+  }
+  const f = process.argv.indexOf('--flow');
+  if (f >= 0) {
+    const names = process.argv[f + 1]?.split(',') ?? [];
+    const wrong = names.filter((n) => !ALL_FLOWS.includes(n));
+    if (names.length === 0 || wrong.length > 0) throw new Error(`no flow "${wrong.join(', ')}"; flows: ${ALL_FLOWS.join(', ')}`);
+    return names;
   }
   const withWebkit = process.argv.includes('--webkit');
   return ALL_FLOWS.filter((f) => withWebkit || flowEngine(f) === 'chromium');
