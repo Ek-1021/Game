@@ -11,7 +11,7 @@ import { Rng } from '../core/rng';
 import type { RunEvent } from '../sim/events';
 import type { Run } from '../sim/run';
 import type { PlayOptions, SfxName } from './sfx';
-import { type ScapePlayer, Soundscape } from './soundscape';
+import { hushed, type ScapePlayer, Soundscape } from './soundscape';
 
 /** Presentation tuning (not game balance). Times in seconds, distances in metres. */
 export const SOUND = {
@@ -89,10 +89,10 @@ export class SoundDirector {
     this.xpSteps = 0;
   }
 
-  /** Plays the sounds for one batch of events at time `now` (s). */
-  handle(events: readonly RunEvent[], now: number): void {
+  /** Plays the sounds for one batch of events at time `now` (s); in the `hush` before a horde nobody moans. */
+  handle(events: readonly RunEvent[], now: number, hush = false): void {
     this.batch.clear();
-    for (const ev of events) this.event(ev, now);
+    for (const ev of events) if (!(hush && ev.type === 'walkerWindup')) this.event(ev, now);
   }
 
   /** Occasional moan from the crowd around the survivor, `dt` seconds after the last call. */
@@ -306,8 +306,8 @@ export class SoundSystem implements AppSystem {
     if (ctx.run !== this.run) this.onRunStart(ctx.run);
     const p = ctx.run.player;
     this.director.setListener(p.x, p.z);
-    this.director.handle(events, ctx.run.time);
-    for (const ev of events) if (ev.type === 'shot') this.scape.shot(ev.weapon, ctx.run.time);
+    this.director.handle(events, ctx.run.time, hushed(ctx.run));
+    for (const ev of events) if (ev.type === 'shot') this.scape.shot(ev.weapon, ctx.run);
   }
 
   frame(ctx: FrameContext): void {
@@ -316,7 +316,7 @@ export class SoundSystem implements AppSystem {
     const dt = Math.max(0, Math.min(0.25, run.time - this.lastTime));
     this.lastTime = run.time;
     this.scape.update(run, ctx.screen, ctx.dt);
-    if (dt <= 0 || ctx.screen !== 'playing' || this.scape.hush) return;
+    if (dt <= 0 || ctx.screen !== 'playing' || hushed(run)) return;
     const p = run.player;
     const r2 = SOUND.ambientRadius ** 2;
     let near = 0;

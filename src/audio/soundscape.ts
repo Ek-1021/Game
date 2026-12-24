@@ -20,9 +20,8 @@ export const SCAPE = {
   /** A fire is at half volume this far away and silent beyond `fireReach`. */
   fireHalf: 3.5,
   fireReach: 13,
-  /** The flame and the barrels go on this long after a shot (a little over the time to the next). */
-  flameHold: 0.62,
-  spinHold: 0.2,
+  /** The flame and the barrels go on until the next shot is due and this much longer, so a held trigger never stutters. */
+  holdMargin: 0.12,
   /** Health share below which the heart is heard, its pace there and at nothing left. */
   heartBelow: 0.3,
   heartSlow: 1.1,
@@ -37,6 +36,11 @@ export function secondsToThreat(time: number): number {
   const intoMinute = time % 60;
   const next = time - intoMinute + SURGE.atSecond + (intoMinute < SURGE.atSecond ? 0 : 60);
   return Math.min(next, RUN.bossTimeSec) - time;
+}
+
+/** True in the hush before a horde or the Giant: the crowd does not moan. */
+export function hushed(run: Run): boolean {
+  return run.spawning && secondsToThreat(run.time) <= SCAPE.hushSec;
 }
 
 /** Metres to the nearest burning barrel or napalm fire; Infinity when none is close. */
@@ -62,8 +66,6 @@ export interface ScapePlayer {
 }
 
 export class Soundscape {
-  /** True in the hush before a horde: the crowd does not moan. */
-  hush = false;
   private flameUntil = -Infinity;
   private spinUntil = -Infinity;
   private beatIn = 0;
@@ -76,22 +78,22 @@ export class Soundscape {
   reset(): void {
     this.flameUntil = this.spinUntil = -Infinity;
     this.beatIn = this.lookIn = this.fire = 0;
-    this.hush = false;
   }
 
-  /** A shot left `weapon` at run time `now`. */
-  shot(weapon: WeaponId, now: number): void {
-    if (weapon === 'flamethrower') this.flameUntil = now + SCAPE.flameHold;
-    if (weapon === 'minigun') this.spinUntil = now + SCAPE.spinHold;
+  /** A shot left `weapon` just now. */
+  shot(weapon: WeaponId, run: Run): void {
+    const until = run.time + run.player.stats.fireInterval + SCAPE.holdMargin;
+    if (weapon === 'flamethrower') this.flameUntil = until;
+    if (weapon === 'minigun') this.spinUntil = until;
   }
 
   /** Once a frame, `dt` real seconds after the last, on every screen. */
   update(run: Run, screen: Screen, dt: number): void {
     const { out } = this;
     const playing = screen === 'playing';
-    this.hush = playing && run.spawning && secondsToThreat(run.time) <= SCAPE.hushSec;
+    const hush = playing && hushed(run);
     // It dies down slowly and is back at once with the horde.
-    out.loop('wind', SCAPE.wind[screen] * (this.hush ? SCAPE.hushWind : 1), this.hush ? 3 : 1.5);
+    out.loop('wind', SCAPE.wind[screen] * (hush ? SCAPE.hushWind : 1), hush ? 3 : 1.5);
 
     this.lookIn -= dt;
     if (playing && this.lookIn <= 0) {
@@ -102,9 +104,10 @@ export class Soundscape {
     }
     out.loop('fire', playing ? this.fire : 0, 0.5);
 
-    const flame = playing && run.time < this.flameUntil;
+    const gun = run.player.stats.weapon;
+    const flame = playing && gun === 'flamethrower' && run.time < this.flameUntil;
     out.loop('flame', flame ? 1 : 0, flame ? 0.25 : 0.5, flame ? 1 : 0.8);
-    const spin = playing && run.time < this.spinUntil;
+    const spin = playing && gun === 'minigun' && run.time < this.spinUntil;
     out.loop('spin', spin ? 1 : 0, spin ? 0.25 : 0.9, spin ? 1 : 0.35);
 
     const boss = run.boss?.alive === true && screen !== 'menu' && screen !== 'result';

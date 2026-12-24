@@ -130,7 +130,8 @@ export const MAX_VOICES: Readonly<Record<SfxName, number>> = {
   equip: 1,
   reloadOut: 1,
   reloadIn: 1,
-  moan: 3,
+  // A horde's three voices beside the two that may still ring from before it (one a second at most).
+  moan: 5,
   hit: 6,
   ricochet: 3,
   death: 5,

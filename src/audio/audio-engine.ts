@@ -52,7 +52,14 @@ interface Loop {
   level: number;
   rate: number;
   source: LoopSource | null;
-  node: { src: AudioBufferSourceNode; gain: GainNode } | null;
+  node: LoopNode | null;
+}
+
+interface LoopNode {
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+  /** When it began (s). */
+  start: number;
 }
 
 export class AudioEngine {
@@ -173,14 +180,9 @@ export class AudioEngine {
       return;
     }
     const t = ctx.currentTime;
-    const { src, gain } = l.node;
-    // setTargetAtTime starts from wherever the value is, mid-fade included.
-    gain.gain.cancelScheduledValues(t);
-    gain.gain.setTargetAtTime(level * LOOP_MIX[name], t, fade / 3);
-    src.playbackRate.cancelScheduledValues(t);
-    src.playbackRate.setTargetAtTime(rate, t, fade / 3);
+    this.steer(name, l, l.node, t, fade);
     if (level <= 0) {
-      src.stop(t + fade * 2);
+      l.node.src.stop(t + fade * 2);
       l.node = null;
     }
   }
@@ -300,7 +302,9 @@ export class AudioEngine {
     if (!v || !this.ctx) return;
     const t = this.ctx.currentTime;
     v.gain.gain.cancelScheduledValues(t);
-    v.gain.gain.setTargetAtTime(0, t, CUT / 3);
+    // Cut before it began, it has no level left to fade from (the cancel took it): it stays silent.
+    if (v.start >= t) v.gain.gain.setValueAtTime(0, t);
+    else v.gain.gain.setTargetAtTime(0, t, CUT / 3);
     for (const s of v.sources) s.stop(t + CUT * 2);
   }
 
@@ -320,6 +324,20 @@ export class AudioEngine {
     return l;
   }
 
+  /** Fades a playing loop from wherever it is, mid-fade included, to its level and rate. */
+  private steer(name: LoopName, l: Loop, { src, gain, start }: LoopNode, t: number, fade: number): void {
+    gain.gain.cancelScheduledValues(t);
+    src.playbackRate.cancelScheduledValues(t);
+    if (t <= start) {
+      // Not a moment of it has been heard (the clock may stand still): the cancel
+      // took its beginning too, and without one the gain would start from 1.
+      gain.gain.setValueAtTime(0, t);
+      src.playbackRate.setValueAtTime(l.rate, t);
+    }
+    gain.gain.setTargetAtTime(l.level * LOOP_MIX[name], t, fade / 3);
+    src.playbackRate.setTargetAtTime(l.rate, t, fade / 3);
+  }
+
   private startLoop(name: LoopName, l: Loop, fade: number): void {
     const ctx = this.ctx;
     if (!ctx || !this.world || !l.source || l.node) return;
@@ -329,16 +347,14 @@ export class AudioEngine {
     src.loop = true;
     src.loopStart = l.source.start;
     src.loopEnd = l.source.end;
-    src.playbackRate.setValueAtTime(l.rate, t);
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0, t);
-    gain.gain.setTargetAtTime(l.level * LOOP_MIX[name], t, fade / 3);
     src.connect(gain);
     gain.connect(this.world);
     src.onended = () => gain.disconnect();
     // Music starts at its beginning, everything else anywhere.
     src.start(t, name.startsWith('music') ? (l.source.from ?? l.source.start) : l.source.start + this.rnd() * (l.source.end - l.source.start));
-    l.node = { src, gain };
+    l.node = { src, gain, start: t };
+    this.steer(name, l, l.node, t, fade);
   }
 
   private applyGain(): void {

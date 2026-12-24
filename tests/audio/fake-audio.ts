@@ -7,9 +7,27 @@ export class FakeParam {
   value: number;
   /** Node whose sound this parameter shapes (a modulator reaches the speakers through it). */
   owner: FakeNode | null = null;
-  readonly events: { type: string; value: number; time: number }[] = [];
+  readonly events: { type: string; value: number; time: number; k?: number }[] = [];
+  /** What the parameter falls back to with nothing scheduled before a moment. */
+  private readonly initial: number;
   constructor(value = 0) {
     this.value = value;
+    this.initial = value;
+  }
+  /** The value heard at time `t`, following the schedule (sets and targets only). */
+  at(t: number): number {
+    let v = this.initial;
+    let from: { value: number; time: number; k: number } | null = null;
+    const run = (to: number) => (from ? from.value + (v - from.value) * Math.exp(-(to - from.time) / from.k) : v);
+    // A stable sort: events at the same time keep the order they were made in.
+    for (const e of [...this.events].sort((a, b) => a.time - b.time)) {
+      if (e.time > t) break;
+      if (e.type !== 'set' && e.type !== 'target') throw new Error(`at() does not follow '${e.type}'`);
+      v = run(e.time);
+      from = e.type === 'target' ? { value: e.value, time: e.time, k: e.k! } : null;
+      if (e.type === 'set') v = e.value;
+    }
+    return run(t);
   }
   setValueAtTime(v: number, t: number) {
     this.value = v;
@@ -25,11 +43,14 @@ export class FakeParam {
     this.events.push({ type: 'exp', value: v, time: t });
     return this;
   }
-  setTargetAtTime(v: number, t: number, _k: number) {
-    this.events.push({ type: 'target', value: v, time: t });
+  setTargetAtTime(v: number, t: number, k: number) {
+    this.events.push({ type: 'target', value: v, time: t, k });
     return this;
   }
-  cancelScheduledValues(_t: number) {
+  cancelScheduledValues(t: number) {
+    // As in the browser: everything from `t` on goes, an event at exactly `t` included.
+    const kept = this.events.filter((e) => e.time < t);
+    this.events.splice(0, this.events.length, ...kept);
     return this;
   }
 }

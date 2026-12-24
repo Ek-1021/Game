@@ -167,6 +167,52 @@ describe('AudioEngine', () => {
     expect(ctx.started().length).toBe(s0 + 2);
   });
 
+  it('keeps a loop silent at its start when it is moved again before the audio clock runs', () => {
+    const { e, ctx } = open();
+    e.setLoop('wind', { buffer: buffer(ctx, 2), start: 0, end: 2 });
+    ctx.currentTime = 3;
+    const s0 = ctx.started().length;
+    e.loop('wind', 0.5, 3, 1);
+    // The clock stands still (a page just unlocked), the game goes on.
+    e.loop('wind', 0.2, 3, 0.5);
+    e.loop('wind', 0.1, 3, 0.4);
+    const src = ctx.started()[s0]!;
+    const gain = gainOf(src.outputs[0]!);
+    expect(gain.at(3)).toBe(0);
+    for (let t = 3; t < 12; t += 0.1) expect(gain.at(t)).toBeLessThanOrEqual(0.1 * LOOP_MIX.wind + 1e-9);
+    expect(gain.at(60)).toBeCloseTo(0.1 * LOOP_MIX.wind, 5);
+    expect(src.playbackRate.at(3)).toBeCloseTo(0.4, 5);
+    // Later moves go on from wherever the fade is.
+    const mid = gain.at(4);
+    ctx.currentTime = 4;
+    e.loop('wind', 1, 3, 0.4);
+    e.loop('wind', 0.8, 3, 0.4);
+    expect(gain.at(4)).toBeCloseTo(mid, 9);
+  });
+
+  it('cuts a voice that has not begun yet without letting it swell', () => {
+    const { e, ctx } = open();
+    e.setSamples('hurt', [buffer(ctx)]);
+    const n0 = ctx.nodes.length;
+    // One more than fits, all at the same moment: the oldest is cut before its first sample.
+    for (let i = 0; i <= e.maxVoices('hurt'); i++) e.play('hurt', { volume: 0.1 });
+    const gain = gainOf(ctx.nodes[n0]!);
+    for (let t = 0; t < 0.1; t += 0.001) expect(gain.at(t)).toBeLessThanOrEqual(0.1 * MIX.hurt + 1e-9);
+    expect(gain.at(0.1)).toBeLessThan(0.001);
+  });
+
+  it('fades a voice that is already heard when it is cut', () => {
+    const { e, ctx } = open();
+    e.setSamples('hurt', [buffer(ctx)]);
+    const n0 = ctx.nodes.length;
+    e.play('hurt');
+    ctx.currentTime = 0.5;
+    for (let i = 0; i < e.maxVoices('hurt'); i++) e.play('hurt');
+    const gain = gainOf(ctx.nodes[n0]!);
+    expect(gain.at(0.5)).toBeCloseTo(MIX.hurt, 5);
+    expect(gain.at(0.6)).toBeLessThan(0.001);
+  });
+
   it('decodes a file only once the first touch has opened the audio', async () => {
     const f = fakeFactory();
     const e = new AudioEngine(f.create);

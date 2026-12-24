@@ -7,7 +7,8 @@
 2. **Hasar sesi hep duyulur.** `PRIORITY` (`sfx.ts`): ses yeri dolunca en önemsiz ve en eski ses kesilir; `hurt` anında
    dünya kısılır (`DUCK`, `audio-engine.ts`).
 3. **Tek melodi.** Seviye atlama, yenilgi melodisinin yukarı çıkan hâli: sol–do–mi–sol, mi bemol yerine mi.
-4. **Sessizlikle gerilim.** Sürüden ve Dev'den 5 sn önce rüzgâr diner, inilti kesilir; can %30'un altında kalp atar
+4. **Sessizlikle gerilim.** Sürüden ve Dev'den 5 sn önce rüzgâr diner, bütün iniltiler kesilir (saldırı hazırlığınınki de;
+   kalkan kollar görünür, öteki uyarı sesleri sürer); can %30'un altında kalp atar
    (`soundscape.ts`).
 5. **Müzik yalnız menüde ve boss'ta.** Eren'in Gemini'de ürettiği iki parça (2026-12-23). Menününki her ölçüde değiştiği
    için bütünü çalar (63 sn, 76 BPM, 10 ölçü). Boss'unki 9,3 sn'lik girişten sonra 41,5 sn'lik kısmı tekrarlar (104 BPM, 72 vuruş).

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Screen } from '../../src/app/app';
 import type { LoopName, PlayOptions, SfxName } from '../../src/audio/sfx';
-import { nearestFire, SCAPE, secondsToThreat, Soundscape } from '../../src/audio/soundscape';
-import { FLAMETHROWER, MINIGUN, RUN, SURGE } from '../../src/config/balance';
+import { hushed, nearestFire, SCAPE, secondsToThreat, Soundscape } from '../../src/audio/soundscape';
+import { RUN, SURGE } from '../../src/config/balance';
 import { Run } from '../../src/sim/run';
 
 function setup(spawning = true) {
@@ -44,11 +44,11 @@ describe('Soundscape', () => {
     const { levels, scape, run } = setup();
     run.time = SURGE.atSecond - SCAPE.hushSec - 1;
     scape.update(run, 'playing', 1 / 60);
-    expect(scape.hush).toBe(false);
+    expect(hushed(run)).toBe(false);
     const open = levels.get('wind')!;
     run.time = SURGE.atSecond - SCAPE.hushSec + 1;
     scape.update(run, 'playing', 1 / 60);
-    expect(scape.hush).toBe(true);
+    expect(hushed(run)).toBe(true);
     expect(levels.get('wind')!).toBeLessThan(open * 0.3);
     run.time = SURGE.atSecond + 0.1;
     scape.update(run, 'playing', 1 / 60);
@@ -74,20 +74,51 @@ describe('Soundscape', () => {
   });
 
   it('holds the flame and the barrels between shots and lets go after the last', () => {
-    // The hold outlasts the time to the next shot, or a held trigger would stutter.
-    expect(SCAPE.flameHold).toBeGreaterThan(1 / FLAMETHROWER.fireRate);
-    expect(SCAPE.spinHold).toBeGreaterThan(1 / MINIGUN.fireRate);
+    for (const [gun, loop] of [['flamethrower', 'flame'], ['minigun', 'spin']] as const) {
+      const { levels, scape, run } = setup(false);
+      run.cheatGun(gun);
+      run.time = 5;
+      scape.shot(gun, run);
+      scape.update(run, 'playing', 1 / 60);
+      expect(levels.get(loop), gun).toBe(1);
+      scape.update(run, 'paused', 1 / 60);
+      expect(levels.get(loop), gun).toBe(0);
+      run.time = 6;
+      scape.update(run, 'playing', 1 / 60);
+      expect(levels.get(loop), gun).toBe(0);
+    }
+  });
+
+  it('never stutters while the trigger is held, however slow the gun has been made', () => {
+    for (const [gun, loop] of [['flamethrower', 'flame'], ['minigun', 'spin']] as const) {
+      for (const steps of [0, 1, 2, 3]) {
+        const { levels, scape, run } = setup(false);
+        run.cheatGun(gun);
+        for (let i = 0; i < steps; i++) run.cheatStep('fireRate', -1);
+        const { fireInterval } = run.player.stats;
+        const heard: number[] = [];
+        // Thirty frames a second, four shots, each seen on the frame after it.
+        let next = 1;
+        for (run.time = 1; run.time < 1 + 4 * fireInterval; run.time += 1 / 30) {
+          if (run.time >= next) {
+            scape.shot(gun, run);
+            next += fireInterval;
+          }
+          scape.update(run, 'playing', 1 / 30);
+          heard.push(levels.get(loop)!);
+        }
+        expect(heard.every((l) => l === 1), `${gun} at -${steps * 25}%`).toBe(true);
+      }
+    }
+  });
+
+  it('lets go of the flame at once when another gun is taken in hand', () => {
     const { levels, scape, run } = setup(false);
-    run.time = 5;
-    scape.shot('flamethrower', 5);
-    scape.shot('minigun', 5);
+    run.cheatGun('flamethrower');
+    scape.shot('flamethrower', run);
+    run.cheatGun('minigun');
     scape.update(run, 'playing', 1 / 60);
-    expect([levels.get('flame'), levels.get('spin')]).toEqual([1, 1]);
-    scape.update(run, 'paused', 1 / 60);
-    expect([levels.get('flame'), levels.get('spin')]).toEqual([0, 0]);
-    run.time = 6;
-    scape.update(run, 'playing', 1 / 60);
-    expect([levels.get('flame'), levels.get('spin')]).toEqual([0, 0]);
+    expect(levels.get('flame')).toBe(0);
   });
 
   it('crackles beside the burning barrel at the start and falls silent away from it', () => {
