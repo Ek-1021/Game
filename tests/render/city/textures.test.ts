@@ -9,13 +9,13 @@ const dir = fileURLToPath(new URL('../../../src/assets/city/', import.meta.url))
 
 /** Stands in for the graphics card: notes what is made and copied, and whether room for mipmaps was asked for. */
 function fakeCard() {
-  const made: { mipmaps: boolean }[] = [];
+  const made: { room: boolean; now: boolean }[] = [];
   const copies: { layer: number; mipmaps: boolean; into: Texture }[] = [];
   let restored: (() => void) | null = null;
   const renderer = {
     domElement: { addEventListener: (_: string, f: () => void) => (restored = f) },
-    initTexture: (t: Texture) => made.push({ mipmaps: t.generateMipmaps }),
-    copyTextureToTexture: (_a: Texture, into: Texture, _r: null, at: { z: number }) => copies.push({ layer: at.z, mipmaps: into.generateMipmaps, into }),
+    initTexture: (t: Texture) => made.push({ room: t.generateMipmaps, now: t.mipmapsAutoUpdate }),
+    copyTextureToTexture: (_a: Texture, into: Texture, _r: null, at: { z: number }) => copies.push({ layer: at.z, mipmaps: into.generateMipmaps && into.mipmapsAutoUpdate, into }),
   } as unknown as WebGLRenderer;
   return { renderer, made, copies, restore: () => restored?.() };
 }
@@ -62,12 +62,23 @@ describe('CityTextures', () => {
     const card = fakeCard();
     const t = new CityTextures();
     await t.load('high', get, net);
-    t.upload(card.renderer, 99);
-    expect(card.made).toEqual([{ mipmaps: true }, { mipmaps: true }]);
+    while (!t.complete) t.upload(card.renderer, 99);
+    expect(card.made).toEqual([{ room: true, now: false }, { room: true, now: false }]);
     for (const into of [t.uniforms.uCityColor.value, t.uniforms.uCityDetail.value]) {
       const mine = card.copies.filter((c) => c.into === into);
       expect(mine).toHaveLength(SURFACES.length);
       expect(mine.map((c) => c.mipmaps)).toEqual(mine.map((_, i) => i === mine.length - 1));
+    }
+  });
+
+  it('never works out the smaller sizes of both arrays in one frame', async () => {
+    const card = fakeCard();
+    const t = new CityTextures();
+    await t.load('high', get, net);
+    while (!t.complete) {
+      const before = card.copies.length;
+      t.upload(card.renderer, 99);
+      expect(card.copies.slice(before).filter((c) => c.mipmaps).length).toBeLessThanOrEqual(1);
     }
   });
 
@@ -76,7 +87,7 @@ describe('CityTextures', () => {
     const t = new CityTextures();
     await t.load('medium', get, net);
     expect(got.every((u) => /\.s\.(webp|jpg)/.test(u))).toBe(true);
-    t.upload(card.renderer, 99);
+    while (!t.complete) t.upload(card.renderer, 99);
     const small = t.uniforms.uCityColor.value;
     got.length = 0;
     t.onQuality('low');
@@ -97,7 +108,7 @@ describe('CityTextures', () => {
     const card = fakeCard();
     const t = new CityTextures();
     await t.load('high', get, net);
-    t.upload(card.renderer, 99);
+    while (!t.complete) t.upload(card.renderer, 99);
     got.length = 0;
     card.restore();
     await vi.waitFor(() => expect(got).toHaveLength(SURFACES.length * 2));

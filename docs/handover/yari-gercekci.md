@@ -33,7 +33,9 @@ Aynı mesajdaki "3B tarzında bir oyun olmayacak" sözü low poly'yi bırakmak o
 - Çatlak, çukur, yama, boya, is, yazı gibi izler ayrı bir ağdır (`marks`): döşenen resim tekrar ettiğini belli etmesin diye tek
   seferlik her şey orada.
 - Yüksek grafikte 1024, orta ve düşükte 512 piksel iner. Düşükte kabartma, su ve yansıma yoktur.
-- Kamerayla Asker arasındaki bina kesilince çizgili kapak yerine loş, eşyalı odalar görünür. Odalar bilerek karanlık tutulur
+- Kamerayla Asker arasındaki bina kesilince çizgili kapak yerine loş, eşyalı odalar görünür. Kesik yüzler gerçek geometridir
+  (`SECTION`, `art/buildings.ts`); malzeme tek yüzlüdür, iki yüzlü çizim yükü üçte bir artırıyordu. Bütünüyle kesilen parçalar hiç
+  çizilmez (`OCCLUSION.skip`). Odalar bilerek karanlık tutulur
   (`CITY_LOOK.indoors`): gezilebilir yer sanılmamalı.
 - Sokak lambasının ve varilin ışığını şehrin kendi malzemesi hesaplar (`city/lamp-light.ts`), yere serilen parlak daire kalktı.
   Lambalar gece görüş konisinin dışında da yeri aydınlatır; zombiler orada yine görünmez.
@@ -46,9 +48,10 @@ Aynı mesajdaki "3B tarzında bir oyun olmayacak" sözü low poly'yi bırakmak o
 |---|---|---|
 | İndirme (bir kez; çevrimdışı oyun için öbür boy da arkadan iner, toplam 13,3 MB) | 0 | yüksekte 10,9 MB, orta ve düşükte 2,9 MB |
 | Doku belleği (hesap) | 0 | yüksekte ≈ 224 MB, orta ve düşükte ≈ 56 MB |
-| Bina bloğunda üçgen | – | ortalama 20 bin, en çok 30 bin |
-| Bir karede üçgen (gölge ve 14 zombi dahil, aynı yer) | 279 bin | 411 bin |
+| Bina bloğunda üçgen | – | ortalama 21 bin, en çok 31 bin |
+| Bir karede üçgen (gölge ve 14 zombi dahil, aynı yer) | 279 bin | 412 bin |
 | Bir karede çizim | 40 | 39 |
+| Bir karenin süresi, ekran kartı olmadan (kavşak / meydan, yüksek) | 1 | yaklaşık 1,6 / 1,4 kat |
 
 ## Bakarken bilinmesi gerekenler
 

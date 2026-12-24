@@ -136,10 +136,13 @@ export class CityTextures {
       const into = job.color ? this.arrays.color : this.arrays.detail;
       this.copied++;
       // The smaller sizes are worked out from the whole array, once, with its last picture.
-      into.generateMipmaps = --this.left[job.color ? 'color' : 'detail'] === 0;
+      const last = --this.left[job.color ? 'color' : 'detail'] === 0;
+      into.mipmapsAutoUpdate = last;
       renderer.copyTextureToTexture(job.texture, into, null, new Vector3(0, 0, job.layer));
       image.close();
       job.texture.dispose();
+      // That is the heaviest step of all: never for both arrays in one frame.
+      if (last) break;
     }
     if (!this.complete || !this.arrays) return;
     const u = this.uniforms;
@@ -166,7 +169,9 @@ export class CityTextures {
   private allocate(renderer: WebGLRenderer, size: number, color: boolean): DataArrayTexture {
     const t = setUp(new DataArrayTexture(null, size, size, SURFACES.length), color);
     t.source.dataReady = false;
-    // Now, while it asks for mipmaps: the room for them is only made here.
+    // The room for the smaller sizes is made here too, but working them out waits for the last picture:
+    // doing it for the empty array was a long stall for nothing.
+    t.mipmapsAutoUpdate = false;
     renderer.initTexture(t);
     return t;
   }
