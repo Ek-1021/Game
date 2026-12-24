@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { triCount } from '../../src/render/art/geo';
 import { BUILDING_ART, buildBuilding, buildingHeights, floorTop } from '../../src/render/art/buildings';
 import { LAYER } from '../../src/render/city/pictures';
+import { OCCLUSION } from '../../src/render/occlusion';
 import type { BuildingSpec } from '../../src/sim/city-layout';
 import { kit } from './city-stuff';
 
@@ -157,6 +158,27 @@ describe('buildBuilding', () => {
     expect(Array.from(a.marks.getAttribute('tint').array)).toEqual(Array.from(b.marks.getAttribute('tint').array));
   });
 
+  it('closes itself where the cut goes through it: wall tops just below the cut, dark insides above', () => {
+    const s = spec({ ruin: 0 });
+    const { solid } = buildBuilding(s, kit);
+    const [pos, nrm, surf] = [solid.getAttribute('position'), solid.getAttribute('normal'), solid.getAttribute('surf')];
+    const cut = OCCLUSION.near.low - OCCLUSION.near.band / 2;
+    expect(BUILDING_ART.roomH).toBeLessThan(cut);
+    expect(BUILDING_ART.roomH).toBeGreaterThan(cut - 0.05);
+    let tops = 0;
+    let inside = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (nrm.getY(i) > 0.99 && Math.abs(pos.getY(i) - BUILDING_ART.roomH) < 1e-5) tops++;
+      // Section faces glow by themselves; those above the rooms look into the building.
+      if (surf.getW(i) > 0 && surf.getX(i) === LAYER.concrete && Math.abs(nrm.getY(i)) < 0.1) {
+        inside++;
+        expect(pos.getX(i) * nrm.getX(i) + pos.getZ(i) * nrm.getZ(i)).toBeLessThan(0);
+      }
+    }
+    expect(tops).toBeGreaterThanOrEqual(16);
+    expect(inside).toBeGreaterThan(100);
+  });
+
   it('covers the ground floor from above with floors, so the cut never shows a hole in the world', () => {
     for (const style of ['shop', 'apartment', 'tower'] as const) {
       const one = { x: 0, z: 0, w: 12, d: 16, floors: style === 'shop' ? 2 : 6, style, ruin: 0.5, front: 2 as const, seed: 9 };
@@ -168,11 +190,11 @@ describe('buildBuilding', () => {
       const p = [new Vector3(), new Vector3(), new Vector3()] as const;
       for (let i = 0; i < idx.count; i += 3) {
         const at = [0, 1, 2].map((k) => idx.getX(i + k));
-        if (at.some((v) => Math.abs(nrm.getY(v)) < 0.99 || pos.getY(v) > 0.06)) continue;
+        if (at.some((v) => Math.abs(nrm.getY(v)) < 0.99 || (pos.getY(v) > 0.06 && Math.abs(pos.getY(v) - BUILDING_ART.roomH) > 1e-5))) continue;
         p.forEach((v, k) => v.fromBufferAttribute(pos, at[k]!));
         area += p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0])).length() / 2;
       }
-      // The rooms, and the footing under the outer walls; the partitions stand on the rest.
+      // The rooms' floors and the tops of the walls between them.
       expect(area).toBeGreaterThan(one.w * one.d * 0.94);
     }
   });

@@ -11,19 +11,18 @@
  * Also owns the occlusion uniforms that keep the survivor and the street
  * around them visible behind props and buildings (see occlusion.ts).
  */
-import { DoubleSide, Group, type Material, Mesh, type Scene, Vector3 } from 'three';
+import { Group, type Material, Mesh, type Scene, Vector3 } from 'three';
 import type { AppSystem, FrameContext } from '../app/app';
 import { CHUNK_SIZE } from '../sim/city-layout';
 import type { Run } from '../sim/run';
 import { groundHeightAt } from './art/ground';
 import { createFlatMaterial } from './art/material';
-import { createCityMaterial, sectionPatch } from './city/material';
+import { createCityMaterial } from './city/material';
 import { CityTextures } from './city/textures';
 import { CHUNK_LAYERS, type CancelBuild, type ChunkBuilder, type LayerName } from './city-builders';
 import type { ChunkGeometry } from './city-chunk';
 import {
   createOcclusionUniforms,
-  OCCLUSION,
   occlusionPatch,
   type OcclusionUniforms,
   updateOcclusion,
@@ -105,8 +104,7 @@ export class CityView implements AppSystem {
       marks: createCityMaterial('mark', t, { full, patches: [occlusionPatch(u, { near: true })] }),
       buildings: createCityMaterial('building', t, {
         full,
-        side: DoubleSide,
-        patches: [occlusionPatch(u, { near: true }), sectionPatch(u.uOcclCam, OCCLUSION.near.low)],
+        patches: [occlusionPatch(u, { near: true, skip: true })],
       }),
       props: createFlatMaterial({ roughness: CITY_VIEW.propRoughness, patches: [occlusionPatch(u)] }),
     };
@@ -255,6 +253,8 @@ export class CityView implements AppSystem {
     const meshes = {} as Record<LayerName, Mesh>;
     for (const layer of CHUNK_LAYERS) {
       const mesh = new Mesh(geo[layer], this.materials[layer]);
+      // The ground fills the screen and costs the most to draw: last, so that nothing standing on it is painted over it.
+      if (layer === 'ground') mesh.renderOrder = 1;
       mesh.name = layer;
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();

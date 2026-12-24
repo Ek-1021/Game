@@ -5,19 +5,18 @@
  *
  * - `ground` mixes two surfaces by height (dirt settles in the joints, grass
  *   breaks up at its edge) and can be wet: water fills what lies low.
- * - `building` shows one surface; what an occlusion cut opens is drawn as a
- *   dark section.
+ * - `building` shows one surface; what lies in a room is kept dim.
  * - `mark` is laid over the others, see-through where its picture is.
  *
  * The moon stands behind the walls the camera sees, so a fill light from the
  * camera's side brings out their relief (as SKIN_LOOK.fill does for bodies).
  * On low graphics there are no normals, wetness or reflections.
  */
-import { Color, MeshLambertMaterial, MeshStandardMaterial, type Side, type Vector3, Vector4 } from 'three';
+import { Color, DoubleSide, MeshLambertMaterial, MeshStandardMaterial, Vector4 } from 'three';
 import { PAL } from '../../config/palette';
 import { insertAfter, insertBefore, type ShaderPatch } from '../art/shader-patch';
 import { visionPatch } from '../art/vision';
-import { LAMP_FRAGMENT, LAMP_FRAGMENT_HEAD, LAMP_VERTEX, LAMP_VERTEX_HEAD, LAMPS } from './lamp-light';
+import { lampCode, LAMPS } from './lamp-light';
 import { type SurfaceName, SURFACES } from './pictures';
 import type { CityUniforms } from './textures';
 
@@ -54,9 +53,6 @@ const ROUGH: Partial<Record<SurfaceName, readonly [number, number]>> = {
   sheet: [0.5, 0.15],
 };
 
-/** How a wall looks where the occlusion cut goes through it. */
-const SECTION = { size: 3, dark: 0.2, blur: 1.5 } as const;
-
 export type CityMaterialKind = 'ground' | 'building' | 'mark';
 
 const f = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(n));
@@ -87,6 +83,7 @@ function cityPatch(kind: CityMaterialKind, full: boolean, u: CityUniforms): Shad
   const L = CITY_LOOK;
   const ground = kind === 'ground';
   const mark = kind === 'mark';
+  const lamps = lampCode(kind === 'building');
   const surfaces = {
     value: SURFACES.map((s) => {
       const [rough, polish] = ROUGH[s.name] ?? [0.92, 0.06];
@@ -118,9 +115,12 @@ cityDetail = mix( cityDetail, cityDetailB, cityK );
 cityS = mix( cityS, cityT, cityK );`;
   const wet = `
 float cityWet = 1.0 - vCityTint.a;
-// Water stands by the lie of the land, not in every pore: the height is read blurred.
-float cityLie = mix( textureLod( uCityDetail, vec3( cityUv, float( cityA ) ), log2( float( textureSize( uCityDetail, 0 ).x ) ) - 4.0 ).b, cityDetail.b, 0.04 );
-float cityWater = smoothstep( 0.0, 0.14, cityWet * 1.25 - 0.2 - cityLie * 0.95 );
+float cityWater = 0.0;
+if ( cityWet > 0.16 ) {
+  // Water stands by the lie of the land, not in every pore: the height is read blurred.
+  float cityLie = mix( textureLod( uCityDetail, vec3( cityUv, float( cityA ) ), log2( float( textureSize( uCityDetail, 0 ).x ) ) - 4.0 ).b, cityDetail.b, 0.04 );
+  cityWater = smoothstep( 0.0, 0.14, cityWet * 1.25 - 0.2 - cityLie * 0.95 );
+}
 cityColor *= 1.0 - ${f(L.damp)} * smoothstep( 0.05, 0.6, cityWet ) - 0.25 * cityWater;
 // It only shines where it has already closed over the stones, or its edge would glitter.
 float cityShine = smoothstep( 0.35, 1.0, cityWater );`;
@@ -134,8 +134,8 @@ ${mark ? 'diffuseColor.a *= min( 1.0, cityDetail.b * 1.45 ) * vCityTint.a;\nif (
     key: `city-${kind}-${full ? 'full' : 'plain'}`,
     apply(shader) {
       Object.assign(shader.uniforms, uniforms, LAMPS, { uCityColor: u.uCityColor, uCityDetail: u.uCityDetail });
-      let v = insertAfter(shader.vertexShader, '#include <common>', `${VERTEX_HEAD}\n${LAMP_VERTEX_HEAD}`);
-      v = insertAfter(v, '#include <begin_vertex>', `${VERTEX}\n${LAMP_VERTEX}`);
+      let v = insertAfter(shader.vertexShader, '#include <common>', `${VERTEX_HEAD}\n${lamps.vertexHead}`);
+      v = insertAfter(v, '#include <begin_vertex>', `${VERTEX}\n${lamps.vertex}`);
       shader.vertexShader = v;
       let s = insertAfter(
         shader.fragmentShader,
@@ -147,7 +147,8 @@ varying vec2 vCityMix;
 flat varying vec2 vCityLayer;
 uniform highp sampler2DArray uCityColor, uCityDetail;
 uniform vec4 uCitySurface[ ${SURFACES.length} ];
-uniform vec3 uCitySky, uCityHorizon, uCityMoon;${LAMP_FRAGMENT_HEAD}${full ? MIRROR : ''}`,
+uniform vec3 uCitySky, uCityHorizon, uCityMoon;
+${lamps.fragmentHead}${full ? MIRROR : ''}`,
       );
       s = insertAfter(s, '#include <map_fragment>', [read, ground ? mixB : '', ground && full ? wet : '', paint].join('\n'));
       if (full) {
@@ -160,10 +161,18 @@ float cityGloss = ${gloss};
 roughnessFactor = mix( cityS.y - cityS.z * ( ${mark ? '0.5' : 'cityDetail.b'} - 0.5 ) * 2.0, 0.14, cityGloss );
 ${ground ? `roughnessFactor = mix( roughnessFactor * ( 1.0 - 0.35 * smoothstep( 0.1, 0.8, cityWet ) ), ${f(L.water)}, cityShine );\ncityGloss = max( cityGloss, cityShine );` : ''}`,
         );
+        const slope = `vec2 cityN = ( cityDetail.rg * 2.0 - 1.0 ) * ${f(L.relief[kind])}`;
         s = insertAfter(
           s,
           '#include <normal_fragment_maps>',
-          `
+          ground
+            ? // Its pictures all lie the same way (right is east, down is south): no need to work the directions out.
+              `
+{
+  ${slope} * ( 1.0 - smoothstep( 0.0, 0.35, cityWater ) );
+  normal = normalize( normal + ( viewMatrix * vec4( cityN.x, 0.0, cityN.y, 0.0 ) ).xyz );
+}`
+            : `
 {
   vec3 cityQ0 = dFdx( - vViewPosition ), cityQ1 = dFdy( - vViewPosition );
   vec2 citySt0 = dFdx( vCityUv ), citySt1 = dFdy( vCityUv );
@@ -172,7 +181,7 @@ ${ground ? `roughnessFactor = mix( roughnessFactor * ( 1.0 - 0.35 * smoothstep( 
   vec3 cityB0 = cityP1 * citySt0.y + cityP0 * citySt1.y;
   float cityDet = max( dot( cityT0, cityT0 ), dot( cityB0, cityB0 ) );
   float cityInv = cityDet == 0.0 ? 0.0 : inversesqrt( cityDet );
-  vec2 cityN = ( cityDetail.rg * 2.0 - 1.0 ) * ${f(L.relief[kind])}${ground ? ' * ( 1.0 - smoothstep( 0.0, 0.35, cityWater ) )' : ''};
+  ${slope};
   normal = normalize( ( cityT0 * cityN.x + cityB0 * cityN.y ) * cityInv * faceDirection + normal * sqrt( max( 0.05, 1.0 - dot( cityN, cityN ) ) ) );
 }`,
         );
@@ -190,7 +199,7 @@ ${ground ? `roughnessFactor = mix( roughnessFactor * ( 1.0 - 0.35 * smoothstep( 
       s = insertAfter(
         s,
         '#include <emissivemap_fragment>',
-        `${LAMP_FRAGMENT}
+        `${lamps.fragment}
 ${ground ? '' : 'lampLight *= 1.0 - vCityMix.x;\nvisionLamp *= 1.0 - vCityMix.x;'}
 totalEmissiveRadiance += diffuseColor.rgb * lampLight;
 totalEmissiveRadiance += cityPaint * vCityMix.y * ${f(L.glow)};
@@ -202,45 +211,18 @@ ${L.fill[kind] > 0 ? `totalEmissiveRadiance += diffuseColor.rgb * ( saturate( do
   };
 }
 
-/**
- * Cut-open walls in section: their insides (back faces, all that shows between
- * a wall's two faces) are drawn as one dark surface of broken masonry, laid on
- * the plane of the cut so that it does not bend with the faces behind it. It
- * replaces the lit result: the cut-away floors still cast their shadow here.
- */
-export function sectionPatch(cam: { value: Vector3 }, planeY: number): ShaderPatch {
-  const masonry = SURFACES.findIndex((s) => s.name === 'concrete');
-  return {
-    key: 'section',
-    apply(shader) {
-      shader.uniforms.uSectionCam = cam;
-      shader.vertexShader = insertAfter(shader.vertexShader, '#include <common>', 'varying vec3 vSectionWorld;');
-      shader.vertexShader = insertAfter(shader.vertexShader, '#include <project_vertex>', 'vSectionWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-      shader.fragmentShader = insertAfter(shader.fragmentShader, '#include <common>', 'varying vec3 vSectionWorld;\nuniform vec3 uSectionCam;');
-      shader.fragmentShader = insertBefore(
-        shader.fragmentShader,
-        '#include <opaque_fragment>',
-        `
-vec2 sectionP = uSectionCam.xz + ( vSectionWorld.xz - uSectionCam.xz ) * ( uSectionCam.y - ${f(planeY)} ) / max( uSectionCam.y - vSectionWorld.y, 0.05 );
-vec3 sectionColor = texture( uCityColor, vec3( sectionP / ${f(SECTION.size)}, ${f(masonry)} ), ${f(SECTION.blur)} ).rgb * ${f(SECTION.dark)};
-if ( ! gl_FrontFacing ) outgoingLight = sectionColor;`,
-      );
-    },
-  };
-}
-
 export interface CityMaterialOptions {
   /** Off on low graphics: colour only. */
   full: boolean;
-  side?: Side;
   patches?: ShaderPatch[];
 }
 
 export function createCityMaterial(kind: CityMaterialKind, uniforms: CityUniforms, o: CityMaterialOptions): MeshStandardMaterial | MeshLambertMaterial {
   const common = {
-    ...(o.side !== undefined ? { side: o.side } : {}),
+    shadowSide: DoubleSide,
     ...(kind === 'mark' ? { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } : {}),
   };
+  // Thin things cast their shadow whichever way they face the moon.
   const m = o.full ? new MeshStandardMaterial({ ...common, roughness: 1, metalness: 0 }) : new MeshLambertMaterial(common);
   const patches = [cityPatch(kind, o.full, uniforms), ...(o.patches ?? []), visionPatch()];
   m.onBeforeCompile = (shader) => {

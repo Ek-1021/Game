@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseKit, pieceOf } from '../../../src/render/city/kit';
 import { MeshBuilder } from '../../../src/render/city/mesh-builder';
 import { LAYER, PICTURES, SURFACES } from '../../../src/render/city/pictures';
+import { OCCLUSION } from '../../../src/render/occlusion';
 import { kit, kitBytes } from '../city-stuff';
 
 describe('the kit file', () => {
@@ -61,6 +62,26 @@ describe('MeshBuilder', () => {
       b.floor(0, 0, 2, 3, 0, { layer: LAYER.concrete }, [0, 0], up > 0);
       expect(facing(b)).toBeCloseTo(1);
     }
+  });
+
+  it('tells the occlusion cut how far a face reaches north and south, if it lies wholly above the cut', () => {
+    const { over, reach } = OCCLUSION.skip;
+    const least = (f: (b: MeshBuilder) => void): number[] => {
+      const b = new MeshBuilder(true);
+      f(b);
+      const t = b.build().getAttribute('tint');
+      return [...new Set(Array.from({ length: t.count }, (_, i) => t.getW(i)))];
+    };
+    const look = { layer: LAYER.concrete };
+    // A floor 3 m deep: told so with a little to spare, the same at every corner.
+    const [w, ...rest] = least((b) => b.floor(0, 0, 9, 3, over + 1, look));
+    expect(rest).toEqual([]);
+    expect(w! * reach).toBeGreaterThan(3);
+    expect(w! * reach).toBeLessThan(3.2);
+    // Too low, or too deep to tell: never skipped.
+    expect(least((b) => b.floor(0, 0, 9, 3, over - 0.1, look))).toEqual([1]);
+    expect(least((b) => b.floor(0, 0, 9, 7, over + 1, look))).toEqual([1]);
+    expect(least((b) => b.piece(kit, pieceOf(kit, 'top_1'), { x: 0, y: over + 1, z: 0, yaw: 0.4 })).every((v) => v < 0.99)).toBe(true);
   });
 
   it('packs a corner into 32 bytes: tint as its root, opacity, surface', () => {

@@ -21,6 +21,7 @@ import type { BuildingSpec } from '../../sim/city-layout';
 import { type Kit, pieceOf } from '../city/kit';
 import { blend, MeshBuilder, type Placing, shade, type Tint, WHITE } from '../city/mesh-builder';
 import { LAYER, type PictureName, PICTURES } from '../city/pictures';
+import { OCCLUSION } from '../occlusion';
 import type { Vec3 } from './geo';
 
 /** Visual building dimensions (metres). Not gameplay: collision uses the footprint only. */
@@ -39,8 +40,8 @@ export const BUILDING_ART = {
   recess: 0.17,
   frontRecess: 0.26,
   wall: 0.3,
-  /** Height of the rooms' walls: over the occlusion cut (OCCLUSION.near.low). */
-  roomH: 2.45,
+  /** Height of the rooms' walls and of the tops they end in: just under the occlusion cut, which leaves them whole. */
+  roomH: OCCLUSION.near.low - OCCLUSION.near.band / 2 - 0.01,
   /** Nothing below this height may stick out of the footprint (people walk there). */
   clearance: 2.45,
   /** Most copies of the costlier parts on one building. */
@@ -94,6 +95,13 @@ const PAINTS: readonly Tint[] = CITY_TINTS.paints;
 const ROOMS: readonly Tint[] = CITY_TINTS.rooms;
 const CLOTHS: readonly Tint[] = CITY_TINTS.cloths;
 const STONE: Tint = CITY_TINTS.stone;
+
+/**
+ * A wall or floor where the occlusion cut goes through it: one dark tone that no light changes (the
+ * floors that were cut away still cast their shadow here). Such faces stand inside every building,
+ * looking inwards, so nothing has to be drawn from both sides to look solid when it is cut open.
+ */
+const SECTION = { layer: LAYER.concrete, tint: [0, 0, 0] as Tint, glow: 0.12 };
 
 interface Facade {
   origin: Vec3;
@@ -740,16 +748,26 @@ class BuildingBuilder {
     const T = BUILDING_ART.wall;
     const H = BUILDING_ART.roomH;
     const s = this.solid;
-    const y = 0.03;
-    const under = { layer: LAYER.concrete, tint: WHITE };
-    // Seen through the cut from inside the walls: the underside of their footing, and of the ceiling.
+    // The walls' tops at the height of the cut.
     for (const [x0, z0, x1, z1] of [
       [-hw, -hd, hw, -hd + T],
       [-hw, hd - T, hw, hd],
       [-hw, -hd + T, -hw + T, hd - T],
       [hw - T, -hd + T, hw, hd - T],
-    ] as const) s.floor(x0, z0, x1, z1, y, under, [0, 0], false);
-    s.floor(-hw, -hd, hw, hd, this.grid.groundH - 0.12, under, [0, 0], false);
+    ] as const) s.floor(x0, z0, x1, z1, H, SECTION);
+    // Above it the inside of the shell, floor by floor, and the first floor.
+    const { nx, nz, cw, cd, groundH } = this.grid;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) s.floor(-hw + i * cw, -hd + j * cd, -hw + (i + 1) * cw, -hd + (j + 1) * cd, groundH - 0.1, SECTION);
+    for (const side of [0, 1, 2, 3] as const) {
+      const f = this.facadeOf(side);
+      f.floors.forEach((fl, k) => {
+        for (let level = 0; level < fl; level++) {
+          const [y0, y1] = [level === 0 ? H : this.top(level), this.top(level + 1) - 0.02];
+          const [u0, u1] = [k * f.seg, (k + 1) * f.seg];
+          s.sheet([this.at(f, u0, y0, -0.02), this.at(f, u1, y0, -0.02), this.at(f, u1, y1, -0.02), this.at(f, u0, y1, -0.02)], minus(f.n), f.t, DOWN, SECTION);
+        }
+      });
+    }
     this.room(-hw + T, -hd + T, hw - T, hd - T, 0, H);
   }
 
@@ -768,13 +786,18 @@ class BuildingBuilder {
       const [from, to] = across ? [z0, z1] : [x0, x1];
       const gap = r.range(from + 0.4, to - 1.5);
       const wall = { layer: LAYER.inner, tint: shade(r.pick(ROOMS), dim), indoors: 1 };
+      // The doorway's threshold.
+      const sill = { layer: LAYER.concrete, tint: shade(WHITE, dim * 0.8), indoors: 1 };
+      if (across) s.floor(at - T / 2, gap, at + T / 2, gap + 1.05, 0.05, sill);
+      else s.floor(gap, at - T / 2, gap + 1.05, at + T / 2, 0.05, sill);
       for (const [a, b] of [
         [from, gap],
         [gap + 1.05, to],
       ] as const) {
         if (b - a < 0.05) continue;
-        if (across) s.box(at - T / 2, 0.03, a, at + T / 2, H, b, wall);
-        else s.box(a, 0.03, at - T / 2, b, H, at + T / 2, wall);
+        const [px0, pz0, px1, pz1] = across ? [at - T / 2, a, at + T / 2, b] : [a, at - T / 2, b, at + T / 2];
+        s.box(px0, 0.03, pz0, px1, H, pz1, wall, '+y-y');
+        s.floor(px0, pz0, px1, pz1, H, SECTION);
       }
       if (across) {
         this.room(x0, z0, at - T / 2, z1, depth + 1, H);
@@ -834,7 +857,7 @@ export function raiseBuilding(spec: BuildingSpec, kit: Kit, solid: MeshBuilder, 
 
 /** One building on its own. */
 export function buildBuilding(spec: BuildingSpec, kit: Kit): { solid: BufferGeometry; marks: BufferGeometry } {
-  const solid = new MeshBuilder();
+  const solid = new MeshBuilder(true);
   const marks = new MeshBuilder();
   raiseBuilding(spec, kit, solid, marks);
   return { solid: solid.build(), marks: marks.build() };

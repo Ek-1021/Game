@@ -13,6 +13,7 @@ import {
   DataArrayTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
+  LinearMipmapNearestFilter,
   RepeatWrapping,
   SRGBColorSpace,
   type Texture,
@@ -37,9 +38,11 @@ export interface CityUniforms {
 function setUp(t: DataArrayTexture, color: boolean): DataArrayTexture {
   t.wrapS = t.wrapT = RepeatWrapping;
   t.magFilter = LinearFilter;
-  t.minFilter = LinearMipmapLinearFilter;
+  // Relief hides the step from one size to the next; colour would show it.
+  t.minFilter = color ? LinearMipmapLinearFilter : LinearMipmapNearestFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 4;
+  // The camera looks down steeply: two samples cover the slant.
+  t.anisotropy = color ? 2 : 1;
   if (color) t.colorSpace = SRGBColorSpace;
   t.needsUpdate = true;
   return t;

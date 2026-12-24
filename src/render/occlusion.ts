@@ -18,7 +18,7 @@
  * On screen the hole is the projection of a ground disc around the
  * survivor, so it hugs the street instead of being an arbitrary circle.
  * Buildings also get a near cut (see OCCLUSION.near); what it opens shows the
- * rooms inside, and the cut walls in section (`city/material.ts`).
+ * rooms inside, and the cut walls in section (`indoors` in art/buildings.ts).
  *
  * The uniforms are shared objects: every patched material reads the same
  * values, updated once per frame by `updateOcclusion`. `occlusionAt` is the
@@ -53,7 +53,14 @@ export const OCCLUSION = {
    * the street ahead, and on a wide screen the camera (≈24 m up, ≈15 m
    * back) can sit inside a tower.
    */
-  near: { from: 2, to: 5, high: 400, low: 2.2, band: 0.3 },
+  near: { from: 2, to: 5, high: 400, low: 2.2, band: 0.1 },
+  /**
+   * What lies wholly above `over` metres can be left out before it is drawn once all of it is
+   * inside the full near cut: every pixel would be discarded, at the full price of a pixel. For that a
+   * corner has to know how far its face reaches north and south (the camera always looks north):
+   * the city writes that reach, up to `reach` metres, into `tint.a` (city/mesh-builder.ts; 1 = never skip).
+   */
+  skip: { over: 2.26, reach: 6.3 },
 } as const;
 
 export interface OcclusionUniforms {
@@ -116,7 +123,7 @@ float occlDither(vec2 p) {
 }`;
 
 /** The cut for props and buildings (see the module comment); `near` adds the building near cut. */
-export function occlusionPatch(u: OcclusionUniforms, opts: { near?: boolean } = {}): ShaderPatch {
+export function occlusionPatch(u: OcclusionUniforms, opts: { near?: boolean; skip?: boolean } = {}): ShaderPatch {
   const O = OCCLUSION;
   const N = O.near;
   const nearCode = opts.near
@@ -124,8 +131,13 @@ export function occlusionPatch(u: OcclusionUniforms, opts: { near?: boolean } = 
   float cutH = mix(${f(N.high)}, ${f(N.low)}, smoothstep(${f(N.from)}, ${f(N.to)}, along));
   cut = clamp((vOcclWorld.y - cutH) / ${f(N.band)} + 0.5, 0.0, 1.0);`
     : '';
+  // Behind the far plane, all in one point. A face with only some corners this far in is cut whole by the pixels' own rule.
+  const skipCode = opts.skip
+    ? `
+if (tint.a < 0.99 && dot(vOcclWorld.xz - uOcclPlayer, normalize(uOcclCam.xz - uOcclPlayer + vec2(1e-5, 0.0))) > ${f(N.to)} + tint.a * ${f(O.skip.reach)}) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);`
+    : '';
   return {
-    key: opts.near ? 'occl-near' : 'occl',
+    key: `occl${opts.near ? '-near' : ''}${opts.skip ? '-skip' : ''}`,
     apply(shader) {
       shader.uniforms.uOcclCam = u.uOcclCam;
       shader.uniforms.uOcclPlayer = u.uOcclPlayer;
@@ -133,8 +145,9 @@ export function occlusionPatch(u: OcclusionUniforms, opts: { near?: boolean } = 
       shader.vertexShader = insertAfter(
         shader.vertexShader,
         '#include <project_vertex>',
-        'vOcclWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+        `vOcclWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;${skipCode}`,
       );
+      if (opts.skip) shader.vertexShader = insertAfter(shader.vertexShader, '#include <common>', 'uniform vec3 uOcclCam;\nuniform vec2 uOcclPlayer;');
       shader.fragmentShader = insertAfter(
         shader.fragmentShader,
         '#include <common>',

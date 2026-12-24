@@ -29,23 +29,48 @@ export const LAMPS = {
   uLampColor: { value: Array.from({ length: LAMP_COUNT }, () => new Color(0, 0, 0)) },
 };
 
-export const LAMP_VERTEX_HEAD = 'varying vec3 vLampWorld;';
-export const LAMP_VERTEX = 'vLampWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;';
-
-export const LAMP_FRAGMENT_HEAD = `
-varying vec3 vLampWorld;
+const UNIFORMS = `
 uniform vec4 uLampAt[ ${LAMP_COUNT} ];
-uniform vec3 uLampColor[ ${LAMP_COUNT} ];`;
+uniform vec3 uLampColor[ ${LAMP_COUNT} ];
+vec3 lampPools( vec3 at ) {
+  vec3 light = vec3( 0.0 );
+  if ( at.y > ${LAMP_LIGHT.climb.toFixed(1)} ) return light;
+  for ( int i = 0; i < ${LAMP_COUNT}; i ++ ) {
+    vec2 d = ( at.xz - uLampAt[ i ].xy ) * uLampAt[ i ].z;
+    float k = max( 0.0, 1.0 - dot( d, d ) );
+    light += uLampColor[ i ] * ( k * sqrt( k ) * uLampAt[ i ].w );
+  }
+  return light * ( 1.0 - at.y / ${LAMP_LIGHT.climb.toFixed(1)} );
+}`;
 
 /** Leaves the light in `lampLight` and tells the night's sight how bright it is. */
-export const LAMP_FRAGMENT = `
-vec3 lampLight = vec3( 0.0 );
-for ( int i = 0; i < ${LAMP_COUNT}; i ++ ) {
-  vec2 lampD = ( vLampWorld.xz - uLampAt[ i ].xy ) * uLampAt[ i ].z;
-  float lampK = max( 0.0, 1.0 - dot( lampD, lampD ) );
-  lampK *= sqrt( lampK ) * uLampAt[ i ].w;
-  lampLight += uLampColor[ i ] * lampK;
-}
-lampLight *= max( 0.0, 1.0 - vLampWorld.y / ${LAMP_LIGHT.climb.toFixed(1)} );
+const USE = `
 visionLamp = min( 1.0, lampLight.r * ${LAMP_LIGHT.lifts.toFixed(1)} );
 lampLight *= ${LAMP_LIGHT.gain.toFixed(1)};`;
+
+interface LampCode {
+  vertexHead: string;
+  vertex: string;
+  fragmentHead: string;
+  fragment: string;
+}
+
+/**
+ * On the ground, whose corners are a metre apart, a pool is worked out for each corner: a seventh
+ * of the cost of doing it for each pixel, and it looks the same. Walls have corners metres apart.
+ */
+export function lampCode(fine: boolean): LampCode {
+  return fine
+    ? {
+        vertexHead: 'varying vec3 vLampWorld;',
+        vertex: 'vLampWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;',
+        fragmentHead: `varying vec3 vLampWorld;${UNIFORMS}`,
+        fragment: `vec3 lampLight = lampPools( vLampWorld );${USE}`,
+      }
+    : {
+        vertexHead: `varying vec3 vLampLight;${UNIFORMS}`,
+        vertex: 'vLampLight = lampPools( ( modelMatrix * vec4( transformed, 1.0 ) ).xyz );',
+        fragmentHead: 'varying vec3 vLampLight;',
+        fragment: `vec3 lampLight = vLampLight;${USE}`,
+      };
+}

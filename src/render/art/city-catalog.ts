@@ -4,7 +4,7 @@
  * ruin, and a whole city block by kind, built exactly as the game builds
  * them (templates with baked AO, the chunk builder).
  */
-import { Box3, DoubleSide, Group, type Material, Mesh, type BufferGeometry, type Object3D } from 'three';
+import { Box3, Group, type Material, Mesh, type BufferGeometry, type Object3D } from 'three';
 import { type BlockKind, type BuildingStyle, CHUNK_SIZE, generateChunk } from '../../sim/city-layout';
 import { buildChunkGeometry, PropTemplates } from '../city-chunk';
 import { buildBuilding } from './buildings';
@@ -55,7 +55,7 @@ function materials(t: CityTextures): { ground: Material; marks: Material; buildi
   return {
     ground: createCityMaterial('ground', t.uniforms, { full: true }),
     marks: createCityMaterial('mark', t.uniforms, { full: true }),
-    buildings: createCityMaterial('building', t.uniforms, { full: true, side: DoubleSide }),
+    buildings: createCityMaterial('building', t.uniforms, { full: true }),
   };
 }
 

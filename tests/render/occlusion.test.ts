@@ -66,6 +66,20 @@ describe('occlusionPatch', () => {
     expect(a.fragmentShader).not.toContain(String(OCCLUSION.near.low));
     expect(b.fragmentShader).toContain(String(OCCLUSION.near.low));
   });
+
+  it('leaves out faces that are wholly cut before they are drawn, only where it is told of them', () => {
+    const skip = shaderOf('standard');
+    const u = createOcclusionUniforms();
+    const p = occlusionPatch(u, { near: true, skip: true });
+    p.apply(skip);
+    expect(skip.vertexShader).toMatch(/if \(tint\.a < 0\.99 && .* > 5\.0 \+ tint\.a \* 6\.3\) gl_Position/);
+    // Nothing may be skipped that a pixel of could still show: only above the full cut.
+    expect(OCCLUSION.skip.over).toBeGreaterThan(OCCLUSION.near.low + OCCLUSION.near.band / 2);
+    const plain = shaderOf('standard');
+    occlusionPatch(u, { near: true }).apply(plain);
+    expect(plain.vertexShader).not.toContain('tint.a');
+    expect(p.key).not.toBe(occlusionPatch(u, { near: true }).key);
+  });
 });
 
 describe('updateOcclusion', () => {

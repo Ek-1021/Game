@@ -161,7 +161,7 @@ export function buildChunkGeometry(layout: ChunkLayout, templates: PropTemplates
   const oz = layout.cz * CHUNK_SIZE;
   const ground = new MeshBuilder();
   const marks = new MeshBuilder();
-  const buildings = new MeshBuilder();
+  const buildings = new MeshBuilder(true);
   const props = new LayerBuilder();
 
   buildGround(layout, kit, ground, marks);

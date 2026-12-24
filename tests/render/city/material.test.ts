@@ -1,6 +1,6 @@
-import { ShaderLib, UniformsUtils, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import { DoubleSide, FrontSide, ShaderLib, UniformsUtils, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
-import { createCityMaterial, sectionPatch } from '../../../src/render/city/material';
+import { createCityMaterial } from '../../../src/render/city/material';
 import { SURFACES } from '../../../src/render/city/pictures';
 import { CityTextures } from '../../../src/render/city/textures';
 
@@ -39,21 +39,16 @@ describe('createCityMaterial', () => {
     }
   });
 
+  it('draws every face from one side only, but lets thin ones cast a shadow either way', () => {
+    // From both sides the inside of every wall was painted under its outside, at the full price.
+    for (const kind of ['ground', 'building', 'mark'] as const) {
+      const m = createCityMaterial(kind, u, { full: true });
+      expect([m.side, m.shadowSide]).toEqual([FrontSide, DoubleSide]);
+    }
+  });
+
   it('gives each shader its own cache key', () => {
     const keys = (['ground', 'building', 'mark'] as const).flatMap((k) => [true, false].map((full) => createCityMaterial(k, u, { full }).customProgramCacheKey()));
     expect(new Set(keys).size).toBe(6);
-  });
-});
-
-describe('sectionPatch', () => {
-  it('draws cut-open walls unlit and dark: the floors that were cut away still cast their shadow there', () => {
-    const cam = { value: new Vector3() };
-    const s = compiled(createCityMaterial('building', u, { full: true, patches: [sectionPatch(cam, 2.2)] }));
-    expect(s.uniforms.uSectionCam).toBe(cam);
-    const at = s.fragmentShader.indexOf('if ( ! gl_FrontFacing ) outgoingLight = sectionColor;');
-    expect(at).toBeGreaterThan(0);
-    // After the rooms' own dimming, right before the result is written.
-    expect(at).toBeGreaterThan(s.fragmentShader.indexOf('outgoingLight *= 1.0 -'));
-    expect(at).toBeLessThan(s.fragmentShader.indexOf('#include <opaque_fragment>'));
   });
 });
