@@ -19,7 +19,7 @@ Aynı mesajdaki "3B tarzında bir oyun olmayacak" sözü low poly'yi bırakmak o
 - Zombilerin üç ayrıntı düzeyi var (Asker ile Dev'in iki): görünen toplam zombi arttıkça hafif modele geçilir, sınırlar
   grafik ayarına göre `CHARACTER_VIEW.detailBodies`. Azman ve Dev, yüksek ve orta ayarda bir düzey daha ayrıntılı kalır.
 - Işık: oyun kamerası karanlık şehre yukarıdan bakar; gerçek renkler orada siyaha döner. `SKIN_LOOK` koyu tonları açar ve
-  kamera tarafından hafif bir dolgu ışığı verir. Değerler oyunun içinde gece ve gündüz bakılarak seçildi.
+  kamera tarafından hafif bir dolgu ışığı verir. Değerler oyunun içinde bakılarak seçildi; `day…` ile başlayanlar gündüzün.
 - Modeller dosyadan yüklenir (toplam ≈ 10 MB, ilk ziyarette bir kez; sonra çevrimdışı da var). Menü hemen açılır, oyun
   karakterler gelene kadar bekler ve yüzdeyi yazar. İnmeyen dosya yeniden istenir (`src/core/persist.ts`, seslerle ortak).
 - Modeller nasıl yapılır: `scripts/models/README.md`.

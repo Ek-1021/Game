@@ -32,9 +32,9 @@ export const CITY_LOOK = {
   relief: { ground: 1.15, building: 1.2, mark: 1.0 },
   /** Lifts the pictures' darks so they read at night, as SKIN_LOOK.lift does. */
   lift: { ground: 0.8, building: 1.25, mark: 0.95 },
-  dayLift: { ground: 3.4, building: 2.0, mark: 2.6 },
+  dayLift: { ground: 4.3, building: 2.0, mark: 2.6 },
   /** Lifted colours pale; by day this gives them back. */
-  dayVivid: 1.3,
+  dayVivid: 1.2,
   /** Fill light: direction to it (world), strength. */
   fillFrom: [0.5, 0.45, 0.74],
   fill: { ground: 0.0, building: 0.62, mark: 0.3 },

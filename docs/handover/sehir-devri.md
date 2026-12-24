@@ -20,6 +20,10 @@ onların yazmadıkları var: neden böyle, ne denendi, ne açık.
 - **Eşyalar:** sedan, hatchback, yanmış araba, iki minibüs, üç lamba, iki trafik ışığı, bariyer, koni, bank, kulübe, musluk, çöp, konteyner,
   varil, moloz, yıkık duvar, ağaçlar, çalı, saksı, çeşme. Haritada low poly eşya kalmadı.
 - **Yazılar iki dilde:** tabela, ilan, duvar yazısı ve yoldaki DUR / STOP oyunun diline uyar.
+- **Gündüz:** Eren "gündüz pek gündüz gibi durmuyor" deyince eklendi (2026-12-24); öncesinde iki modda da ay ışığı vardı. Tek anahtar
+  `src/render/daylight.ts` (`uDay`): güneş, gökyüzü ve sis `scene-setup.ts`'te; dokuların ne kadar açılacağı `CITY_LOOK` ve `SKIN_LOOK`
+  içindeki `day…` değerlerinde (dokular geceye göre koyu boyandı). Lambalar gündüz söner. Işıyan her şey (küre, mermi, asit, halka)
+  `fx/day-glow.ts` ile gündüz zemini boyar, yoksa açık zeminde beyaza karışır. Menünün arkasındaki şehir bilerek akşam ışığında kaldı.
 - **Işık:** lambaların ve varillerin ışığını şehrin malzemesi hesaplar.
 
 ## Zemin ve binalar nasıl yapıldı

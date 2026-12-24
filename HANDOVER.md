@@ -10,7 +10,7 @@
   Standart, REHBER). "Nasıl oynanır" ekranı Eren'in isteğiyle kaldırıldı. Karakter, zombi ve silahların yarı gerçekçi
   modelleri beta 1.4'te geldi: `docs/handover/yari-gercekci.md`.
 - Yarı gerçekçi tarza geçiş sürüyor (Eren'in kararı, 2026-12-24). Yeni şehir (zemin, binalar, araçlar, sokak eşyaları, ağaçlar)
-  `claude/gelistirme` dalında bitti, **yayın için Eren'in onayını ve sürüm adını bekliyor**. Her şey `docs/handover/sehir-devri.md`'de;
+  ve aydınlık gündüz modu `claude/gelistirme` dalında bitti, **yayın için Eren'in onayını ve sürüm adını bekliyor**. Her şey `docs/handover/sehir-devri.md`'de;
   Eren beğenmezse eskiye dönüş `docs/handover/eski-modeller.md`'de.
   **Hâlâ low poly olanlar:** alev ve patlama parçaları, XP küreleri, arayüz simgeleri.
 - `claude/hizlandirma-yarim` (yalnız `src/render/art/ao.ts`): yarım, denenmemiş hızlandırma işinin yedeği. Eren durdurdu;

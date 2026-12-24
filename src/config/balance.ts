@@ -1275,7 +1275,7 @@ export const DIFFICULTY_MODES: Readonly<Record<DifficultyId, DifficultyMode>> = 
   nightmare: { hp: 1.8, damage: 1.7, attackSpeed: 1.3, speed: 1.15, count: 1.45 },
 };
 
-/** Day or night (Y6/Y7), picked on the map's options screen. Day is the game as it always was. */
+/** Day or night (Y6/Y7), picked on the map's options screen. By day everything is in view. */
 export type TimeOfDay = 'day' | 'night';
 export const TIMES_OF_DAY: readonly TimeOfDay[] = ['day', 'night'];
 
