@@ -5,11 +5,10 @@
 
 ## Durum
 
-- Yayındaki sürüm: **beta 1.4** (`src/config/version.ts`), 2026-12-24: Asker, bütün zombiler ve silahlar **yarı gerçekçi**
-  modellerle değişti, eski kodla kurulan modeller silindi. Nasıl çalıştığı ve kararlar: `docs/handover/yari-gercekci.md`.
-- `claude/gelistirme` dalında **yayınlanmamış** bir sürüm duruyor, Eren'in onayını ve sürüm adını bekliyor: yedi meydan okuma,
-  50 başarım ve dünya yüzdesi sayacı, sekiz ganimetli yeni sandıklar, özel sandık ayarları, yeni harita adı (Kül Mahallesi /
-  Cinderfall) ve Türkçe adlar (Azman, Standart, REHBER), hile düğmelerinin tek adımı.
+- Yayındaki sürüm: **beta 1.5** (`src/config/version.ts`), 2026-12-24: yedi meydan okuma, 50 başarım ve dünya yüzdesi sayacı,
+  sekiz ganimetli sandıklar, özel sandık ayarları, yeni harita adı (Kül Mahallesi / Cinderfall) ve Türkçe adlar (Azman,
+  Standart, REHBER). "Nasıl oynanır" ekranı Eren'in isteğiyle kaldırıldı. Karakter, zombi ve silahların yarı gerçekçi
+  modelleri beta 1.4'te geldi: `docs/handover/yari-gercekci.md`.
 - Yarı gerçekçi tarza geçiş sürüyor (Eren'in kararı, 2026-12-24). **Hâlâ low poly olanlar:** araçlar ve şehir eşyaları, alev ve
   patlama parçaları, XP küreleri, arayüz simgeleri.
 - **Zemin ve binalar başka bir oturumda** yapılıyor: `claude/yari-gercekci-sehir-2satfk`. Burada başlama. `src/render/art/buildings.ts`,

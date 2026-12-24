@@ -195,7 +195,7 @@ async function desktop(browser) {
     const r = el?.getBoundingClientRect();
     return { text: el?.textContent, bottomLeft: !!r && r.left < 80 && r.bottom > window.innerHeight - 60 && r.height > 0 };
   });
-  check('desktop: the version label sits small in the bottom-left corner (beta 1.4)', version.text === 'beta 1.4' && version.bottomLeft, `"${version.text}"`);
+  check('desktop: the version label sits small in the bottom-left corner (beta 1.5)', version.text === 'beta 1.5' && version.bottomLeft, `"${version.text}"`);
 
   await page.click('.menus .btn.primary');
   await page.click('.menu-modes [data-mode="main"]');
@@ -900,7 +900,7 @@ async function language(browser) {
   await page.waitForSelector('#app[data-ready="1"]', { timeout: 60000 });
   const kept = await primary();
   check('language: the choice survives a reload', kept === 'OYNA', `"${kept}"`);
-  await page.click('.menus nav.actions button:nth-child(4)');
+  await page.click('.menus nav.actions button:has-text("AYARLAR")');
   await page.click('[data-key="settings-lang:en"]');
   const heading = await page.textContent('.menus h2');
   check('language: the settings switch back to English at once', heading === 'SETTINGS', `"${heading}"`);
@@ -1027,7 +1027,7 @@ const endReport = (page, sel) =>
     const sc = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0 && !e.closest('[hidden]'));
     const sr = sc.getBoundingClientRect();
     const sticky = [...sc.querySelectorAll('nav.actions')].find((n) => getComputedStyle(n).position === 'sticky');
-    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .stats > div, .card, .gun-tile, .character-tile, .character-info p, .wiki-p, .wiki-note, .ach-row, .challenge-tile')].filter(
+    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .stats > div, .card, .gun-tile, .character-tile, .character-info p, .wiki-p, .wiki-note, .ach-row, .challenge-tile, .mode-card, .map-card, .map-options-open')].filter(
       (e) => e.getClientRects().length > 0 && !(sticky && sticky.contains(e)),
     );
     const last = content.at(-1);
