@@ -68,7 +68,9 @@ const ui = new UiSystem(root, app, {
 });
 app.addSystem(ui);
 app.start();
-void loadCast({ onProgress: (share) => (castShare = share) }).then((loaded) => {
+// The largest textures are for the best screens; elsewhere they would only fill the phone's memory.
+const maxTexture = app.quality.level === 'high' ? undefined : 1024;
+void loadCast({ onProgress: (share) => (castShare = share), ...(maxTexture ? { maxTexture } : {}) }).then((loaded) => {
   cast = loaded;
   gameView.equip(loaded);
   fxView.equip(loaded.guns);

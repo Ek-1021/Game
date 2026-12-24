@@ -15,7 +15,7 @@
 // manifest parser finds the install fields and the icons load), offline play (visit,
 // network off, reload, start a run from the service worker's cache), language (English by
 // default, the main-menu switch and the settings change it, the choice survives a reload)
-// and the model lab page.
+// a slow connection (the menus open, play waits for the characters) and the model lab page.
 // Every page must log zero console errors. Exit code 0 only when all pass.
 //
 // Needs Playwright with its Chromium (preinstalled in the Claude Code cloud
@@ -660,12 +660,12 @@ async function desktop(browser) {
     run.spawnEnemy('tank', p.x, p.z + 12);
   });
   await until(page, () => {
-    const view = window.__app.systems.find((s) => s && s.runners && s.tanks && s.exploders);
-    return !!view && view.runners.count > 0 && view.exploders.count > 0 && view.tanks.count > 0;
+    const a = window.__gameView.actors;
+    return !!a && [a.runners, a.exploders, a.tanks].every((t) => t.crowd.count > 0);
   });
   const crowds = await page.evaluate(() => {
-    const view = window.__app.systems.find((s) => s && s.runners && s.tanks && s.exploders);
-    return view ? { runners: view.runners.count, exploders: view.exploders.count, tanks: view.tanks.count } : null;
+    const a = window.__gameView.actors;
+    return a ? { runners: a.runners.crowd.count, exploders: a.exploders.crowd.count, tanks: a.tanks.crowd.count } : null;
   });
   check(
     'desktop: the Runner, the Exploder and the Tank are drawn in their own crowds',
@@ -910,6 +910,40 @@ async function language(browser) {
   const heading = await page.textContent('.menus h2');
   check('language: the settings switch back to English at once', heading === 'SETTINGS', `"${heading}"`);
   check('language: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+/** A slow connection: the menu is there at once, play waits for the characters, then they are drawn everywhere. */
+async function loading(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  let release;
+  const gate = new Promise((r) => (release = r));
+  await page.route('**/*.snm*', async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto(`${BASE}?debug&seed=3`);
+  await page.waitForSelector('#app[data-ready="1"]', { timeout: 60000 });
+  await page.click('.menus .btn.primary');
+  const line = () => page.textContent('.loading');
+  await page.waitForFunction(() => /\d+%/.test(document.querySelector('.loading')?.textContent ?? ''), null, { timeout: 15000 });
+  const before = await page.evaluate(() => !!document.querySelector('.character-portrait img'));
+  check('loading: the menus open before the characters have come, and say how far they are', !before, `"${(await line()).trim()}"`);
+  await page.click('.menus .btn.primary');
+  await page.waitForSelector('.map-card');
+  await page.evaluate(() => window.__app.newRun(3));
+  await page.waitForTimeout(1500);
+  const held = await page.evaluate(() => ({ screen: window.__app.screen, time: window.__app.run.time }));
+  check('loading: play waits for the characters', held.screen === 'playing' && held.time === 0, JSON.stringify(held));
+  release();
+  await page.waitForSelector('#app[data-cast="1"]', { timeout: 60000 });
+  await page.waitForFunction(() => window.__app.run.time > 0.2, null, { timeout: 30000 });
+  const drawn = await page.evaluate(() => window.__gameView.actors?.soldier.body.count);
+  check('loading: they come, the soldier is drawn and play begins', drawn === 1, `drawn ${drawn}`);
+  check('loading: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 }
 
@@ -1751,7 +1785,7 @@ async function arsenal(browser, engine) {
     // gun can hurt them (a napalm fire left by the rockets would).
     // The shot count is read in the same task as the walkers appear: a gun that fires on the next frame (the
     // sniper's first round can take two of them at once) is counted, not missed.
-    const { ids, shots0, looks0, time0 } = await run(() => {
+    const { ids, shots0, time0 } = await run(() => {
       const r = window.__app.run;
       const p = r.player;
       r.enemies.length = 0;
@@ -1766,7 +1800,7 @@ async function arsenal(browser, engine) {
         e.speed = 0;
         out.push(e.id);
       }
-      return { ids: out, shots0: r.tally.shotsFired, looks0: window.__gameView.survivorLooksBuilt(), time0: r.time };
+      return { ids: out, shots0: r.tally.shotsFired, time0: r.time };
     });
     // The windows are in game time, not on the clock: the CI machine draws in software and its frames come
     // slower on a busy runner (a 6 s clock window once held two frames' worth of play). A clock cap stops a run
@@ -1850,13 +1884,12 @@ async function arsenal(browser, engine) {
         ? `${down.left} left, ${down.shots - shots0} shots in ${(down.played - time0).toFixed(1)} s of play, state ${down.state}, load ${down.ammo}`
         : 'no reading',
     );
-    // The gun's looks were built while the game was paused (the Guns cheat), none during the fight.
-    const looks = await run(() => window.__gameView.survivorLooksBuilt());
-    check(
-      `arsenal (${engine}): no survivor look is built while the ${gun} fights`,
-      looks === looks0,
-      `${looks0} looks when the walkers came, ${looks} after`,
-    );
+    // In his hands is the model that was loaded before play began: nothing is built for it during the fight.
+    const held = await run((g) => {
+      const a = window.__gameView.actors;
+      return a.soldier.gun.visible && a.soldier.gun.geometry === a.cast.guns.gun(g);
+    }, gun);
+    check(`arsenal (${engine}): the soldier holds the ${gun}'s own loaded model`, held);
   }
   check(`arsenal (${engine}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
@@ -2026,6 +2059,8 @@ function runFlow(flow, browser) {
       return language(browser);
     case 'cheats':
       return cheats(browser);
+    case 'loading':
+      return loading(browser);
     case 'lab':
       return lab(browser);
     case 'night':
