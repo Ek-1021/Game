@@ -116,8 +116,32 @@ describe('Cutaway', () => {
     expect(heightOf(c, 1)).toBeGreaterThan(1000);
     stand(c, 0, 0.5);
     expect(c.openAt(0, 1)).toBe(1);
-    // What the shader compares each leaf's turn with: a share of them stays.
-    expect(heightOf(c, 1)).toBeCloseTo(CUTAWAY.leaves, 5);
+    // What the shader compares each leaf's turn with: every leaf's is above 0, the wood's is 0.
+    expect(heightOf(c, 1)).toBe(0);
+  });
+
+  it('leaves a tree its leaves while it hides nothing close to the survivor', () => {
+    const tree = block({ x: 0, z: 0, w: 4, d: 4, tops: [4.8], crown: 1.9 });
+    const at = (z: number, from?: Cutaway) => {
+      const c = from ?? new Cutaway();
+      if (!from) c.add(0, 0, [tree]);
+      stand(c, 0, z, 1.6);
+      return c.openAt(0, 0);
+    };
+    // The crown stands south of what it hides. Right behind it: open; well past it, or in front of it: whole.
+    expect(at(-2)).toBe(1);
+    expect(at(-14)).toBe(0);
+    expect(at(6)).toBe(0);
+    // Between the two it stays as it was, so that walking along its edge does not make it flicker.
+    const edges = Array.from({ length: 60 }, (_, k) => -2 - k * 0.2);
+    const c = new Cutaway();
+    c.add(0, 0, [tree]);
+    const away = edges.map((z) => at(z, c));
+    const back = [...edges].reverse().map((z) => at(z, c)).reverse();
+    const closes = away.indexOf(0);
+    const opens = back.lastIndexOf(1);
+    expect(closes).toBeGreaterThan(0);
+    expect(opens).toBeLessThan(closes - 2);
   });
 
   it('never leaves the survivor hidden, anywhere in the real city', () => {

@@ -28,6 +28,7 @@ for (const file of ['kit.bin', 'props.bin']) {
   const corners = bytes.subarray(body, body + n * 20);
   const copy = Uint8Array.from(corners);
   const position = new Int16Array(copy.buffer, 0, n * 4);
+  const normal = new Int8Array(copy.buffer, n * 8, n * 4);
   const colour = new Uint8Array(copy.buffer, n * 12, n * 4);
   const index = new Uint16Array(Uint8Array.from(bytes.subarray(body + n * 20, body + n * 20 + old * 2)).buffer);
   const all = [index.subarray(0, own)];
@@ -40,7 +41,10 @@ for (const file of ['kit.bin', 'props.bin']) {
     if (p.max[1] - p.min[1] >= LOW) {
       const pos = new Float32Array(count * 3);
       for (let k = 0; k < count; k++) for (let a = 0; a < 3; a++) pos[k * 3 + a] = position[(first + k) * 4 + a] * h.scale;
-      const leaf = (t) => colour[(first + list[t]) * 4 + 3] === LEAVES;
+      // On the page of the leaves there is bark, too. Only a living tree tells them apart (a leaf has its turn to go).
+      const turn = (i) => normal[(first + i) * 4 + 3];
+      const living = list.some((i) => turn(i) > 0);
+      const leaf = (t) => colour[(first + list[t]) * 4 + 3] === LEAVES && (!living || turn(list[t]) > 0);
       const [soft, hard] = [[], []];
       for (let t = 0; t < list.length; t += 3) (leaf(t) ? soft : hard).push(list[t], list[t + 1], list[t + 2]);
       // Corners that differ only in their look are one to a shadow.

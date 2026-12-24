@@ -12,7 +12,8 @@
  * nothing, so walking along its edge does not make it flap. A building that
  * reaches right up to the camera opens too, or one would look into its hollow.
  *
- * Trees go by the same rule, but keep their wood and a few of their leaves.
+ * A tree loses its leaves and keeps its wood. It is small, and what goes behind it soon comes out again: only what it hides
+ * close to the survivor counts, or the trees of a park would be bare all the time.
  *
  * The heights the buildings are cut at go to the graphics card in one small
  * texture: a row for each chunk, a column for each building (`cutCode`, written
@@ -47,8 +48,8 @@ export const CUTAWAY = {
   hold: 0.6,
   /** A building this much (×) of the camera's near distance away from it opens as well. */
   lens: 1.1,
-  /** Share of a crown's leaves that stays. */
-  leaves: 0.22,
+  /** A tree opens when it hides a point within the first radius, and closes when it hides none within the second. */
+  tree: [2.7, 4.1],
 } as const;
 
 /** Rows and columns of the texture: chunks (8 × 8 of them, by their number modulo 8), things that open in one chunk. */
@@ -58,7 +59,7 @@ export const CUT_SLOTS = 64;
 const WHOLE = 1e4;
 
 /**
- * What part of a thing a face belongs to: see `cutCode`. A tree does not open like a building: most of its
+ * What part of a thing a face belongs to: see `cutCode`. A tree does not open like a building: its
  * leaves go, each at its own time (its `glow` byte says when), and the branches stay.
  */
 export type CutPart = 'shell' | 'room' | 'leaf';
@@ -196,13 +197,14 @@ export class Cutaway {
     // Only what lies between the points and the camera can be in the way.
     const R = CUTAWAY.rings[CUTAWAY.rings.length - 1]![0];
     if (c.x + c.w / 2 < Math.min(px - R, cam.x) || c.x - c.w / 2 > Math.max(px + R, cam.x) || c.z + c.d / 2 < Math.min(pz - R, cam.z) || c.z - c.d / 2 > Math.max(pz + R, cam.z)) return false;
-    const least = (c.wanted ? CUTAWAY.closeAt : CUTAWAY.openAt) * points;
+    const least = c.crown !== undefined ? Infinity : (c.wanted ? CUTAWAY.closeAt : CUTAWAY.openAt) * points;
+    const core = c.crown !== undefined ? CUTAWAY.tree[c.wanted ? 1 : 0]! : CUTAWAY.core;
     let hidden = 0;
     for (let k = 0; k < POINTS.length; k++) {
       if (!this.free[k]) continue;
       const [dx, dz, r] = POINTS[k]!;
       if (!hides(c, px + dx, pz + dz, cam)) continue;
-      if (r < CUTAWAY.core || ++hidden > least) return true;
+      if (r < core || ++hidden > least) return true;
     }
     return false;
   }
@@ -221,7 +223,7 @@ export class Cutaway {
     c.open = open;
     this.texture.needsUpdate = true;
     if (c.crown !== undefined) {
-      this.data[c.row * CUT_SLOTS + c.slot] = open === 0 ? WHOLE : 1 - (1 - CUTAWAY.leaves) * open;
+      this.data[c.row * CUT_SLOTS + c.slot] = open === 0 ? WHOLE : 1 - open;
       return;
     }
     // It is taken down from as high as the camera sees it.

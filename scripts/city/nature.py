@@ -129,11 +129,38 @@ def crown(s, clusters, views, per=16, size=1.1, flat=1.0, low=-.42):
             card(s, views[s.r.integers(len(views))], p, n, size * s.r.uniform(.85, 1.12), aim, tint='#%02x%02x%02x' % tuple(int(255 * g * k) for k in (1, 1, .97)))
 
 
-def boughs(s, base, ends, r, k=.55):
-    """Limbs from the fork to the middle of every cluster, sagging a little."""
-    for e in ends:
+def twigs(s, pts, d, n, r, k=5, name='dead'):
+    """The last of a branch: thin wood, not cards, whose shadow would be a paddle."""
+    for i in range(k):
+        p = V(pts[min(len(pts) - 1, i * len(pts) // k)])
+        a = s.r.uniform(0, 6.28)
+        e = (V(d) + V((math.cos(a), s.r.uniform(-.1, .6), math.sin(a))) * s.r.uniform(.5, 1.1)).normalized()
+        m = p + e * n * s.r.uniform(.35, .5)
+        f = (e + V(s.r.normal(0, .35, 3)) + V((0, .25, 0))).normalized()
+        far = m + f * n * s.r.uniform(.35, .6)
+        limb(s, [p, m, far] if name == 'dead' else [p, far], min(r, .016), .004, 3, name, soften=0)      # (a living one is seldom seen)
+        if i % 2:
+            m = m if name == 'dead' else p.lerp(far, .45)
+            limb(s, [m, m + (e + V(s.r.normal(0, .7, 3))).normalized() * n * .4], .009, .004, 3, name, soften=0)
+
+
+def boughs(s, base, clusters, r):
+    """Limbs from the fork into every cluster, sagging a little, and forking into twigs: the crown can lose its leaves
+    (cutaway.ts), and then this is the tree."""
+    for e, size in clusters:
+        d = (e - base).normalized()
+        tip = e + d * size * .35
         mid = base.lerp(e, .5) + V((0, -.10 * (e - base).length, 0)) + V(s.r.normal(0, .06, 3))
-        limb(s, [base - V((0, .06, 0)), mid, e], r, r * k * .6, 5, soften=1)
+        limb(s, [base - V((0, .06, 0)), mid, e, tip], r, .010, 5, soften=1)
+        # Two strong side branches, then the thin wood.
+        for q in (.45, .75):
+            a = s.r.uniform(0, 6.28)
+            p = mid.lerp(e, q)
+            out = (d + V((math.cos(a), .25, math.sin(a))) * .9).normalized()
+            end = p + out * size * s.r.uniform(.62, .80)
+            limb(s, [p, p.lerp(end, .5) + V(s.r.normal(0, .04, 3)), end], r * .42, .007, 4, soften=0)
+            twigs(s, [p.lerp(end, .55), end], out, size * .42, .013, 2, 'bark')
+        twigs(s, [e, tip], d, size * .55, .014, 3, 'bark')
 
 
 @grows()
@@ -146,7 +173,7 @@ def tree_1(s):
         a = i / 5 * 6.283 + s.r.uniform(-.25, .25)
         d = s.r.uniform(.85, 1.08)
         c.append((V((math.cos(a) * d, s.r.uniform(2.65, 3.3), math.sin(a) * d)), s.r.uniform(.78, .98)))
-    boughs(s, top, [p for p, _ in c], .075)
+    boughs(s, top, c, .075)
     crown(s, c, ['broad_1', 'broad_1', 'broad_2'], 16, 1.08, .92)
 
 
@@ -166,6 +193,9 @@ def tree_2(s):
             g = s.r.uniform(.86, 1.05) * (.84 + .18 * t)
             bough(s, 'fir_1' if s.r.random() < .5 else 'fir_2', V((0, y + s.r.uniform(-.07, .07), 0)) + d * .04, d, (0, 1, 0), L * s.r.uniform(.86, 1.08), lambda p: V((p.x, .55 * abs(p.x) + .55 * abs(p.z) + .35, p.z)),
                   ((.0, .12), (.35, .92), (.78, .86), (1.0, .08)), .20 * (1 - t) + .05, tint='#%02x%02x%02x' % ((min(255, int(255 * g)),) * 3))
+            if i % 2 == 0:                                                     # the wood of every other one
+                e = V((0, y, 0)) + d * L * .80 + V((0, -.12 * L, 0))
+                limb(s, [(0, y, 0), V((0, y, 0)) + d * L * .42, e], .026 * (1 - .5 * t), .005, 3, soften=0)
         y += .36 - .10 * t
         k += 1
     for a in (0, 2.1, 4.2):                                                   # the tip
@@ -178,21 +208,8 @@ def tree_3(s):
     top = V((.05, 1.65, 0))
     limb(s, [(0, -.02, 0), (-.03, .6, .02), (.02, 1.15, 0), top], .172, .135, 9, whole=True, flare=.40)
     c = [(V((-1.15, 3.45, .35)), 1.05), (V((1.1, 3.55, -.35)), 1.08), (V((.15, 3.65, 1.0)), .98), (V((0, 3.8, -.95)), .95), (V((.1, 4.15, .05)), 1.0)]
-    boughs(s, top, [p for p, _ in c], .090)
+    boughs(s, top, c, .090)
     crown(s, c, ['lobed'], 18, 1.16, .66, -.45)
-
-
-def twigs(s, pts, d, n, r, k=5):
-    """The last of a dead branch: thin wood, not cards, whose shadow would be a paddle."""
-    for i in range(k):
-        p = V(pts[min(len(pts) - 1, i * len(pts) // k)])
-        a = s.r.uniform(0, 6.28)
-        e = (V(d) + V((math.cos(a), s.r.uniform(-.1, .6), math.sin(a))) * s.r.uniform(.5, 1.1)).normalized()
-        m = p + e * n * s.r.uniform(.35, .5)
-        f = (e + V(s.r.normal(0, .35, 3)) + V((0, .25, 0))).normalized()
-        limb(s, [p, m, m + f * n * s.r.uniform(.35, .6)], min(r, .016), .004, 3, 'dead', soften=0)
-        if i % 2:
-            limb(s, [m, m + (e + V(s.r.normal(0, .7, 3))).normalized() * n * .4], .009, .004, 3, 'dead', soften=0)
 
 
 def bare(s, at, d, n, r, depth, seg=6, tips=None):
