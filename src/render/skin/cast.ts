@@ -1,12 +1,13 @@
 /**
- * The characters' files: which model and textures each one is drawn with,
- * and loading them. The files are written by scripts/models (see its README
+ * The characters' files, and those of the guns and supplies: which model and
+ * textures each one is drawn with, and loading them. The files are written by scripts/models (see its README
  * for where each model comes from); the build gives them hashed names and
  * keeps them for offline play.
  */
-import { type BufferGeometry, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Texture } from 'three';
+import { type BufferGeometry, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { persist, Reconnections } from '../../core/persist';
 import { GunRack, RACK_ITEMS, type RackItem } from '../art/models/gun-rack';
+import { SUPPLY_ITEMS, supplyFile, type SupplyItem, SupplyRack } from '../art/models/supply-rack';
 import { parseRigidModel, parseSkinModel, type SkinModel } from './skin-model';
 import type { SkinTextures } from './skin-material';
 
@@ -22,7 +23,7 @@ export interface CastMember {
   twoSided: boolean;
 }
 
-export type Cast = Readonly<Record<CastName, CastMember>> & { readonly guns: GunRack };
+export type Cast = Readonly<Record<CastName, CastMember>> & { readonly guns: GunRack; readonly supply: SupplyRack };
 
 const FILES = import.meta.glob<string>('../../assets/models/*.{snm,webp,jpg}', { eager: true, query: '?url', import: 'default' });
 
@@ -109,7 +110,19 @@ export async function loadCast(o: LoadCastOptions = {}): Promise<Cast> {
     ]);
     return new GunRack(Object.fromEntries(models) as Record<RackItem, BufferGeometry>, textures);
   };
-  const guns = o.only && !o.only.includes('soldier') ? undefined : rack();
+  const supplies = async (): Promise<SupplyRack> => {
+    const [textures, ice, ...models] = await Promise.all([
+      texturesOf('loot'),
+      file('frost.webp', async (b) => {
+        const t = await textureOf(b, false, o.maxTexture);
+        t.wrapS = RepeatWrapping;
+        return t;
+      }),
+      ...SUPPLY_ITEMS.map((item) => file(`${supplyFile(item)}.snm`, async (b) => [item, parseRigidModel(await b.arrayBuffer())] as const)),
+    ]);
+    return new SupplyRack(Object.fromEntries(models) as Record<SupplyItem, BufferGeometry>, textures, ice);
+  };
+  const props = o.only && !o.only.includes('soldier') ? [undefined, undefined] : ([rack(), supplies()] as const);
   const members = await Promise.all(
     names.map(async (name): Promise<[CastName, CastMember]> => {
       const [model, textures] = await Promise.all([
@@ -119,7 +132,8 @@ export async function loadCast(o: LoadCastOptions = {}): Promise<Cast> {
       return [name, { model, textures, ...surfaceOf(name) }];
     }),
   );
-  const cast = { ...Object.fromEntries(members), guns: await guns } as unknown as Cast;
+  const [guns, supply] = await Promise.all(props);
+  const cast = { ...Object.fromEntries(members), guns, supply } as unknown as Cast;
   link.close();
   return cast;
 }

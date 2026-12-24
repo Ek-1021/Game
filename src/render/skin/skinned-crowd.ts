@@ -26,6 +26,7 @@ export interface BodyLook {
   flash: number;
   shade?: number;
   heat?: number;
+  frost?: number;
 }
 
 export interface CrowdMaterials {
@@ -69,7 +70,7 @@ export class SkinnedCrowd {
     this.bones.minFilter = NearestFilter;
     this.bones.magFilter = NearestFilter;
     this.bones.needsUpdate = true;
-    this.body = new InstancedBufferAttribute(new Float32Array(maxInstances * 3), 3);
+    this.body = new InstancedBufferAttribute(new Float32Array(maxInstances * 4), 4);
     this.body.setUsage(DynamicDrawUsage);
     this.levels = model.levels.map((l) => instanced(l, this.body));
     const m = materials(this.bones);
@@ -124,7 +125,7 @@ export class SkinnedCrowd {
         rows[o++] = e[r + 12]!;
       }
     }
-    this.body.setXYZ(i, look.flash, look.shade ?? 0, look.heat ?? 0);
+    this.body.setXYZW(i, look.flash, look.shade ?? 0, look.heat ?? 0, look.frost ?? 0);
     return true;
   }
 
@@ -137,7 +138,7 @@ export class SkinnedCrowd {
     // The whole texture: three.js can only upload parts of it one row at a time.
     this.bones.needsUpdate = true;
     this.body.clearUpdateRanges();
-    this.body.addUpdateRange(0, n * 3);
+    this.body.addUpdateRange(0, n * 4);
     this.body.needsUpdate = true;
   }
 

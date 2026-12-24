@@ -12,6 +12,7 @@ import {
 import { PAL } from '../config/palette';
 import type { ViewBox } from '../config/balance';
 import { NIGHT_VIEW, withVision } from './art/vision';
+import { FX } from './fx/fx-config';
 import type { QualityProfile } from './quality';
 
 /** Night lighting levels; dawn values blend in on victory. */
@@ -48,6 +49,7 @@ export class SceneSetup {
   private readonly tmp = new Vector3();
   private dawn = 0;
   private night = 0;
+  private frost = 0;
 
   private readonly skyNight = new Color(PAL.sky);
   private readonly skyDawn = new Color(PAL.dawnSky);
@@ -57,6 +59,7 @@ export class SceneSetup {
   private readonly hemiSkyDawn = new Color(PAL.dawnHemiSky);
   private readonly moonColor = new Color(PAL.moon);
   private readonly sunColor = new Color(PAL.dawnSun);
+  private readonly frostColor = new Color(PAL.frostLight);
 
   constructor(profile: QualityProfile) {
     this.scene.background = this.skyNight.clone();
@@ -138,11 +141,27 @@ export class SceneSetup {
     if (k === this.dawn) return;
     this.dawn = k;
     this.paintSky();
+    this.paintLights();
+  }
+
+  /** How cold a crate's freeze has made it (0..1): the world's light turns a little blue, the city's own lamps do not. */
+  setFrost(cold: number): void {
+    const k = Math.max(0, Math.min(1, cold));
+    if (k === this.frost) return;
+    this.frost = k;
+    this.paintLights();
+  }
+
+  private paintLights(): void {
+    const k = this.dawn;
+    const F = FX.freeze.light;
+    const blue = this.frost * F.mix;
+    const lift = 1 + this.frost * F.lift;
     this.fog.color.lerpColors(this.fogNight, this.fogDawn, k);
-    this.hemi.color.lerpColors(this.hemiSkyNight, this.hemiSkyDawn, k);
-    this.hemi.intensity = LIGHT.hemiNight + (LIGHT.hemiDawn - LIGHT.hemiNight) * k;
-    this.moon.color.lerpColors(this.moonColor, this.sunColor, k);
-    this.moon.intensity = LIGHT.moonNight + (LIGHT.sunDawn - LIGHT.moonNight) * k;
+    this.hemi.color.lerpColors(this.hemiSkyNight, this.hemiSkyDawn, k).lerp(this.frostColor, blue);
+    this.hemi.intensity = (LIGHT.hemiNight + (LIGHT.hemiDawn - LIGHT.hemiNight) * k) * lift;
+    this.moon.color.lerpColors(this.moonColor, this.sunColor, k).lerp(this.frostColor, blue);
+    this.moon.intensity = (LIGHT.moonNight + (LIGHT.sunDawn - LIGHT.moonNight) * k) * lift;
   }
 
   /**

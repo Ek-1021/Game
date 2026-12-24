@@ -1,8 +1,8 @@
 /**
  * Every short-lived effect of a run, driven by the simulation's events and
  * state: muzzle flash and tracers, sparks and dark green blood, stains and
- * acid puddles, XP gems, spit in flight, lamp and fire light, camera shake
- * and the damage vignette. Effects run on the simulation clock, so they
+ * acid puddles, XP gems, spit in flight, lamp and fire light, camera shake,
+ * the damage vignette and the cold of a crate's freeze. Effects run on the simulation clock, so they
  * freeze while the game is paused.
  */
 import { PointLight, type Scene } from 'three';
@@ -16,12 +16,17 @@ import type { Run } from '../sim/run';
 import { groundHeightAt } from './art/ground';
 import { LAMP_HEADS } from './art/props';
 import { PROP_AO } from './city-chunk';
-import { LOOT_SIGNATURE } from './art/models/crate';
+import { LOOT_SIGNATURE, type SupplyRack } from './art/models/supply-rack';
 import { CrateView } from './fx/crates';
+import { Cold } from './fx/cold';
 import { DamageVignette } from './fx/damage';
 import { Decals } from './fx/decals';
 import { FX } from './fx/fx-config';
+import { GroundFrost } from './fx/ground-frost';
+import { Mist } from './fx/mist';
 import { MuzzleFlash } from './fx/muzzle';
+import { Pulses } from './fx/pulse';
+import { ScreenFrost } from './fx/screen-frost';
 import type { GunRack } from './art/models/gun-rack';
 import { Rockets } from './fx/rockets';
 import { puffRadius } from '../sim/weapon-sim';
@@ -30,11 +35,14 @@ import { ParticleSystem } from './fx/particles';
 import { SpitView } from './fx/spit';
 import { type LitSpot, StreetLights } from './fx/streetlights';
 import { Tracers } from './fx/tracers';
+import { CAMERA } from './camera-rig';
 import type { QualityProfile } from './quality';
 
 export interface FxViewOptions {
   /** Receives the damage vignette strength (0..FX.vignette.max) whenever it changes. */
   onVignette?: (value: number) => void;
+  /** Receives how cold a freeze has made it (0..1) whenever it changes, for the world's light. */
+  onCold?: (value: number) => void;
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -72,6 +80,9 @@ export function litSpotsOf(layout: ChunkLayout): LitSpot[] {
   return out;
 }
 
+/** Whether the player's device asks for less motion. */
+const lessMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 export class FxView implements AppSystem {
   readonly tracers: Tracers;
   /** Rockets in flight (B3). */
@@ -94,6 +105,13 @@ export class FxView implements AppSystem {
   readonly lights: StreetLights;
   readonly vignette = new DamageVignette();
   readonly crates = new CrateView();
+  /** Soft air: cold vapour, breath, powder smoke. */
+  readonly mist: Mist;
+  /** Rings of light over the street: the magnet's, the freeze's. */
+  readonly pulses = new Pulses(3);
+  /** The freeze: ice on the screen's edges and on the street. */
+  readonly screenFrost = new ScreenFrost(lessMotion());
+  readonly groundFrost = new GroundFrost();
 
   private run: Run | null = null;
   private lastSimTime = 0;
@@ -106,6 +124,17 @@ export class FxView implements AppSystem {
   /** Motes owed to the Revive's aura (A5), carried from frame to frame so the rate holds at any frame rate. */
   private auraDue = 0;
   private readonly fxRng = new Rng(0x5eed);
+  /** The effects a crate brings are to be drawn once, unseen, so that their shaders are ready when it is opened. */
+  private cool = false;
+  private readonly cold = new Cold();
+  private lastCold = 0;
+  /** Seconds since the survivor's last breath was seen. */
+  private breathAge = 0;
+  /** The flash now lit: its strength against an Exploder's, and how long it lasts. */
+  private flash: { readonly share: number; readonly sec: number } = { share: 1, sec: FX.blast.light.sec };
+  /** The powder keg's bursts still in the air, and the shake they have given the camera that it has not lost yet. */
+  private powderLoad = 0;
+  private powderShake = 0;
 
   constructor(
     scene: Scene,
@@ -127,6 +156,7 @@ export class FxView implements AppSystem {
     this.blastLight = new PointLight(PAL.blastFire, 0, BL.distance, BL.decay);
     this.blastLight.name = 'blastLight';
     this.lights = new StreetLights(scene, quality);
+    this.mist = new Mist(FX.mist);
     scene.add(
       this.blood.mesh,
       this.acid.mesh,
@@ -135,6 +165,7 @@ export class FxView implements AppSystem {
       this.blastLight,
       this.orbs.glows,
       this.orbs.gems,
+      this.orbs.streaks,
       this.spit.shadows,
       this.spit.globs,
       this.solid.mesh,
@@ -144,13 +175,21 @@ export class FxView implements AppSystem {
       this.muzzle.flash,
       this.muzzle.light,
       this.crates.group,
+      this.mist.mesh,
+      this.pulses.group,
+      this.groundFrost.mesh,
+      this.screenFrost.mesh,
     );
     this.onQuality(quality);
   }
 
   /** Gives the effects the models they draw, once these have loaded. */
-  equip(rack: GunRack): void {
-    this.rockets.equip(rack);
+  equip(models: { guns: GunRack; supply: SupplyRack }): void {
+    this.rockets.equip(models.guns);
+    this.crates.equip(models.supply, models.guns);
+    this.screenFrost.equip(models.supply.ice);
+    this.groundFrost.equip(models.supply.ice);
+    this.cool = true;
   }
 
   onRunStart(run: Run, _app?: App): void {
@@ -168,12 +207,25 @@ export class FxView implements AppSystem {
     this.vignette.reset();
     this.muzzle.reset();
     this.crates.reset();
+    this.mist.clear();
+    this.pulses.clear();
+    this.cold.reset();
+    this.tellCold(0);
+    this.screenFrost.reset();
+    this.groundFrost.reset();
+    this.breathAge = 0;
+    this.powderLoad = 0;
+    this.powderShake = 0;
   }
 
   onQuality(profile: QualityProfile): void {
     this.glow.scale = profile.particleScale;
     this.solid.scale = profile.particleScale;
+    this.mist.scale = profile.particleScale;
+    // Other lights, other shaders.
+    this.cool = this.screenFrost.ready;
     this.lights.setQuality(profile);
+    this.crates.onQuality(profile);
   }
 
   onEvents(events: readonly RunEvent[], ctx: FrameContext): void {
@@ -210,6 +262,15 @@ export class FxView implements AppSystem {
     this.spit.sync(run.spits, a, run.time);
     if (p.reviveShield > 0 && dt > 0) this.reviveAura(px, pz, dt);
     else this.auraDue = 0;
+    this.freezing(run, px, pz, dt);
+    this.powderLoad *= Math.exp(-dt / FX.powder.loadSec);
+    this.powderShake = Math.max(0, this.powderShake - CAMERA.shakeDecay * dt);
+    this.mist.update(dt);
+    this.pulses.update(dt);
+    if (this.cool && this.cold.value === 0) {
+      this.cool = false;
+      for (const fx of [this.screenFrost, this.groundFrost, this.mist, this.pulses]) fx.warm();
+    }
     this.glow.update(dt);
     this.solid.update(dt);
     this.blood.update(dt);
@@ -219,8 +280,8 @@ export class FxView implements AppSystem {
     // the blast's flash: full at once, gone over its seconds
     this.blastAge += dt;
     const BL = FX.blast.light;
-    const k = clamp(1 - this.blastAge / BL.sec, 0, 1);
-    this.blastLight.intensity = BL.intensity * k * k;
+    const k = clamp(1 - this.blastAge / this.flash.sec, 0, 1);
+    this.blastLight.intensity = BL.intensity * this.flash.share * k * k;
     this.lights.update(this.collectSpots(run, px, pz), px, pz, run.time);
 
     this.vignette.update(dt, p.maxHp > 0 ? p.hp / p.maxHp : 1, run.time);
@@ -289,13 +350,19 @@ export class FxView implements AppSystem {
         break;
       case 'lootCollected':
         this.lootSparkle(ev.x, ev.z, ev.kind);
+        if (ev.kind === 'freeze') this.coldBurst(ev.x, ev.z);
+        if (ev.kind === 'magnet') this.pulses.start(run.player.x, run.player.z, { ...FX.magnet.ring, color: LOOT_SIGNATURE.magnet });
+        break;
+      case 'boostEnded':
+        if (ev.kind === 'freeze') this.iceBreaks(run);
         break;
       case 'bulletExpired':
         // A round's streak fades; a puff of flame's last flames are already in the air.
         if (ev.kind === 'round') this.tracers.fade(ev.x, ev.z, ev.dirX, ev.dirZ);
         break;
       case 'blast':
-        this.blast(ev.x, ev.z, ctx, ev.radius / EXPLODER_BLAST.radius, FX.burstShake[ev.source]);
+        if (ev.source === 'powder') this.powderBurst(ev.x, ev.z, ctx);
+        else this.blast(ev.x, ev.z, ctx, ev.radius / EXPLODER_BLAST.radius, FX.burstShake[ev.source]);
         break;
       case 'fireStarted': {
         const N = FX.napalm;
@@ -311,6 +378,7 @@ export class FxView implements AppSystem {
         }
         // an Exploder leaves no body: its blast (below) is the effect
         if (ev.kind !== 'exploder') this.death(ev.kind, ev.x, ev.z, ev.dirX, ev.dirZ);
+        if (run.boosts.freeze > 0) this.iceChips(ev.x, ev.z, ENEMIES[ev.kind].scale);
         break;
       }
       case 'tankWindup': {
@@ -451,7 +519,97 @@ export class FxView implements AppSystem {
     if (d < S.shakeRange) ctx.camera.shake(S.shake * (1 - d / S.shakeRange));
   }
 
-  /** An Exploder bursts: flash, fire and embers, smoke, gore, soot on the ground, a shake. */
+  /** The cold while a freeze lasts: ice on the screen and the street, vapour off the frozen, the survivor's breath. */
+  private freezing(run: Run, px: number, pz: number, dt: number): void {
+    const F = FX.freeze;
+    const cold = this.cold.update(run, dt, F.screen.growSec);
+    this.tellCold(cold);
+    this.screenFrost.sync(cold, dt);
+    this.groundFrost.sync(cold, dt);
+    if (cold <= 0 || dt <= 0) return;
+    this.breathAge += dt;
+    if (this.breathAge >= F.breath.every) {
+      this.breathAge = 0;
+      const B = F.breath;
+      const f = run.player.facing;
+      this.mist.puff({ ...B, x: px + Math.sin(f) * B.ahead, y: groundHeightAt(px, pz) + B.height, z: pz + Math.cos(f) * B.ahead, color: PAL.frost });
+    }
+    // One of the frozen at a time, whoever is near: the vapour costs the same for five of them as for two hundred.
+    const S = F.smoke;
+    for (let n = this.due(S.perSec * this.mist.scale, dt); n > 0; n--) {
+      const e = run.enemies[Math.floor(this.fxRng.next() * run.enemies.length)];
+      if (!e || !e.alive || e.emerge > 0 || Math.hypot(e.x - px, e.z - pz) > S.reach) continue;
+      this.mist.puff({ ...S, count: 1, x: e.x, y: groundHeightAt(e.x, e.z) + this.fxRng.range(0.5, 1.5) * e.scale, z: e.z, color: PAL.frost });
+    }
+  }
+
+  private tellCold(cold: number): void {
+    if (cold === this.lastCold) return;
+    this.lastCold = cold;
+    this.opts.onCold?.(cold);
+  }
+
+  /** The bottle bursts: a ring of cold light, vapour rolling out over the street, glints of ice; the street freezes. */
+  private coldBurst(x: number, z: number): void {
+    const F = FX.freeze;
+    const gy = groundHeightAt(x, z);
+    this.pulses.start(x, z, { ...F.ring, color: PAL.frost });
+    this.groundFrost.start(x, z);
+    this.mist.puff({ ...F.vapour, x, y: gy + 0.35, z, ring: 0.4, color: PAL.frost });
+    this.glow.emit({ ...F.glints, x, y: gy + 0.6, z, dir: [0, 0.4, 0], spread: 1.5, gravity: 3, drag: 2, color: PAL.frost, colorEnd: PAL.frostDeep });
+  }
+
+  /** The freeze is over: the ice cracks off the zombies nearest to the survivor. */
+  private iceBreaks(run: Run): void {
+    const p = run.player;
+    const near = run.enemies
+      .filter((e) => e.alive && e.emerge <= 0)
+      .map((e) => ({ e, d: Math.hypot(e.x - p.x, e.z - p.z) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, FX.freeze.breakBodies);
+    for (const { e } of near) this.iceChips(e.x, e.z, e.scale);
+  }
+
+  /** Bits of ice off a frozen body. */
+  private iceChips(x: number, z: number, scale: number): void {
+    const C = FX.freeze.chips;
+    const gy = groundHeightAt(x, z);
+    this.solid.emit({ ...C, x, y: gy + scale, z, dir: [0, 0.6, 0], spread: 1.7, floor: gy + 0.02, color: PAL.frost, colorEnd: PAL.frostDeep });
+  }
+
+  /**
+   * One zombie of a powder keg chain goes off. Dozens can in a second, so a
+   * burst throws less the more of them are still in the air, soot is laid only
+   * while they are few, the flash is lit a few times a second at most, and the
+   * shakes of a whole chain together stay within one burst's.
+   */
+  private powderBurst(x: number, z: number, ctx: FrameContext): void {
+    const P = FX.powder;
+    const load = this.powderLoad++;
+    const share = Math.max(P.least, 1 / (1 + load * P.thin));
+    const gy = groundHeightAt(x, z);
+    const y = gy + 0.8;
+    if (this.blastAge >= P.flash.sec) {
+      this.blastLight.position.set(x, y, z);
+      this.blastAge = 0;
+      this.flash = P.flash;
+    }
+    // Over the bodies' heads, so that the one that went off does not hide its own fire.
+    this.mist.puff({ ...P.ball, count: P.ball.count / this.mist.scale, x, y: y + 0.5, z, color: PAL.blastFire, lit: true });
+    this.mist.puff({ ...P.core, count: P.core.count / this.mist.scale, x, y: y + 0.6, z, color: PAL.blastCore, lit: true });
+    this.glow.emit({ ...P.fire, count: P.fire.count * share, x, y, z, dir: [0, 0.5, 0], spread: 1.7, gravity: -1.5, drag: 4, color: PAL.blastCore, colorEnd: PAL.blastFire });
+    this.glow.emit({ ...P.embers, count: P.embers.count * share, x, y, z, dir: [0, 1, 0], spread: 1.4, stretch: 0.04, gravity: 8, color: PAL.spark, colorEnd: PAL.ember });
+    if (this.fxRng.next() < share) this.mist.puff({ ...P.smoke, x, y, z, ring: 0.2, color: PAL.smoke });
+    if (load < P.scorch.maxLoad) this.blood.add(x, z, P.scorch.size, PAL.scorch, P.scorch.sec, P.scorch.fade);
+    const p = ctx.run.player;
+    const d = Math.hypot(x - p.x, z - p.z);
+    const shake = Math.max(0, FX.burstShake.powder * (1 - d / FX.blast.shakeRange) - this.powderShake);
+    if (shake > 0) {
+      this.powderShake += shake;
+      ctx.camera.shake(shake);
+    }
+  }
+
   /**
    * A blast at (x, z): an Exploder's at `size` 1; a rocket's or an Explosive
    * Bullet's (beta 1.2) with its fire, smoke and soot grown or shrunk by its
@@ -465,6 +623,7 @@ export class FxView implements AppSystem {
     const y = gy + B.light.height;
     this.blastLight.position.set(x, y, z);
     this.blastAge = 0;
+    this.flash = { share: 1, sec: B.light.sec };
     this.glow.emit({
       x,
       y,

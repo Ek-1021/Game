@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Box3, type BufferGeometry, Matrix4, Texture, Vector3 } from 'three';
 import { GunRack, RACK_ITEMS, type RackItem } from '../../../src/render/art/models/gun-rack';
+import { SUPPLY_ITEMS, supplyFile, type SupplyItem, SupplyRack } from '../../../src/render/art/models/supply-rack';
 import { composeRig, type Pose } from '../../../src/render/rig/rig';
 import { type Cast, CAST_NAMES, type CastName, surfaceOf } from '../../../src/render/skin/cast';
 import { parseRigidModel, parseSkinModel, type SkinModel, skinMatrices } from '../../../src/render/skin/skin-model';
@@ -28,13 +29,22 @@ export function gunModel(item: RackItem): BufferGeometry {
   return g;
 }
 
+const supplies = new Map<SupplyItem, BufferGeometry>();
+/** The supply crate, or a kind of loot that has a model of its own. */
+export function supplyModel(item: SupplyItem): BufferGeometry {
+  let g = supplies.get(item);
+  if (!g) supplies.set(item, (g = parseRigidModel(modelFile(supplyFile(item)))));
+  return g;
+}
+
 const blank = () => ({ color: new Texture(), detail: new Texture() });
 
 /** Everything `loadCast` gives the game, but for the pictures. */
 export function castFromDisk(): Cast {
   const members = CAST_NAMES.map((n) => [n, { model: skinModel(n), textures: blank(), ...surfaceOf(n) }] as const);
   const rack = new GunRack(Object.fromEntries(RACK_ITEMS.map((i) => [i, gunModel(i)])) as Record<RackItem, BufferGeometry>, blank());
-  return { ...Object.fromEntries(members), guns: rack } as unknown as Cast;
+  const supply = new SupplyRack(Object.fromEntries(SUPPLY_ITEMS.map((i) => [i, supplyModel(i)])) as Record<SupplyItem, BufferGeometry>, blank(), new Texture());
+  return { ...Object.fromEntries(members), guns: rack, supply } as unknown as Cast;
 }
 
 export const triangles = (g: BufferGeometry): number => g.getIndex()!.count / 3;

@@ -27,6 +27,8 @@ import { ghostPatch } from './art/material';
 import { NightView } from './night-view';
 import { approachAngle, attackStage, enemyDying, enemyRootY, exploderFuse } from './enemy-anim';
 import { BlobShadows } from './fx/blob-shadows';
+import { Cold } from './fx/cold';
+import { FX } from './fx/fx-config';
 import type { QualityLevel, QualityProfile } from './quality';
 import { type Frame, frameOf } from './rig/gait';
 import { poseSurvivor } from './rig/poses';
@@ -48,6 +50,7 @@ import {
 import { actorMaterials, type ActorOptions, createActor } from './skin/actors';
 import type { Cast, CastName } from './skin/cast';
 import { nightReflections } from './skin/reflections';
+import { RIME } from './skin/rime';
 import { createRigidMaterial } from './skin/skin-material';
 import type { SkinnedCrowd } from './skin/skinned-crowd';
 import { SoldierView } from './soldier-view';
@@ -98,12 +101,17 @@ export const CHARACTER_VIEW = {
 interface EnemyVisual {
   facing: number;
   moving: number;
+  /** How far it is frozen over, 0..1. */
+  frost: number;
+  /** Its walk cycle, and an Exploder's fuse, as last drawn: a frozen one keeps them. */
+  phase: number;
+  fuse: number;
   /** Frame stamp of the last frame the zombie was seen (vanished ones are swept). */
   seen: number;
 }
 
 const _root = new Matrix4();
-const _body = { flash: 0, shade: 0, heat: 0 };
+const _body = { flash: 0, shade: 0, heat: 0, frost: 0 };
 const _scale = new Vector3();
 const walkerIn: WalkerPoseInput = { phase: 0, moving: 0, attack: 'none', attackT: 0, dying: 0, seed: 0 };
 const spitterIn: SpitterPoseInput = { phase: 0, moving: 0, attack: 'none', attackT: 0, dying: 0, seed: 0 };
@@ -149,6 +157,10 @@ export class GameView implements AppSystem {
   /** The characters' models, once they have loaded. */
   actors: Actors | null = null;
   readonly blobs: BlobShadows;
+  /** The freeze of a crate: how cold it is now, and how frozen the most frozen zombie. */
+  readonly cold = new Cold();
+  /** Seconds the zombies' own clock has stood still in this run's freezes: they stay in the pose they were caught in. */
+  private stoodStill = 0;
   /** The night's sight (Y7): writes the dark's uniforms and says which zombies are drawn. */
   readonly night = new NightView();
   readonly light: PointLight;
@@ -241,6 +253,9 @@ export class GameView implements AppSystem {
     this.aimLeft = 0;
     this.recoil = 0;
     this.recoilLeft = 0;
+    this.cold.reset();
+    this.stoodStill = 0;
+    RIME.uRimeAny.value = 0;
   }
 
   onEvents(events: readonly RunEvent[]): void {
@@ -296,7 +311,10 @@ export class GameView implements AppSystem {
     for (const t of troops) t.crowd.begin();
     const turnK = 1 - Math.exp(-CHARACTER_VIEW.enemyTurnRate * dt);
     const moveK = 1 - Math.exp(-CHARACTER_VIEW.movingRate * dt);
-    for (const e of run.enemies) this.drawEnemy(run, e, a, t, turnK, moveK);
+    if (run.boosts.freeze > 0) this.stoodStill += dt;
+    this.cold.update(run, dt, FX.freeze.growSec);
+    RIME.uRimeAny.value = 0;
+    for (const e of run.enemies) this.drawEnemy(run, e, a, t - this.stoodStill, dt, turnK, moveK);
     this.detail = this.detailFor(troops.reduce((n, t) => n + t.crowd.count, 0));
     for (const t of troops) {
       // The Tanks and the Giant are few and big: one level finer than the rest wherever the shadows are drawn.
@@ -369,20 +387,29 @@ export class GameView implements AppSystem {
     actors.soldier.draw(_root.makeRotationY(this.playerFacing).setPosition(x, gy, z), actors.soldierPose);
   }
 
-  private drawEnemy(run: Run, e: Enemy, a: number, t: number, turnK: number, moveK: number): void {
+  private drawEnemy(run: Run, e: Enemy, a: number, t: number, dt: number, turnK: number, moveK: number): void {
     // An Exploder that burst is gone: the blast is all that is left of it.
     const actors = this.actors;
     if (e.burst || !actors) return;
     let v = this.visuals.get(e.id);
     if (!v) {
-      v = { facing: e.facing, moving: 0, seen: 0 };
+      v = { facing: e.facing, moving: 0, frost: 0, phase: e.animPhase, fuse: 0, seen: 0 };
       this.visuals.set(e.id, v);
     }
     v.seen = this.stamp;
-    v.facing = approachAngle(v.facing, e.facing, turnK);
-    // Walk blend from the last step's displacement relative to the zombie's own speed.
-    const stepSpeed = Math.hypot(e.x - e.prevX, e.z - e.prevZ) / (RUN.fixedDt * Math.max(0.1, enemySpeed(run, e)));
-    v.moving += (clamp(e.alive ? stepSpeed : 0, 0, 1) - v.moving) * moveK;
+    // Caught in the ice: every part of the pose stays as it was drawn last. One still rising comes up first.
+    const caught = run.boosts.freeze > 0 && e.alive && e.emerge <= 0;
+    const F = FX.freeze;
+    if (caught) v.frost = Math.min(this.cold.value, v.frost + dt / F.growSec);
+    else v.frost = Math.max(0, v.frost - dt * (e.alive ? 2 / F.thawSec : F.corpseThaw));
+    if (!caught) {
+      v.facing = approachAngle(v.facing, e.facing, turnK);
+      // Walk blend from the last step's displacement relative to the zombie's own speed.
+      const stepSpeed = Math.hypot(e.x - e.prevX, e.z - e.prevZ) / (RUN.fixedDt * Math.max(0.1, enemySpeed(run, e)));
+      v.moving += (clamp(e.alive ? stepSpeed : 0, 0, 1) - v.moving) * moveK;
+      v.phase = e.animPhase;
+      if (e.kind === 'exploder') v.fuse = exploderFuse(e, this.playerX, this.playerZ, CHARACTER_VIEW.exploderFuseRange);
+    }
 
     const x = e.prevX + (e.x - e.prevX) * a;
     const z = e.prevZ + (e.z - e.prevZ) * a;
@@ -391,7 +418,10 @@ export class GameView implements AppSystem {
     const y = enemyRootY(e);
     const gy = groundHeightAt(x, z);
     const s = e.scale;
-    _root.makeRotationY(v.facing).scale(_scale.set(s, s, s)).setPosition(x, gy + y, z);
+    // Just before the ice gives way the bodies strain against it.
+    const strain = caught ? F.shiver * clamp(1 - run.boosts.freeze / F.shiverSec, 0, 1) : 0;
+    const shake = strain > 0 ? Math.sin(run.time * 61 + e.id * 2.4) * strain : 0;
+    _root.makeRotationY(v.facing + shake).scale(_scale.set(s, s, s)).setPosition(x + shake, gy + y, z);
 
     const stage = attackStage(e);
     const dying = enemyDying(e);
@@ -400,8 +430,10 @@ export class GameView implements AppSystem {
     _body.flash = e.flash;
     _body.shade = seed * 2 - 1;
     _body.heat = 0;
+    _body.frost = v.frost;
+    if (v.frost > RIME.uRimeAny.value) RIME.uRimeAny.value = v.frost;
     if (e.kind === 'spitter') {
-      spitterIn.phase = e.animPhase;
+      spitterIn.phase = v.phase;
       spitterIn.moving = v.moving;
       spitterIn.attack = stage.attack === 'charge' || stage.attack === 'spit' ? stage.attack : 'none';
       spitterIn.attackT = stage.attackT;
@@ -412,7 +444,7 @@ export class GameView implements AppSystem {
       _body.heat = spitterIn.attack === 'charge' ? stage.attackT : 0;
       k.crowd.add(_root, k.pose, _body);
     } else if (e.kind === 'runner') {
-      runnerIn.phase = e.animPhase;
+      runnerIn.phase = v.phase;
       runnerIn.moving = v.moving;
       runnerIn.attack = melee;
       runnerIn.attackT = stage.attackT;
@@ -425,7 +457,7 @@ export class GameView implements AppSystem {
       // A ghost: no contact shadow either, nothing on the ground gives it away.
       if (hidden) return;
     } else if (e.kind === 'tank') {
-      tankIn.phase = e.animPhase;
+      tankIn.phase = v.phase;
       tankIn.moving = v.moving;
       tankIn.attack = melee;
       tankIn.attackT = stage.attackT;
@@ -435,9 +467,9 @@ export class GameView implements AppSystem {
       poseTank(k.pose, t, tankIn, k.frame);
       k.crowd.add(_root, k.pose, _body);
     } else if (e.kind === 'exploder') {
-      exploderIn.phase = e.animPhase;
+      exploderIn.phase = v.phase;
       exploderIn.moving = v.moving;
-      exploderIn.fuse = exploderFuse(e, this.playerX, this.playerZ, CHARACTER_VIEW.exploderFuseRange);
+      exploderIn.fuse = v.fuse;
       exploderIn.dying = dying;
       exploderIn.seed = seed;
       const k = actors.exploders;
@@ -446,7 +478,7 @@ export class GameView implements AppSystem {
       _body.heat = exploderBeat(t, exploderIn.fuse, seed) * (0.25 + 0.75 * exploderIn.fuse);
       k.crowd.add(_root, k.pose, _body);
     } else {
-      walkerIn.phase = e.animPhase;
+      walkerIn.phase = v.phase;
       walkerIn.moving = v.moving;
       walkerIn.attack = melee;
       walkerIn.attackT = stage.attackT;

@@ -210,18 +210,31 @@ export const PAL = {
 
   // ── supply crate and loot (U2) ──────────────────────────
   // Olive-drab wood with darker frame boards and a stencil-yellow star, as in
-  // Eren's reference photo; loot colours tell the kinds apart at a glance.
+  // Eren's reference photo; a colour per kind of loot tells them apart at a
+  // glance: its glow on the street and its sparkle.
   crateOlive: 0x4b5632,
   crateOliveDark: 0x394226,
   crateStar: 0xd9b23a,
-  /** Medkit: a white cross on green (not the red cross emblem). */
+  /** Medic's bag. */
   lootMedkit: 0x3f7d4a,
-  lootCross: 0xe9e6dc,
-  /** Ammo can (damage boost): olive can with a red band. */
-  lootAmmoCan: 0x55603a,
+  /** Ammo can (damage boost): its red band. */
   lootRed: 0xb83a2e,
   /** Taped magazines (fire rate boost): yellow tape. */
   lootTape: 0xe8c23a,
+  /** Magnet: a soft violet, used by nothing else. */
+  lootMagnet: 0x8f7fd6,
+  /** Level up: brass insignia. */
+  lootRank: 0xffa04a,
+  /** A gun: plain warm white. */
+  lootGun: 0xe9e3d2,
+  /**
+   * The freeze: rime on the zombies, the ice on the screen's edges, the cold
+   * air. Pale and nearly grey, so that it is never taken for spit (turquoise).
+   */
+  frost: 0xd3e1ee,
+  frostDeep: 0x7f9ab4,
+  /** What the world's light is tinted with while everything is frozen. */
+  frostLight: 0x9fc0ea,
 
   // ── gameplay accents ────────────────────────────────────
   xp: 0xa6f05a,
