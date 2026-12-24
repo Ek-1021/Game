@@ -35,7 +35,8 @@ silahın değerleri, geliştirmeleriyle birlikte görülür. Bütün menüler he
 
 **Ayarlar**'ın son satırı **Hileler: Evet | Hayır** (varsayılan Hayır). Evet seçilince duraklatma
 menüsüne **HİLELER** düğmesi gelir; Hayır'dayken hilelere hiçbir yoldan erişilmez ve açık
-hileler kapanır. Panel, başlığına dokununca açılıp kapanan üç gruptur. Her + / − düğmesi bir
+hileler kapanır. **Hileler açık oynanan oyunda başarım kazanılmaz** (oyunun ortasında açıp kapatmak da sayılır).
+Panel, başlığına dokununca açılıp kapanan üç gruptur. Her + / − düğmesi bir
 dokunuşta bir adım atar; basılı tutulunca kısa bir beklemeden sonra hızlanarak adım atmaya devam eder.
 
 - **Karakter**
@@ -50,7 +51,8 @@ dokunuşta bir adım atar; basılı tutulunca kısa bir beklemeden sonra hızlan
     yazar ve seçilemez. Her silahın ve eklentinin altında nadirliği yazar. Silahın yuvası doluysa önce kartlardaki gibi kıyaslı değiştirme sorusu açılır.
   - **Eklentiler** satırındaki **+ EDİN** bütün eklentileri açar: birine dokununca hemen takılır. Takılı olan
     soluktur; silahı alınmamış olan o silah alınana kadar kilitlidir; kullanılmış bir Diriliş yeniden alınamaz.
-- **Oyun**: **Oyun hızı** 1×, 1,5×, 2×, 3×; **Sandık sıklığı** (±%25).
+- **Oyun**: **Oyun hızı** 1×, 1,5×, 2×, 3×; **Sandık sıklığı** (±%25); **Ganimetler** satırındaki **+ BIRAK**: dokunulan
+  ganimet, oyuna dönünce sandıktan çıkmış gibi askerin dibinde olur.
 - **Zombiler**: her zombinin kendi grubu; can, hasar, hareket hızı, saldırı hızı (±%25, değişiklik
   sahadaki zombilere de işler). Koşucu **Gizlilik** (koşarken saldırana kadar neredeyse şeffaf),
   Patlayan **Tek atış** (patlaması canın ne olursa olsun öldürür), Azman **Yumruk alanı**, Tükürgen
@@ -125,21 +127,28 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   seyrek çıkar.
 - İlk askerî ikmal sandığı 1–1,5 dakikada, sonrakiler bir öncekinin kırılmasından 1–1,5 dakika
   sonra 15–25 m ötede düşer. Ekranın kenarındaki ok yönünü ve uzaklığını gösterir. Sandık
-  vurularak kırılır; içinden can, XP ya da 15 saniyelik hasar veya atış hızı güçlendirmesi çıkar,
-  üstünden yürüyünce alınır.
+  vurularak kırılır, içinden çıkan üstünden yürüyünce alınır. Sekiz ganimet var, her biri kendi nadirliğinde:
+  - **Sağlık çantası** (sıradan): canın bir kısmı. **Hasar**, **atış hızı** ve **XP artışı** (sıra dışı): kısa süreli.
+  - **Mıknatıs** (nadir): haritadaki bütün XP kürelerini duvarlara takılmadan askere çeker.
+  - **Donma** (nadir): bütün zombiler buz tutup durur, oyunun saati işlemeye devam eder. Ekranın kenarları buzlanır.
+  - **Seviye atlama** (çok nadir) ve **silah** (epik): henüz olmayan bir silah. Yuva doluysa değiştirme sorusu açılır,
+    istenmeyen silah yerde bırakılabilir.
 
 **Haritalar, zorluk ve gece**
 
-- **BAŞLA** önce karakter ekranını açar. Şimdilik tek karakter var: **Asker**. Ekranda resmi, başlangıç
+- **OYNA** iki yol gösterir: **Standart Oyun** ve **Meydan Okumalar**.
+- Standart Oyun önce karakter ekranını açar. Şimdilik tek karakter var: **Asker**. Ekranda resmi, başlangıç
   silahı ve silah seti görünür. Seçilen karakter saklanır.
 - **HARİTA SEÇ** haritalar ekranını açar; harita kartına dokununca oyun başlar. Şimdilik tek harita var:
-  **Kül Mahallesi** (İngilizcesi **Cinderfall**). Kartın altındaki **ZORLUK** düğmesi haritanın seçeneklerini açar; seçimler saklanır:
+  **Kül Mahallesi** (İngilizcesi **Cinderfall**). Kartın altındaki **ÖZELLEŞTİR** düğmesi haritanın seçeneklerini açar; seçimler saklanır:
   - **Zaman:** Gündüz (oyun her zamanki gibi) ya da Gece. Gece her XP küresi %30 fazla XP verir,
     ama asker yalnızca önündeki ışıklı koniyi görür; yanlar ve arka karanlıktır, oradaki zombiler
     görünmez. Otomatik nişanda asker konide zombi yoksa yavaşça sağa sola bakar, görmediği yerden
     vurulunca o yöne döner ve ateş eder.
   - **Zorluk:** Kolay, Standart, Zor, Kâbus: oyunun başından sonuna zombilerin canını, hasarını,
     saldırı ve hareket hızını ve sayısını değiştirir.
+  - **İkmal sandıkları:** sıklık, güçlendirmelerin süresi ve **İçinden çıkanlar** başlığının altında her ganimetin
+    nadirliği (yanında çıkma şansıyla). Bunlar değişikken başarım kazanılmaz; tek düğmeyle eski hâline döner.
 - Şehir, görünmez duvarlarla çevrili 360 m × 360 m'lik bir karedir: binalar, sokaklar, parklar,
   otoparklar, çeşmeli meydanlar ve yıkıntılar. Duvarın ötesi görünür ama geçilmez.
 - Gece dakika dakika zorlaşır, hiçbir zaman birden değil: önce zombilerin canı, sonra sayıları,
@@ -148,12 +157,36 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   yanına girince ya da vurulunca patlar, diğer zombilere zarar vermez; **Azman** (5. dakikadan) yavaş ama çok
   güçlüdür ve zamanla güçlenir, yumruklarını yere vurup çevresine hasar verir; vuracağı yer kırmızı halkayla
   görünür. Dev her zaman Azman'dan güçlüdür.
+
+**Meydan okumalar**
+
+Kuralları hazır yedi oyun. Karta dokununca kuralları ve şartları okunur, **BAŞLA** deyince doğrudan başlar; kurallar
+duraklatma menüsünden yine açılır. Tamamlanan işaretlenir ve kendi başarımını verir.
+
+| Ad | Olayı |
+| --- | --- |
+| Emektar | Baştan sona tek bir Glock: yeni silah, çift tabanca, sandıktan silah yok |
+| Silah Yarışı | Öldürdükçe elindeki silah sıradakine döner; yedi silahın yedisi de kullanılır |
+| Maraton | Yürüyen yok: gelenlerin hepsi Koşucu |
+| Barut Fıçısı | Ölen her zombi patlar; hem zombilere hem sana zarar verir, zincir kurar |
+| Kan Borcu | Can durmadan azalır, yalnızca öldürünce geri gelir |
+| Devler Gecesi | Gece, yalnızca roketatar; yalnızca Azmanlar ve belli aralıklarla Dev |
+| Cam Adam | Can 1, hasar üç kat |
+
+**Başarımlar**
+
+Ana menüdeki **BAŞARIMLAR** ekranında 50 başarım var; dördü kazanılana kadar sırdır. Kazanılmayanlar soluktur ve
+resimleri yerine kilit görünür. Oyun sırasında kazanılan, köşede bir bildirimle söylenir ve sonuç ekranında listelenir.
+Cihazda saklanır; listenin sonundaki **BAŞARIMLARI SIFIRLA** önce sorar, sonra hepsini siler. Oyuncuların yüzde kaçının
+kazandığı, kişisel bilgi tutmayan küçük bir sayaçtan gelir (`server/achievements/`): sayaca ulaşılamazsa ya da henüz 10
+oyuncu yoksa yüzde görünmez, oyun aynı çalışır. Sıfırlamak bu yüzdeleri değiştirmez.
+
+**Sürüm ve rehber**
+
 - Oyunun sürümü ekranın sol alt köşesinde yazar (şu an beta 1.4).
 
-**Oyun rehberi**
-
 Oyunun bütün sayıları (nadirlikler ve kartların çıkma olasılıkları, kartlar, silahlar, düşmanlar,
-zorluk eğrisi, zorluklar ve gece, sandıklar, harita, hileler) bir PDF rehberde:
+zorluk eğrisi, zorluklar ve gece, sandıklar, meydan okumalar, başarımlar, harita, hileler) bir PDF rehberde:
 [Türkçe](https://ek-1021.github.io/Game/wiki/son-nobet-wiki-tr.pdf) ·
 [English](https://ek-1021.github.io/Game/wiki/son-nobet-wiki-en.pdf).
 Rehber elle yazılmaz; oyunun kodundan üretilir ve her yayında yeniden kurulur. Aynı rehber oyunun içinde de var: ana
@@ -207,12 +240,13 @@ istatistik ekranı, şarjör değiştirme, tüfek ve silah değiştirme, ikmal s
 simgeler), internetsiz açılışı, hileleri (artı ve eksi düğmelerine gerçek hafif dokunuşlarla da), her ekranın (silah değiştirme sorusu dahil) telefon, tablet ve masaüstünde ulaşılır
 ve kaydırılabilir olmasını, model laboratuvarını, beta 1.0 silahlarını (tambur, değiştirme sorusu, oyunda pompalı) ve beta 1.1'i
 (istatistik satırının açılması, silah seçince kaydırmanın yerinde kalması, Eklentiler hilesi, Hızlı Doldurucu, Diriliş), oyun içi
-rehberi ve beta 1.2'nin dört silahını (Silahlar hilesiyle alınıp yürüyenlere ateş edilir; Napalm dahil) dener; her sayfada konsol hatası sıfır
+rehberi, beta 1.2'nin dört silahını (Silahlar hilesiyle alınıp yürüyenlere ateş edilir; Napalm dahil), meydan okumaları,
+özel sandıkları ve başarımları (kazanma, saklama, hileyle kapanma, sıfırlama) dener; her sayfada konsol hatası sıfır
 olmalıdır. Hepsi geçerse çıkış kodu 0'dır. `--webkit` aynı ekran denetimini, gece ve silah denetimlerini Safari'nin motoru
 WebKit'te iPhone ve iPad biçimleriyle de yapar (`npx playwright install webkit` ister);
 `--shots <klasör>` her ekranın görüntüsünü kaydeder. GitHub'da `E2E` işi (`.github/workflows/e2e.yml`)
 `claude/` dallarına her push'ta ikisiyle birlikte çalışır ve görüntüleri eser olarak saklar. Akışlar orada
-`e2e/shards.mjs`'teki parçalara bölünüp yan yana koşar (`--shard <ad>` tek bir parçayı koşar); her akış tam bir
+`e2e/shards.mjs`'teki parçalara bölünüp yan yana koşar (`--shard <ad>` tek bir parçayı, `--flow <a,b>` adı verilen akışları koşar); her akış tam bir
 parçadadır, `shards.mjs` bunu her koşudan önce denetler.
 
 ### Hata ayıklama adresi
@@ -252,6 +286,9 @@ Diğer adres parametreleri:
 - `src/render/`, `src/fx/`, `src/audio/`, `src/ui/`, `src/input/`: çizim, efekt, ses,
   arayüz, girdi.
 - `src/assets/models/`: karakter ve silah modelleri ve kaynakları (`CREDITS.md`); `scripts/models/` yapar.
+- `src/achievements/`: başarımların listesi, kaydı, oyundan takibi ve dünya yüzdeleri; `server/achievements/` sayacın kendisi
+  (Cloudflare Worker, kendi README'si var).
+- `src/assets/badges/`: başarım rozetleri; `scripts/badges/cut_badges.py` tek bir resimden keser.
 - `src/audio/samples/`: CC0 ses kayıtları ve kaynakları (`CREDITS.md`); `scripts/sounds/build_sounds.py` keser, müziği `build_music.py`.
 - `src/config/`: renkler yalnızca `palette.ts`'de, denge sayıları yalnızca `balance.ts`'de,
   oyuncunun gördüğü metinler yalnızca `strings/` klasöründe: `en.ts` (varsayılan, biçimi belirler)

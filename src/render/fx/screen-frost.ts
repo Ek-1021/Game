@@ -93,7 +93,8 @@ function frameGeometry(): BufferGeometry {
 /** How deep the ice reaches from the edge on a screen this large (CSS pixels). */
 export function frostDepth(width: number, height: number): number {
   const S = FX.freeze.screen;
-  return Math.max(S.depth[0], Math.min(S.depth[1], Math.min(width, height) * S.share));
+  const share = height > width ? S.uprightShare : S.share;
+  return Math.max(S.depth[0], Math.min(S.depth[1], Math.min(width, height) * share));
 }
 
 export class ScreenFrost {

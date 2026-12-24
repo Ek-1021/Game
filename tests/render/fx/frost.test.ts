@@ -93,6 +93,8 @@ describe('ScreenFrost', () => {
     expect([f.mesh.material.depthTest, f.mesh.material.depthWrite]).toEqual([false, false]);
     for (const [w, h] of [[390, 844], [844, 390], [820, 1180], [1920, 1080], [3440, 1440]] as const) {
       expect(frostDepth(w, h) * 2, `${w}×${h}`).toBeLessThan(Math.min(w, h) * 0.45);
+      // An upright phone keeps most of its width clear: that is all the player sees to the sides.
+      if (h > w) expect(frostDepth(w, h) * 2, `${w}×${h}`).toBeLessThan(w * 0.31);
       // It measures the screen itself, in the page's pixels: turning the phone is enough.
       f.mesh.onBeforeRender({ getSize: (v: Vector2) => v.set(w, h) } as never, null as never, null as never, null as never, null as never, null as never);
       expect(f.mesh.material.uniforms.uDepth!.value).toBe(frostDepth(w, h));

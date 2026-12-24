@@ -107,7 +107,9 @@ export const FX = {
     screen: {
       /** The ice reaches this share of the screen's shorter side from each edge, within these bounds (CSS pixels). */
       share: 0.21,
-      depth: [72, 190],
+      /** On an upright screen, whose sides are where the zombies are lost from sight first. */
+      uprightShare: 0.14,
+      depth: [48, 190],
       growSec: 0.75,
       /** Share of the ice that comes at once; the rest creeps on over `creepSec`. */
       quick: 0.72,
