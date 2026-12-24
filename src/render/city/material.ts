@@ -6,7 +6,7 @@
  * - `ground` mixes two surfaces by height (dirt settles in the joints, grass
  *   breaks up at its edge) and can be wet: water fills what lies low.
  * - `building` shows one surface, on buildings and on what stands in the
- *   streets; what lies in a room is kept dim. A painted picture (vehicles)
+ *   streets; what lies in a room is kept dim. A painted picture (things)
  *   takes the corner's colour only where its paint is.
  * - `mark` is laid over the others, see-through where its picture is.
  *

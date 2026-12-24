@@ -20,9 +20,9 @@ function bounds(g: BufferGeometry): Box3 {
 }
 
 function glowing(g: BufferGeometry): number[] {
-  const glow = g.getAttribute('glow');
+  const surf = g.getAttribute('surf');
   const out: number[] = [];
-  for (let i = 0; i < glow.count; i++) if (glow.getX(i) > 0) out.push(i);
+  for (let i = 0; i < surf.count; i++) if (surf.getW(i) > 0) out.push(i);
   return out;
 }
 
@@ -50,11 +50,11 @@ describe('buildChunkGeometry', () => {
     const ox = 2 * CHUNK_SIZE;
     const oz = -CHUNK_SIZE;
     const onSidewalk = buildChunkGeometry(synthetic(2, -1, [{ type: 'bench', x: ox + 5, z: oz + 20, rot: 0, variant: 0, scale: 1 }]), templates, kit);
-    expect(bounds(onSidewalk.props).min.x).toBeGreaterThan(3);
+    expect(bounds(onSidewalk.buildings).min.x).toBeGreaterThan(3);
     const onRoad = buildChunkGeometry(synthetic(2, -1, [{ type: 'bench', x: ox + 2, z: oz + 20, rot: 0, variant: 0, scale: 1 }]), templates, kit);
     // Same model, lifted by exactly the curb height (the model's own feet may dip a hair below y = 0).
-    expect(bounds(onSidewalk.props).min.y - bounds(onRoad.props).min.y).toBeCloseTo(SIDEWALK_Y, 5);
-    expect(Math.abs(bounds(onRoad.props).min.y)).toBeLessThan(0.01);
+    expect(bounds(onSidewalk.buildings).min.y - bounds(onRoad.buildings).min.y).toBeCloseTo(SIDEWALK_Y, 5);
+    expect(Math.abs(bounds(onRoad.buildings).min.y)).toBeLessThan(0.01);
   });
 
   it('lays road markings on the ground as marks, and wets the ground where the layout has a puddle', () => {
@@ -86,11 +86,11 @@ describe('buildChunkGeometry', () => {
     const arm = (LAMP_HEADS[0] as { z: number }).z;
     const head = { x: 5 + Math.sin(rot) * arm, z: 12 + Math.cos(rot) * arm };
     const off = buildChunkGeometry(synthetic(0, 0, [lamp], [{ ...head, on: false, kind: 'street' }]), templates, kit);
-    expect(glowing(off.props)).toHaveLength(0);
+    expect(glowing(off.buildings)).toHaveLength(0);
     const on = buildChunkGeometry(synthetic(0, 0, [lamp], [{ ...head, on: true, kind: 'street' }]), templates, kit);
-    const lit = glowing(on.props);
+    const lit = glowing(on.buildings);
     expect(lit.length).toBeGreaterThan(0);
-    const pos = on.props.getAttribute('position');
+    const pos = on.buildings.getAttribute('position');
     for (const i of lit) {
       expect(Math.abs(pos.getX(i) - head.x)).toBeLessThan(0.4);
       expect(Math.abs(pos.getZ(i) - head.z)).toBeLessThan(0.4);

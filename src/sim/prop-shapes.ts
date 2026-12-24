@@ -253,10 +253,10 @@ const FIXED: Partial<Record<PropType, readonly (readonly PropShape[])[]>> = {
   ),
   carBurnt: [vehicle(0.89, [-2.16, -1.0, 0.6, 2.16], [1.06, 1.29, 1.06])],
   van: [0, 1, 2, 3, 4, 5].map(() => vehicle(0.96, [-2.41, 1.2, 1.75, 2.41], [2.06, 1.95, 1.22])),
-  barrier: [[rect(-0.31, 0.31, -1.0, 1.0, 0.91)]],
-  streetlight: [[circle(0, 0, 0.15, 5.85)], [circle(0, 0, 0.09, 6.06)], [circle(0, 0, 0.12, 4.62)]],
-  trafficLight: [[circle(0, 0, 0.07, 3.08)], [circle(0, 0, 0.1, 4.68)]],
-  bench: [[rect(-0.89, 0.89, -0.36, 0.29, 0.82)]],
+  barrier: [[rect(-0.31, 0.31, -1.0, 1.0, 0.9)]],
+  streetlight: [[circle(0, 0, 0.1, 5.7)], [circle(0, 0, 0.1, 6.0)], [circle(0, 0, 0.14, 4.66)]],
+  trafficLight: [[circle(0, 0, 0.07, 3.1)], [circle(0, 0, 0.1, 4.64)]],
+  bench: [[rect(-0.89, 0.89, -0.36, 0.29, 0.84)]],
   tree: [[circle(0, 0, 0.18, 4.59)], [circle(0, 0, 0.14, 5.04)], [circle(0, 0, 0.2, 4.85)]],
   deadTree: [
     [circle(0, 0, 0.18, 3.48)],
@@ -271,7 +271,7 @@ const FIXED: Partial<Record<PropType, readonly (readonly PropShape[])[]>> = {
   ],
   fireBarrel: [[circle(0, 0, 0.3, 0.9)]],
   booth: [[rect(-0.87, 0.87, -0.87, 0.87, 2.72)]],
-  hydrant: [[circle(0, 0.05, 0.22, 0.81)]],
+  hydrant: [[circle(0, 0.05, 0.2, 0.78)]],
 };
 
 /** A trash bag's circle reaches past its radius by the art's jitter; its knot sticks up above it (m). */

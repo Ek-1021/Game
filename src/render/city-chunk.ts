@@ -20,7 +20,7 @@ import { builtSize, PROP_SIZE_STEP, sizeKeyOf, templateRng } from '../sim/prop-s
 import { bakeAO } from './art/ao';
 import { raiseBuilding } from './art/buildings';
 import { buildGround, groundHeightAt } from './art/ground';
-import { buildProp, isModelled, isSolid, LAMP_HEADS, lampGlow, type PlainProp, PROP_VARIANTS, propSizeKind, raiseProp } from './art/props';
+import { buildProp, isModelled, isSolid, LAMP_HEADS, lightLamp, type PlainProp, PROP_VARIANTS, propSizeKind, raiseProp } from './art/props';
 import type { Kit } from './city/kit';
 import { MeshBuilder } from './city/mesh-builder';
 
@@ -128,16 +128,6 @@ class LayerBuilder {
   }
 }
 
-const glowCache = new Map<number, BufferGeometry>();
-function lampGlowOf(variant: number): BufferGeometry {
-  let g = glowCache.get(variant);
-  if (!g) {
-    g = lampGlow(variant);
-    glowCache.set(variant, g);
-  }
-  return g;
-}
-
 function propMatrix(p: PropPlacement, ox: number, oz: number): Matrix4 {
   const s = propSizeKind(p.type) === 'size' ? 1 : p.scale;
   return new Matrix4()
@@ -179,11 +169,11 @@ export function buildChunkGeometry(layout: ChunkLayout, templates: PropTemplates
       const sized = propSizeKind(p.type) === 'size';
       buildings.stand(p.x - ox, groundHeightAt(p.x, p.z), p.z - oz, p.rot, sized ? 1 : p.scale);
       raiseProp(buildings, kit, p.type, p.variant, templateRng(p.type, p.variant, sizeKeyOf(p.type, p.scale)), builtSize(p.type, p.scale));
+      if (p.type === 'streetlight' && lampIsLit(layout, p)) lightLamp(buildings, kit, p.variant);
       continue;
     }
     const m = propMatrix(p, ox, oz);
     props.add(templates.get(p.type as PlainProp, p.variant, p.scale), m);
-    if (p.type === 'streetlight' && lampIsLit(layout, p)) props.add(lampGlowOf(p.variant % LAMP_HEADS.length), m);
   }
   return { ground: ground.build(), marks: marks.build(), buildings: buildings.build(), props: props.build() };
 }

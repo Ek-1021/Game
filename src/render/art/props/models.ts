@@ -37,4 +37,36 @@ function carBurnt(b: MeshBuilder, kit: Kit): void {
   b.piece(pieceOf(kit, 'burnt'), ORIGIN);
 }
 
-export const MODELS = { car, van, carBurnt } satisfies Record<string, PropModel>;
+/** A piece just as it was modelled; what is painted on it takes `paint`. */
+const plain = (names: readonly string[], paint?: number): PropModel => (b, kit, variant) => {
+  b.piece(pieceOf(kit, names[variant % names.length]!), paint === undefined ? ORIGIN : { ...ORIGIN, cloth: tintOf(paint) });
+};
+
+/**
+ * Where each street lamp's bulb sits, in model space (it faces +Z). The
+ * layout puts a sidewalk lamp's light 1.6 m toward the road.
+ */
+export const LAMP_HEADS: readonly { y: number; z: number }[] = [
+  { y: 5.8, z: 1.6 },
+  { y: 6.05, z: 1.6 },
+  { y: 4.1, z: 0 },
+];
+
+/** The glass of a lamp that burns, over the dead one of its model. */
+export function lightLamp(b: MeshBuilder, kit: Kit, variant: number): void {
+  const n = LAMP_HEADS.length;
+  b.piece(pieceOf(kit, `lit_${(((variant % n) + n) % n) + 1}`), { ...ORIGIN, tint: tintOf(PAL.lampWarm), glow: 1 });
+}
+
+export const MODELS = {
+  car,
+  van,
+  carBurnt,
+  barrier: plain(['barrier']),
+  cone: plain(['cone_1', 'cone_2']),
+  streetlight: plain(['lamp_1', 'lamp_2', 'lamp_3'], PAL.metalLight),
+  trafficLight: plain(['signal_1', 'signal_2']),
+  bench: plain(['bench']),
+  booth: plain(['booth'], PAL.boothPaint),
+  hydrant: plain(['hydrant'], PAL.hydrant),
+} satisfies Record<string, PropModel>;

@@ -20,7 +20,7 @@
   {"name": "fronts", "kind": "atlas", "size": 9, "mean": "575550"},
   {"name": "marks", "kind": "decal", "size": 8, "mean": "47433f"},
   {"name": "stains", "kind": "decal", "size": 8, "mean": "484139"},
-  {"name": "vehicles", "kind": "painted", "size": 12.190476, "mean": "554f48"}
+  {"name": "things", "kind": "painted", "size": 12.190476, "mean": "555049"}
  ],
  "atlas": {
   "win_1": ["windows", 4, 4, 154, 205, 1.2, 1.6],

@@ -13,10 +13,9 @@ import { MeshBuilder } from '../../city/mesh-builder';
 import { debris, dumpster, fireBarrel, rubblePile, trashBags, wallRuin } from './junk';
 import { bush, deadTree, fountain, planter, tree } from './nature';
 import type { PropBuilder } from './shared';
-import { barrier, bench, booth, cone, hydrant, LAMP_HEADS, lampGlow, streetlight, trafficLight } from './street';
-import { MODELS, type PropModel } from './models';
+import { LAMP_HEADS, lightLamp, MODELS, type PropModel } from './models';
 
-export { LAMP_HEADS, lampGlow };
+export { LAMP_HEADS, lightLamp };
 
 /** Layout props that lie flat on the ground: the ground builder draws them (art/ground.ts), not a model. */
 const FLAT = ['manhole', 'crosswalk', 'crack', 'puddle', 'parkingLine'] as const satisfies readonly PropType[];
@@ -30,11 +29,6 @@ export function isSolid(type: PropType): type is SolidProp {
 
 /** Not modelled yet: drawn in plain colours (each goes when its model comes). */
 const PLAIN = {
-  barrier,
-  cone,
-  streetlight,
-  trafficLight,
-  bench,
   tree,
   deadTree,
   bush,
@@ -46,8 +40,6 @@ const PLAIN = {
   debris,
   rubblePile,
   wallRuin,
-  booth,
-  hydrant,
 } satisfies Partial<Record<SolidProp, PropBuilder>>;
 export type PlainProp = keyof typeof PLAIN;
 export type ModelledProp = Exclude<SolidProp, PlainProp>;

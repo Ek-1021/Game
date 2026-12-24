@@ -13,7 +13,7 @@ function bounds(g: BufferGeometry): Box3 {
 const size = (b: Box3) => b.getSize(new Vector3());
 
 /** Triangles a type may have where that is more than usual. */
-const MOST: Partial<Record<PropType, number>> = { car: 1500, van: 1500, carBurnt: 1750, fountain: 1400 };
+const MOST: Partial<Record<PropType, number>> = { car: 1500, van: 1500, carBurnt: 1750, bench: 900, fountain: 1400 };
 
 describe('prop contract', () => {
   for (const type of PROP_TYPES) {

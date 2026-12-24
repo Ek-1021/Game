@@ -54,6 +54,7 @@ interface Tri {
 function triangles(g: BufferGeometry): Tri[] {
   const pos = g.getAttribute('position');
   const glow = g.getAttribute('glow');
+  const surf = g.getAttribute('surf');
   const color = g.getAttribute('color') as BufferAttribute | undefined;
   const rebar = linear(PAL.rebar);
   const isRebar = (i: number) => color !== undefined && Math.abs(color.getX(i) - rebar.r) < 1e-6 && Math.abs(color.getY(i) - rebar.g) < 1e-6 && Math.abs(color.getZ(i) - rebar.b) < 1e-6;
@@ -64,7 +65,7 @@ function triangles(g: BufferGeometry): Tri[] {
   for (let t = 0; t < n; t += 3) {
     const ids = [k(t), k(t + 1), k(t + 2)];
     // Flames and lamp glow are light, not matter.
-    if (glow && ids.some((i) => glow.getX(i) > 0)) continue;
+    if (ids.some((i) => (surf ? surf.getW(i) : glow.getX(i)) > 0)) continue;
     // Rebar is wire a finger thick: shots and bodies slip past it (see the T1 rulings).
     if (ids.every(isRebar)) continue;
     const [a, b, c] = ids.map((i) => [pos.getX(i), pos.getY(i), pos.getZ(i)]) as [number[], number[], number[]];

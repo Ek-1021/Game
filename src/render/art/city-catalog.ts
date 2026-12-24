@@ -12,10 +12,11 @@ import { createFlatMaterial } from './material';
 import kitUrl from '../../assets/city/kit.bin?url';
 import propsUrl from '../../assets/city/props.bin?url';
 import { createCityMaterial } from '../city/material';
+import { MeshBuilder } from '../city/mesh-builder';
 import { type Kit, loadKit } from '../city/kit';
 import { CityTextures } from '../city/textures';
 import { templateRng } from '../../sim/prop-shapes';
-import { isModelled, LAMP_HEADS, lampGlow, type PlainProp, PROP_VARIANTS, propAlone, type SolidProp } from './props';
+import { isModelled, lightLamp, type PlainProp, PROP_VARIANTS, propAlone, type SolidProp } from './props';
 
 /** Prop types grouped as the lab shows them (one row per type, one column per variant). */
 export const PROP_CATEGORIES: Record<string, readonly SolidProp[]> = {
@@ -105,7 +106,9 @@ export function propGallery(category: string, stuff: CityStuff, aoSamples = 24):
       m.position.set(x - box.min.x, 0, z + depth / 2 - (box.min.z + box.max.z) / 2);
       root.add(m);
       if (type === 'streetlight') {
-        const glow = mesh(lampGlow(v % LAMP_HEADS.length), solid);
+        const b = new MeshBuilder(true);
+        lightLamp(b, stuff.kit, v);
+        const glow = mesh(b.build(), real);
         glow.position.copy(m.position);
         root.add(glow);
       }

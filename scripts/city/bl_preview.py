@@ -8,11 +8,11 @@ import numpy as np
 from mathutils import Vector as V
 
 from bl_mesh import LAYERS, read
-from tex import WORK, lin
+from tex import OUT, WORK, lin
 
 FLAT = dict(asphalt='3d3e41', pavement='625e57', plaza='6a675f', dirt='4d4438', grass='474a33', rubble='5b564d', concrete='77726a', brick='6a4a3e', plaster='8f887b', panels='716d66', roof='3f3f42', tiles='6e6b64',
-            parquet='54402f', inner='77756a', metal='63666a', sheet='66696c', vehicles='5a6470')
-SIZE = dict(asphalt=8, pavement=4, plaza=4, dirt=5, grass=5, rubble=5, concrete=4, brick=4, plaster=6, panels=6, roof=6, tiles=3, parquet=3, inner=4, metal=2, sheet=2, vehicles=12.190476)
+            parquet='54402f', inner='77756a', metal='63666a', sheet='66696c', things='5a6470')
+SIZE = dict(asphalt=8, pavement=4, plaza=4, dirt=5, grass=5, rubble=5, concrete=4, brick=4, plaster=6, panels=6, roof=6, tiles=3, parquet=3, inner=4, metal=2, sheet=2, things=12.190476)
 
 
 def surface(name):
@@ -26,21 +26,23 @@ def surface(name):
     mix = t.nodes.new('ShaderNodeVectorMath')
     mix.operation = 'MULTIPLY'
     t.links.new(c.outputs[0], mix.inputs[1])
-    f = f'{WORK}/{name}_col.png'
-    if os.path.exists(f):
+    # as painted, or else as the game has it
+    files = next((q for q in ((f'{WORK}/{name}_col.png', f'{WORK}/{name}_nrm.png'), (f'{OUT}/{name}_col.webp', f'{OUT}/{name}_nrm.jpg')) if os.path.exists(q[0])), None)
+    if files:
+        files = dict(zip(('col', 'nrm'), files))
         uv, sc = t.nodes.new('ShaderNodeUVMap'), t.nodes.new('ShaderNodeVectorMath')
         sc.operation = 'MULTIPLY'
         sc.inputs[1].default_value = (1 / SIZE[name], -1 / SIZE[name], 1)
         t.links.new(uv.outputs[0], sc.inputs[0])
         for k in ('col', 'nrm'):
             x = t.nodes.new('ShaderNodeTexImage')
-            x.image = bpy.data.images.load(f.replace('_col', f'_{k}'))
+            x.image = bpy.data.images.load(files[k])
             t.links.new(sc.outputs[0], x.inputs[0])
             if k == 'col':
                 t.links.new(x.outputs[0], mix.inputs[0])
-                if name == 'vehicles':        # as the game does: the car's colour where the paint is
+                if name == 'things':        # as the game does: the car's colour where the paint is
                     y, q = t.nodes.new('ShaderNodeTexImage'), t.nodes.new('ShaderNodeSeparateColor')
-                    y.image = bpy.data.images.load(f.replace('_col', '_nrm'))
+                    y.image = bpy.data.images.load(files['nrm'])
                     y.image.colorspace_settings.name = 'Non-Color'
                     t.links.new(sc.outputs[0], y.inputs[0])
                     t.links.new(y.outputs[0], q.inputs[0])

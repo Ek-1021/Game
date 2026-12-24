@@ -6,7 +6,7 @@ import { CUTAWAY } from '../../../src/render/city/cutaway';
 import { kit, kitBytes } from '../city-stuff';
 
 /** Pieces that may have more triangles than usual: whole cars. */
-const BIG: Record<string, number> = { sedan: 1500, hatch: 1500, van_1: 1500, van_2: 1500, burnt: 1750 };
+const BIG: Record<string, number> = { sedan: 1500, hatch: 1500, van_1: 1500, van_2: 1500, burnt: 1750, signal_2: 800, bench: 900, hydrant: 750 };
 
 describe('the kit file', () => {
   it('holds whole pieces: indices inside their piece, surfaces that exist, true bounds', () => {

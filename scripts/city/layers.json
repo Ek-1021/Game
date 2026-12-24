@@ -21,6 +21,6 @@
     { "name": "fronts", "kind": "atlas", "size": 9 },
     { "name": "marks", "kind": "decal", "size": 8 },
     { "name": "stains", "kind": "decal", "size": 8 },
-    { "name": "vehicles", "kind": "painted", "size": 12.190476 }
+    { "name": "things", "kind": "painted", "size": 12.190476 }
   ]
 }

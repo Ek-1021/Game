@@ -10,7 +10,7 @@ import pictures from '../../assets/city/pictures.json';
 export type SurfaceName =
   | 'asphalt' | 'pavement' | 'plaza' | 'dirt' | 'grass' | 'rubble' | 'concrete'
   | 'brick' | 'plaster' | 'panels' | 'roof' | 'tiles' | 'parquet' | 'inner' | 'metal' | 'sheet'
-  | 'windows' | 'fronts' | 'marks' | 'stains' | 'vehicles' | 'leaves';
+  | 'windows' | 'fronts' | 'marks' | 'stains' | 'things' | 'leaves';
 
 export interface Surface {
   name: SurfaceName;

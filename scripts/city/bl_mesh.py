@@ -49,7 +49,7 @@ class Piece:
     # parts --------------------------------------------------------------
     def add(s, bm, layer=None, tint='#ffffff', M=None, soft=48, drop=None, tag=None, two=False, close=True, shade=None, uv=None, grain=None, thin=.10, look=None):
         """`tint`: a colour, or one per layer; `drop(centre, normal)`: faces not wanted; `two`: both sides of a sheet;
-        `look(corners, normal)`: the corners' places on a page of pictures (vehicles.py), in metres of the page."""
+        `look(corners, normal)`: the corners' places on a page of pictures (things.py), in metres of the page."""
         if layer is not None:
             for f in bm.faces:
                 f.material_index = LI['concrete' if layer in ('wood', 'cloth') else layer]
