@@ -46,12 +46,16 @@ Aynı mesajdaki "3B tarzında bir oyun olmayacak" sözü low poly'yi bırakmak o
 
 | | Eski | Yeni |
 |---|---|---|
-| İndirme (bir kez; çevrimdışı oyun için öbür boy da arkadan iner, toplam 13,3 MB) | 0 | yüksekte 10,9 MB, orta ve düşükte 2,9 MB |
+| Şehrin indirmesi (bir kez) | 0 | yüksekte 10,9 MB, orta ve düşükte 2,9 MB |
+| Oyunun tamamı, çevrimdışı saklanan | 13,7 MB | telefon ve tablette 16,7 MB; büyük resimler (10,4 MB) yalnız yüksek ayar kullanınca |
 | Doku belleği (hesap) | 0 | yüksekte ≈ 224 MB, orta ve düşükte ≈ 56 MB |
 | Bina bloğunda üçgen | – | ortalama 21 bin, en çok 31 bin |
 | Bir karede üçgen (gölge ve 14 zombi dahil, aynı yer) | 279 bin | 412 bin |
 | Bir karede çizim | 40 | 39 |
 | Bir karenin süresi, ekran kartı olmadan (kavşak / meydan, yüksek) | 1 | yaklaşık 1,6 / 1,4 kat |
+
+Güncellemede yalnız değişen dosyalar iner: `build/sw.js` adı aynı kalan (`assets/`, adında özeti olan) dosyaları eski önbellekten alır.
+Otomatik kalite artık saniyede bir kareden yavaş cihazı da kurtarır (`AUTO_QUALITY.maxPauses`); önceden o kareleri duraklama sayıyordu.
 
 ## Bakarken bilinmesi gerekenler
 

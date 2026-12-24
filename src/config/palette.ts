@@ -12,14 +12,11 @@ export const PAL = {
   sidewalk: 0x57534d,
   manhole: 0x2f3236,
   puddle: 0x1a2128,
-  /** Concrete gutter along the curbs, oil stains on asphalt and lot paving. */
-  /** Darker stone frame around a plaza, and the pads of demolished houses. */
 
   // ── buildings ───────────────────────────────────────────
   concrete: 0x787369,
   concreteDark: 0x5c5850,
   concreteLight: 0x918b80,
-  /** Section cap where the occlusion cut opens a building, and its diagonal hatch. */
   brick: 0x6d4235,
   brickDark: 0x56342a,
   plaster: 0x8a7f70,

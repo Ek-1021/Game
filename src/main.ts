@@ -1,6 +1,6 @@
 import { App } from './app/app';
 import { bindDebugKeys, parseAt, spawnDebugCrowd, teleportDebug } from './app/debug';
-import { registerOffline } from './app/offline';
+import { keepOffline, registerOffline } from './app/offline';
 import { AudioEngine } from './audio/audio-engine';
 import { connectAudio } from './audio/connect';
 import { fetchBytes, loadSamples } from './audio/samples';
@@ -33,6 +33,7 @@ const cityBuilder = new WorkerChunkBuilder(() =>
 );
 const cityView = new CityView(app.setup.scene, app.quality, { builder: cityBuilder });
 app.addSystem(cityView);
+if (import.meta.env.PROD) cityView.textures.onLoaded = (urls) => void keepOffline(navigator, urls, location.href);
 void cityView.textures.load(app.quality.level);
 const gameView = new GameView(app.setup.scene, app.quality);
 app.addSystem(gameView);

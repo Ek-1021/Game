@@ -7,6 +7,17 @@ export interface ServiceWorkerHost {
   serviceWorker?: { register(scriptUrl: string): Promise<unknown> };
 }
 
+export interface ServiceWorkerReady {
+  serviceWorker?: { ready: Promise<{ active: { postMessage(message: unknown): void } | null }> };
+}
+
+/** Tells the service worker which files the game has used that it does not keep by itself (the pictures for high graphics). */
+export async function keepOffline(nav: ServiceWorkerReady, urls: readonly string[], page: string): Promise<void> {
+  if (!nav.serviceWorker) return;
+  const { active } = await nav.serviceWorker.ready;
+  active?.postMessage({ keep: urls.map((u) => new URL(u, page).href) });
+}
+
 export async function registerOffline(
   nav: ServiceWorkerHost,
   baseUrl: string,

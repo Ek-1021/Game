@@ -71,6 +71,8 @@ interface Job {
 
 export class CityTextures {
   readonly uniforms: CityUniforms = { uCityColor: { value: stand(true) }, uCityDetail: { value: stand(false) } };
+  /** Told the addresses of the pictures each time a whole set has come. */
+  onLoaded: ((urls: readonly string[]) => void) | null = null;
   /** Decoded, waiting to be copied to the graphics card. */
   private readonly ready: Job[] = [];
   private arrays: { color: DataArrayTexture; detail: DataArrayTexture } | null = null;
@@ -98,10 +100,12 @@ export class CityTextures {
     this.left = { color: SURFACES.length, detail: SURFACES.length };
     const link = new Reconnections(net);
     const small = level === 'high' ? '' : '.s';
+    const urls: string[] = [];
     const one = async (name: string, color: boolean, layer: number): Promise<void> => {
       const file = color ? `${name}_col${small}.webp` : `${name}_nrm${small}.jpg`;
       const url = FILES[`../../assets/city/${file}`];
       if (!url) throw new Error(`city picture missing: ${file}`);
+      urls.push(url);
       const blob = await persist(() => get(url), link, (reason) => console.warn(`A city picture did not load (${file}):`, reason));
       const texture = await textureOf(blob, false);
       if (run === this.run) this.ready.push({ color, layer, texture });
@@ -109,6 +113,7 @@ export class CityTextures {
     };
     await Promise.all(SURFACES.flatMap((s, i) => [one(s.name, true, i), one(s.name, false, i)]));
     link.close();
+    if (run === this.run) this.onLoaded?.(urls);
   }
 
   /** Fetches the other size when the graphics setting asks for it. */

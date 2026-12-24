@@ -15,6 +15,8 @@ export interface OfflineManifest {
   version: string;
   /** Paths relative to the service worker's folder (the base path), sorted. */
   files: string[];
+  /** Files only some players need: kept for offline play once the game has used them. */
+  later: string[];
   /** SHA-256 (hex) of this build's index.html. */
   index: string;
 }
@@ -23,6 +25,14 @@ export interface OfflineManifest {
 export function precacheList(names: readonly string[]): string[] {
   const keep = names.filter((n) => !n.endsWith('.map') && n !== 'lab.html' && n !== 'sw.js');
   return [...new Set(keep)].sort();
+}
+
+/**
+ * True for a source file only some players need: the city's large pictures, which are for high graphics.
+ * Phones and tablets start with the small ones (`name.s.webp`), and 11 MB they never show is a lot of mobile data.
+ */
+export function neededLater(source: string): boolean {
+  return /(^|\/)src\/assets\/city\/[^/.]+\.(webp|jpg)$/.test(source);
 }
 
 export function sha256Hex(bytes: Uint8Array): string {
@@ -71,17 +81,20 @@ export function offline(runtimePath: string): Plugin {
     },
     generateBundle(_options, bundle) {
       const bytes = new Map<string, Uint8Array>();
+      const later: string[] = [];
       for (const [name, item] of Object.entries(bundle)) {
         const src = item.type === 'chunk' ? item.code : item.source;
         bytes.set(name, typeof src === 'string' ? new TextEncoder().encode(src) : src);
+        if (item.type === 'asset' && item.originalFileNames.some(neededLater)) later.push(name);
       }
       if (publicDir) for (const name of listFiles(publicDir)) bytes.set(name, readFileSync(join(publicDir, name)));
       const page = bytes.get('index.html');
       if (!page) this.error('offline: index.html is not in the bundle');
-      const files = precacheList([...bytes.keys()]);
+      const files = precacheList([...bytes.keys()].filter((n) => !later.includes(n)));
       const manifest: OfflineManifest = {
-        version: versionOf(files.map((f) => [f, bytes.get(f)!] as const)),
+        version: versionOf([...files, ...later.sort()].map((f) => [f, bytes.get(f)!] as const)),
         files,
+        later,
         index: sha256Hex(page),
       };
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: swSource(manifest, readFileSync(runtimePath, 'utf8')) });

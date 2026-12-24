@@ -104,6 +104,14 @@ describe('CityTextures', () => {
     expect(t.uniforms.uCityColor.value).not.toBe(small);
   });
 
+  it('says which pictures it used once a whole set has come', async () => {
+    const t = new CityTextures();
+    const used: string[] = [];
+    t.onLoaded = (urls) => used.push(...urls);
+    await t.load('medium', get, net);
+    expect(used.sort()).toEqual([...got].sort());
+  });
+
   it('fetches everything again after the graphics card was lost', async () => {
     const card = fakeCard();
     const t = new CityTextures();

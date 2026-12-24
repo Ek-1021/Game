@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { registerOffline } from '../../src/app/offline';
+import { keepOffline, registerOffline } from '../../src/app/offline';
 
 describe('registerOffline', () => {
   it('registers sw.js under the base path, so its scope is the game folder only', async () => {
@@ -19,5 +19,17 @@ describe('registerOffline', () => {
     const ok = await registerOffline({ serviceWorker: { register } }, '/Game/', warn);
     expect(ok).toBe(false);
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('keepOffline', () => {
+  it('names the used files to the worker by their full address, once it is ready', async () => {
+    const postMessage = vi.fn();
+    await keepOffline({ serviceWorker: { ready: Promise.resolve({ active: { postMessage } }) } }, ['/Game/assets/a-1.webp'], 'https://x.test/Game/?debug');
+    expect(postMessage).toHaveBeenCalledWith({ keep: ['https://x.test/Game/assets/a-1.webp'] });
+  });
+
+  it('does nothing where there is no worker', async () => {
+    await expect(keepOffline({}, ['/a'], 'https://x.test/')).resolves.toBeUndefined();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { precacheList, sha256Hex, swSource, versionOf } from '../../build/offline';
+import { neededLater, precacheList, sha256Hex, swSource, versionOf } from '../../build/offline';
 
 const enc = (s: string) => new TextEncoder().encode(s);
 
@@ -51,6 +51,14 @@ describe('precacheList (what the game needs to start offline)', () => {
   });
 });
 
+describe('neededLater', () => {
+  it('is the city\'s large pictures only', () => {
+    expect(neededLater('src/assets/city/brick_col.webp')).toBe(true);
+    expect(neededLater('src/assets/city/brick_nrm.jpg')).toBe(true);
+    for (const f of ['src/assets/city/brick_col.s.webp', 'src/assets/city/brick_nrm.s.jpg', 'src/assets/city/kit.bin', 'src/assets/models/soldier.webp']) expect(neededLater(f), f).toBe(false);
+  });
+});
+
 describe('sha256Hex', () => {
   it('matches the standard test vector', () => {
     expect(sha256Hex(enc('abc'))).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
@@ -83,7 +91,7 @@ describe('versionOf (names the cache; a new one makes browsers install the updat
 });
 
 describe('swSource (the emitted sw.js)', () => {
-  const manifest = { version: '0123456789abcdef', files: ['index.html', 'assets/main-AAAA.js'], index: 'f'.repeat(64) };
+  const manifest = { version: '0123456789abcdef', files: ['index.html', 'assets/main-AAAA.js'], later: ['assets/brick_col-CCCC.webp'], index: 'f'.repeat(64) };
   const runtime = 'self.addEventListener("fetch", () => {});\n';
 
   it('starts with the build manifest as a plain script assignment, followed by the runtime', () => {
