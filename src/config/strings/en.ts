@@ -529,15 +529,14 @@ export const en = {
 
   upgrades: {
     pistol: {
-      /** A gun model: the same in every language. */
-      name: 'Glock 17',
+      /** No gun carries a maker's name (Eren: brand names go); every one is called by what it is. */
+      name: 'Service Pistol',
       kind: 'Pistol',
       desc: (damagePct: number, attackSpeedPct: number): string =>
         `Damage +${pct(damagePct)}, fire rate +${pct(attackSpeedPct)}.`,
     },
     rifle: {
-      /** The model's code is the same in every language, the word after it is not. */
-      name: 'M4A1 Carbine',
+      name: 'Assault Rifle',
       kind: 'Rifle',
       desc: (damagePct: number, attackSpeedPct: number): string =>
         `Damage +${pct(damagePct)}, fire rate +${pct(attackSpeedPct)}.`,
@@ -644,12 +643,12 @@ export const en = {
     dualPistols: {
       name: 'Dual Wielding',
       kind: 'Pistol attachment',
-      desc: (): string => 'A second Glock in the left hand, with its own magazine and reload. Each gun picks its own target.',
+      desc: (): string => 'A second pistol in the left hand, with its own magazine and reload. Each gun picks its own target.',
     },
     militaryDrum: {
       name: 'Military Drum',
       kind: 'Rifle attachment',
-      desc: (v: AttachmentValues): string => `A ${v.drumRounds}-round drum for the M4A1. The reload takes as long as ever.`,
+      desc: (v: AttachmentValues): string => `A ${v.drumRounds}-round drum for the Assault Rifle. The reload takes as long as ever.`,
     },
     speedloader: {
       name: 'Speedloader',

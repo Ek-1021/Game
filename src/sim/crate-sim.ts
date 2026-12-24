@@ -28,10 +28,11 @@ import {
 } from '../config/balance';
 import type { Rng } from '../core/rng';
 import { specialFactor } from './cheats';
-import { box, pushOut } from './colliders';
+import { pushOut } from './colliders';
 import type { Crate, Loot } from './entities';
 import { addXp, xpToNext } from './leveling';
 import type { Run } from './run';
+import { crateBox, type CratesSave } from './run-save';
 import { gunInSlot, type UpgradeLevels } from './stats';
 import { compact } from './weapon-sim';
 
@@ -77,6 +78,17 @@ export class CrateDirector {
     this.timer = rng.range(CRATE.firstMinSec, CRATE.firstMaxSec);
   }
 
+  save(): CratesSave {
+    return { rng: this.rng.position, timer: this.timer, nextId: this.nextId, nextLootId: this.nextLootId };
+  }
+
+  load(s: CratesSave): void {
+    this.rng.at(s.rng);
+    this.timer = s.timer;
+    this.nextId = s.nextId;
+    this.nextLootId = s.nextLootId;
+  }
+
   update(run: Run, dt: number, dropping: boolean): void {
     if (dropping && !run.crate) {
       // The player's crate settings and the crate frequency cheat (Y4) run the wait faster or slower.
@@ -109,7 +121,7 @@ export class CrateDirector {
       flash: 0,
       age: 0,
       alive: true,
-      collider: box(x, z, CRATE.halfLength, CRATE.halfWidth, rot, CRATE.height),
+      collider: crateBox(x, z, rot),
     };
     run.crate = crate;
     run.emit({ type: 'crateDropped', x, z });

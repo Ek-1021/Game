@@ -1,5 +1,5 @@
 /**
- * The M4A1 Carbine (U3): a rifle offered on an upgrade card that replaces the
+ * The Assault Rifle (U3): a rifle offered on an upgrade card that replaces the
  * pistol. Golden rule from Eren: the rifle beats the pistol in every way
  * (damage, fire rate, range, ...) at every level; only its reload is a
  * little slower: at the same level, it is ahead on every value. Each gun
@@ -33,7 +33,7 @@ const DT = RUN.fixedDt;
 const levelsWith = (o: Partial<UpgradeLevels>): UpgradeLevels => ({ ...initialLevels(), ...o });
 const dps = (s: { damage: number; fireRate: number }) => s.damage * s.fireRate;
 
-describe('M4A1 Carbine values', () => {
+describe('Assault Rifle values', () => {
   it('is set up as planned: 14 damage, 2.6 shots/s, 12 m, 44 m/s, 30 rounds, 1.6 s reload', () => {
     expect(RIFLE.damage).toBe(14);
     expect(RIFLE.fireRate).toBe(2.6);

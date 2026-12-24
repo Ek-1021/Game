@@ -13,6 +13,7 @@ import {
   type LootKind,
   type WeaponId,
 } from '../config/balance';
+import { SlotFile, type SlotId } from '../save/slots';
 import type { KeyValueStorage } from '../settings/settings';
 import { achievement, isAchievementId, type AchievementId } from './definitions';
 
@@ -98,19 +99,33 @@ export function progressOf(id: AchievementId, data: AchievementData): { have: nu
   return { have: Math.min(goal, typeof v === 'number' ? Math.floor(v) : v.length), goal };
 }
 
+/** The achievements of the save being played (src/save/slots.ts). */
 export class AchievementStore {
   private value: AchievementData;
-  /** False once a write failed: from then on the copy in memory is the only good one. */
-  private writable: boolean;
+  private readonly file: SlotFile;
   private readonly listeners = new Set<() => void>();
 
-  constructor(private readonly storage: KeyValueStorage | null) {
-    this.writable = storage !== null;
-    this.value = this.read() ?? sanitizeAchievements(null);
+  constructor(
+    storage: KeyValueStorage | null,
+    private slot: SlotId = 1,
+  ) {
+    this.file = new SlotFile(storage, ACHIEVEMENTS_KEY);
+    this.value = this.peek(slot);
   }
 
   get(): AchievementData {
     return this.value;
+  }
+
+  /** What another save holds. */
+  peek(slot: SlotId): AchievementData {
+    return sanitizeAchievements(this.file.read(slot));
+  }
+
+  /** Goes on with another save. */
+  open(slot: SlotId): void {
+    this.slot = slot;
+    this.changed(this.peek(slot));
   }
 
   /**
@@ -118,15 +133,23 @@ export class AchievementStore {
    * now, not onto this page's copy, so the game open in two tabs loses nothing.
    */
   add(gains: Gains): void {
-    const base = this.read() ?? this.value;
+    const base = this.peek(this.slot);
     const unlocked = { ...base.unlocked };
     for (const [id, at] of Object.entries(gains.unlocked) as [AchievementId, number][]) unlocked[id] ??= at;
-    this.write({ unlocked, lifetime: addLifetime(base.lifetime, gains.lifetime) });
+    const value = { unlocked, lifetime: addLifetime(base.lifetime, gains.lifetime) };
+    this.file.write(this.slot, value);
+    this.changed(value);
   }
 
   /** Forgets the player's achievements and counters. The world's numbers are not the player's to clear (./world-stats.ts). */
   reset(): void {
-    this.write(sanitizeAchievements(null));
+    this.erase(this.slot);
+  }
+
+  /** Forgets those of any save. */
+  erase(slot: SlotId): void {
+    this.file.erase(slot);
+    if (slot === this.slot) this.changed(sanitizeAchievements(null));
   }
 
   subscribe(fn: () => void): () => void {
@@ -134,23 +157,8 @@ export class AchievementStore {
     return () => this.listeners.delete(fn);
   }
 
-  private read(): AchievementData | null {
-    if (!this.writable) return null;
-    try {
-      const text = this.storage?.getItem(ACHIEVEMENTS_KEY);
-      return text ? sanitizeAchievements(JSON.parse(text)) : null;
-    } catch {
-      return null;
-    }
-  }
-
-  private write(value: AchievementData): void {
+  private changed(value: AchievementData): void {
     this.value = value;
-    try {
-      this.storage?.setItem(ACHIEVEMENTS_KEY, JSON.stringify(value));
-    } catch {
-      this.writable = false;
-    }
     for (const fn of this.listeners) fn();
   }
 }

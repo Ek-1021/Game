@@ -13,6 +13,7 @@ import type { Rng } from '../core/rng';
 import { headingOf } from '../core/vec2';
 import { difficultyAt } from './difficulty';
 import type { Run } from './run';
+import type { SpawnerSave } from './run-save';
 
 /** Number of minutes with a surge before the boss (surges at m:30 for m < this). */
 const SURGE_MINUTES = Math.floor(RUN.bossTimeSec / 60);
@@ -36,13 +37,27 @@ function hordeAt([from, to]: readonly [number, number], time: number): number {
 export class SpawnDirector {
   private budget = 1;
   private nextSurgeMinute = 0;
-  private relocateTimer = SIM.relocateIntervalSec;
+  private relocateTimer: number = SIM.relocateIntervalSec;
   /** Giants that have come so far (RunRules.giants). */
   giantsCome = 0;
   /** True once the run's last Giant has come: beating it wins. */
   bossSpawned = false;
 
   constructor(private readonly rng: Rng) {}
+
+  save(): SpawnerSave {
+    const { budget, nextSurgeMinute, relocateTimer, giantsCome, bossSpawned } = this;
+    return { rng: this.rng.position, budget, nextSurgeMinute, relocateTimer, giantsCome, bossSpawned };
+  }
+
+  load(s: SpawnerSave): void {
+    this.rng.at(s.rng);
+    this.budget = s.budget;
+    this.nextSurgeMinute = s.nextSurgeMinute;
+    this.relocateTimer = s.relocateTimer;
+    this.giantsCome = s.giantsCome;
+    this.bossSpawned = s.bossSpawned;
+  }
 
   /** Nearest distance from the player at which a zombie may appear. */
   spawnRadius(view: ViewBox): number {

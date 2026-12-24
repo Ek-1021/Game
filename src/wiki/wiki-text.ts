@@ -114,9 +114,9 @@ export const wikiEn = {
     takes: 'Taken',
     takesOnce: 'once, for good; it has no levels',
     dualHow: (side: number): string =>
-      `A second Glock in the left hand, with its own magazine, reload and fire timing; the two fire in turn, half a shot apart. In auto aim the right pistol shoots the nearest zombie and the left one the next nearest; with one zombie in view both shoot it. Each shot starts ${n(side, 2)} m to its own side. With the rifle out, both pistols wait in thigh holsters and keep their rounds.`,
+      `A second pistol in the left hand, with its own magazine, reload and fire timing; the two fire in turn, half a shot apart. In auto aim the right pistol shoots the nearest zombie and the left one the next nearest; with one zombie in view both shoot it. Each shot starts ${n(side, 2)} m to its own side. With the rifle out, both pistols wait in thigh holsters and keep their rounds.`,
     drumHow: (from: number, to: number): string =>
-      `A round drum under the M4A1 in place of its magazine: ${n(from, 0)} rounds become ${n(to, 0)}, and the reload takes as long as before. If the rifle is thrown away the drum is kept, resting, and works again once the rifle is taken back.`,
+      `A round drum under the Assault Rifle in place of its magazine: ${n(from, 0)} rounds become ${n(to, 0)}, and the reload takes as long as before. If the rifle is thrown away the drum is kept, resting, and works again once the rifle is taken back.`,
     speedloaderHow: (cut: number, shell: number, shellWith: number, tube: number, tubeWith: number): string =>
       `Cuts the combat shotgun’s loading time by ${pctEn(cut)}: one shell takes ${n(shellWith, 2)} s instead of ${n(shell, 2)} s, a full tube ${n(tubeWith, 1)} s instead of ${n(tube, 1)} s. The tube’s size, the damage and the fire rate stay as they are. If the shotgun is thrown away it is kept, resting, and works again once the shotgun is taken back.`,
     reviveHow: (hp: number, sec: number): string =>
@@ -523,9 +523,9 @@ export const wikiTr: WikiText = {
     takes: 'Alınır',
     takesOnce: 'bir kez, kalıcı olarak; seviyesi yoktur',
     dualHow: (side: number): string =>
-      `Sol elde kendi şarjörü, dolumu ve atış zamanlaması olan ikinci bir Glock. İkisi yarım atış arayla sırayla ateş eder. Otomatik nişanda sağ tabanca en yakın zombiye, sol tabanca ikinci en yakına ateş eder; görüşte tek zombi varsa ikisi de ona ateş eder. Her atış kendi yanında ${nTr(side, 2)} m’den başlar. Tüfek elindeyken iki tabanca uyluk kılıflarında bekler ve mermilerini korur.`,
+      `Sol elde kendi şarjörü, dolumu ve atış zamanlaması olan ikinci bir tabanca. İkisi yarım atış arayla sırayla ateş eder. Otomatik nişanda sağ tabanca en yakın zombiye, sol tabanca ikinci en yakına ateş eder; görüşte tek zombi varsa ikisi de ona ateş eder. Her atış kendi yanında ${nTr(side, 2)} m’den başlar. Tüfek elindeyken iki tabanca uyluk kılıflarında bekler ve mermilerini korur.`,
     drumHow: (from: number, to: number): string =>
-      `M4A1’in şarjörünün yerine altına takılan yuvarlak bir tambur: ${nTr(from, 0)} mermi ${nTr(to, 0)} olur, dolum süresi değişmez. Tüfek atılırsa tambur saklanır, bekler ve tüfek yeniden alınınca yine çalışır.`,
+      `Piyade Tüfeği’nin şarjörünün yerine altına takılan yuvarlak bir tambur: ${nTr(from, 0)} mermi ${nTr(to, 0)} olur, dolum süresi değişmez. Tüfek atılırsa tambur saklanır, bekler ve tüfek yeniden alınınca yine çalışır.`,
     speedloaderHow: (cut: number, shell: number, shellWith: number, tube: number, tubeWith: number): string =>
       `Pompalının doldurma süresini ${pctTr(cut)} kısaltır: bir fişek ${nTr(shell, 2)} sn yerine ${nTr(shellWith, 2)} sn, dolu bir hazne ${nTr(tube, 1)} sn yerine ${nTr(tubeWith, 1)} sn sürer. Haznenin büyüklüğü, hasar ve atış hızı değişmez. Pompalı atılırsa saklanır, bekler ve pompalı yeniden alınınca yine çalışır.`,
     reviveHow: (hp: number, sec: number): string =>

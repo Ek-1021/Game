@@ -60,6 +60,7 @@ import type { AimMode, InputState } from './input';
 import { addXp, xpToNext } from './leveling';
 import { dropOrb, updateOrbs } from './pickup-sim';
 import { newNightLook, updateNightLook } from './night';
+import { loadBullets, loadCrate, loadSpit, RUN_SAVE_VERSION, saveBullets, saveCrate, saveSpit, type CardPick, type RunSave } from './run-save';
 import { payDebt, updatePlayer } from './player-sim';
 import { SpatialHash } from './spatial-hash';
 import { SpawnDirector } from './spawner';
@@ -222,7 +223,7 @@ export class Run {
    * and the attachment it gave (X7), so the level cheat can take the newest
    * level-up back exactly (V3).
    */
-  private readonly picks: { before: UpgradeLevels; after: UpgradeLevels; attachment: AttachmentId | null }[] = [];
+  private readonly picks: CardPick[] = [];
   private bossDefeated = false;
   private readonly cardRng: Rng;
   private readonly lootRng: Rng;
@@ -235,7 +236,7 @@ export class Run {
   private flowTimer = 0;
   private flowCellX = Number.NaN;
   private flowCellZ = Number.NaN;
-  private pruneTimer = SIM.pruneIntervalSec;
+  private pruneTimer: number = SIM.pruneIntervalSec;
 
   constructor(opts: RunOptions) {
     const root = new Rng(opts.seed);
@@ -292,6 +293,123 @@ export class Run {
       xp: { level: 1, xp: 0 },
     };
     this.updateFlow(0, true);
+  }
+
+  /**
+   * The run as plain data, to play on from later (./run-save.ts); null once it is
+   * over. It shares its records with the run: write it down before the next step.
+   */
+  save(): RunSave | null {
+    if (this.state === 'victory' || this.state === 'defeat') return null;
+    const { stats: _, ...player } = this.player;
+    const { time, kills, invulnerable, assisted, raceStep, raceKills, bestRound, lastStepAt, pendingLevels, rerollsLeft } = this;
+    const { nextEnemyId, nextOrbId, nextFireId } = this;
+    return {
+      v: RUN_SAVE_VERSION,
+      seed: this.map.seed,
+      character: this.character,
+      difficulty: this.difficulty,
+      timeOfDay: this.timeOfDay,
+      challenge: this.challenge,
+      crateSettings: this.crateSettings,
+      spawning: this.spawning,
+      dropping: this.dropping,
+      state: this.state,
+      now: {
+        time,
+        kills,
+        invulnerable,
+        assisted,
+        raceStep,
+        raceKills,
+        bestRound,
+        lastStepAt,
+        pendingLevels,
+        rerollsLeft,
+        nextEnemyId,
+        nextOrbId,
+        nextFireId,
+      },
+      tally: this.tally,
+      boosts: this.boosts,
+      cheats: this.cheats,
+      player,
+      enemies: this.enemies,
+      boss: this.boss ? this.enemies.indexOf(this.boss) : -1,
+      target: this.target ? this.enemies.indexOf(this.target) : -1,
+      ...saveBullets(this.bullets),
+      spits: this.spits.map(saveSpit),
+      charges: this.charges,
+      fires: this.fires,
+      orbs: this.orbs,
+      crate: saveCrate(this.crate),
+      loot: this.loot,
+      offer: this.offer && { loot: this.loot.indexOf(this.offer.loot), take: this.offer.take, drop: this.offer.drop },
+      choices: this.choices,
+      picks: this.picks,
+      rng: {
+        card: this.cardRng.position,
+        loot: this.lootRng.position,
+        pellet: this.pelletRng.position,
+        dodge: this.dodgeRng.position,
+        crit: this.critRng.position,
+      },
+      spawner: this.spawner.save(),
+      crates: this.crates.save(),
+      flow: { ...this.flow.target, timer: this.flowTimer },
+      pruneTimer: this.pruneTimer,
+    };
+  }
+
+  /**
+   * The saved run, to be played on. `s` comes from readRunSave and belongs to the
+   * new run from here on. The survivor is moved to open ground if the city of
+   * this version stands where they stood.
+   */
+  static load(s: RunSave, opts: Pick<RunOptions, 'aimMode' | 'chunks'>): Run {
+    const { seed, character, difficulty, timeOfDay, challenge, crateSettings, spawning } = s;
+    const run = new Run({ ...opts, seed, character, difficulty, timeOfDay, challenge, crateSettings, spawning, crates: s.dropping });
+    Object.assign(run, s.now);
+    Object.assign(run.tally, s.tally);
+    Object.assign(run.boosts, s.boosts);
+    Object.assign(run.cheats, s.cheats);
+    Object.assign(run.player, s.player);
+    run.refreshStats();
+    run.enemies.push(...s.enemies);
+    run.boss = run.enemies[s.boss] ?? null;
+    run.target = opts.aimMode === 'auto' ? (run.enemies[s.target] ?? null) : null;
+    run.bullets.push(...loadBullets(s));
+    run.spits.push(...s.spits.map(loadSpit));
+    run.charges.push(...s.charges);
+    run.fires.push(...s.fires);
+    run.orbs.push(...s.orbs);
+    run.crate = loadCrate(s.crate);
+    run.loot.push(...s.loot);
+    run.offer = s.offer && { loot: run.loot[s.offer.loot]!, take: s.offer.take, drop: s.offer.drop };
+    run.choices = s.choices;
+    run.picks.push(...s.picks);
+    run.cardRng.at(s.rng.card);
+    run.lootRng.at(s.rng.loot);
+    run.pelletRng.at(s.rng.pellet);
+    run.dodgeRng.at(s.rng.dodge);
+    run.critRng.at(s.rng.crit);
+    run.spawner.load(s.spawner);
+    run.crates.load(s.crates);
+    run.state = s.state;
+    const p = run.player;
+    const open = run.map.blockedAt(p.x, p.z) ? run.map.findWalkableNear(p.x, p.z, 24) : null;
+    if (open) {
+      p.x = p.prevX = open.x;
+      p.z = p.prevZ = open.z;
+      run.updateFlow(0, true);
+    } else {
+      run.flow.update(s.flow.x, s.flow.z, run.map);
+      run.flowCellX = Math.floor(s.flow.x);
+      run.flowCellZ = Math.floor(s.flow.z);
+      run.flowTimer = s.flow.timer;
+    }
+    run.pruneTimer = s.pruneTimer;
+    return run;
   }
 
   /** Advances the run by one fixed step. Does nothing while cards are shown or a gun waits for an answer. */

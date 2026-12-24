@@ -35,6 +35,11 @@ export class FlowField {
     this.queue = new Int32Array(this.size * this.size);
   }
 
+  /** Where the field leads to. */
+  get target(): { x: number; z: number } {
+    return { x: this.targetX, z: this.targetZ };
+  }
+
   /** Rebuilds the field toward (px, pz). */
   update(px: number, pz: number, map: Walkability): void {
     const n = this.size;

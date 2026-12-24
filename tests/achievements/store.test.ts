@@ -46,7 +46,7 @@ describe('AchievementStore', () => {
       throw new Error('blocked');
     };
     const full = { ...memoryStorage(), setItem: refuse };
-    for (const storage of [null, full, { getItem: refuse, setItem: refuse }]) {
+    for (const storage of [null, full, { getItem: refuse, setItem: refuse, removeItem: refuse }]) {
       const s = new AchievementStore(storage);
       s.add(gains({ unlocked: { firstKill: 1 }, lifetime: { kills: 2 } }));
       s.add(gains({ lifetime: { kills: 2 } }));

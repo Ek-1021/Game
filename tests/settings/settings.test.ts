@@ -10,6 +10,9 @@ function memory(initial: Record<string, string> = {}): KeyValueStorage & { data:
     setItem: (k, v) => {
       data[k] = v;
     },
+    removeItem: (k) => {
+      delete data[k];
+    },
   };
 }
 
@@ -75,6 +78,9 @@ describe('SettingsStore', () => {
         throw new Error('denied');
       },
       setItem: () => {
+        throw new Error('denied');
+      },
+      removeItem: () => {
         throw new Error('denied');
       },
     });

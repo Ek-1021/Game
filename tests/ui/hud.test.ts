@@ -278,7 +278,7 @@ describe('Hud', () => {
     const shown = [...hud.el.querySelectorAll<HTMLElement>('.build .slot')].filter((s) => !s.hidden);
     expect(shown.map((s) => s.getAttribute('data-id'))).toEqual(['rifle', 'hp']);
     expect(shown[0]!.querySelector('b')?.textContent).toBe('4');
-    expect(shown[0]!.getAttribute('aria-label')).toBe(`M4A1 Carbine ${STR.hud.levelShort} 4`);
+    expect(shown[0]!.getAttribute('aria-label')).toBe(`Assault Rifle ${STR.hud.levelShort} 4`);
   });
 
   it('shows the pistol slot again when the pistol is taken back out (U8)', () => {
@@ -321,8 +321,8 @@ describe('Hud', () => {
       expect(buttons().map((b) => b.dataset.weapon)).toEqual([...WEAPON_IDS]);
       expect(buttons().map((b) => b.hidden)).toEqual(WEAPON_IDS.map((id) => id !== 'pistol' && id !== 'rifle'));
       expect(shown().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
-      expect(shown()[0]!.getAttribute('aria-label')).toBe('Glock 17, key 1');
-      expect(shown()[1]!.getAttribute('aria-label')).toBe('M4A1 Carbine, key 2');
+      expect(shown()[0]!.getAttribute('aria-label')).toBe('Service Pistol, key 1');
+      expect(shown()[1]!.getAttribute('aria-label')).toBe('Assault Rifle, key 2');
     });
 
     it('show the shotgun in the heavy slot on key 2 once it takes the rifle’s place', () => {
@@ -405,7 +405,7 @@ describe('Hud', () => {
       h2.relabel();
       h2.update(armed(), feet);
       expect(host.querySelector('.weapons')?.getAttribute('aria-label')).toBe('Silahlar');
-      expect(host.querySelector('.weapon-btn[data-weapon="pistol"]')?.getAttribute('aria-label')).toBe('Glock 17, tuş 1');
+      expect(host.querySelector('.weapon-btn[data-weapon="pistol"]')?.getAttribute('aria-label')).toBe('Beylik Tabanca, tuş 1');
     });
   });
 

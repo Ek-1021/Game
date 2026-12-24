@@ -4,7 +4,7 @@
  * before the interface, so a run's end is counted before its result is shown.
  */
 import { AchievementStore } from '../achievements/store';
-import { RunTracker, type VoidReason } from '../achievements/tracker';
+import { RunTracker, type TrackerSave, type VoidReason } from '../achievements/tracker';
 import type { AchievementId } from '../achievements/definitions';
 import type { WorldStats } from '../achievements/world-stats';
 import type { RunEvent } from '../sim/events';
@@ -74,6 +74,16 @@ export class AchievementSystem implements AppSystem, AchievementSource {
   /** Saves what the run has gathered: the page may be about to go away for good. */
   save(): void {
     this.tracker.save();
+  }
+
+  /** A saved run goes on: it is watched from where its save left off. */
+  resume(run: Run, saved: TrackerSave): void {
+    this.tracker.begin(run, this.cheatsOn(), saved);
+  }
+
+  /** What the run's save has to keep of the watching. */
+  trackerSave(): TrackerSave {
+    return this.tracker.toSave();
   }
 
   private watch(run: Run): void {

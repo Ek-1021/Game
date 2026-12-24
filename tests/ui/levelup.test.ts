@@ -84,7 +84,7 @@ describe('cardModel', () => {
   it('presents the rifle as a new weapon at level 1 with its own values in short lines, no long text and no comparison (W1)', () => {
     const m = cardModel(newRifle);
     expect(m.icon).toBe('rifle');
-    expect(m.name).toBe('M4A1 Carbine');
+    expect(m.name).toBe('Assault Rifle');
     expect(m.kind).toBe(STR.levelUp.newWeapon);
     expect(m.level).toBe(STR.levelUp.weaponLevel(1));
     expect(m.desc).toBe('');
@@ -307,7 +307,7 @@ describe('LevelUpView', () => {
     const v = make(() => null);
     v.show([newRifle, hpNew, move34], () => undefined);
     const card = v.el.querySelector('button.card')!;
-    expect(card.querySelector('.card-name')?.textContent).toBe('M4A1 Carbine');
+    expect(card.querySelector('.card-name')?.textContent).toBe('Assault Rifle');
     expect(card.querySelector('.card-desc')).toBeNull();
     const rows = [...card.querySelectorAll('.card-specs > div')].map((r) => [r.querySelector('dt')?.textContent, r.querySelector('dd')?.textContent]);
     expect(rows).toEqual([
@@ -318,7 +318,7 @@ describe('LevelUpView', () => {
     const body = card.querySelector('.card-body')!;
     expect(body.lastElementChild?.classList.contains('card-flavor')).toBe(true);
     // No comparison with the pistol anywhere on the card.
-    expect(card.textContent).not.toContain('Glock');
+    expect(card.textContent).not.toContain('Pistol');
     expect(card.querySelector('.card-specs .up, .card-specs .down')).toBeNull();
   });
 

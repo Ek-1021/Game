@@ -160,22 +160,30 @@ export class App {
     this.seedCounter = seed ?? (this.seedCounter * 1664525 + 1013904223) >>> 0;
     // The map's options picked before the run (Y6) hold for all of it.
     const s = this.settings.get();
-    this.run = new Run({
-      seed: this.seedCounter,
-      aimMode: s.aimMode,
-      character: s.character,
-      difficulty: s.difficulty,
-      timeOfDay: s.timeOfDay,
-      crateSettings: s.crates,
-      challenge,
-    });
+    this.play(
+      new Run({
+        seed: this.seedCounter,
+        aimMode: s.aimMode,
+        character: s.character,
+        difficulty: s.difficulty,
+        timeOfDay: s.timeOfDay,
+        crateSettings: s.crates,
+        challenge,
+      }),
+      'playing',
+    );
+  }
+
+  /** Puts a run on the screen: a new one to be played, a saved one paused where it was left. */
+  play(run: Run, screen: 'playing' | 'paused'): void {
+    this.run = run;
     this.run.setView(this.cameraRig.view);
     this.loop.reset();
     this.input.reset();
     this.setup.setDawn(0);
     this.cameraRig.snap(this.run.player.x, this.run.player.z);
     for (const s of this.systems) s.onRunStart?.(this.run, this);
-    this.setScreen('playing');
+    this.setScreen(screen);
   }
 
   /** The same run again from the start, on a new city: a challenge stays that challenge. */

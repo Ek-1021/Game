@@ -32,11 +32,23 @@ import { anyCheat } from '../sim/cheats';
 import type { RunEvent } from '../sim/events';
 import type { Run } from '../sim/run';
 import { gunMaxLevel } from '../sim/stats';
-import { ACHIEVEMENTS, GOALS, type AchievementId, type LifetimeCounter } from './definitions';
+import { ACHIEVEMENTS, GOALS, isAchievementId, type AchievementId, type LifetimeCounter } from './definitions';
 import { noGains, type AchievementStore, type Gains } from './store';
 
 /** Why a run earns nothing. */
 export type VoidReason = 'cheats' | 'crates' | 'debug';
+
+/** What of a run's watching its save has to bring back (src/save/run-store.ts). */
+export interface TrackerSave {
+  earned: AchievementId[];
+  reason: VoidReason | null;
+  killTimes: number[];
+  fireKills: number;
+  byHand: boolean;
+  /** Null when the run has had no blow yet. */
+  lastHp: number | null;
+  blownUp: boolean;
+}
 
 /** The first of each kind, and a win on each difficulty. */
 const FIRST_KILL = new Map(ACHIEVEMENTS.flatMap((a) => (a.kind ? [[a.kind, a.id] as const] : [])));
@@ -82,19 +94,20 @@ export class RunTracker {
     return this.reason;
   }
 
-  begin(run: Run, cheatsOn: boolean): void {
+  /** A run begins, or goes on from its save: what it had done by then is counted already. */
+  begin(run: Run, cheatsOn: boolean, saved: TrackerSave | null = null): void {
     this.end();
     this.run = run;
-    this.earnedNow = [];
-    this.reason = null;
+    this.earnedNow = (saved?.earned ?? []).filter(isAchievementId);
+    this.reason = saved?.reason ?? null;
     this.over = false;
     const p = run.player;
     this.seen = { kills: run.kills, crates: run.tally.cratesOpened, x: p.x, z: p.z };
-    this.killTimes = [];
-    this.fireKills = 0;
-    this.byHand = true;
-    this.lastHp = Infinity;
-    this.blownUp = false;
+    this.killTimes = [...(saved?.killTimes ?? [])];
+    this.fireKills = saved?.fireKills ?? 0;
+    this.byHand = saved?.byHand ?? true;
+    this.lastHp = saved?.lastHp ?? Infinity;
+    this.blownUp = saved?.blownUp ?? false;
     this.levels = null;
     if (!this.counts(run, cheatsOn)) return;
     this.earn('reportIn');
@@ -115,6 +128,12 @@ export class RunTracker {
     }
     this.finish();
     if (this.over) this.save();
+  }
+
+  /** What the run's save keeps of it. */
+  toSave(): TrackerSave {
+    const { earnedNow, reason, killTimes, fireKills, byHand, lastHp, blownUp } = this;
+    return { earned: earnedNow, reason, killTimes, fireKills, byHand, lastHp: Number.isFinite(lastHp) ? lastHp : null, blownUp };
   }
 
   /** The run is left: whatever it gathered is kept. */

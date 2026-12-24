@@ -62,8 +62,8 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
 
 **Silahlar, kartlar ve sandıklar**
 
-- Asker bir Glock 17 ile başlar: 17 mermilik şarjör, boşalınca kendiliğinden değişir.
-- 5. seviyeden sonra kartlarda M4A1 Karabina çıkabilir (efsanevi, seyrek): 30 mermilik şarjör,
+- Asker bir Beylik Tabanca ile başlar: 17 mermilik şarjör, boşalınca kendiliğinden değişir.
+- 5. seviyeden sonra kartlarda Piyade Tüfeği çıkabilir (efsanevi, seyrek): 30 mermilik şarjör,
   aynı seviyede tabancadan daha çok hasar, daha hızlı atış ve daha uzun menzil. Her silah kendi
   seviyesiyle ilerler: tüfek 1. seviyeden başlar, tabanca bacaktaki kılıfa geçer ve seviyesini korur.
   Kartında tüfeğin hasarı, atış hızı ve şarjörü kısa satırlarla yazar.
@@ -105,7 +105,7 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   çevresindekilere hasar verir. **Napalm Roketi** (efsanevi roketatar eklentisi): roketin patladığı yerde birkaç
   saniye ateş kalır; içinden geçen zombiler tik tik yanar. İkisi de 5. seviyeden sonra, silah sahipken çıkar.
 - **Çift Tabanca** (efsanevi tabanca eklentisi): 5. seviyeden sonra tabanca sahipken çıkar, bir kez alınır. Sol eline
-  ikinci bir Glock gelir: kendi şarjörü, dolumu ve hedefi olur; mermi sayacı ikiye ayrılır.
+  ikinci bir tabanca gelir: kendi şarjörü, dolumu ve hedefi olur; mermi sayacı ikiye ayrılır.
 - **Askerî Tambur** (efsanevi tüfek eklentisi): 5. seviyeden sonra tüfek sahipken çıkar, bir kez alınır. Tüfeğin
   şarjörü 30'dan 100'e çıkar, dolum süresi aynı kalır.
 - **Hızlı Doldurucu** (epik pompalı eklentisi): 5. seviyeden sonra pompalı sahipken çıkar, bir kez alınır. Fişek başına
@@ -165,7 +165,7 @@ duraklatma menüsünden yine açılır. Tamamlanan işaretlenir ve kendi başar�
 
 | Ad | Olayı |
 | --- | --- |
-| Emektar | Baştan sona tek bir Glock: yeni silah, çift tabanca, sandıktan silah yok |
+| Emektar | Baştan sona tek bir tabanca: yeni silah, çift tabanca, sandıktan silah yok |
 | Silah Yarışı | Öldürdükçe elindeki silah sıradakine döner; yedi silahın yedisi de kullanılır |
 | Maraton | Yürüyen yok: gelenlerin hepsi Koşucu |
 | Barut Fıçısı | Ölen her zombi patlar; hem zombilere hem sana zarar verir, zincir kurar |

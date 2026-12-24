@@ -27,7 +27,7 @@ const SHAPES: UpgradeLevels[] = [
   { pistol: 4, rifle: 6, shotgun: 0, sniper: 0, minigun: 0, rocket: 0, flamethrower: 0, damage: 2, attackSpeed: 1, hp: 3, move: 2, piercing: 0, pickup: 0, xpGain: 0, regen: 0, range: 0, crit: 0, dodge: 0 },
 ];
 
-/** The same run after taking the M4A1 Carbine at Glock level 4. */
+/** The same run after taking the Assault Rifle at Glock level 4. */
 const RIFLED: UpgradeLevels = { ...SAMPLE, rifle: 4 };
 /** Upgrades the screen lists for SAMPLE: the ones taken (not the rifle, Piercing or the passives of 0.9v). */
 const PISTOL_ROWS = UPGRADE_IDS.filter((id) => SAMPLE[id] > 0);
@@ -169,7 +169,7 @@ describe('upgradeSummary', () => {
   });
 });
 
-describe('with the M4A1 Carbine in the hands', () => {
+describe('with the Assault Rifle in the hands', () => {
   it('starts the gun values from the rifle base', () => {
     const b = statBreakdown(RIFLED);
     expect(b.damage.base).toBe(RIFLE.damage);

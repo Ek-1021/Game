@@ -9,6 +9,15 @@ export class Rng {
     this.state = seed >>> 0;
   }
 
+  /** Where the sequence stands; `at` puts a generator back there (a saved run). */
+  get position(): number {
+    return this.state;
+  }
+
+  at(position: number): void {
+    this.state = position >>> 0;
+  }
+
   /** Uniform float in [0, 1). */
   next(): number {
     this.state = (this.state + 0x6d2b79f5) >>> 0;

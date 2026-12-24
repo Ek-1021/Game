@@ -423,13 +423,13 @@ export const tr = {
 
   upgrades: {
     pistol: {
-      name: 'Glock 17',
+      name: 'Beylik Tabanca',
       kind: 'Tabanca',
       desc: (damagePct: number, attackSpeedPct: number): string =>
         `Hasar +${pct(damagePct)}, atış hızı +${pct(attackSpeedPct)}.`,
     },
     rifle: {
-      name: 'M4A1 Karabina',
+      name: 'Piyade Tüfeği',
       kind: 'Tüfek',
       desc: (damagePct: number, attackSpeedPct: number): string =>
         `Hasar +${pct(damagePct)}, atış hızı +${pct(attackSpeedPct)}.`,
@@ -529,12 +529,12 @@ export const tr = {
     dualPistols: {
       name: 'Çift Tabanca',
       kind: 'Tabanca eklentisi',
-      desc: (): string => 'Sol eline ikinci bir Glock, kendi şarjörü ve kendi şarjör değiştirmesiyle. Her tabanca kendi hedefini seçer.',
+      desc: (): string => 'Sol eline ikinci bir tabanca, kendi şarjörü ve kendi şarjör değiştirmesiyle. Her tabanca kendi hedefini seçer.',
     },
     militaryDrum: {
       name: 'Askerî Tambur',
       kind: 'Tüfek eklentisi',
-      desc: (v: AttachmentValues): string => `M4A1 için ${v.drumRounds} mermilik tambur şarjör. Şarjör değiştirme süresi aynı kalır.`,
+      desc: (v: AttachmentValues): string => `Piyade Tüfeği için ${v.drumRounds} mermilik tambur şarjör. Şarjör değiştirme süresi aynı kalır.`,
     },
     speedloader: {
       name: 'Hızlı Doldurucu',

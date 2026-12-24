@@ -364,7 +364,7 @@ describe('Menus', () => {
       const tiles = [...menus.el.querySelectorAll<HTMLButtonElement>('.character-tile')];
       expect(tiles.map((b) => [b.dataset.character, b.getAttribute('aria-pressed')])).toEqual([['soldier', 'true']]);
       expect(menus.el.querySelector('.character-name')?.textContent).toBe('Soldier');
-      expect(menus.el.querySelector('.character-start')?.textContent).toBe('Glock 17');
+      expect(menus.el.querySelector('.character-start')?.textContent).toBe('Service Pistol');
       expect(menus.el.querySelector('.character-set')?.textContent).toBe('Modern firearms');
       // Which guns there are is for the run to show (Eren, 2026-12-23).
       const says = menus.el.querySelector('.character-detail')!.innerHTML;
@@ -654,7 +654,7 @@ describe('Menus', () => {
       expect(menus.el.querySelector('[data-stat="damage"] .stat-name')?.textContent).toBe(S.names.damage);
       expect(statRows(menus.el, 'damage')).toEqual([
         ['base', 'Base', '10'],
-        ['source', 'Glock 17 LV 4', '+50%'],
+        ['source', 'Service Pistol LV 4', '+50%'],
         ['total', 'Total boost', '+50%'],
         ['value', '15'],
       ]);
@@ -664,7 +664,7 @@ describe('Menus', () => {
       menus.showStats(RUN, () => {});
       expect(statRows(menus.el, 'damage')).toEqual([
         ['base', 'Base', '10'],
-        ['source', 'Glock 17 LV 4', '+50%'],
+        ['source', 'Service Pistol LV 4', '+50%'],
         ['source', 'Damage LV 2', '+20%'],
         ['total', 'Total boost', '+70%'],
         ['value', '17'],
@@ -672,7 +672,7 @@ describe('Menus', () => {
       // 1.6 shots a second, +26% from the Glock, +8% from one attack speed pick.
       expect(statRows(menus.el, 'fireRate')).toEqual([
         ['base', 'Base', '1.6/s'],
-        ['source', 'Glock 17 LV 4', '+26%'],
+        ['source', 'Service Pistol LV 4', '+26%'],
         ['source', 'Attack Speed LV 1', '+8%'],
         ['total', 'Total boost', '+34%'],
         ['value', '2.14/s'],
@@ -740,7 +740,7 @@ describe('Menus', () => {
       menus.showStats({ ...RUN, player: withDrum }, () => {});
       const resting = menus.el.querySelector<HTMLElement>('[data-attachment="militaryDrum"]')!;
       expect(resting.classList.contains('resting')).toBe(true);
-      expect(resting.querySelector('.upgrade-effect')?.textContent).toBe(S.stats.attachmentResting('M4A1 Carbine'));
+      expect(resting.querySelector('.upgrade-effect')?.textContent).toBe(S.stats.attachmentResting('Assault Rifle'));
       menus.showStats({ ...RUN, player: { ...withDrum, levels: { ...withDrum.levels, rifle: 1 } } }, () => {});
       const working = menus.el.querySelector<HTMLElement>('[data-attachment="militaryDrum"]')!;
       expect(working.classList.contains('resting')).toBe(false);
@@ -756,7 +756,7 @@ describe('Menus', () => {
       expect(menus.el.querySelector('.upgrade-list')?.textContent).not.toContain('LV 0');
       const text = (li: Element, cls: string) => li.querySelector(`.${cls}`)?.textContent;
       const pistol = items[0]!;
-      expect(text(pistol, 'upgrade-name')).toBe('Glock 17');
+      expect(text(pistol, 'upgrade-name')).toBe('Service Pistol');
       expect(text(pistol, 'upgrade-kind')).toBe('Pistol');
       expect(text(pistol, 'upgrade-level')).toBe('LV 4/10');
       expect(text(pistol, 'upgrade-effect')).toBe('Damage +50%, Fire rate +26%');
@@ -771,7 +771,7 @@ describe('Menus', () => {
     it('names the gun in the hands at the top of the run', () => {
       menus.showStats(RUN, () => {});
       expect(menus.el.querySelector('[data-tally="weapon"] dt')?.textContent).toBe(S.weapon);
-      expect(menus.el.querySelector('[data-tally="weapon"] dd')?.textContent).toBe('Glock 17');
+      expect(menus.el.querySelector('[data-tally="weapon"] dd')?.textContent).toBe('Service Pistol');
     });
 
     describe('the gun list over the values (W1)', () => {
@@ -787,8 +787,8 @@ describe('Menus', () => {
       it('lists the guns owned, with the one in the hands chosen', () => {
         menus.showStats(BOTH, () => {});
         expect([...select().options].map((o) => [o.value, o.textContent])).toEqual([
-          ['pistol', 'Glock 17'],
-          ['rifle', 'M4A1 Carbine'],
+          ['pistol', 'Service Pistol'],
+          ['rifle', 'Assault Rifle'],
         ]);
         expect(select().value).toBe('pistol');
         expect(select().getAttribute('aria-label')).toBe(S.gunPick);
@@ -808,7 +808,7 @@ describe('Menus', () => {
         // 14 damage, rifle level 2 (+22.5%) and two damage passives (+20%): 19.95, shown as 20.
         expect(statRows(menus.el, 'damage')).toEqual([
           ['base', 'Base', '14'],
-          ['source', 'M4A1 Carbine LV 2', '+23%'],
+          ['source', 'Assault Rifle LV 2', '+23%'],
           ['source', 'Damage LV 2', '+20%'],
           ['total', 'Total boost', '+43%'],
           ['value', '20'],
@@ -816,7 +816,7 @@ describe('Menus', () => {
         expect(statRows(menus.el, 'magazine')[0]).toEqual(['base', 'Base', '30 rounds']);
         expect(document.activeElement).toBe(select());
         // The tally still names the gun in the hands.
-        expect(menus.el.querySelector('[data-tally="weapon"] dd')?.textContent).toBe('Glock 17');
+        expect(menus.el.querySelector('[data-tally="weapon"] dd')?.textContent).toBe('Service Pistol');
         settings.update({ lang: 'tr' });
         expect(select().value).toBe('rifle');
         expect(statRows(menus.el, 'magazine')[0]![2]).toBe('30 mermi');
@@ -937,12 +937,12 @@ describe('Menus', () => {
         expect(line('moveSpeed').dataset.trend).toBe('worse');
         expect(statRows(menus.el, 'moveSpeed')).toEqual([
           ['base', 'Base', '5 m/s'],
-          ['source', 'Weight M4A1 Carbine', '\u22126%'],
+          ['source', 'Weight Assault Rifle', '\u22126%'],
           ['total', 'Total boost', '\u22126%'],
           ['value', '4.7 m/s'],
         ]);
         settings.update({ lang: 'tr' });
-        expect(statRows(menus.el, 'moveSpeed')[1]).toEqual(['source', 'Ağırlık M4A1 Karabina', '\u2212%6']);
+        expect(statRows(menus.el, 'moveSpeed')[1]).toEqual(['source', 'Ağırlık Piyade Tüfeği', '\u2212%6']);
         // The pistol weighs nothing: no source, the move speed as its base.
         settings.update({ lang: 'en' });
         menus.showStats(RUN, () => {});
@@ -967,7 +967,7 @@ describe('Menus', () => {
       });
     });
 
-    describe('with the M4A1 Carbine in the hands', () => {
+    describe('with the Assault Rifle in the hands', () => {
       const RIFLE_RUN: StatsSource = { ...RUN, player: { ...RUN.player, weapon: 'rifle', levels: { ...RUN.player.levels, rifle: 4 } } };
       const PISTOL_BACK_OUT: StatsSource = { ...RIFLE_RUN, player: { ...RIFLE_RUN.player, weapon: 'pistol' } };
 
@@ -991,7 +991,7 @@ describe('Menus', () => {
 
       it('names the rifle as the weapon', () => {
         menus.showStats(RIFLE_RUN, () => {});
-        expect(menus.el.querySelector('[data-tally="weapon"] dd')?.textContent).toBe('M4A1 Carbine');
+        expect(menus.el.querySelector('[data-tally="weapon"] dd')?.textContent).toBe('Assault Rifle');
       });
 
       it('starts damage from the rifle base and credits the rifle level', () => {
@@ -999,7 +999,7 @@ describe('Menus', () => {
         // 14 damage, +75% from rifle level 4 (22.5 + 22.5 + 30), +20% from two damage picks.
         expect(statRows(menus.el, 'damage')).toEqual([
           ['base', 'Base', '14'],
-          ['source', 'M4A1 Carbine LV 4', '+75%'],
+          ['source', 'Assault Rifle LV 4', '+75%'],
           ['source', 'Damage LV 2', '+20%'],
           ['total', 'Total boost', '+95%'],
           ['value', '27.3'],
@@ -1021,7 +1021,7 @@ describe('Menus', () => {
         const rifle = items[1]!;
         expect(rifle.classList.contains('stowed')).toBe(false);
         expect(rifle.querySelector('.upgrade-slot')?.textContent).toBe('In the hands');
-        expect(rifle.querySelector('.upgrade-name')?.textContent).toBe('M4A1 Carbine');
+        expect(rifle.querySelector('.upgrade-name')?.textContent).toBe('Assault Rifle');
         expect(rifle.querySelector('.upgrade-kind')?.textContent).toBe('Rifle');
         expect(rifle.querySelector('.upgrade-effect')?.textContent).toBe('Damage +75%, Fire rate +39%');
         expect(items[2]!.querySelector('.upgrade-slot')).toBeNull();
@@ -1029,7 +1029,7 @@ describe('Menus', () => {
 
       it('with the pistol taken back out, counts the pistol and shows the rifle on the back', () => {
         menus.showStats(PISTOL_BACK_OUT, () => {});
-        expect(menus.el.querySelector('[data-tally="weapon"] dd')?.textContent).toBe('Glock 17');
+        expect(menus.el.querySelector('[data-tally="weapon"] dd')?.textContent).toBe('Service Pistol');
         expect(statRows(menus.el, 'damage')[0]).toEqual(['base', 'Base', '10']);
         expect(statRows(menus.el, 'magazine')[0]).toEqual(['base', 'Base', '17 rounds']);
         const rifle = menus.el.querySelector<HTMLElement>('[data-upgrade="rifle"]')!;
@@ -1062,7 +1062,7 @@ describe('Menus', () => {
         ]),
       );
       expect(tally).toEqual({
-        weapon: [S.weapon, 'Glock 17'],
+        weapon: [S.weapon, 'Service Pistol'],
         time: [S.time, '03:12'],
         kills: [S.kills, '54'],
         level: [S.level, '9'],
@@ -1082,7 +1082,7 @@ describe('Menus', () => {
       menus.showStats({ ...RUN, boosts: { damage: 11.4, attackSpeed: 0, xpGain: 0, freeze: 0 } }, () => {});
       expect(statRows(menus.el, 'damage')).toEqual([
         ['base', 'Base', '10'],
-        ['source', 'Glock 17 LV 4', '+50%'],
+        ['source', 'Service Pistol LV 4', '+50%'],
         ['source', 'Damage LV 2', '+20%'],
         ['source', 'Supply boost 12 s', '+50%'],
         ['total', 'Total boost', '+120%'],
@@ -1114,7 +1114,7 @@ describe('Menus', () => {
       expect(menus.el.querySelector('[data-stat="damage"] .stat-name')?.textContent).toBe('Hasar');
       expect(statRows(menus.el, 'damage')).toEqual([
         ['base', 'Temel', '10'],
-        ['source', 'Glock 17 SV 4', '+%50'],
+        ['source', 'Beylik Tabanca SV 4', '+%50'],
         ['source', 'Hasar SV 2', '+%20'],
         ['total', 'Toplam artış', '+%70'],
         ['value', '17'],
@@ -1532,7 +1532,7 @@ describe('Menus', () => {
         }
         expect(tile('shotgun').querySelector('.gun-tile-name')?.textContent).toBe('Combat Shotgun');
         expect(tile('shotgun').querySelector('.gun-tile-art svg, .gun-tile-art img')).not.toBeNull();
-        expect(tile('rifle').querySelector('.gun-tile-name')?.textContent).toBe('M4A1 Carbine');
+        expect(tile('rifle').querySelector('.gun-tile-name')?.textContent).toBe('Assault Rifle');
         expect(tile('rifle').querySelector('.gun-tile-art svg, .gun-tile-art img')).not.toBeNull();
         expect(tile('rifle').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.get);
       });
@@ -1553,7 +1553,7 @@ describe('Menus', () => {
         expect(pistol.disabled).toBe(true);
         expect(pistol.classList.contains('owned')).toBe(true);
         expect(pistol.querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.owned);
-        expect(pistol.getAttribute('aria-label')).toBe(`${STR.cheats.gunOwned('Glock 17')} (${STR.cheats.startingGun})`);
+        expect(pistol.getAttribute('aria-label')).toBe(`${STR.cheats.gunOwned('Service Pistol')} (${STR.cheats.startingGun})`);
         const before = { ...run.player.levels };
         pistol.click();
         expect(run.player.levels).toEqual(before);
@@ -1578,7 +1578,7 @@ describe('Menus', () => {
         openGuns(run);
         tile('shotgun').click();
         expect(menus.el.querySelector('.menu-cheat-swap')).not.toBeNull();
-        expect(menus.el.querySelector('.swap-question')?.textContent).toBe(STR.levelUp.swapQuestion('Combat Shotgun', 'M4A1 Carbine'));
+        expect(menus.el.querySelector('.swap-question')?.textContent).toBe(STR.levelUp.swapQuestion('Combat Shotgun', 'Assault Rifle'));
         expect(menus.el.querySelectorAll('.swap-table tbody tr').length).toBeGreaterThan(0);
         expect(document.activeElement?.getAttribute('data-key')).toBe('swap:no');
         menus.el.querySelector<HTMLButtonElement>('[data-key="swap:no"]')!.click();
@@ -1680,7 +1680,7 @@ describe('Menus', () => {
         expect(tile('dualPistols').disabled).toBe(false);
         expect(tile('dualPistols').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.get);
         expect(tile('militaryDrum').disabled).toBe(true);
-        expect(tile('militaryDrum').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.needsGun('M4A1 Carbine'));
+        expect(tile('militaryDrum').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.needsGun('Assault Rifle'));
         expect(tile('speedloader').disabled).toBe(true);
         expect(tile('speedloader').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.needsGun('Combat Shotgun'));
         expect(tile('revive').disabled).toBe(false);

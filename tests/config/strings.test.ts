@@ -13,7 +13,6 @@ import { wikiDocument } from '../../src/wiki/wiki-doc';
  */
 const SAME_IN_BOTH: Readonly<Record<string, string>> = {
   '.gameTitle': 'the game’s title, the same on purpose',
-  '.upgrades.pistol.name': 'Glock 17: a real make and model, nothing in it to translate',
   '.debug.fps': 'FPS: an abbreviation',
   '.hud.litres': 'a number and its unit (L)',
   '.supply.distance': 'a number and its unit (m)',
@@ -173,7 +172,7 @@ describe('string tables', () => {
     expect(tr.supply.got.xpGain(1)).toBe('XP kazancı +%100');
     expect(en.supply.got.magnet(1)).toBe('Magnet: 1 XP orb on the way');
     expect(tr.supply.got.freeze(8)).toBe('Zombiler 8 sn dondu');
-    expect(en.supply.gotGun('Glock 17')).toBe('Glock 17 is yours');
+    expect(en.supply.gotGun('Service Pistol')).toBe('Service Pistol is yours');
     expect(en.supply.got.damage(0.5)).toBe('Damage +50%');
     expect(tr.supply.got.damage(0.5)).toBe('Hasar +%50');
     expect(en.supply.got.attackSpeed(0.5)).toBe('Fire rate +50%');
@@ -189,11 +188,11 @@ describe('string tables', () => {
   it('names the guns in each language, the rifle by its model in both', () => {
     const en = stringsFor('en');
     const tr = stringsFor('tr');
-    expect(en.upgrades.rifle.name).toBe('M4A1 Carbine');
-    expect(tr.upgrades.rifle.name).toBe('M4A1 Karabina');
+    expect(en.upgrades.rifle.name).toBe('Assault Rifle');
+    expect(tr.upgrades.rifle.name).toBe('Piyade Tüfeği');
     const names = (t: typeof en) => (['pistol', 'shotgun', 'sniper', 'minigun', 'rocket', 'flamethrower'] as const).map((g) => t.upgrades[g].name);
-    expect(names(en)).toEqual(['Glock 17', 'Combat Shotgun', 'Sniper Rifle', 'Minigun', 'Rocket Launcher', 'Flamethrower']);
-    expect(names(tr)).toEqual(['Glock 17', 'Taktik Pompalı', 'Nişancı Tüfeği', 'Altı Namlulu', 'Roketatar', 'Alev Makinesi']);
+    expect(names(en)).toEqual(['Service Pistol', 'Combat Shotgun', 'Sniper Rifle', 'Minigun', 'Rocket Launcher', 'Flamethrower']);
+    expect(names(tr)).toEqual(['Beylik Tabanca', 'Taktik Pompalı', 'Nişancı Tüfeği', 'Altı Namlulu', 'Roketatar', 'Alev Makinesi']);
     expect(en.upgrades.rifle.kind).toBe('Rifle');
     expect(tr.upgrades.rifle.kind).toBe('Tüfek');
     expect(en.levelUp.newWeapon).toBe('New weapon');
@@ -202,8 +201,8 @@ describe('string tables', () => {
     expect(tr.levelUp.weaponLevel(4)).toBe('SV 4');
     expect(en.hud.weapons).toBe('Weapons');
     expect(tr.hud.weapons).toBe('Silahlar');
-    expect(en.hud.weaponButton('M4A1 Carbine', 2)).toBe('M4A1 Carbine, key 2');
-    expect(tr.hud.weaponButton('M4A1 Karabina', 2)).toBe('M4A1 Karabina, tuş 2');
+    expect(en.hud.weaponButton('Assault Rifle', 2)).toBe('Assault Rifle, key 2');
+    expect(tr.hud.weaponButton('Piyade Tüfeği', 2)).toBe('Piyade Tüfeği, tuş 2');
     expect(en.stats.slot).toEqual({ hands: 'In the hands', belt: 'On the belt', back: 'On the back' });
     expect(tr.stats.slot).toEqual({ hands: 'Elde', belt: 'Belde', back: 'Sırtta' });
     expect(en.stats.weapon).toBe('Weapon');

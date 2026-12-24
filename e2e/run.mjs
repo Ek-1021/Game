@@ -254,7 +254,7 @@ async function desktop(browser) {
     const box = art?.getBoundingClientRect();
     return { name: document.querySelector('.character-name')?.textContent, art: !!art?.complete && art.naturalWidth > 0 && box.height > 80, start: document.querySelector('.character-start')?.textContent, set: document.querySelector('.character-set')?.textContent };
   });
-  check('desktop: PLAY opens the characters, the soldier with his picture, his starting gun and the kind of weapons', who.name === 'Soldier' && who.art && who.start === 'Glock 17' && who.set === 'Modern firearms', JSON.stringify(who));
+  check('desktop: PLAY opens the characters, the soldier with his picture, his starting gun and the kind of weapons', who.name === 'Soldier' && who.art && who.start === 'Service Pistol' && who.set === 'Modern firearms', JSON.stringify(who));
   await page.click('.menu-characters .btn.primary');
   await page.waitForSelector('.menus .map-card');
   const maps = await page.evaluate(() => {
@@ -445,7 +445,7 @@ async function desktop(browser) {
     `reloading "${reloading}", then "${refilled.shown}"`,
   );
 
-  // The M4A1 Carbine taken (as its level-up card does): a full 30-round magazine on the counter,
+  // The Assault Rifle taken (as its level-up card does): a full 30-round magazine on the counter,
   // the rifle in the survivor's hands, and the stats screen naming it with every upgrade taken listed,
   // the pistol among them on the belt (U8).
   // A kill a moment ago can have levelled up: pick its card first, so the HUD is the one in play.
@@ -482,13 +482,13 @@ async function desktop(browser) {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   check(
-    'desktop: the M4A1 Carbine fills a 30-round magazine and shows on the stats screen',
+    'desktop: the Assault Rifle fills a 30-round magazine and shows on the stats screen',
     // A zombie still in reach may take a round or two before the counter is read.
     rifle.weapon === 'rifle' &&
       rifle.mag === 30 &&
       rifle.ammo >= rifle.mag - 2 &&
       rifle.counter === `${rifle.ammo}/${rifle.mag}` &&
-      rifleStats.weapon === 'M4A1 Carbine' &&
+      rifleStats.weapon === 'Assault Rifle' &&
       rifleStats.upgrades === rifleStats.owned &&
       rifleStats.stowed === 1 &&
       rifleStats.pistolSlot === 'On the belt' &&
@@ -1771,7 +1771,7 @@ async function guns(browser, engine) {
   check(
     `guns (${engine}): the Guns cheat asks before the shotgun takes the M4A1's slot, with the comparison; No keeps it, Yes swaps`,
     asked &&
-      question.text === 'Take the Combat Shotgun and throw away the M4A1 Carbine?' &&
+      question.text === 'Take the Combat Shotgun and throw away the Assault Rifle?' &&
       question.rows.join(',') === 'damagePerShot:up,pellets:up,fireRate:down,magazine:down,range:down,turnSpeed:up,moveSpeed:up' &&
       kept.rifle === 1 && kept.shotgun === 0 &&
       swapped.rifle === 0 && swapped.shotgun === 1 && swapped.weapon === 'shotgun' && swapped.ammo === 8 && swapped.mag === 8,
