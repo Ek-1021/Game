@@ -77,10 +77,13 @@ export const AUTO_QUALITY = {
    */
   maxFrameSec: 1,
   /**
-   * Pauses come alone. After this many such frames in a row the next ones are how fast the device really
-   * draws, and they are measured: without that, one stuck under 1 FPS was never rescued.
+   * Pauses come alone. After this many such frames, each within `pauseGapSec` of the one before, the next
+   * ones are how fast the device really draws, and they are measured: without that, one stuck under 1 FPS
+   * was never rescued. Quick frames between them do not count as smooth: a graphics card that cannot keep
+   * up takes a few frames at once and then holds the page for seconds.
    */
   maxPauses: 3,
+  pauseGapSec: 2,
 } as const;
 
 export type AutoQualityConfig = typeof AUTO_QUALITY;
@@ -93,15 +96,21 @@ export class FpsMeter {
   span = 0;
   private acc = 0;
   private frames = 0;
-  /** Frames too long for a frame rate, in a row. */
+  /** Frames too long for a frame rate, close to each other. */
   private pauses = 0;
+  /** Seconds since the last of them. */
+  private sincePause = Infinity;
 
-  constructor(private readonly cfg: Pick<AutoQualityConfig, 'bucketSec' | 'maxFrameSec' | 'maxPauses'> = AUTO_QUALITY) {}
+  constructor(private readonly cfg: Pick<AutoQualityConfig, 'bucketSec' | 'maxFrameSec' | 'maxPauses' | 'pauseGapSec'> = AUTO_QUALITY) {}
 
   /** Adds one frame of `dt` seconds; returns the window's rate when a window closes, else null. */
   sample(dt: number): number | null {
-    this.pauses = dt > this.cfg.maxFrameSec ? this.pauses + 1 : 0;
-    if (this.pauses > 0 && this.pauses <= this.cfg.maxPauses) {
+    const long = dt > this.cfg.maxFrameSec;
+    if (long) {
+      this.pauses = this.sincePause <= this.cfg.pauseGapSec ? this.pauses + 1 : 1;
+      this.sincePause = 0;
+    } else this.sincePause += dt;
+    if (long && this.pauses <= this.cfg.maxPauses) {
       this.acc = 0;
       this.frames = 0;
       return null;

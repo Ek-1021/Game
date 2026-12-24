@@ -55,7 +55,8 @@ Aynı mesajdaki "3B tarzında bir oyun olmayacak" sözü low poly'yi bırakmak o
 | Bir karenin süresi, ekran kartı olmadan (kavşak / meydan, yüksek) | 1 | yaklaşık 1,6 / 1,4 kat |
 
 Güncellemede yalnız değişen dosyalar iner: `build/sw.js` adı aynı kalan (`assets/`, adında özeti olan) dosyaları eski önbellekten alır.
-Otomatik kalite artık saniyede bir kareden yavaş cihazı da kurtarır (`AUTO_QUALITY.maxPauses`); önceden o kareleri duraklama sayıyordu.
+Otomatik kalite artık saniyede bir kareden yavaş ya da kesik kesik çizen cihazı da kurtarır (`AUTO_QUALITY.maxPauses`); önceden o kareleri
+duraklama sayıyordu. e2e, oyunu denetlemeden önce şehrin ve çizimin yetişmesini bekler (`settled`).
 
 ## Bakarken bilinmesi gerekenler
 

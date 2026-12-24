@@ -82,8 +82,8 @@ describe('FpsMeter', () => {
     const reports = Array.from({ length: 6 }, () => m.sample(2));
     expect(reports.slice(0, AUTO_QUALITY.maxPauses).every((r) => r === null)).toBe(true);
     expect(reports[AUTO_QUALITY.maxPauses]).toBeCloseTo(0.5, 5);
-    // One quick frame between them makes them pauses again.
-    m.sample(1 / 60);
+    // A smooth stretch between them makes them pauses again.
+    for (let i = 0; i < 60 * AUTO_QUALITY.pauseGapSec + 5; i++) m.sample(1 / 60);
     expect(m.sample(2)).toBeNull();
   });
 });
@@ -94,6 +94,22 @@ describe('QualityGovernor', () => {
     const acts = Array.from({ length: 40 }, () => g.sample(1.6)).filter((a) => a !== null);
     expect(acts[0]).toEqual({ kind: 'scale', scale: AUTO_QUALITY.scaleStep });
     expect(g.level).toBe('low');
+  });
+
+  it('sees through bursts: a few quick frames, then seconds of waiting for the graphics card', () => {
+    const g = new QualityGovernor('high');
+    for (let i = 0; i < 40; i++) for (const dt of [2.2, 0.015, 0.02, 0.016]) g.sample(dt);
+    expect(g.level).toBe('low');
+  });
+
+  it('coming back to the tab now and then does not lower anything', () => {
+    const g = new QualityGovernor('high');
+    const acts = [];
+    for (let i = 0; i < 10; i++) {
+      acts.push(g.sample(30));
+      acts.push(...run(g, 60, 4));
+    }
+    expect(acts.filter((a) => a !== null)).toEqual([]);
   });
 
   it('leaves a smooth game alone', () => {

@@ -156,6 +156,34 @@ const frameInterval = (page, n = 30) =>
       }),
     n,
   );
+/**
+ * Waits until the city stands with all its pictures and the graphics side has caught up with the page. In CI
+ * the game renders in software: right after loading the page itself runs on, but clicks and frames wait
+ * behind seconds of drawing, and a check timed then measures the loading, not the game. (Loading has its own flow.)
+ * Reading one pixel returns only when everything asked for before it is drawn, so its time is the wait.
+ */
+async function settled(page, what) {
+  const r = await page.evaluate(async () => {
+    const app = window.__app;
+    const city = app.systems.find((s) => s.textures && s.occlusion);
+    const gl = app.renderer.renderer.getContext();
+    const px = new Uint8Array(4);
+    const t0 = performance.now();
+    const waits = [];
+    let quick = 0;
+    while (quick < 3 && performance.now() - t0 < 90000) {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const t = performance.now();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const wait = performance.now() - t;
+      waits.push(Math.round(wait));
+      quick = wait < 700 && city.textures.complete && !city.loading ? quick + 1 : 0;
+    }
+    return { ok: quick >= 3, s: (performance.now() - t0) / 1000, waits: waits.slice(0, 12), level: app.quality.level };
+  });
+  console.log(`info ${what}: settled after ${r.s.toFixed(1)} s, ${r.level} graphics, waits ${r.waits.join(' ')} ms`);
+  if (!r.ok) throw new Error(`${what}: the city or the graphics did not settle in 90 s`);
+}
 /** Notes from now on how long each frame of the page takes, and how far the city's pictures have come. */
 const watchFrames = (page) =>
   page.evaluate(() => {
@@ -230,6 +258,7 @@ async function desktop(browser) {
   await page.click('.menus .map-card');
   await page.waitForFunction(() => window.__app.screen === 'playing');
   check('desktop: the map card begins a run', (await screen(page)) === 'playing');
+  await settled(page, 'desktop');
   console.log(`info desktop: one frame every ${(await frameInterval(page)).toFixed(0)} ms on this machine`);
 
   // Held for 1.5 s of game time, not of the wall clock: in CI a frame can take long enough that a
@@ -260,9 +289,7 @@ async function desktop(browser) {
   check('desktop: key 1 picks a card and play goes on', (await screen(page)) === 'playing' && level1 === level0 + 1);
 
   const t0 = await page.evaluate(() => window.__app.run.time);
-  await page.waitForTimeout(1000);
-  const t1 = await page.evaluate(() => window.__app.run.time);
-  check('desktop: the clock runs after the pick', t1 > t0);
+  check('desktop: the clock runs after the pick', await until(page, (t) => window.__app.run.time > t, t0));
 
   // Tab hidden (phone locked, tab switched): the game pauses itself.
   await page.evaluate(() => {
@@ -725,6 +752,7 @@ async function phone(browser) {
   await page.tap('.menus .map-card');
   await page.waitForFunction(() => window.__app.screen === 'playing');
   check('phone: tapping start, then the map, begins a run', (await screen(page)) === 'playing');
+  await settled(page, 'phone');
 
   // Drag the left half of the screen upward like a thumb, with real touch events.
   const cdp = await ctx.newCDPSession(page);
@@ -1161,6 +1189,7 @@ async function layouts(browser, engine, only = null) {
     try {
       await page.goto(`${BASE}?debug&seed=5`);
       await page.waitForSelector('#app[data-ready="1"]', { timeout: 30000 });
+      await settled(page, `layout (${engine}, ${label})`);
       await examine('main');
       await press('PLAY');
       await page.waitForSelector('.menu-characters');
@@ -1514,6 +1543,7 @@ async function guns(browser, engine) {
     app.newRun(7);
   });
   await until(page, () => window.__app.screen === 'playing');
+  await settled(page, `guns (${engine})`);
 
   // The military drum (Z4): the M4A1 at level 1, then the legendary attachment.
   await run(() => {
