@@ -7,6 +7,7 @@ from PIL import Image
 from tex import WORK, OUT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+LANGS = ('tr', 'en')
 LAYERS = json.load(open(f'{HERE}/layers.json'))['layers']
 
 
@@ -18,11 +19,14 @@ def main():
     new = []
     for l in LAYERS:
         name = l['name']
-        files = {s: (f'{OUT}/{name}_col{s}.webp', f'{OUT}/{name}_nrm{s}.jpg') for s in ('', '.s')}
         page = f'{WORK}/{name}.json'
-        if os.path.exists(f'{WORK}/{name}_col.png'):
-            new.append(name)
-            col, nrm = Image.open(f'{WORK}/{name}_col.png').convert('RGB'), Image.open(f'{WORK}/{name}_nrm.png').convert('RGB')
+        # A page with words on it comes once for each language; the game loads the one it is played in.
+        for file in [f'{name}-{lang}' for lang in LANGS] if l.get('spoken') else [name]:
+            files = {s: (f'{OUT}/{file}_col{s}.webp', f'{OUT}/{file}_nrm{s}.jpg') for s in ('', '.s')}
+            if not os.path.exists(f'{WORK}/{file}_col.png'):
+                continue
+            new.append(file)
+            col, nrm = Image.open(f'{WORK}/{file}_col.png').convert('RGB'), Image.open(f'{WORK}/{file}_nrm.png').convert('RGB')
             for s, n in (('', 1024), ('.s', 512)):
                 a, b = (im if im.width == n else im.resize((n, n), Image.BOX) for im in (col, nrm))
                 a.save(files[s][0], quality=80, method=6)

@@ -741,11 +741,12 @@ def metal():
     dents, _ = spots(p, 5, .03, .12, .5)
     h -= np.clip(dents, 0, 1) ** 1.3 * .16
     rust, a, b = rusty(p)
-    # Chips: big scabs in a few places, a scatter of small ones round them.
-    f = (p.fbm(.30, 2.0) - .795) * .22 + ragged(p, .02, ((.045, .018), (.016, .010)), .008)
+    # Chips: big scabs in a few places, a scatter of small ones round them, and long stretches where the paint has held.
+    held = step(.66, .50, p.blur(p.fbm(1.0, 2.4), .02))
+    f = (p.fbm(.30, 2.0) - .745) * .22 + ragged(p, .02, ((.045, .018), (.016, .010)), .008) - held * .045
     chips = step(.0, .002, f)
     tiny, _ = spots(p, 24, .001, .009, .35)
-    tiny = step(.0, .0015, tiny + (p.fbm(.012, 1.4) - .5) * .004 - step(.62, .45, p.fbm(.5)) * .006)
+    tiny = step(.0, .0015, tiny + (p.fbm(.012, 1.4) - .5) * .004 - np.maximum(step(.62, .45, p.fbm(.5)), held) * .006)
     chip = np.maximum(chips, tiny)
     primer = step(-.0070, -.0055, f + (p.fbm(.02, 1.5) - .5) * .012) * (1 - chip)
     c = mix(c, lin('#8d8c89'), primer * .65)

@@ -7,7 +7,8 @@
  * Until the files have come every surface is drawn in its average colour, so
  * the city never waits for them. On the graphics card the arrays are filled
  * layer by layer from decoded pictures (no copy in the page's memory), a few
- * a frame.
+ * a frame. Pages with words on them (shop signs, writing on walls and road)
+ * come once for each language of the game.
  */
 import {
   DataArrayTexture,
@@ -20,10 +21,11 @@ import {
   Vector3,
   type WebGLRenderer,
 } from 'three';
+import type { Lang } from '../../config/strings';
 import { persist, Reconnections } from '../../core/persist';
 import type { QualityLevel } from '../quality';
 import { fetchBlob, type FetchBlob, textureOf } from '../skin/cast';
-import { SURFACES } from './pictures';
+import { type Surface, SURFACES } from './pictures';
 
 const FILES = import.meta.glob<string>('../../assets/city/*.{webp,jpg}', { eager: true, query: '?url', import: 'default' });
 
@@ -69,6 +71,17 @@ interface Job {
   texture: Texture;
 }
 
+/** What a set of pictures was asked for with. */
+interface Wanted {
+  level: QualityLevel;
+  lang: Lang;
+  get: FetchBlob;
+  net: EventTarget;
+}
+
+const ALL = SURFACES.map((_, i) => i);
+const SPOKEN = ALL.filter((i) => SURFACES[i]?.spoken);
+
 export class CityTextures {
   readonly uniforms: CityUniforms = { uCityColor: { value: stand(true) }, uCityDetail: { value: stand(false) } };
   /** Told the addresses of the pictures each time a whole set has come. */
@@ -81,7 +94,7 @@ export class CityTextures {
   private left = { color: SURFACES.length, detail: SURFACES.length };
   private run = 0;
   private watching = false;
-  private last: { level: QualityLevel; get: FetchBlob; net: EventTarget } | null = null;
+  private last: Wanted | null = null;
 
   /** True once every picture is on the graphics card. */
   get complete(): boolean {
@@ -89,19 +102,27 @@ export class CityTextures {
   }
 
   /** Fetches the pictures (the small ones below high graphics); a file that fails is asked for again. */
-  async load(level: QualityLevel, get: FetchBlob = fetchBlob, net: EventTarget = window): Promise<void> {
-    const run = ++this.run;
-    this.last = { level, get, net };
-    for (const j of this.ready.splice(0)) (j.texture.image as unknown as ImageBitmap).close();
+  async load(level: QualityLevel, lang: Lang, get: FetchBlob = fetchBlob, net: EventTarget = window): Promise<void> {
     // The pictures shown so far stay until the new ones are complete.
     if (this.arrays && this.arrays.color !== this.uniforms.uCityColor.value) this.dropArrays();
     this.arrays = null;
-    this.copied = 0;
-    this.left = { color: SURFACES.length, detail: SURFACES.length };
+    await this.fetchLayers(ALL, { level, lang, get, net });
+  }
+
+  /** Fetches the pictures of these layers for the arrays being filled; what was still on its way is given up. */
+  private async fetchLayers(layers: readonly number[], want: Wanted): Promise<void> {
+    const run = ++this.run;
+    this.last = want;
+    const { level, lang, get, net } = want;
+    for (const j of this.ready.splice(0)) (j.texture.image as unknown as ImageBitmap).close();
+    this.copied = (SURFACES.length - layers.length) * 2;
+    this.left = { color: layers.length, detail: layers.length };
     const link = new Reconnections(net);
     const small = level === 'high' ? '' : '.s';
     const urls: string[] = [];
-    const one = async (name: string, color: boolean, layer: number): Promise<void> => {
+    const one = async (layer: number, color: boolean): Promise<void> => {
+      const s = SURFACES[layer] as Surface;
+      const name = s.spoken ? `${s.name}-${lang}` : s.name;
       const file = color ? `${name}_col${small}.webp` : `${name}_nrm${small}.jpg`;
       const url = FILES[`../../assets/city/${file}`];
       if (!url) throw new Error(`city picture missing: ${file}`);
@@ -111,7 +132,7 @@ export class CityTextures {
       if (run === this.run) this.ready.push({ color, layer, texture });
       else (texture.image as unknown as ImageBitmap).close();
     };
-    await Promise.all(SURFACES.flatMap((s, i) => [one(s.name, true, i), one(s.name, false, i)]));
+    await Promise.all(layers.flatMap((i) => [one(i, true), one(i, false)]));
     link.close();
     if (run === this.run) this.onLoaded?.(urls);
   }
@@ -119,7 +140,19 @@ export class CityTextures {
   /** Fetches the other size when the graphics setting asks for it. */
   onQuality(level: QualityLevel): void {
     const l = this.last;
-    if (l && (l.level === 'high') !== (level === 'high')) void this.load(level, l.get, l.net);
+    if (l && (l.level === 'high') !== (level === 'high')) void this.load(level, l.lang, l.get, l.net);
+  }
+
+  /** The words of the city follow the game's language: only the pages that have any are fetched, and painted over the old ones. */
+  onLanguage(lang: Lang): void {
+    const l = this.last;
+    if (!l || l.lang === lang) return;
+    if (!this.complete) {
+      void this.load(l.level, lang, l.get, l.net);
+      return;
+    }
+    this.arrays = { color: this.uniforms.uCityColor.value, detail: this.uniforms.uCityDetail.value };
+    void this.fetchLayers(SPOKEN, { ...l, lang });
   }
 
   /** Copies what has come to the graphics card; swaps the pictures in when the last one is there. */
@@ -131,7 +164,7 @@ export class CityTextures {
       renderer.domElement.addEventListener('webglcontextrestored', () => {
         this.arrays = null;
         const l = this.last;
-        if (l) void this.load(l.level, l.get, l.net);
+        if (l) void this.load(l.level, l.lang, l.get, l.net);
       });
     }
     for (let k = 0; k < most && this.ready.length > 0; k++) {
@@ -151,6 +184,8 @@ export class CityTextures {
     }
     if (!this.complete || !this.arrays) return;
     const u = this.uniforms;
+    // New words went straight onto the pages in use.
+    if (u.uCityColor.value === this.arrays.color) return;
     u.uCityColor.value.dispose();
     u.uCityDetail.value.dispose();
     u.uCityColor.value = this.arrays.color;

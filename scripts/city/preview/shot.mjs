@@ -31,7 +31,7 @@ const kit = await kitOf(load);
 let cast = null;
 
 /** The whole view of the game at one graphics level, with its files loaded. */
-async function open(level, w, h) {
+async function open(level, w, h, lang) {
   const q = QUALITY[level];
   const root = { clientWidth: w, clientHeight: h, prepend() {} };
   const renderer = new GameRenderer(root, q);
@@ -45,7 +45,7 @@ async function open(level, w, h) {
   // (Before beta 1.5 the effects took the guns alone.)
   fx.equip(cast.supply ? cast : cast.guns);
   if (city.textures) {
-    await city.textures.load(level);
+    await city.textures.load(level, lang);
     while (!city.textures.complete) city.textures.upload(renderer.renderer, 99);
   }
   return { q, root, renderer, setup, rig, city, game, fx };
@@ -80,8 +80,10 @@ for (const j of jobs) {
   const level = j.quality ?? 'high';
   const [w, h] = [j.w ?? 1280, j.h ?? 720];
   window.devicePixelRatio = j.dpr ?? 1;
-  if (!views.has(level)) views.set(level, await open(level, w, h));
-  const { q, root, renderer, setup, rig, city, game, fx } = views.get(level);
+  const lang = j.lang ?? 'en';
+  const which = `${level} ${lang}`;
+  if (!views.has(which)) views.set(which, await open(level, w, h, lang));
+  const { q, root, renderer, setup, rig, city, game, fx } = views.get(which);
   root.clientWidth = w;
   root.clientHeight = h;
   const aspect = renderer.resize();

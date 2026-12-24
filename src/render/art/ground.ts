@@ -28,6 +28,8 @@ const SIDEWALK_IN = ASPHALT + 2;
 
 /** How worn the ground is (art, not balance). Pairs are least and most per chunk. */
 export const WEAR = {
+  /** One piece of a demolished house's floor lies about so far from the next (m). */
+  slab: 3.1,
   gutter: 0.34,
   kerb: { width: 0.17, rise: 0.035, bevel: 0.025, stone: 1 },
   /** Along the chunk's four half-roads. */
@@ -389,7 +391,7 @@ class GroundBuilder {
     }
     for (const l of LETTERED_LANES) {
       const roll = r.next();
-      if (roll < 0.24) this.mark('dur', l.x, l.z, l.yaw, { opacity: r.range(0.55, 0.9), w: 2.3, h: 2.2 });
+      if (roll < 0.24) this.mark('stop', l.x, l.z, l.yaw, { opacity: r.range(0.55, 0.9), w: 2.3, h: 2.2 });
       else if (roll < 0.42) this.mark('arrow', l.x, l.z, l.yaw, { opacity: r.range(0.5, 0.85) });
     }
   }
@@ -540,15 +542,16 @@ class GroundBuilder {
       const d = r.int(3, 5) * 2;
       const x0 = r.range(lo, hi - w);
       const z0 = r.range(lo, hi - d);
-      const layer = r.pick([LAYER.tiles, LAYER.parquet, LAYER.concrete]);
-      for (let j = 0; j < d; j += 2) {
-        for (let i = 0; i < w; i += 2) {
-          if (r.chance(0.28)) continue;
-          const bite = () => (r.chance(0.35) ? r.range(0.3, 1.1) : 0.03);
-          const [a, b, c, e] = [x0 + i + bite(), z0 + j + bite(), x0 + i + 2 - bite(), z0 + j + 2 - bite()];
-          if (c - a < 0.4 || e - b < 0.4) continue;
-          this.ground.floor(a, b, c, e, SIDEWALK_Y + 0.012, { layer, tint: shade(WHITE, r.range(0.6, 0.85)) });
-        }
+      const [cols, rows] = [Math.round(w / WEAR.slab), Math.round(d / WEAR.slab)];
+      // Its kitchen was tiled; the rest is bare concrete.
+      const kitchen = r.int(0, cols * rows - 1);
+      for (let k = 0; k < cols * rows; k++) {
+        if (k !== kitchen && r.chance(0.3)) continue;
+        const x = x0 + (((k % cols) + 0.5) / cols) * w + r.range(-0.3, 0.3);
+        const z = z0 + ((Math.floor(k / cols) + 0.5) / rows) * d + r.range(-0.3, 0.3);
+        // The house stood square to the streets: its floor still does, but for what has slipped.
+        const yaw = (r.int(0, 3) * Math.PI) / 2 + r.range(-0.05, 0.05);
+        this.mark(k === kitchen ? 'slab_1' : 'slab_2', x, z, yaw, { scale: r.range(1.15, 1.55), mirror: r.chance(0.5), tint: shade(WHITE, k === kitchen ? 0.8 : r.range(0.55, 0.72)) });
       }
     }
     for (let k = r.int(WEAR.chunks[0], WEAR.chunks[1]); k > 0; k--) {

@@ -39,7 +39,8 @@ const cityBuilder = new WorkerChunkBuilder(() =>
 const cityView = new CityView(app.setup.scene, app.quality, { builder: cityBuilder });
 app.addSystem(cityView);
 if (import.meta.env.PROD) cityView.textures.onLoaded = (urls) => void keepOffline(navigator, urls, location.href);
-void cityView.textures.load(app.quality.level);
+void cityView.textures.load(app.quality.level, app.settings.get().lang);
+app.settings.subscribe((s) => cityView.textures.onLanguage(s.lang));
 const gameView = new GameView(app.setup.scene, app.quality);
 app.addSystem(gameView);
 const fxView = new FxView(app.setup.scene, app.quality, { onVignette: createDamageOverlay(root), onCold: (cold) => app.setup.setFrost(cold) });

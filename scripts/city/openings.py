@@ -706,6 +706,26 @@ def shop_3(w, h, r):
     poly('seal', [(2.42, .44), (2.70, .44), (2.70, .66)], -.032, .002)
 
 
+# The words of the street in each of the game's languages. A sign: its letters, then how they sit on its board (x: where the
+# first stands, None: centred; skip: fallen off; tilt: hanging crooked).
+WORDS = {
+    'en': dict(
+        closed=[('CLOSED', 60), ('UNTIL FURTHER', 34), ('NOTICE', 34)], warning=[('WARNING', 64), ('INFECTED AREA', 32)], missing=[('MISSING', 70)],
+        water=[('NO WATER', 60), ('NO POWER', 40)], news='LAST EDITION', empty=[('EMPTY', 54)],
+        sign_1=('GROCER', dict(x=None, gap=.045)), sign_2=('PHARMACY', dict(gap=.055, skip=(2, 6), tilt={4: .16})),
+        sign_3=('BAKERY', dict(gap=.07, x=.42, skip=(5,))), sign_4=('BARBER', dict(gap=.09)),
+        sign_5=('DINER', dict(gap=.24, skip=(2,), tilt={3: .38, 1: -.05})), sign_6=('STATIONERY', dict(gap=.02, x=.24, skip=(9,)))),
+    'tr': dict(
+        closed=[('KAPALIYIZ', 60), ('İKİNCİ BİR', 34), ('EMRE KADAR', 34)], warning=[('DİKKAT', 64), ('SALGIN BÖLGESİ', 32)], missing=[('KAYIP', 70)],
+        water=[('SU YOK', 60), ('ELEKTRİK YOK', 40)], news='SON HABER', empty=[('BİNA BOŞ', 54)],
+        sign_1=('BAKKAL', dict(x=None, gap=.045)), sign_2=('ECZANE', dict(gap=.16, skip=(2, 5), tilt={4: .16})),
+        sign_3=('FIRIN', dict(gap=.10, x=.55, skip=(4,))), sign_4=('BERBER', dict(gap=.09)),
+        sign_5=('LOKANTA', dict(gap=.11, skip=(3,), tilt={5: .38, 1: -.05})), sign_6=('KIRTASİYE', dict(gap=.05, x=.42, skip=(8,)))),
+}
+LANGS = tuple(WORDS)
+SAY = dict(WORDS['en'])
+
+
 def notice(r, lines, w=300, h=400, paper=(158, 152, 136), ink=(46, 44, 42)):
     im = Image.new('RGBA', (w, h), (*paper, 255))
     d = ImageDraw.Draw(im)
@@ -743,11 +763,11 @@ def shop_4(w, h, r):
     parts, M, p = shop_leaf('frame', low[1][0] + .005, low[1][2] - .005, low[1][3], 'left', 0, .02)
     parts += [pane('glass', p, .022)]
     turn(parts, M)
-    paper(r, 'n1', notice(r, [('KAPALIYIZ', 60), ('İKİNCİ BİR', 34), ('EMRE KADAR', 34)]), 2.10, 1.42, .30, .40, .030, .05, .008)
-    paper(r, 'n2', notice(r, [('DİKKAT', 64), ('SALGIN BÖLGESİ', 32)], paper=(150, 141, 112)), 3.02, 1.32, .30, .42, .034, -.06, .008)
-    paper(r, 'n3', notice(r, [('KAYIP', 70)], 260, 340), 3.42, 1.24, .24, .32, .034, .09, .010)
-    paper(r, 'n4', notice(r, [('SU YOK', 60), ('ELEKTRİK YOK', 40)], 300, 220), .52, 1.62, .34, .24, .034, .03, .006)
-    im = newsprint(r, head='SON HABER')
+    paper(r, 'n1', notice(r, SAY['closed']), 2.10, 1.42, .30, .40, .030, .05, .008)
+    paper(r, 'n2', notice(r, SAY['warning'], paper=(150, 141, 112)), 3.02, 1.32, .30, .42, .034, -.06, .008)
+    paper(r, 'n3', notice(r, SAY['missing'], 260, 340), 3.42, 1.24, .24, .32, .034, .09, .010)
+    paper(r, 'n4', notice(r, SAY['water'], 300, 220), .52, 1.62, .34, .24, .034, .03, .006)
+    im = newsprint(r, head=SAY['news'])
     paper(r, 'n5', torn(r, im, .04), 1.25, .72, .38, .50, .034, -.10, .010)
 
 
@@ -808,7 +828,7 @@ def door_1(w, h, r):
     parts += made(wrought, 'iron', *p, .012, 4)
     from mathutils import Matrix
     turn(parts, Matrix.Translation((a[0] + .006, .015, a[1] + .006)))
-    paper(r, 'n1', notice(r, [('BİNA BOŞ', 54)], 260, 300), .52, 1.42, .22, .26, .018, .06, .006)
+    paper(r, 'n1', notice(r, SAY['empty'], 260, 300), .52, 1.42, .22, .26, .018, .06, .006)
 
 
 @item('fronts', 1.5, 2.4)
@@ -877,7 +897,7 @@ FONTS = {'plain': '/usr/share/fonts/truetype/freefont/FreeSansBold.ttf', 'serif'
          'wide': '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'}
 
 
-def letters(text, mat, w, z, cap, y, thick, face='plain', gap=.05, skip=(), ghost=None, tilt=None, bevel=.004, x=None):
+def letters(text, mat, w, z, cap, y, thick, face='plain', gap=.05, skip=(), ghost=None, tilt=None, bevel=.004, x=None, shift=0.0):
     """Raised or painted letters, `cap` high, centred; `skip`: fallen off, leaving `ghost` on the board."""
     import bpy
     import bmesh
@@ -886,7 +906,7 @@ def letters(text, mat, w, z, cap, y, thick, face='plain', gap=.05, skip=(), ghos
     box_ = f.getbbox('H', anchor='ls')
     k = cap / -box_[1]
     adv = [f.getlength(c) * k + gap for c in text]
-    at = (x if x is not None else (w - sum(adv) + gap) / 2)
+    at = (x if x is not None else (w - sum(adv) + gap) / 2) + shift
     bf = bpy.data.fonts.load(FONTS[face], check_existing=True)
     for i, (c, a) in enumerate(zip(text, adv)):
         here, at = at, at + a
@@ -923,33 +943,35 @@ def board(mat, w, h, y=.02, edge=.035, rim='rim'):
 
 @item('fronts', 4.0, .65)
 def sign_1(w, h, r):
-    """BAKKAL: paint on tin, by hand, thirty summers ago."""
+    """The grocer: paint on tin, by hand, thirty summers ago."""
     metal('rim', '#5c5a57', .5, .4)
     painted('tin', '#8d8468', '#5a4334', .42, .5, .3, False)
     painted('ink', '#38424d', '#857c64', .50, .4, .3, False)
     painted('ink2', '#6b4a40', '#857c64', .50, .4, .3, False)
     board('tin', w, h)
-    letters('BAKKAL', 'ink2', w, .155, .34, .0195, .0010, 'serif', .045, x=.865)
-    letters('BAKKAL', 'ink', w, .165, .34, .0185, .0012, 'serif', .045, x=.85)
+    text, how = SAY['sign_1']
+    letters(text, 'ink2', w, .155, .34, .0195, .0010, 'serif', shift=.015, **how)
+    letters(text, 'ink', w, .165, .34, .0185, .0012, 'serif', **how)
     for x in (.40, 3.60):
         poly('ink', [(x + math.cos(t) * .13, h / 2 + math.sin(t) * .13) for t in np.linspace(0, 2 * math.pi, 8, False)], .0185, .001)
 
 
 @item('fronts', 4.0, .65)
 def sign_2(w, h, r):
-    """ECZANE: box letters, two of them on the pavement by now."""
+    """The pharmacy: box letters, two of them on the pavement by now."""
     metal('rim', '#6a6b6b', .3, .4)
     painted('tin', '#a09c90', '#6a6257', .22, .75, .4, False)
     metal('letter', '#4d5a63', .30, .4, .5)
     flat('ghost', '#7d786c', .1, 0)
     flat('hole', '#141312')
     board('tin', w, h)
-    letters('ECZANE', 'letter', w, .13, .38, .018, .055, 'plain', .16, skip=(2, 5), ghost='ghost', tilt={4: .16}, bevel=.007)
+    text, how = SAY['sign_2']
+    letters(text, 'letter', w, .13, .38, .018, .055, 'plain', ghost='ghost', bevel=.007, **how)
 
 
 @item('fronts', 4.0, .65)
 def sign_3(w, h, r):
-    """FIRIN: a light box, its face cracked open on the dead tubes."""
+    """The baker: a light box, its face cracked open on the dead tubes."""
     metal('rim', '#54504b', .45, .4)
     painted('face', '#a29778', '#8d8468', .12, .7, .5, False)
     painted('ink', '#594433', '#9a9074', .34, .4, .4, False)
@@ -964,19 +986,21 @@ def sign_3(w, h, r):
     hole = [(2.62, .035), (2.70, .20), (2.58, .30), (2.80, .40), (2.95, .615), (3.52, .615), (3.42, .47), (3.60, .36), (3.45, .22), (3.55, .035)]
     poly('face', [(.03, .03), hole[0], hole[1], hole[2], hole[3], hole[4], (.03, .615)], .020, .006)
     poly('face', [hole[9], (w - .03, .03), (w - .03, .615), hole[5], hole[6], hole[7], hole[8]], .020, .006)
-    letters('FIRIN', 'ink', w, .14, .37, .0195, .0015, 'round', .10, x=.55, skip=(4,))
+    text, how = SAY['sign_3']
+    letters(text, 'ink', w, .14, .37, .0195, .0015, 'round', **how)
     frame('rim', 0, 0, w, h, .035, 0, .16, .008)
 
 
 @item('fronts', 4.0, .65)
 def sign_4(w, h, r):
-    """BERBER: barber's stripes at both ends."""
+    """The barber: stripes at both ends."""
     metal('rim', '#4c4a48', .5, .35)
     painted('tin', '#3e4953', '#6a5a4a', .36, .5, .35, False)
     painted('ink', '#a89f8b', '#3c464f', .42, .5, .35, False)
     painted('dull', '#614b47', '#3c464f', .42, .5, .35, False)
     board('tin', w, h)
-    letters('BERBER', 'ink', w, .16, .33, .0195, .0012, 'wide', .09)
+    text, how = SAY['sign_4']
+    letters(text, 'ink', w, .16, .33, .0195, .0012, 'wide', **how)
     for x0 in (.06, w - .50):
         for i in range(6):
             a = x0 + i * .075
@@ -985,7 +1009,7 @@ def sign_4(w, h, r):
 
 @item('fronts', 4.0, .65)
 def sign_5(w, h, r):
-    """LOKANTA: wooden board, tin letters gone to rust, one hanging."""
+    """The diner: wooden board, tin letters gone to rust, one hanging."""
     wood('plank', '#5a4a39', .4)
     metal('rim', '#4b4744', .55, .3)
     metal('letter', '#8a8272', .56, .45)
@@ -994,14 +1018,15 @@ def sign_5(w, h, r):
     for i in range(4):
         box('plank', (w / 2, .025 + .003 * (i % 2), .085 + .16 * i), (w - .02, .024, .152), bevel=.005, warp=.006, cuts=16)
     frame('rim', 0, 0, w, h, .03, 0, .05, .007)
-    letters('LOKANTA', 'letter', w, .15, .34, .012, .030, 'serif', .11, skip=(3,), ghost='ghost', tilt={5: .38, 1: -.05}, bevel=.005)
+    text, how = SAY['sign_5']
+    letters(text, 'letter', w, .15, .34, .012, .030, 'serif', ghost='ghost', bevel=.005, **how)
     for x in (.12, 1.35, 2.65, 3.88):
         nails(r, 'nail', (x, h / 2), .006, 4, dz=.16)
 
 
 @item('fronts', 4.0, .65)
 def sign_6(w, h, r):
-    """KIRTASİYE: painted panel, a sheet of it torn away."""
+    """The stationer: painted panel, a sheet of it torn away."""
     metal('rim', '#5e5f60', .4, .4)
     painted('tin', '#7d8184', '#5a4334', .34, .6, .35, False)
     painted('ink', '#2f3238', '#777b7e', .44, .5, .35, False)
@@ -1012,7 +1037,8 @@ def sign_6(w, h, r):
         box('strut', (x, .05, h / 2), (.04, .03, h), bevel=.004, turn=True)
     poly('tin', [(.02, .02), (3.30, .02), (3.42, .20), (3.36, .34), (3.62, .47), (3.70, .63), (.02, .63)], .018, .004)
     poly('tin', [(3.44, .02), (w - .02, .02), (w - .02, .30), (3.60, .16)], .030, .004, rot=(.0, .05, 0))
-    letters('KIRTASİYE', 'ink', w, .15, .32, .0175, .0012, 'plain', .05, x=.42, skip=(8,))
+    text, how = SAY['sign_6']
+    letters(text, 'ink', w, .15, .32, .0175, .0012, 'plain', **how)
     frame('rim', 0, 0, w, h, .03, 0, .06, .007)
 
 
@@ -1064,24 +1090,41 @@ def pixels(n):
     return round(w * k), round(h * k)
 
 
+# Pictures with words in them are made once for each language.
+SPOKEN = {'shop_4', 'door_1', *(f'sign_{i}' for i in range(1, 7))}
+
+
+def raw(n, lang):
+    return f'{RAW}/{n}-{lang}.npy' if n in SPOKEN else f'{RAW}/{n}.npy'
+
+
 def render(n):
     page, w, h, f = ITEMS[n]
-    reset()
-    f(w, h, np.random.default_rng(sum(map(ord, n)) * 7))
-    a = shoot(n, w, h, *pixels(n))
-    np.save(f'{RAW}/{n}.npy', a)
+    for lang in LANGS if n in SPOKEN else LANGS[:1]:
+        SAY.update(WORDS[lang])
+        reset()
+        f(w, h, np.random.default_rng(sum(map(ord, n)) * 7))
+        np.save(raw(n, lang), shoot(n, w, h, *pixels(n)))
 
 
 def page(name):
-    """Puts the renders on their page and grows each edge into the gap, so mipmaps never pull in a neighbour."""
     at = pack(name)
+    if any(n in SPOKEN for n in at):
+        for lang in LANGS:
+            lay(f'{name}-{lang}', name, at, lang)
+    else:
+        lay(name, name, at, LANGS[0])
+
+
+def lay(file, name, at, lang):
+    """Puts the renders on their page and grows each edge into the gap, so mipmaps never pull in a neighbour."""
     img = np.zeros((1024, 1024, 6), np.float32)
     img[..., :3], img[..., 3:] = np.array(L('#4a4743')), (.5, .5, 0)
     who = np.full((1024, 1024), 1e9)
     yy, xx = np.mgrid[0:1024, 0:1024]
     meta = {}
     for n, (x, y, w, h) in at.items():
-        p = f'{RAW}/{n}.npy'
+        p = raw(n, lang)
         if not os.path.exists(p):
             continue
         a = np.load(p)
@@ -1094,8 +1137,8 @@ def page(name):
     col = Image.fromarray((srgb(img[..., :3]) * 255 + .5).astype('uint8'))
     nrm = Image.fromarray((img[..., 3:].clip(0, 1) * 255 + .5).astype('uint8'))
     for im, k in ((col, 'col'), (nrm, 'nrm')):
-        im.save(f'{WORK}/_{name}_{k}.png')
-        os.replace(f'{WORK}/_{name}_{k}.png', f'{WORK}/{name}_{k}.png')
+        im.save(f'{WORK}/_{file}_{k}.png')
+        os.replace(f'{WORK}/_{file}_{k}.png', f'{WORK}/{file}_{k}.png')
     with open(f'{WORK}/_{name}.json', 'w') as f:
         json.dump(meta, f, indent=1)
     os.replace(f'{WORK}/_{name}.json', f'{WORK}/{name}.json')

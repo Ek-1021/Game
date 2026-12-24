@@ -21,6 +21,8 @@ export interface Surface {
   kind: 'tiled' | 'atlas' | 'painted' | 'decal' | 'cutout';
   /** Metres one picture covers. */
   size: number;
+  /** It has words on it: there is one page for each language of the game, everything in the same place. */
+  spoken: boolean;
   /** Average colour, drawn until the picture has come. */
   mean: Color;
 }
@@ -29,6 +31,7 @@ export const SURFACES: readonly Surface[] = pictures.layers.map((l) => ({
   name: l.name as SurfaceName,
   kind: l.kind as Surface['kind'],
   size: l.size,
+  spoken: 'spoken' in l,
   mean: new Color(parseInt(l.mean, 16)),
 }));
 

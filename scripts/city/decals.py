@@ -14,6 +14,12 @@ from tex import WORK, lin, mix, srgb, step
 
 PAGE, PPM, Q = 1024, 128, 4
 MARKS, STAINS = {}, {}
+# What the city says, in each of the game's languages. A line of the two-line one comes with its place (m from the left).
+WORDS = {
+    'en': dict(stop='STOP', gone=(('NO ONE', .22), ('LEFT', .50)), shelter=('SHELTER', .86), inside='STAY INSIDE', quarantine='QUARANTINE', missing='MISSING'),
+    'tr': dict(stop='DUR', gone=(('KİMSE', .32), ('KALMADI', .12)), shelter=('SIĞINAK', 1.0), inside='GECE ÇIKMA', quarantine='KARANTİNA', missing='KAYIP'),
+}
+SAY = dict(WORDS['en'])
 
 
 def picture(page, w, h, seed, **kw):
@@ -983,15 +989,82 @@ def arrow(d):
 
 
 @picture(MARKS, 2.0, 1.3, 341)
-def dur(d):
+def stop(d):
+    tr = np.exp(-((d.x - .42) / .20) ** 2) * .8 + np.exp(-((d.x - 1.62) / .20) ** 2) * .9
+    return road_paint(d, solid(d, *(DUR() if SAY['stop'] == 'DUR' else STOP())), .46, tr)
+
+
+def STOP():
+    s, h, t, b = .125, .150, .07, 1.23
+    w = .39
+    S_ = [(.11, t), (w - .11, t), (w, .19), (w, .40), (w - s, .40), (w - s, .25), (w - .15, t + h), (.15, t + h), (s, .25), (s, .50), (.16, .575),
+          (w - .11, .575), (w, .69), (w, 1.11), (w - .11, b), (.11, b), (0, 1.11), (0, .90), (s, .90), (s, 1.05), (.15, b - h), (w - .15, b - h),
+          (w - s, 1.05), (w - s, .80), (w - .16, .725), (.11, .725), (0, .61), (0, .19)]
+    T_ = [(0, t), (.43, t), (.43, t + h), (.215 + s / 2, t + h), (.215 + s / 2, b), (.215 - s / 2, b), (.215 - s / 2, t + h), (0, t + h)]
+    O = [(.11, t), (w - .11, t), (w, .19), (w, 1.11), (w - .11, b), (.11, b), (0, 1.11), (0, .19)]
+    Oi = [(.15, t + h), (w - .15, t + h), (w - s, .25), (w - s, 1.05), (w - .15, b - h), (.15, b - h), (s, 1.05), (s, .25)]
+    P = [(0, t), (w - .11, t), (w, .19), (w, .66), (w - .11, .78), (s, .78), (s, b), (0, b)]
+    Pi = [(s, t + h), (w - .15, t + h), (w - s, .25), (w - s, .59), (w - .15, .63), (s, .63)]
+    at = lambda q, x: [(px + x, py) for px, py in q]
+    return [at(S_, .075), at(T_, .555), at(O, 1.075), at(P, 1.555)], [at(Oi, 1.075), at(Pi, 1.555)]
+
+
+def DUR():
     s, t, b = .150, .07, 1.23
     D_ = [(.08, t), (.42, t), (.60, .27), (.60, 1.03), (.42, b), (.08, b)]
     Di = [(.08 + s, t + s), (.36, t + s), (.60 - s, .33), (.60 - s, .97), (.36, b - s), (.08 + s, b - s)]
     U = [(.74, t), (.74 + s, t), (.74 + s, .99), (.95, b - s), (1.05, b - s), (1.11, .99), (1.11, t), (1.26, t), (1.26, 1.04), (1.10, b), (.90, b), (.74, 1.04)]
     R_ = [(1.40, t), (1.76, t), (1.92, .24), (1.92, .56), (1.79, .71), (1.93, b), (1.765, b), (1.635, .75), (1.55, .75), (1.55, b), (1.40, b)]
     Ri = [(1.55, t + s), (1.70, t + s), (1.77, .30), (1.77, .52), (1.70, .75 - s), (1.55, .75 - s)]
-    tr = np.exp(-((d.x - .42) / .20) ** 2) * .8 + np.exp(-((d.x - 1.62) / .20) ** 2) * .9
-    return road_paint(d, solid(d, [D_, U, R_], [Di, Ri]), .46, tr)
+    return [D_, U, R_], [Di, Ri]
+
+
+def floor_left(d, spacing, wild=.85):
+    """What the diggers left of a floor: a ragged piece that has broken along its own cracks. < 0 inside, in metres."""
+    x, y = np.abs(d.x - d.w / 2) - d.w * .36, np.abs(d.y - d.hh / 2) - d.hh * .34
+    e = np.maximum(x, y) + (d.fbm(.9, 2.0) - .5) * wild
+    a, b, i, n = d.cells(spacing, 1.2, warp=.03, wave=.12)
+    a2, b2, j, m = d.cells(spacing * .28, 1.1, warp=.012, wave=.05)
+    e = d.each(e, i, n) * .75 + d.each(e, j, m) * .25
+    return np.maximum(e, .05 - d.rim())
+
+
+def slab_dirt(d, gone, reach=.10):
+    """Earth creeps in over the broken edge."""
+    near = d.blur(gone * 1., reach * .5)
+    k = step(.30, .75, near + (d.fbm(.10, 1.5) - .5) * .55) * (1 - gone)
+    d.lay(k * .85, lin('#3a332b') * (.75 + .5 * d.fbm(.02, 1.2))[..., None], d.h + k * .002)
+
+
+@picture(MARKS, 2.6, 2.0, 351)
+def slab_1(d):
+    """The tiled floor of a kitchen that is no more."""
+    r = d.r
+    e = floor_left(d, .30)
+    screed = e < .06
+    grit = d.fbm(.010, 1.0)
+    d.lay(screed * 1., mix(lin('#55514a'), lin('#6b665d'), d.fbm(.25, 1.8)) * (.75 + .5 * grit)[..., None], .010 * step(.06, .045, e) + (d.fbm(.02, 1.2) - .5) * .003)
+    T = .20
+    u, v = d.x / T, d.y / T
+    i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+    n = i + j * 64
+    fate, tone = r.random(4096)[n % 4096], r.random(4096)[(n * 7 + 3) % 4096]
+    # A tile goes as a whole, or a corner of it.
+    mean = d.each(e, n, 4096)
+    a, b, q, m = d.cells(.13, 1.2)
+    lost = (mean + (fate - .5) * .16 > -.045) | ((fate > .72) & (r.random(m)[q] > .45)) | (e > .02)
+    fu, fv = np.abs(u - i - .5), np.abs(v - j - .5)
+    joint = step(.5 - .012, .5 - .024, np.maximum(fu, fv) + (d.fbm(.02) - .5) * .008)
+    tile = joint * (1 - lost)
+    pale, dark = lin('#8b8578'), lin('#5e4c43')
+    col = np.where(((i + j) % 2 == 0)[..., None], pale, dark) * (.82 + .30 * tone)[..., None] * (.86 + .28 * d.fbm(.15, 1.7))[..., None]
+    crack_ = step(.0035, .001, b - a) * (fate > .45)
+    col = mix(col, lin('#26221e'), crack_ * .8)
+    grime = step(.40, .80, d.fbm(.45, 1.9) * .7 + d.fbm(.05, 1.3) * .3)
+    col = mix(col, lin('#453e35'), grime * .62)
+    d.lay(tile, col, .020 + (tone - .5) * .003 - crack_ * .003)
+    slab_dirt(d, e >= .06)
+    return d.done(ao=.8, strength=1.0)
 
 
 # STAINS =====================================================================
@@ -1330,6 +1403,10 @@ LETTERS = {
     'T': [[(0, .01), (.62, 0)], [(.31, 0), (.31, 1)]],
     'Y': [[(0, 0), (.30, .50), (.60, 0)], [(.30, .50), (.30, 1)]],
     'P': P_, 'R': [*P_, [(.22, .52), (.57, 1)]],
+    'H': [[(0, 0), (0, 1)], [(.54, 0), (.55, 1)], [(0, .50), (.54, .47)]],
+    'F': [[(.50, 0), (0, .01), (0, 1)], [(0, .49), (.40, .47)]],
+    'U': [['c', (0, 0), (.01, .62), (.12, .93), (.30, 1.0), (.48, .92), (.57, .62), (.57, 0)]],
+    'Q': [['c', *ell(.30, .50, .31, .50, -1.7, 4.75, 13)], [(.36, .70), (.64, 1.06)]],
 }
 
 
@@ -1419,14 +1496,15 @@ def spray(d, strokes, w, col, drips=.5, fade=.92, mist=1.0):
 
 @picture(STAINS, 2.65, 1.35, 601)
 def graffiti_1(d):
-    a, _ = letters(d.r, 'KİMSE', .32, .20, .40)
-    b, _ = letters(d.r, 'KALMADI', .12, .80, .41)
+    (one, x1), (two, x2) = SAY['gone']
+    a, _ = letters(d.r, one, x1, .20, .40)
+    b, _ = letters(d.r, two, x2, .80, .41)
     return spray(d, a + b, .029, '#19191b', .6).done(ao=0)
 
 
 @picture(STAINS, 2.5, 1.15, 612)
 def graffiti_2(d):
-    a, _ = letters(d.r, 'SIĞINAK', .12, .24, .42)
+    a, _ = letters(d.r, SAY['shelter'][0], .12, .24, .42, wide=SAY['shelter'][1])
     r = d.r
     y = .92
     arrow_ = [np.array([(.25, y + .02), (.9, y - .015), (2.00, y)]), np.array([(1.72, y - .15), (2.03, y), (1.75, y + .16)])]
@@ -1435,7 +1513,7 @@ def graffiti_2(d):
 
 @picture(STAINS, 2.8, .85, 623)
 def graffiti_3(d):
-    a, _ = letters(d.r, 'GECE ÇIKMA', .12, .15, .40, gap=.32, wide=.80)
+    a, _ = letters(d.r, SAY['inside'], .12, .15, .40, gap=.32, wide=.80)
     return spray(d, a, .027, '#52302a', .8, .95).done(ao=0)
 
 
@@ -1457,6 +1535,35 @@ def graffiti_4(d):
 def graffiti_5(d):
     a, _ = letters(d.r, 'SON NÖBET', .10, .17, .25)
     return spray(d, a, .017, '#17171a', .45, .93).done(ao=0)
+
+
+@picture(STAINS, 2.6, 2.0, 652)
+def slab_2(d):
+    """A piece of concrete floor, broken off all round, its own cracks run through it."""
+    r = d.r
+    e = floor_left(d, .50, .60)
+    whole = step(.0, -.006, e)
+    din = nd.distance_transform_edt(e < 0) / d.ppm
+    base = mix(lin('#6a675f'), lin('#7f7b71'), d.fbm(.7, 1.9)) * (.80 + .40 * d.fbm(.012, 1.0))[..., None]
+    base = mix(base, lin('#4a463e'), step(.45, .85, d.fbm(.30, 1.8)) * .60)
+    # The lip has crumbled: coarse stones show in the break.
+    lip = step(.045, .010, din + (d.fbm(.04, 1.4) - .5) * .05)
+    a, b, i, n = d.cells(.022, 1.1)
+    stones = mix(lin('#4f4a43'), lin('#8a8478'), r.random(n)[i]) * (.7 + .5 * step(0, .006, b - a))[..., None]
+    base = mix(base, stones, lip * .85)
+    d.lay(whole, base, .022 * step(0, .03, din) + lip * (r.random(n)[i] - .5) * .006)
+    lines = []
+    for p, q in (((.35, .45), (2.2, 1.55)), ((1.75, .30), (1.15, 1.75))):
+        m = (np.array(p) + q) / 2 + r.normal(0, .12, 2)
+        lines += fracture(d, p, [m, q], .008, 4, 1)
+    far, w, _ = d.track(lines, .1)
+    k = step(.0015, -.0015, far - w + (d.fbm(.02) - .5) * .003) * whole
+    d.lay(k * .92, lin('#1c1a18'), .004)
+    # Where the wall stood, a line of mortar and brick dust.
+    line = step(.075, .05, np.abs(d.y - .52 + (d.fbm(.5) - .5) * .03)) * step(.42, .55, d.fbm(.12, 1.5)) * whole
+    d.lay(line * .7, mix(lin('#7c4f40'), lin('#8d877a'), d.fbm(.05, 1.4)), d.h + .003)
+    slab_dirt(d, e >= 0, .07)
+    return d.done(ao=.7, strength=1.0)
 
 
 # paper on walls ---------------------------------------------------------------
@@ -1512,7 +1619,7 @@ def notice_1(d):
     def ink(c, u, v):
         band = step(-.302, -.300, v) * step(-.178, -.180, v) * step(.240, .238, np.abs(u))
         c = mix(c, lin('#4a2f29'), band * .92)
-        c = mix(c, lin('#a19b8e'), type_(d, 'KARANTİNA', u, v, .062, 0, -.266, .0062, .26, .92) * band * .95)
+        c = mix(c, lin('#a19b8e'), type_(d, SAY['quarantine'], u, v, .062, 0, -.266, .0062, .26, .92 if len(SAY['quarantine']) < 10 else .80) * band * .95)
         c = mix(c, lin('#2b2a2b'), rows(d, u, v, -.215, .215, -.150, .000, .030, .46) * .85)
         c = mix(c, lin('#35332f'), rows(d, u, v, -.215, .205, .020, .200, .018, .38) * .75)
         seal = np.abs(np.hypot(u - .13, v - .275) - .042) < .004
@@ -1526,7 +1633,7 @@ def notice_1(d):
 @picture(STAINS, .45, .6, 712)
 def notice_2(d):
     def ink(c, u, v):
-        c = mix(c, lin('#1f1e20'), type_(d, 'KAYIP', u, v, .066, 0, -.228, .0072, .30, 1.0) * .92)
+        c = mix(c, lin('#1f1e20'), type_(d, SAY['missing'], u, v, .066, 0, -.228, .0072, .30, 1.0 if len(SAY['missing']) < 6 else .82) * .92)
         px, py = u / .098, (v + .020) / .105
         box = step(1.02, 1.0, np.maximum(np.abs(px), np.abs(py)))
         # A copy of a copy of a photograph: nothing left but the outline of someone.
@@ -1572,7 +1679,8 @@ def notice_3(d):
 
 # PAGES ======================================================================
 def paint(job):
-    page, name = job
+    page, name, lang = job
+    SAY.update(WORDS[lang])
     f, w, h, seed, kw = dict(marks=MARKS, stains=STAINS)[page][name]
     return f(D(w, h, seed), **kw)
 
@@ -1604,23 +1712,30 @@ def pack(sizes, gap=8):
     raise SystemExit('the pictures do not fit on the page')
 
 
-def trim(name, res):
-    """Cuts away the empty border, so the page holds only what is painted."""
-    c, n, a = res
+def trim(name, both):
+    """Cuts away the empty border, so the page holds only what is painted: the same piece in each language."""
     if name in SEAMLESS:
-        return res
+        return both
+    a = np.max([a for _, _, a in both], 0)
     ys, xs = np.where(a.max(1) > .012)[0], np.where(a.max(0) > .012)[0]
     s = np.s_[max(0, ys[0] - 1):ys[-1] + 2, max(0, xs[0] - 1):xs[-1] + 2]
-    return c[s], n[s], a[s]
+    return [(c[s], n[s], a[s]) for c, n, a in both]
 
 
 def write(page):
     book = dict(marks=MARKS, stains=STAINS)[page]
+    jobs = [(page, n, lang) for n in book for lang in (LANGS if n in SPOKEN else LANGS[:1])]
     with Pool(3) as pool:
-        done = dict(zip(book, pool.map(paint, [(page, n) for n in book], chunksize=1)))
-    done = {k: trim(k, v) for k, v in done.items()}
-    print({k: v[2].shape[::-1] for k, v in done.items()}, sum((v[2].shape[0] + 8) * (v[2].shape[1] + 8) for v in done.values()) / PAGE ** 2, flush=True)
-    at = pack({n: (a.shape[1], a.shape[0]) for n, (_, _, a) in done.items()})
+        painted = dict(zip(jobs, pool.map(paint, jobs, chunksize=1)))
+    done = {n: trim(n, [painted[j] for j in jobs if j[1] == n]) for n in book}
+    sizes = {n: v[0][2].shape[::-1] for n, v in done.items()}
+    print(sizes, sum((w + 8) * (h + 8) for w, h in sizes.values()) / PAGE ** 2, flush=True)
+    at = pack(sizes)
+    for k, lang in enumerate(LANGS):
+        lay(f'{page}-{lang}', page, at, {n: v[min(k, len(v) - 1)] for n, v in done.items()})
+
+
+def lay(file, page, at, done):
     c, n, a = np.zeros((PAGE, PAGE, 3)), np.zeros((PAGE, PAGE, 2)), np.zeros((PAGE, PAGE))
     index = {}
     for name, (x, y) in sorted(at.items()):
@@ -1643,14 +1758,17 @@ def write(page):
     soft = nd.gaussian_filter(c, (2, 2, 0))
     c = np.where(empty[..., None], soft, c)
     n = np.where((a < .004)[..., None], 0, n)
-    Image.fromarray((srgb(c) * 255 + .5).astype('uint8')).save(f'{WORK}/{page}_col.png')
-    Image.fromarray((np.concatenate([n * .5 + .5, a[..., None]], -1).clip(0, 1) * 255 + .5).astype('uint8')).save(f'{WORK}/{page}_nrm.png')
+    Image.fromarray((srgb(c) * 255 + .5).astype('uint8')).save(f'{WORK}/{file}_col.png')
+    Image.fromarray((np.concatenate([n * .5 + .5, a[..., None]], -1).clip(0, 1) * 255 + .5).astype('uint8')).save(f'{WORK}/{file}_nrm.png')
     with open(f'{WORK}/{page}.json', 'w') as f:
         f.write('{\n' + ',\n'.join(f'  "{k}": {json.dumps(v)}' for k, v in index.items()) + '\n}\n')
-    print(page, len(index), 'pictures,', round(sum(v['w'] * v['h'] for v in index.values()) / PAGE ** 2 * 100), '% of the page')
+    print(file, len(index), 'pictures,', round(sum(v['w'] * v['h'] for v in index.values()) / PAGE ** 2 * 100), '% of the page')
 
 
 SEAMLESS = {'grime'}
+# Pictures with words in them are painted once for each language; the rest of the page is the same in both.
+SPOKEN = {'stop', 'graffiti_1', 'graffiti_2', 'graffiti_3', 'notice_1', 'notice_2'}
+LANGS = tuple(WORDS)
 
 if __name__ == '__main__':
     for page in sys.argv[1:] or ('marks', 'stains'):

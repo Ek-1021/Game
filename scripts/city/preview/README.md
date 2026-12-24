@@ -36,6 +36,7 @@ sandık, ganimet, dondurma · `bench` kare süreleri.
 | `seed`, `at: [x, z]` | Harita ve Asker'in yeri (en yakın boş yere konur; yazdığı son satırda görünür) |
 | `time` | `day` ya da `night` |
 | `quality` | `high`, `medium`, `low` |
+| `lang` | Tabela ve duvar yazılarının dili: `en` ya da `tr` |
 | `crowd`, `facing` | Zombi sayısı, Asker'in yönü (derece) |
 | `cam` | Oyun kamerası yerine: `pos`, `look`, `fov`; `abs` dünya konumu, `uncut` binalar kesilmez, `shadow` gölge alanı (m) |
 | `crate`, `loot` | Asker'e göre sandık `[x, z, dönüş]`, ganimetler `[tür, x, z, silah]` |

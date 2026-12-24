@@ -9,6 +9,7 @@ import { buildChunkGeometry } from '../city-chunk';
 import { buildBuilding } from './buildings';
 import kitUrl from '../../assets/city/kit.bin?url';
 import propsUrl from '../../assets/city/props.bin?url';
+import { DEFAULT_LANG } from '../../config/strings';
 import { createCityMaterial } from '../city/material';
 import { MeshBuilder } from '../city/mesh-builder';
 import { type Kit, loadKit } from '../city/kit';
@@ -46,7 +47,7 @@ let stuff: Promise<CityStuff> | null = null;
 export function cityStuff(): Promise<CityStuff> {
   stuff ??= loadKit([kitUrl, propsUrl]).then((kit) => {
     const textures = new CityTextures();
-    void textures.load('high');
+    void textures.load('high', DEFAULT_LANG);
     return { kit, textures };
   });
   return stuff;
