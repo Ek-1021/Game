@@ -5,7 +5,7 @@
  * the damage vignette and the cold of a crate's freeze. Effects run on the simulation clock, so they
  * freeze while the game is paused.
  */
-import { PointLight, type Scene } from 'three';
+import { PointLight, type Scene, type Texture } from 'three';
 import type { App, AppSystem, FrameContext } from '../app/app';
 import { ENEMIES, EXPLODER_BLAST, type LootKind, ORBS, WEAPONS } from '../config/balance';
 import { PAL } from '../config/palette';
@@ -152,8 +152,8 @@ export class FxView implements AppSystem {
     this.glow = new ParticleSystem(FX.particles.glow, 'additive', new Rng(0x9107));
     this.solid = new ParticleSystem(FX.particles.solid, 'normal', new Rng(0x5011d));
     this.spit = new SpitView(MAX_SPITS, this.glow);
-    this.blood = new Decals(FX.decals.max, 'normal', new Rng(0xb100d));
-    this.acid = new Decals(MAX_ACID, 'additive', new Rng(0xac1d));
+    this.blood = new Decals(FX.decals.max, 'normal', new Rng(0xb100d), 'blood');
+    this.acid = new Decals(MAX_ACID, 'additive', new Rng(0xac1d), 'acid');
     this.cracks = new Decals(FX.decals.cracks, 'normal', new Rng(0xc7ac), 'crack');
     this.warnings = new Decals(FX.decals.warnings, 'additive', new Rng(0x3a7), 'ring');
     const BL = FX.blast.light;
@@ -189,7 +189,8 @@ export class FxView implements AppSystem {
   }
 
   /** Gives the effects the models they draw, once these have loaded. */
-  equip(models: { guns: GunRack; supply: SupplyRack }): void {
+  equip(models: { guns: GunRack; supply: SupplyRack; splats: Texture }): void {
+    for (const d of [this.blood, this.acid, this.cracks]) d.equip(models.splats);
     this.rockets.equip(models.guns);
     this.crates.equip(models.supply, models.guns);
     this.screenFrost.equip(models.supply.ice);
@@ -375,7 +376,7 @@ export class FxView implements AppSystem {
         break;
       case 'fireStarted': {
         const N = FX.napalm;
-        this.blood.add(ev.x, ev.z, 2 * ev.radius, PAL.scorch, ev.sec + N.scorchSec, N.scorchFade);
+        this.blood.add(ev.x, ev.z, 2 * ev.radius, PAL.scorch, ev.sec + N.scorchSec, N.scorchFade, 'blast');
         break;
       }
       case 'enemyDied': {
@@ -609,7 +610,7 @@ export class FxView implements AppSystem {
     this.glow.emit({ ...P.fire, count: P.fire.count * share, x, y, z, dir: [0, 0.5, 0], spread: 1.7, gravity: -1.5, drag: 4, color: PAL.blastCore, colorEnd: PAL.blastFire });
     this.glow.emit({ ...P.embers, count: P.embers.count * share, x, y, z, dir: [0, 1, 0], spread: 1.4, stretch: 0.04, gravity: 8, color: PAL.spark, colorEnd: PAL.ember });
     if (this.fxRng.next() < share) this.mist.puff({ ...P.smoke, x, y, z, ring: 0.2, color: PAL.smoke });
-    if (load < P.scorch.maxLoad) this.blood.add(x, z, P.scorch.size, PAL.scorch, P.scorch.sec, P.scorch.fade);
+    if (load < P.scorch.maxLoad) this.blood.add(x, z, P.scorch.size, PAL.scorch, P.scorch.sec, P.scorch.fade, 'soot');
     const p = ctx.run.player;
     const d = Math.hypot(x - p.x, z - p.z);
     const shake = Math.max(0, FX.burstShake.powder * (1 - d / FX.blast.shakeRange) - this.powderShake);
@@ -693,7 +694,7 @@ export class FxView implements AppSystem {
       color: PAL.zombieBloodWet,
       colorEnd: PAL.zombieBloodStain,
     });
-    this.blood.add(x, z, B.scorchSize * size, PAL.scorch, B.scorchSec, B.scorchFade);
+    this.blood.add(x, z, B.scorchSize * size, PAL.scorch, B.scorchSec, B.scorchFade, 'blast');
     const p = ctx.run.player;
     const d = Math.hypot(x - p.x, z - p.z);
     if (d < B.shakeRange) ctx.camera.shake(shake * (1 - d / B.shakeRange));

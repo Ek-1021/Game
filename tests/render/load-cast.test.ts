@@ -39,6 +39,8 @@ describe('loadCast', () => {
     expect(cast.supply.textures.surface).toBeDefined();
     expect(cast.supply.ice.wrapS).toBe(RepeatWrapping);
     expect(asked).toContain('frost.webp');
+    expect(cast.splats).toBeDefined();
+    expect(asked).toContain('splats.webp');
     expect(new Set(asked).size).toBe(asked.length);
     expect(shares).toHaveLength(asked.length);
     expect(shares).toEqual([...shares].sort((a, b) => a - b));

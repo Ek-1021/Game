@@ -25,6 +25,7 @@ Her betik bir öncekinin blend dosyasını (`sol/`) açar, sonuç `snm/` altına
 | Silahlar | `guns` → `guns_2_bake 2048` → `guns_3_export` |
 | Sandık ve ganimet | `loot` → `loot_2_bake 1024` → `loot_3_export` |
 | Buz dokusu (dondurma) | `frost_texture src/assets/models/frost.webp` (Blender gerekmez) |
+| Kan, asit, yanık ve yer çatlağı | `splat_texture src/assets/models/splats.webp` (Blender gerekmez) |
 | Mixamo zombileri | `uploads_1_import <fbx> .models/sol/<m1..m5>.blend <evre> <boy> <eğim>` → `uploads_2_textures` → `uploads_3_islands` → `uploads_4_paint <m1..m5>` ve `uploads_5_export <m1..m5>` |
 
 `m1`–`m5`: walkerA (.12 1.70 14), walkerB (.62 1.82 12), spitter (.30 1.88 16), tank (.10 2.35 14), boss (.55 2.75 14).
@@ -39,3 +40,6 @@ Okuyan: `src/render/skin/skin-model.ts`. Doku dosyaları: `_col.webp` renk (gere
 yüzey normali, mavide parlama, `_orm.jpg` gölgelenme, pürüzlülük, metal (yalnız asker, silahlar ve ganimet).
 Ganimetin hiçbir yeri kendiliğinden parlamaz: `loot_nrm.jpg` mavide normalin z'sini taşır.
 `frost.webp` ekranın kenarından içeri uzanan bir şerittir: kırmızı o noktanın ne zaman donduğu, yeşil buzun miktarı, mavi kabartısı.
+
+`splats.webp` dövüşün yerde bıraktığı izlerdir: saydamlık yerin ne kadarının örtüldüğü, gri ton (0,5 oyunun verdiği renk, altı koyu, üstü
+parlak). Yerleri `src/render/fx/decals.ts`'teki `SPLAT_PLACES` ile aynı olmalı.

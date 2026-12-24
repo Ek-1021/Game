@@ -165,13 +165,14 @@ describe('the whole folder', () => {
     for (const i of RACK_ITEMS) wanted.add(`gun_${i}.snm`);
     for (const i of SUPPLY_ITEMS) wanted.add(`${supplyFile(i)}.snm`);
     wanted.add('frost.webp');
+    wanted.add('splats.webp');
     expect([...files].sort()).toEqual([...wanted].sort());
   });
 
   it('stays small enough to be fetched on a phone\u2019s connection', () => {
     const bytes = files.reduce((n, f) => n + statSync(join(MODEL_DIR, f)).size, 0);
-    // 9.1 MB of characters and guns, 1.1 MB of supply crate, loot and frost.
-    expect(bytes).toBeLessThan(10.3e6);
+    // 9.1 MB of characters and guns, 1.1 MB of supply crate, loot and frost, 0.3 MB of blood and soot.
+    expect(bytes).toBeLessThan(10.6e6);
   });
 
   it('holds the game\u2019s own format only, never the files a model was made from', () => {

@@ -1,11 +1,14 @@
 /**
- * Ground stains: zombie blood where they fell and glowing acid puddles where
- * spit landed. A ring of `max` flat splats in one InstancedMesh; a stain
- * holds for its life, fades over its last `fade` seconds and frees its slot.
- * When the ring is full the oldest stain makes room.
+ * What fights leave on the ground: zombie blood where they fell, glowing acid
+ * where spit landed, soot, a cracked street. `max` flat sheets in one
+ * InstancedMesh; a stain holds for its life, fades over its last `fade`
+ * seconds and frees its slot. When all are taken the oldest makes room.
  *
- * Fading is per instance: an instanced `decalAlpha` attribute multiplies the
- * fragment alpha (patched into the stock material in onBeforeCompile).
+ * Their pictures share one page (`splats.webp`, painted by
+ * scripts/models/splat_texture.py). Which of them a stain shows and how far it
+ * has faded are per instance, patched into the stock material. The page comes
+ * with the character files, before play starts (`equip`); until then nothing
+ * shows.
  */
 import {
   AdditiveBlending,
@@ -19,6 +22,7 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
+  type Texture,
   Vector3,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
@@ -29,15 +33,26 @@ import { withVision } from '../art/vision';
 
 export type DecalBlending = 'normal' | 'additive';
 
-/**
- * The outline every stain of a set shares: a lobed splat (blood, acid,
- * soot), a thin ring around a faint disc (where a Tank's fists will land)
- * or radial cracks (where they did).
- */
-export type DecalShape = 'splat' | 'ring' | 'crack';
+/** The painted ones: `soot` is where something burnt, `blast` what an explosion throws outward, `crack` a Tank's fists. */
+export type SplatLook = 'blood' | 'acid' | 'soot' | 'blast' | 'crack';
+/** What a set shows if `add` does not say; `ring` is no picture but a thin ring round a faint disc (where a Tank's fists will land). */
+export type DecalShape = SplatLook | 'ring';
+
+/** Where each look's pictures lie on the page: x, y and size, in shares of it. */
+export const SPLAT_PLACES: Readonly<Record<SplatLook, readonly (readonly [number, number, number])[]>> = {
+  blood: [[0, 0, 0.25], [0.25, 0, 0.25], [0.5, 0, 0.25], [0.75, 0, 0.25]],
+  acid: [[0, 0.25, 0.25], [0.25, 0.25, 0.25]],
+  soot: [[0.5, 0.25, 0.25], [0.75, 0.25, 0.25]],
+  blast: [[0, 0.5, 0.5]],
+  crack: [[0.5, 0.5, 0.5]],
+};
 
 /** Name of the per-instance alpha attribute. */
 export const DECAL_ALPHA = 'decalAlpha';
+/** Name of the per-instance place on the page. */
+export const DECAL_PLACE = 'decalPlace';
+/** Linear light of what is wet or freshly broken in a stain. */
+const SHINE = 0.16;
 /** Above the street and its painted marks, below anything standing on it. */
 const LIFT = 0.012;
 /** Seconds a fresh stain takes to spread to full size. */
@@ -49,42 +64,6 @@ const _p = new Vector3();
 const _s = new Vector3();
 const _y = new Vector3(0, 1, 0);
 const _c = new Color();
-
-/**
- * Irregular splat of radius ~0.5 lying in XZ, facing up: a lobed outline plus
- * a few satellite droplets. UVs map XZ onto [0, 1] for the soft glow mask.
- */
-function splatGeometry(rng: Rng): BufferGeometry {
-  const pos: number[] = [];
-  const fan = (cx: number, cz: number, r: number, sides: number, jag: number) => {
-    const ring: [number, number][] = [];
-    const turn = rng.next() * Math.PI * 2;
-    for (let i = 0; i < sides; i++) {
-      const a = turn + (i / sides) * Math.PI * 2;
-      const rr = r * (1 - jag + rng.next() * jag * 2);
-      ring.push([cx + Math.cos(a) * rr, cz + Math.sin(a) * rr]);
-    }
-    for (let i = 0; i < sides; i++) {
-      const a = ring[i]!;
-      const b = ring[(i + 1) % sides]!;
-      // Counter-clockwise seen from above so the face points up.
-      pos.push(cx, 0, cz, b[0], 0, b[1], a[0], 0, a[1]);
-    }
-  };
-  fan(0, 0, 0.36, 11, 0.32);
-  for (let i = 0; i < 5; i++) {
-    const a = rng.next() * Math.PI * 2;
-    const d = rng.range(0.3, 0.46);
-    fan(Math.cos(a) * d, Math.sin(a) * d, rng.range(0.03, 0.07), 5, 0.2);
-  }
-  const uv: number[] = [];
-  for (let i = 0; i < pos.length; i += 3) uv.push(pos[i]! + 0.5, pos[i + 2]! + 0.5);
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
-  g.computeVertexNormals();
-  return g;
-}
 
 /** Pushes one upward-facing triangle (counter-clockwise seen from above). */
 function upTri(pos: number[], ax: number, az: number, bx: number, bz: number, cx: number, cz: number): void {
@@ -125,78 +104,49 @@ function ringGeometry(): BufferGeometry {
   return flatGeometry(pos, uv);
 }
 
-/**
- * Cracks spreading from a shattered centre to radius ~0.5 in XZ: a jagged
- * hole, then tapering cracks that zigzag outward and fork once or twice.
- */
-function crackGeometry(rng: Rng): BufferGeometry {
+/** One square metre of ground, facing up, for a picture. */
+function sheetGeometry(): BufferGeometry {
   const pos: number[] = [];
-  /** A crack from (x, z) heading `a`, `len` long, `w` wide at its root, tapering to a point. */
-  const crack = (x: number, z: number, a: number, len: number, w: number, depth: number): void => {
-    const steps = 3;
-    let px = x;
-    let pz = z;
-    let dir = a;
-    let width = w;
-    for (let i = 0; i < steps; i++) {
-      dir += rng.range(-0.45, 0.45);
-      const seg = len / steps;
-      const nx = px + Math.cos(dir) * seg;
-      const nz = pz + Math.sin(dir) * seg;
-      const next = width * (1 - (i + 1) / (steps + 0.4));
-      const ox = -Math.sin(dir);
-      const oz = Math.cos(dir);
-      upTri(pos, px - ox * width, pz - oz * width, nx - ox * next, nz - oz * next, px + ox * width, pz + oz * width);
-      upTri(pos, px + ox * width, pz + oz * width, nx - ox * next, nz - oz * next, nx + ox * next, nz + oz * next);
-      if (depth > 0 && i === 1 && rng.next() < 0.7) {
-        const side = rng.next() < 0.5 ? -1 : 1;
-        crack(nx, nz, dir + side * rng.range(0.5, 0.9), len * 0.45, next * 0.8, depth - 1);
-      }
-      px = nx;
-      pz = nz;
-      width = next;
-    }
-  };
-  // the shattered centre
-  const hole = 9;
-  const turn = rng.next() * Math.PI * 2;
-  const ring: [number, number][] = [];
-  for (let i = 0; i < hole; i++) {
-    const a = turn + (i / hole) * Math.PI * 2;
-    const r = rng.range(0.07, 0.13);
-    ring.push([Math.cos(a) * r, Math.sin(a) * r]);
-  }
-  for (let i = 0; i < hole; i++) {
-    const a = ring[i]!;
-    const b = ring[(i + 1) % hole]!;
-    upTri(pos, 0, 0, b[0], b[1], a[0], a[1]);
-  }
-  const arms = 8;
-  for (let i = 0; i < arms; i++) {
-    const a = turn + ((i + rng.range(-0.3, 0.3)) / arms) * Math.PI * 2;
-    crack(Math.cos(a) * 0.08, Math.sin(a) * 0.08, a, rng.range(0.32, 0.42), rng.range(0.022, 0.032), 1);
-  }
+  upTri(pos, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5);
+  upTri(pos, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5);
   const uv: number[] = [];
   for (let i = 0; i < pos.length; i += 3) uv.push(pos[i]! + 0.5, pos[i + 2]! + 0.5);
   return flatGeometry(pos, uv);
 }
 
-/** Adds `decalAlpha` to a stock material's shaders. */
-function patchAlpha(shader: WebGLProgramParametersWithUniforms): void {
+/** Adds `decalAlpha` to a stock material's shaders and, for the painted ones, their picture. */
+function patchAlpha(shader: WebGLProgramParametersWithUniforms, picture?: { value: Texture | null }): void {
+  let [vertex, fragment] = [`attribute float ${DECAL_ALPHA};\nvarying float vDecalAlpha;`, 'varying float vDecalAlpha;'];
+  let [corner, colour] = [`vDecalAlpha = ${DECAL_ALPHA};`, 'diffuseColor.a *= vDecalAlpha;'];
+  if (picture) {
+    shader.uniforms['uSplats'] = picture;
+    vertex += `\nattribute vec3 ${DECAL_PLACE};\nvarying vec2 vSplat;`;
+    corner += `\nvSplat = ${DECAL_PLACE}.xy + uv * ${DECAL_PLACE}.z;`;
+    fragment += '\nvarying vec2 vSplat;\nuniform sampler2D uSplats;';
+    colour += [
+      '\nvec4 splat = texture2D( uSplats, vSplat );',
+      'diffuseColor.rgb = diffuseColor.rgb * min( splat.r * 2.0, 1.0 ) + max( splat.r * 2.0 - 1.0, 0.0 ) * SPLAT_SHINE;',
+      'diffuseColor.a *= splat.a;',
+    ].join('\n');
+  }
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', `#include <common>\nattribute float ${DECAL_ALPHA};\nvarying float vDecalAlpha;`)
-    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvDecalAlpha = ${DECAL_ALPHA};`);
+    .replace('#include <common>', `#include <common>\n${vertex}`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\n${corner}`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying float vDecalAlpha;')
-    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vDecalAlpha;');
+    .replace('#include <common>', `#include <common>\n${fragment}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>\n${colour}`);
 }
 
 export class Decals {
   readonly mesh: InstancedMesh<BufferGeometry, MeshLambertMaterial | MeshBasicMaterial>;
   private readonly alpha: InstancedBufferAttribute;
+  private readonly place: InstancedBufferAttribute;
+  private readonly picture = { value: null as Texture | null };
   /** x, z, y, size, rotation, age, life, fade per slot */
   private readonly prm: Float32Array;
   private readonly col: Float32Array;
+  /** x, y and size of its picture on the page, per slot */
+  private readonly pic: Float32Array;
   private readonly live: Uint8Array;
   private next = 0;
 
@@ -204,22 +154,28 @@ export class Decals {
     readonly max: number,
     blending: DecalBlending,
     private readonly rng: Rng = new Rng(0xdeca1),
-    shape: DecalShape = 'splat',
+    private readonly shape: DecalShape = 'blood',
   ) {
     this.prm = new Float32Array(max * 8);
     this.col = new Float32Array(max * 3);
+    this.pic = new Float32Array(max * 3);
     this.live = new Uint8Array(max);
-    const geo = shape === 'ring' ? ringGeometry() : shape === 'crack' ? crackGeometry(rng) : splatGeometry(rng);
+    const painted = shape !== 'ring';
+    const geo = painted ? sheetGeometry() : ringGeometry();
     this.alpha = new InstancedBufferAttribute(new Float32Array(max), 1);
     this.alpha.setUsage(DynamicDrawUsage);
     geo.setAttribute(DECAL_ALPHA, this.alpha);
+    this.place = new InstancedBufferAttribute(new Float32Array(max * 3), 3);
+    this.place.setUsage(DynamicDrawUsage);
+    if (painted) geo.setAttribute(DECAL_PLACE, this.place);
     const common = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
     const mat =
       blending === 'additive'
-        ? new MeshBasicMaterial({ ...common, alphaMap: radialTexture(1.2), blending: AdditiveBlending, fog: false, toneMapped: false })
+        ? new MeshBasicMaterial({ ...common, ...(painted ? {} : { alphaMap: radialTexture(1.2) }), blending: AdditiveBlending, fog: false, toneMapped: false })
         : new MeshLambertMaterial({ ...common });
-    mat.onBeforeCompile = patchAlpha;
-    mat.customProgramCacheKey = () => 'decal-alpha';
+    mat.defines = { ...mat.defines, ...(painted ? { SPLAT_SHINE: SHINE.toFixed(2) } : {}) };
+    mat.onBeforeCompile = (shader) => patchAlpha(shader, painted ? this.picture : undefined);
+    mat.customProgramCacheKey = () => (painted ? 'decal-splat' : 'decal-alpha');
     // Blood and scorch are lit like the ground, so the night's dark covers them; a glow shines through it.
     if (blending !== 'additive') withVision(mat);
     this.mesh = new InstancedMesh(geo, mat, max);
@@ -232,11 +188,16 @@ export class Decals {
     this.mesh.name = `decals:${blending}:${shape}`;
   }
 
+  /** Gives it the page of pictures. */
+  equip(page: Texture): void {
+    this.picture.value = page;
+  }
+
   /**
    * Lays a stain of diameter `size` at (x, z) that lasts `life` s, fading over
    * its last `fade` s. Returns its slot, for remove().
    */
-  add(x: number, z: number, size: number, color: number, life: number, fade: number): number {
+  add(x: number, z: number, size: number, color: number, life: number, fade: number, look: DecalShape = this.shape): number {
     const i = this.next;
     this.next = (this.next + 1) % this.max;
     const p = i * 8;
@@ -250,6 +211,10 @@ export class Decals {
     this.prm[p + 7] = Math.max(1e-3, Math.min(fade, life));
     _c.setHex(color);
     this.col.set([_c.r, _c.g, _c.b], i * 3);
+    if (look !== 'ring') {
+      const places = SPLAT_PLACES[look];
+      this.pic.set(places[Math.floor(this.rng.next() * places.length)]!, i * 3);
+    }
     this.live[i] = 1;
     return i;
   }
@@ -283,12 +248,14 @@ export class Decals {
       _c.setRGB(this.col[i * 3]!, this.col[i * 3 + 1]!, this.col[i * 3 + 2]!);
       this.mesh.setColorAt(n, _c);
       this.alpha.setX(n, a);
+      this.place.setXYZ(n, this.pic[i * 3]!, this.pic[i * 3 + 1]!, this.pic[i * 3 + 2]!);
       n++;
     }
     this.mesh.count = n;
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     this.alpha.needsUpdate = true;
+    this.place.needsUpdate = true;
   }
 
   clear(): void {

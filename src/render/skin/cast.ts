@@ -23,7 +23,12 @@ export interface CastMember {
   twoSided: boolean;
 }
 
-export type Cast = Readonly<Record<CastName, CastMember>> & { readonly guns: GunRack; readonly supply: SupplyRack };
+export type Cast = Readonly<Record<CastName, CastMember>> & {
+  readonly guns: GunRack;
+  readonly supply: SupplyRack;
+  /** What fights leave on the ground (fx/decals.ts). */
+  readonly splats: Texture;
+};
 
 const FILES = import.meta.glob<string>('../../assets/models/*.{snm,webp,jpg}', { eager: true, query: '?url', import: 'default' });
 
@@ -122,7 +127,7 @@ export async function loadCast(o: LoadCastOptions = {}): Promise<Cast> {
     ]);
     return new SupplyRack(Object.fromEntries(models) as Record<SupplyItem, BufferGeometry>, textures, ice);
   };
-  const props = o.only && !o.only.includes('soldier') ? [undefined, undefined] : ([rack(), supplies()] as const);
+  const props = o.only && !o.only.includes('soldier') ? [undefined, undefined, undefined] : ([rack(), supplies(), file('splats.webp', (b) => textureOf(b, false, o.maxTexture))] as const);
   const members = await Promise.all(
     names.map(async (name): Promise<[CastName, CastMember]> => {
       const [model, textures] = await Promise.all([
@@ -132,8 +137,8 @@ export async function loadCast(o: LoadCastOptions = {}): Promise<Cast> {
       return [name, { model, textures, ...surfaceOf(name) }];
     }),
   );
-  const [guns, supply] = await Promise.all(props);
-  const cast = { ...Object.fromEntries(members), guns, supply } as unknown as Cast;
+  const [guns, supply, splats] = await Promise.all(props);
+  const cast = { ...Object.fromEntries(members), guns, supply, splats } as unknown as Cast;
   link.close();
   return cast;
 }
