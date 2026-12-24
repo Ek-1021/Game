@@ -109,7 +109,6 @@ describe('string tables', () => {
       '.maps.picked',
       '.menu.wiki',
       '.supply.distance',
-      '.supply.got.xp',
       '.upgrades.minigun.name',
       '.upgrades.pistol.name',
       '.upgrades.rifle.name',
@@ -148,7 +147,11 @@ describe('string tables', () => {
     expect(tr.supply.indicator(23)).toContain('23 m');
     expect(en.supply.got.heal(40)).toBe('+40 health');
     expect(tr.supply.got.heal(40)).toBe('+40 can');
-    expect(en.supply.got.xp(45)).toBe('+45 XP');
+    expect(en.supply.got.xpGain(1)).toBe('XP gain +100%');
+    expect(tr.supply.got.xpGain(1)).toBe('XP kazancı +%100');
+    expect(en.supply.got.magnet(1)).toBe('Magnet: 1 XP orb on the way');
+    expect(tr.supply.got.freeze(8)).toBe('Zombiler 8 sn dondu');
+    expect(en.supply.gotGun('Glock 17')).toBe('Glock 17 is yours');
     expect(en.supply.got.damage(0.5)).toBe('Damage +50%');
     expect(tr.supply.got.damage(0.5)).toBe('Hasar +%50');
     expect(en.supply.got.attackSpeed(0.5)).toBe('Fire rate +50%');

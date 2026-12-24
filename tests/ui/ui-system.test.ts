@@ -21,7 +21,8 @@ function fakeRun(): UiRun {
     kills: 9,
     player: { x: 0, z: 0, prevX: 0, prevZ: 0, hp: 90, maxHp: 100, levels: initialLevels(), weapon: 'pistol', rounds: { pistol: 17, rifle: 30, shotgun: 8, sniper: 5, minigun: 500, rocket: 1, flamethrower: 180 }, xp: { level: 2, xp: 1 }, ammo: 17, reloadLeft: 0, stats: { magazine: 17, reloadSec: 1.4 } },
     tally: { damageDealt: 0, damageTaken: 10, xpCollected: 5, shotsFired: 20, hits: 12, cratesOpened: 0, dodges: 0, crits: 0 },
-    boosts: { damage: 0, attackSpeed: 0 },
+    boosts: { damage: 0, attackSpeed: 0, xpGain: 0, freeze: 0 },
+    offer: null,
     crate: null,
     boss: null,
     cheats: noCheats(),
@@ -74,6 +75,11 @@ function fakeHost() {
       touch: { move: new StickTracker({ radius: 50, deadzone: 0.1 }), aim: new StickTracker({ radius: 50, deadzone: 0.1 }) },
     },
     newRun: () => calls.push('newRun'),
+    retry: () => calls.push('retry'),
+    answerOffer: (take: boolean) => {
+      calls.push(`offer:${take}`);
+      host.go('playing');
+    },
     pause: () => {
       calls.push('pause');
       host.go('paused');
@@ -403,7 +409,7 @@ describe('UiSystem', () => {
     expect(root.querySelector('.menus h2')?.textContent).toBe(STR.result.defeat);
     expect(visible('.hud')).toBe(false);
     [...root.querySelectorAll<HTMLButtonElement>('.menus button')].find((b) => b.textContent === STR.menu.retry)!.click();
-    expect(host.calls).toEqual(['newRun']);
+    expect(host.calls).toEqual(['retry']);
   });
 
   it('warns when the boss arrives', () => {
@@ -481,7 +487,7 @@ describe('UiSystem', () => {
   it('says what the loot gave over the survivor', () => {
     host.go('playing');
     const c = ctx('playing');
-    ui.onEvents([{ type: 'lootCollected', kind: 'heal', amount: 38.2, x: 0, z: 0 }], c);
+    ui.onEvents([{ type: 'lootCollected', kind: 'heal', gun: null, amount: 38.2, x: 0, z: 0 }], c);
     ui.frame(c);
     expect(visible('.loot-toast')).toBe(true);
     expect(root.querySelector('.loot-toast')?.textContent).toBe(STR.supply.got.heal(38.2));

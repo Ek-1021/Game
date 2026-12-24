@@ -20,9 +20,13 @@ const at = (g: BufferGeometry, pos: Vec3, rot: Vec3 = [0, 0, 0]): BufferGeometry
 /** The colour that identifies each kind of loot (tests and the glow under it). */
 export const LOOT_SIGNATURE: Readonly<Record<LootKind, number>> = {
   heal: PAL.lootMedkit,
-  xp: PAL.xp,
   damage: PAL.lootRed,
   attackSpeed: PAL.lootTape,
+  xpGain: PAL.xp,
+  magnet: PAL.lootRed,
+  freeze: PAL.xpCore,
+  levelUp: PAL.xpCore,
+  gun: PAL.crateStar,
 };
 
 /** Five-pointed star outline (XY), `r` to the tips. */
@@ -157,7 +161,7 @@ function tapedMagazines(): BufferGeometry {
 }
 
 export function buildLoot(kind: LootKind): BufferGeometry {
-  const geo = kind === 'heal' ? medkit() : kind === 'xp' ? xpBundle() : kind === 'damage' ? ammoCan() : tapedMagazines();
+  const geo = kind === 'heal' ? medkit() : kind === 'damage' ? ammoCan() : kind === 'attackSpeed' ? tapedMagazines() : xpBundle();
   bakeAO(geo, { samples: 16, distance: 0.12, groundY: 0 });
   return geo;
 }

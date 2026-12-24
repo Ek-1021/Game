@@ -27,7 +27,7 @@ const RUN: CheatSource = {
     maxHp: 165,
   },
   tally: { damageDealt: 1234.4, damageTaken: 60, xpCollected: 130, shotsFired: 300, hits: 210, cratesOpened: 2, dodges: 0, crits: 0 },
-  boosts: { damage: 0, attackSpeed: 0 },
+  boosts: { damage: 0, attackSpeed: 0, xpGain: 0, freeze: 0 },
   cheats: noCheats(),
   invulnerable: false,
   pendingLevels: 0,
@@ -937,7 +937,7 @@ describe('Menus', () => {
     });
 
     it('lists a supply boost in force with the seconds it has left', () => {
-      menus.showStats({ ...RUN, boosts: { damage: 11.4, attackSpeed: 0 } }, () => {});
+      menus.showStats({ ...RUN, boosts: { damage: 11.4, attackSpeed: 0, xpGain: 0, freeze: 0 } }, () => {});
       expect(statRows(menus.el, 'damage')).toEqual([
         ['base', 'Base', '10'],
         ['source', 'Glock 17 LV 4', '+50%'],

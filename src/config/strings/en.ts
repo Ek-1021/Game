@@ -580,22 +580,33 @@ export const en = {
     /** What each kind of loot is. */
     loot: {
       heal: 'Medkit',
-      xp: 'XP bundle',
       damage: 'Damage boost',
       attackSpeed: 'Fire rate boost',
+      xpGain: 'XP boost',
+      magnet: 'Magnet',
+      freeze: 'Freeze',
+      levelUp: 'Level-up',
+      gun: 'Gun',
     } satisfies Record<LootKind, string>,
     /** What the survivor just took, shown for a moment. */
     got: {
       heal: (hp: number): string => `+${num(hp, 0)} health`,
-      xp: (xp: number): string => `+${num(xp, 0)} XP`,
       damage: (p: number): string => `Damage +${pct(p)}`,
       attackSpeed: (p: number): string => `Fire rate +${pct(p)}`,
-    } satisfies Record<LootKind, (v: number) => string>,
-    /** A boost in force, beside the seconds it has left. */
+      xpGain: (p: number): string => `XP gain +${pct(p)}`,
+      magnet: (orbs: number): string => `Magnet: ${num(orbs, 0)} XP ${orbs === 1 ? 'orb' : 'orbs'} on the way`,
+      freeze: (sec: number): string => `Zombies frozen for ${num(sec, 1)} s`,
+      levelUp: (levels: number): string => `+${num(levels, 0)} level`,
+    } satisfies Record<Exclude<LootKind, 'gun'>, (v: number) => string>,
+    /** A gun from a crate, by its name. */
+    gotGun: (gun: string): string => `${gun} is yours`,
+    /** A boost in force, beside the seconds it has left (`p`: its share). */
     boost: {
-      damage: 'Damage',
-      attackSpeed: 'Fire rate',
-    } satisfies Record<SupplyBoost, string>,
+      damage: (p: number): string => `Damage +${pct(p)}`,
+      attackSpeed: (p: number): string => `Fire rate +${pct(p)}`,
+      xpGain: (p: number): string => `XP gain +${pct(p)}`,
+      freeze: (): string => 'Frozen',
+    } satisfies Record<SupplyBoost, (p: number) => string>,
     /** Whole seconds left, rounded up. */
     secondsLeft: (s: number): string => `${Math.ceil(s - 1e-6)} s`,
     /** The stats screen's name for a boost from a crate. */

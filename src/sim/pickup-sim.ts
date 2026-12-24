@@ -1,4 +1,4 @@
-import { ORBS, PLAYER } from '../config/balance';
+import { MAGNET, ORBS, PLAYER } from '../config/balance';
 import { addXp } from './leveling';
 import type { Rng } from '../core/rng';
 import { pushOutOfCrate } from './crate-sim';
@@ -31,6 +31,7 @@ export function dropOrb(run: Run, x: number, z: number, value: number, rng: Rng)
     vx: Math.sin(a) * s,
     vz: Math.cos(a) * s,
     magnet: false,
+    vacuum: false,
     alive: true,
     age: 0,
   };
@@ -55,7 +56,8 @@ const _steer = { x: 0, z: 0 };
  * Orbs inside the pickup radius are pulled in; touching the player collects
  * them. Orbs are small circles against the city: a loose orb bounces off what
  * it hits, a pulled one slides along it and, when the survivor is out of
- * sight behind something, follows the zombies' flow field around it.
+ * sight behind something, follows the zombies' flow field around it. One a
+ * crate's magnet took flies straight through everything (MAGNET).
  */
 export function updateOrbs(run: Run, dt: number): void {
   const p = run.player;
@@ -71,7 +73,16 @@ export function updateOrbs(run: Run, dt: number): void {
     const dz = p.z - o.z;
     const d2 = dx * dx + dz * dz;
     if (!o.magnet && d2 <= pickup2) o.magnet = true;
-    if (o.magnet) {
+    if (o.vacuum) {
+      // Straight at the survivor, faster and faster, through walls, cars and crates alike.
+      const d = Math.sqrt(d2) || 1;
+      const speed = Math.min(MAGNET.maxSpeed, Math.hypot(o.vx, o.vz) + MAGNET.accel * dt);
+      const step = Math.min(d, speed * dt);
+      o.vx = (dx / d) * speed;
+      o.vz = (dz / d) * speed;
+      o.x += (dx / d) * step;
+      o.z += (dz / d) * step;
+    } else if (o.magnet) {
       const d = Math.sqrt(d2) || 1;
       let sx = dx / d;
       let sz = dz / d;
@@ -98,7 +109,7 @@ export function updateOrbs(run: Run, dt: number): void {
       o.vx *= friction;
       o.vz *= friction;
     }
-    moveOrb(run, o, dt);
+    if (!o.vacuum) moveOrb(run, o, dt);
     // Collect if this step's path passed through the collect radius.
     if (segmentNear(o.prevX, o.prevZ, o.x, o.z, p.x, p.z, PLAYER.collectRadius)) {
       o.alive = false;

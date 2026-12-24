@@ -3,22 +3,24 @@ import {
   ATTACHMENT_IDS,
   ATTACHMENTS,
   CHEATS,
-  CRATE,
   EXPLOSIVE_BULLETS,
   MAX_UPGRADE_LEVEL,
   MILITARY_DRUM,
   NAPALM,
   NIGHT,
+  NORMAL_RULES,
   PASSIVES,
   PIERCE,
   PLAYER,
   SPEEDLOADER,
   STARTING_GUN,
+  SUPPLY_BOOST,
   WEAPON_IDS,
   WEAPON_LEVELS,
   WEAPONS,
   type AttachmentId,
   type BlastDef,
+  type RunRules,
   type SupplyBoost,
   type UpgradeId,
   type WeaponId,
@@ -255,17 +257,19 @@ export function regenAt(level: number): number {
 export interface SupplyBonus {
   damagePct: number;
   attackSpeedPct: number;
+  xpGainPct: number;
 }
 
-export const NO_SUPPLY: Readonly<SupplyBonus> = { damagePct: 0, attackSpeedPct: 0 };
+export const NO_SUPPLY: Readonly<SupplyBonus> = { damagePct: 0, attackSpeedPct: 0, xpGainPct: 0 };
 
 /** The percentages of the boosts in force, from the seconds each has left. */
 export function supplyBonus(boosts: Readonly<Record<SupplyBoost, number>>): SupplyBonus {
-  return {
-    damagePct: boosts.damage > 0 ? CRATE.boostPct : 0,
-    attackSpeedPct: boosts.attackSpeed > 0 ? CRATE.boostPct : 0,
-  };
+  const share = (k: SupplyBoost): number => (boosts[k] > 0 ? SUPPLY_BOOST[k].pct : 0);
+  return { damagePct: share('damage'), attackSpeedPct: share('attackSpeed'), xpGainPct: share('xpGain') };
 }
+
+/** What a run's rules make of the base values: the survivor's health and every gun's damage, before any percentage. */
+export type BaseRules = Pick<RunRules, 'maxHp' | 'damage'>;
 
 /**
  * What the cheats add (V3): percentages of the base, summed with the upgrades
@@ -305,7 +309,8 @@ export const NO_CHEAT: Readonly<CheatBonus> = {
 /**
  * The player's values from the upgrade levels, any supply boost in force,
  * the gun in the hands (by default the best one owned; a gun not owned counts
- * as that one too) and any cheat in force.
+ * as that one too), any cheat in force, and the run's rules (a challenge's own
+ * health and damage, before any percentage).
  */
 export function computeStats(
   levels: UpgradeLevels,
@@ -314,6 +319,7 @@ export function computeStats(
   cheat: Readonly<CheatBonus> = NO_CHEAT,
   night = false,
   attachments: Readonly<Record<AttachmentId, boolean>> = NO_ATTACHMENTS,
+  rules: Readonly<BaseRules> = NORMAL_RULES,
 ): PlayerStats {
   const id = levels[held] > 0 ? held : activeWeapon(levels);
   const def = WEAPONS[id];
@@ -333,7 +339,7 @@ export function computeStats(
     PASSIVES.attackSpeedPct * clampLevel(levels.attackSpeed) +
     supply.attackSpeedPct +
     cheat.attackSpeedPct;
-  const damage = Math.max(CHEATS.minDamage, def.damage * (1 + damageBonus));
+  const damage = Math.max(CHEATS.minDamage, def.damage * rules.damage * (1 + damageBonus));
   const fireRate = Math.max(def.fireRate * CHEATS.minFireRateFactor, def.fireRate * (1 + attackSpeedBonus));
   return {
     weapon: id,
@@ -345,7 +351,7 @@ export function computeStats(
       CHEATS.minMoveSpeed,
       PLAYER.moveSpeed * (1 + PASSIVES.movePct * clampLevel(levels.move) + def.carryMovePct + cheat.movePct),
     ),
-    maxHp: Math.max(CHEATS.minMaxHp, PLAYER.maxHp + hpBonus(levels.hp) + cheat.maxHp),
+    maxHp: Math.max(CHEATS.minMaxHp, rules.maxHp + hpBonus(levels.hp) + cheat.maxHp),
     damageBonus,
     attackSpeedBonus,
     magazine:
@@ -372,7 +378,7 @@ export function computeStats(
     // The night's bonus (Y7) is one more share in the same sum.
     xpGain: Math.max(
       CHEATS.minXpGain,
-      1 + PASSIVES.xpGainPct * clampLevel(levels.xpGain) + cheat.xpGainPct + (night ? NIGHT.xpBonusPct : 0),
+      1 + PASSIVES.xpGainPct * clampLevel(levels.xpGain) + supply.xpGainPct + cheat.xpGainPct + (night ? NIGHT.xpBonusPct : 0),
     ),
     regen: Math.max(CHEATS.minRegen, regenAt(levels.regen) + cheat.regen),
     dodge: chance(PLAYER.dodge + PASSIVES.dodgePct * clampLevel(levels.dodge) + cheat.dodge),

@@ -22,12 +22,16 @@ const SURGE_MINUTES = Math.floor(RUN.bossTimeSec / 60);
  * the difficulty curve (DIFFICULTY, smooth through each minute, Runners,
  * Exploders and Tanks among it in time), a ring-shaped surge of walkers and
  * spitters every minute at :30, the boss at
- * 10:00, and relocation of zombies the player has left far behind.
+ * 10:00, and relocation of zombies the player has left far behind. A
+ * challenge's rules can ask for one kind only, and for the Giant more than once.
  */
 export class SpawnDirector {
   private budget = 1;
   private nextSurgeMinute = 0;
   private relocateTimer = SIM.relocateIntervalSec;
+  /** Giants that have come so far (RunRules.giants). */
+  private giantsCome = 0;
+  /** True once the run's last Giant has come: beating it wins. */
   bossSpawned = false;
 
   constructor(private readonly rng: Rng) {}
@@ -53,13 +57,16 @@ export class SpawnDirector {
    * run's difficulty asks (Y6).
    */
   row(run: Run): SpawnRow {
-    const count = run.mode.count;
+    const horde = run.rules.horde;
+    const count = run.mode.count * (horde?.count ?? 1);
+    // A thin horde of one kind still has someone in it.
+    const least = horde ? 1 : 0;
     if (run.boss && run.boss.alive) {
-      return { ...BOSS_PHASE_SPAWN, targetAlive: Math.round(BOSS_PHASE_SPAWN.targetAlive * count), perSec: BOSS_PHASE_SPAWN.perSec * count };
+      return { ...BOSS_PHASE_SPAWN, targetAlive: Math.max(least, Math.round(BOSS_PHASE_SPAWN.targetAlive * count)), perSec: BOSS_PHASE_SPAWN.perSec * count };
     }
     const d = difficultyAt(run.minutes());
     return {
-      targetAlive: Math.round(d.targetAlive * count),
+      targetAlive: Math.max(least, Math.round(d.targetAlive * count)),
       perSec: d.perSec * count,
       spitterShare: d.spitterShare,
       runnerShare: d.runnerShare,
@@ -71,9 +78,11 @@ export class SpawnDirector {
   /**
    * The kind of the next trickle zombie, by the row's shares (one draw):
    * spitter, Runner, Exploder, Tank, otherwise a walker. A Tank drawn while
-   * TANK_SLAM.maxAlive already live comes as a walker instead.
+   * TANK_SLAM.maxAlive already live comes as a walker instead. A challenge's
+   * horde is all of its one kind.
    */
   pickKind(run: Run, row: SpawnRow): EnemyKind {
+    if (run.rules.horde) return run.rules.horde.kind;
     let r = this.rng.next();
     if ((r -= row.spitterShare) < 0) return 'spitter';
     if ((r -= row.runnerShare) < 0) return 'runner';
@@ -90,11 +99,15 @@ export class SpawnDirector {
     }
     if (!run.spawning) return;
 
-    if (!this.bossSpawned && run.time >= RUN.bossTimeSec) {
+    // One Giant at a time; in the gun race it waits for the last gun.
+    const visit = run.rules.giants[this.giantsCome];
+    if (visit && run.time >= visit.atSec && !run.boss?.alive && run.raceOver()) {
       const spot = this.pickSpawnPoint(run);
       if (spot) {
-        this.bossSpawned = true;
+        this.giantsCome++;
+        this.bossSpawned = this.giantsCome >= run.rules.giants.length;
         const boss = run.spawnEnemy('boss', spot.x, spot.z);
+        boss.hp = boss.maxHp = boss.maxHp * visit.hp;
         run.emit({ type: 'bossSpawned', id: boss.id, x: boss.x, z: boss.z });
       }
     }
@@ -122,7 +135,9 @@ export class SpawnDirector {
 
   private surge(run: Run, minute: number): void {
     const d = difficultyAt(minute + SURGE.atSecond / 60);
-    const wanted = Math.min(Math.round(d.surge * run.mode.count), SPAWN.maxAlive - run.aliveCount());
+    const horde = run.rules.horde;
+    if (horde && !horde.surges) return;
+    const wanted = Math.min(Math.round(d.surge * run.mode.count * (horde?.count ?? 1)), SPAWN.maxAlive - run.aliveCount());
     const p = run.player;
     const offset = this.rng.range(0, Math.PI * 2);
     let spawned = 0;
@@ -136,7 +151,7 @@ export class SpawnDirector {
         if (at && run.flow.reachable(at.x, at.z)) spot = at;
       }
       if (!spot) continue;
-      const kind = this.rng.chance(d.spitterShare) ? 'spitter' : 'walker';
+      const kind = horde ? horde.kind : this.rng.chance(d.spitterShare) ? 'spitter' : 'walker';
       run.spawnEnemy(kind, spot.x, spot.z, { emerge: SIM.surgeEmergeSec });
       spawned++;
     }

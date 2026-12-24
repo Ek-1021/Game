@@ -200,7 +200,7 @@ export const FX = {
    * A burst (B1, B3) is drawn as an Exploder's blast (above), its fire, smoke
    * and soot grown or shrunk by its radius against the Exploder's.
    */
-  burstShake: { rocket: 0.45, explosive: 0.15 },
+  burstShake: { rocket: 0.45, explosive: 0.15, powder: 0.18 },
   vignette: {
     /** Flare per fraction of max HP lost. */
     perDamage: 4,

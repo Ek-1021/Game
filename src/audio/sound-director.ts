@@ -204,7 +204,7 @@ export class SoundDirector {
       case 'blast': {
         // A rocket's burst booms deeper than an Exploder's; an Explosive Bullet's pops higher and softer (beta 1.2).
         const opts = this.at(ev.x, ev.z, (ev.source === 'rocket' ? SOUND.rocketBlastPitch : SOUND.explosiveBlastPitch) * this.vary(0.08), true);
-        if (ev.source === 'explosive') opts.volume = (opts.volume ?? 1) * SOUND.explosiveBlastVolume;
+        if (ev.source !== 'rocket') opts.volume = (opts.volume ?? 1) * SOUND.explosiveBlastVolume;
         this.emit('explosion', opts);
         break;
       }

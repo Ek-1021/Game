@@ -257,8 +257,20 @@ export interface Orb {
   vz: number;
   /** Once true the orb flies to the player and never lets go. */
   magnet: boolean;
+  /** A crate's magnet took it (MAGNET): it flies straight to the player through everything. */
+  vacuum: boolean;
   alive: boolean;
   age: number;
+}
+
+/** A dead zombie about to go off (the powder keg challenge). */
+export interface Charge {
+  x: number;
+  z: number;
+  /** Seconds until it goes off. */
+  wait: number;
+  /** Its damage to zombies at the middle of the blast. */
+  damage: number;
 }
 
 /** A military supply crate. What it gives is not stored: it is rolled when it breaks. */
@@ -283,6 +295,10 @@ export interface Crate {
 export interface Loot {
   id: number;
   kind: LootKind;
+  /** The gun it is, for a 'gun'; null for anything else. */
+  gun: WeaponId | null;
+  /** True once the survivor was asked about it and left it: it asks again only after they have been away. */
+  declined: boolean;
   x: number;
   z: number;
   /** Seconds since it appeared. */

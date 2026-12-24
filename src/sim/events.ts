@@ -2,6 +2,9 @@ import type { AttachmentId, EnemyKind, LootKind, SupplyBoost, WeaponId } from '.
 
 export type HurtSource = 'melee' | 'boss' | 'spit' | 'slam' | 'blast';
 
+/** What set a burst off. */
+export type BlastSource = 'rocket' | 'explosive' | 'powder';
+
 /**
  * Everything the view and audio need to react to, produced during a step and
  * drained once per frame. Positions are world metres on the ground plane.
@@ -31,10 +34,11 @@ export type RunEvent =
    */
   | { type: 'bulletExpired'; x: number; z: number; dirX: number; dirZ: number; kind: 'round' | 'flame' }
   /**
-   * A burst at (x, z) of `radius` metres (beta 1.2): a rocket's (B3), or a zombie a
-   * sniper round with Explosive Bullets killed (B1). `hits` zombies were caught.
+   * A burst at (x, z) of `radius` metres (beta 1.2): a rocket's (B3), a zombie a
+   * sniper round with Explosive Bullets killed (B1), or one that died in the powder
+   * keg challenge. `hits` zombies were caught.
    */
-  | { type: 'blast'; x: number; z: number; radius: number; source: 'rocket' | 'explosive'; hits: number }
+  | { type: 'blast'; x: number; z: number; radius: number; source: BlastSource; hits: number }
   /** The Napalm Rocket left fire of `radius` metres at (x, z) for `sec` seconds (B3). */
   | { type: 'fireStarted'; id: number; x: number; z: number; radius: number; sec: number }
   /** A burst of flame scorched a zombie and set it burning (B4); `crit` when the scorch was a critical hit. */
@@ -97,10 +101,15 @@ export type RunEvent =
   | { type: 'crateHit'; x: number; z: number; dirX: number; dirZ: number; damage: number; broken: boolean; crit: boolean }
   /** The crate broke at (x, z) and left loot of the kind rolled just now. */
   | { type: 'crateBroken'; x: number; z: number; kind: LootKind }
-  /** The survivor took loot: health healed, XP given, or the boost's share. */
-  | { type: 'lootCollected'; kind: LootKind; amount: number; x: number; z: number }
-  /** A timed boost ran out. */
+  /**
+   * The survivor took loot. `amount`: health healed, levels gained, orbs the magnet
+   * pulls, a boost's share, or the seconds a freeze lasts; `gun` the gun taken.
+   */
+  | { type: 'lootCollected'; kind: LootKind; amount: number; gun: WeaponId | null; x: number; z: number }
+  /** A timed boost or the freeze ran out. */
   | { type: 'boostEnded'; kind: SupplyBoost }
+  /** The gun race put the next gun into the hands: `step` of `of` (from 1). */
+  | { type: 'raceGun'; weapon: WeaponId; step: number; of: number }
   | { type: 'victory' }
   | { type: 'defeat' };
 

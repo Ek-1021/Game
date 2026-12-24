@@ -13,6 +13,7 @@
  */
 import {
   CRATE,
+  SUPPLY_BOOST,
   SUPPLY_BOOSTS,
   UPGRADE_IDS,
   WEAPON_IDS,
@@ -59,6 +60,8 @@ export interface HudSource {
   crate?: { x: number; z: number; alive: boolean } | null;
   /** Seconds left of each supply boost. */
   boosts?: Readonly<Record<SupplyBoost, number>>;
+  /** How much longer than usual a boost lasts in this run (the player's crate settings). */
+  crateSettings?: { readonly duration: number };
 }
 
 /** A world point (m) on the page (px). */
@@ -411,12 +414,13 @@ export class Hud {
     }
 
     if (!this.banner.hidden && this.lastTime >= this.warnUntil) this.banner.hidden = true;
-    this.updateBoosts(run.boosts);
+    this.updateBoosts(run.boosts, run.crateSettings?.duration ?? 1);
     this.updateMarker(run, feet, world);
     this.updateToast(run, feet, world);
   }
 
-  private updateBoosts(boosts: HudSource['boosts']): void {
+  private updateBoosts(boosts: HudSource['boosts'], stretch: number): void {
+    const whole = (k: SupplyBoost): number => SUPPLY_BOOST[k].sec * stretch;
     const s = this.shown;
     const t = this.text();
     let key = '';
@@ -424,7 +428,7 @@ export class Hud {
     for (const k of SUPPLY_BOOSTS) {
       const left = boosts ? boosts[k] : 0;
       key += left > 0 ? `${k}:${t.supply.secondsLeft(left)};` : '';
-      bars += left > 0 ? `${(left / CRATE.boostSec).toFixed(3)};` : '-;';
+      bars += left > 0 ? `${(left / whole(k)).toFixed(3)};` : '-;';
     }
     if (key !== s.boostKey) {
       s.boostKey = key;
@@ -434,7 +438,7 @@ export class Hud {
         const left = boosts ? boosts[k] : 0;
         b.el.hidden = left <= 0;
         if (left <= 0) continue;
-        b.name.textContent = t.supply.got[k](CRATE.boostPct);
+        b.name.textContent = t.supply.boost[k](SUPPLY_BOOST[k].pct);
         b.sec.data = t.supply.secondsLeft(left);
       }
     }
@@ -443,7 +447,7 @@ export class Hud {
       for (const k of SUPPLY_BOOSTS) {
         const left = boosts ? boosts[k] : 0;
         const b = this.boostEls.get(k);
-        if (b && left > 0) b.bar.style.transform = `scaleX(${Math.min(1, left / CRATE.boostSec).toFixed(3)})`;
+        if (b && left > 0) b.bar.style.transform = `scaleX(${Math.min(1, left / whole(k)).toFixed(3)})`;
       }
     }
   }

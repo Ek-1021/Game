@@ -1395,12 +1395,37 @@ export const ORBS = {
   bounce: 0.5,
 } as const;
 
-/** What a broken supply crate gives (U2). The kind is rolled only when it breaks. */
-export type LootKind = 'heal' | 'xp' | 'damage' | 'attackSpeed';
-export const LOOT_KINDS: readonly LootKind[] = ['heal', 'xp', 'damage', 'attackSpeed'];
-/** The loot kinds that are a timed boost. */
-export type SupplyBoost = 'damage' | 'attackSpeed';
-export const SUPPLY_BOOSTS: readonly SupplyBoost[] = ['damage', 'attackSpeed'];
+/**
+ * What a broken supply crate gives (U2). The kind is rolled only when it breaks.
+ * Eren: "Level atlama, can yenileme, hasar, saldırı hızı artışı, herhangi bir
+ * silah ... Freeze ... XP gain bonusu ve ... Magnet". Listed most common first.
+ */
+export type LootKind = 'heal' | 'damage' | 'attackSpeed' | 'xpGain' | 'magnet' | 'freeze' | 'levelUp' | 'gun';
+export const LOOT_KINDS: readonly LootKind[] = ['heal', 'damage', 'attackSpeed', 'xpGain', 'magnet', 'freeze', 'levelUp', 'gun'];
+/** The loot kinds that last a while: three boosts, and the freeze. */
+export type SupplyBoost = 'damage' | 'attackSpeed' | 'xpGain' | 'freeze';
+export const SUPPLY_BOOSTS: readonly SupplyBoost[] = ['damage', 'attackSpeed', 'xpGain', 'freeze'];
+
+/** A loot's rarity in the player's own crate settings: one of the card rarities, or never. */
+export type LootRarity = Rarity | 'never';
+export const LOOT_RARITIES: readonly LootRarity[] = ['never', 'legendary', 'epic', 'veryRare', 'rare', 'uncommon', 'common'];
+
+/**
+ * How rare each loot is, on the cards' own scale (RARITY_WEIGHT). A ten-minute
+ * run opens about six crates, so a common loot comes once or twice a run, the
+ * magnet and the freeze in about every second run each, a level-up in one of
+ * three and a gun in one of four or five: worth a cheer, never a plan.
+ */
+export const LOOT_RARITY: Readonly<Record<LootKind, Rarity>> = {
+  heal: 'common',
+  damage: 'uncommon',
+  attackSpeed: 'uncommon',
+  xpGain: 'uncommon',
+  magnet: 'rare',
+  freeze: 'rare',
+  levelUp: 'veryRare',
+  gun: 'epic',
+};
 
 /** Military supply crates (U2): one at a time, broken by rounds, loot taken by walking over it. */
 export const CRATE = {
@@ -1424,13 +1449,209 @@ export const CRATE = {
   height: 0.7,
   /** The survivor takes loot within this distance (m). */
   pickupRadius: 0.9,
+  /** A gun left lying asks again once the survivor has been this far from it (m). */
+  askAgainRadius: 1.6,
   /** Share of max health a heal gives back. */
   healFraction: 0.4,
-  /** A damage or fire rate boost adds this share of the base (summed with the upgrades). */
-  boostPct: 0.5,
-  /** Seconds a boost lasts; the same boost again restarts it. */
-  boostSec: 15,
 } as const;
+
+/**
+ * The loot that lasts: `pct` is the share of the base it adds (summed with the
+ * upgrades), `sec` how long; the same one again restarts it. The freeze adds
+ * nothing: while it lasts the zombies stand frozen and the clock runs on
+ * (Eren: "oyundaki zombiler donacak. Süre devam edecek"). Eight seconds clears
+ * a ring of zombies or gives a Tank or the Giant a good beating, about half as
+ * long as a boost; the freeze of Vampire Survivors holds 10 s of a 30-minute run.
+ */
+export const SUPPLY_BOOST: Readonly<Record<SupplyBoost, { pct: number; sec: number }>> = {
+  damage: { pct: 0.5, sec: 15 },
+  attackSpeed: { pct: 0.5, sec: 15 },
+  xpGain: { pct: 1, sec: 20 },
+  freeze: { pct: 0, sec: 8 },
+};
+
+/**
+ * The magnet. Eren: "Map'teki her orbu kendisine çeken sorunsuzca ... Köşelere,
+ * kenarlara takılmayacak. Hepsi içinden geçecek. Sadece magnet alırsak böyle
+ * davranacak." Every orb out when it is taken flies straight to the survivor,
+ * through everything: faster than a pulled orb, so one from the far side of the
+ * city is there within about ten seconds.
+ */
+export const MAGNET = { accel: 60, maxSpeed: 34 } as const;
+
+/**
+ * The player's own crate settings on the map's options (Eren: "Oraya sandık
+ * ayarlarını da ekleyelim. İşte sıklığı, nadirlikleri"): how often crates
+ * drop, how long what they give lasts, and each loot's rarity. Changed from
+ * these defaults, a run earns no achievements.
+ */
+export interface CrateSettings {
+  /** How many times as often crates drop; 0 for none. One of CRATE_RATES. */
+  rate: number;
+  /** How many times as long a boost or a freeze lasts. One of CRATE_DURATIONS. */
+  duration: number;
+  rarity: Readonly<Record<LootKind, LootRarity>>;
+}
+export const CRATE_RATES: readonly number[] = [0, 0.5, 1, 1.5, 2, 3, 5, 10];
+export const CRATE_DURATIONS: readonly number[] = [0.5, 1, 1.5, 2, 3];
+export const DEFAULT_CRATE_SETTINGS: Readonly<CrateSettings> = { rate: 1, duration: 1, rarity: LOOT_RARITY };
+
+/**
+ * Challenge runs: the game under rules of its own, picked inside PLAY. Eren:
+ * "Özel kural ve şartları olan ana oyunumuzun özel kuralları olan hali ...
+ * Böyle ikonik olsun ... Klasik işte şu silahla oyna değil." He picked these
+ * seven from the pool; the rules are the ones he read there.
+ */
+export type ChallengeId = 'gunRace' | 'powderKeg' | 'bloodDebt' | 'glassCannon' | 'oldFaithful' | 'marathon' | 'giantsNight';
+export const CHALLENGE_IDS: readonly ChallengeId[] = [
+  'oldFaithful',
+  'gunRace',
+  'marathon',
+  'powderKeg',
+  'bloodDebt',
+  'giantsNight',
+  'glassCannon',
+];
+
+/** One coming of the Giant: when, and with what share of its health. */
+export interface GiantVisit {
+  atSec: number;
+  hp: number;
+}
+
+/** What a run may change of the game. NORMAL_RULES changes nothing. */
+export interface RunRules {
+  /** The run's difficulty and time of day; null leaves them to the player. */
+  difficulty: DifficultyId | null;
+  timeOfDay: TimeOfDay | null;
+  /** The gun in the hands at the start; null for the character's own. */
+  startingGun: WeaponId | null;
+  /** Whether a card or a crate may bring a new gun. */
+  newGuns: boolean;
+  /** Cards, attachments and loot that never come, and whether the first-aid card may. */
+  noCards: readonly UpgradeId[];
+  noAttachments: readonly AttachmentId[];
+  noLoot: readonly LootKind[];
+  firstAid: boolean;
+  /** The survivor's health before any card, and what every gun's base damage is multiplied by. */
+  maxHp: number;
+  damage: number;
+  /** Any blow that lands takes all the health there is. */
+  oneHit: boolean;
+  /** The guns in order and the kills each asks for before the next one comes; the last asks for none. */
+  race: { guns: readonly WeaponId[]; kills: readonly number[] } | null;
+  /** What a zombie does as it dies: a blast that hurts the zombies and the survivor near it. */
+  powder: PowderDef | null;
+  /** Health that runs out by itself, and what a kill gives back. */
+  debt: DebtDef | null;
+  /** The only kind that comes, `count` times as many as the curve asks for; `surges` whether the minute's ring comes too. */
+  horde: { kind: EnemyKind; count: number; surges: boolean } | null;
+  /** The Giant's comings; beating the last one wins. */
+  giants: readonly GiantVisit[];
+}
+
+export interface PowderDef {
+  blast: BlastDef;
+  /** The blast's damage to zombies at its middle, as a share of the dead zombie's full health. */
+  share: number;
+  /** What it takes from a survivor within its radius, with nothing solid between. */
+  playerDamage: number;
+  /** Seconds between a death and its blast: a chain runs through a crowd instead of going off at once. */
+  fuseSec: number;
+}
+
+export interface DebtDef {
+  /** Health lost a second at the start, and how much more each minute. */
+  perSec: number;
+  perSecPerMin: number;
+  /** Health a kill gives back. */
+  heal: Readonly<Record<EnemyKind, number>>;
+}
+
+export const NORMAL_RULES: RunRules = {
+  difficulty: null,
+  timeOfDay: null,
+  startingGun: null,
+  newGuns: true,
+  noCards: [],
+  noAttachments: [],
+  noLoot: [],
+  firstAid: true,
+  maxHp: PLAYER.maxHp,
+  damage: 1,
+  oneHit: false,
+  race: null,
+  powder: null,
+  debt: null,
+  horde: null,
+  giants: [{ atSec: RUN.bossTimeSec, hp: 1 }],
+};
+
+const challenge = (rules: Partial<RunRules>): RunRules => ({ ...NORMAL_RULES, difficulty: 'normal', timeOfDay: 'day', ...rules });
+
+export const CHALLENGES: Readonly<Record<ChallengeId, RunRules>> = {
+  /** "Baştan sona tek bir Glock. Yeni silah, çift tabanca ve sandıktan silah yok." */
+  oldFaithful: challenge({ newGuns: false, noAttachments: ['dualPistols'], noLoot: ['gun'] }),
+  /**
+   * "Glock'la başlarsın. Belli sayıda zombi öldürünce elindeki silah
+   * kendiliğinden bir sonrakine geçer; 7 silahın hepsini sırayla kullanırsın.
+   * Silah kartı çıkmaz. Son silahla Dev'i yenen kazanır." The next gun takes
+   * over the level of the one it replaces, so a gun's card is never wasted; an
+   * attachment fits one gun only, so none comes but Revive; the Giant waits for
+   * the last gun.
+   */
+  gunRace: challenge({
+    newGuns: false,
+    noAttachments: ['dualPistols', 'militaryDrum', 'speedloader', 'explosiveBullets', 'napalm'],
+    noLoot: ['gun'],
+    race: { guns: WEAPON_IDS, kills: [25, 35, 45, 60, 75, 90] },
+  }),
+  /** "Yürüyen zombi yok: gelenlerin hepsi Koşucu. Sayıları normalden az ama hiçbirinden yürüyerek kaçamazsın." */
+  marathon: challenge({ horde: { kind: 'runner', count: 0.5, surges: true } }),
+  /** "Ölen her zombi patlar. Patlama hem yanındaki zombilere hem sana zarar verir. Zincirleme patlamalar kurarsın." */
+  powderKeg: challenge({
+    powder: { blast: { radius: 2.2, edgeShare: 0.5, knockback: 0.8 }, share: 0.7, playerDamage: 9, fuseSec: 0.14 },
+  }),
+  /**
+   * "Canın durmadan azalır. Can yalnızca zombi öldürünce geri gelir. İlk yardım,
+   * can yenileme ve sandıktan can çıkmaz. Kaçıp saklanan ölür."
+   */
+  bloodDebt: challenge({
+    noCards: ['regen'],
+    noLoot: ['heal'],
+    firstAid: false,
+    debt: { perSec: 1.5, perSecPerMin: 0.4, heal: { walker: 3, spitter: 4, runner: 3, exploder: 4, tank: 25, boss: 0 } },
+  }),
+  /**
+   * "Roketatarla başlarsın ve yalnızca onu kullanırsın. Normal zombi gelmez;
+   * sadece Tanklar ve belli aralıklarla Dev gelir."
+   */
+  giantsNight: challenge({
+    timeOfDay: 'night',
+    startingGun: 'rocket',
+    newGuns: false,
+    noLoot: ['gun'],
+    horde: { kind: 'tank', count: 0.08, surges: false },
+    giants: [
+      { atSec: 200, hp: 0.4 },
+      { atSec: 400, hp: 0.7 },
+      { atSec: RUN.bossTimeSec, hp: 1 },
+    ],
+  }),
+  /** "Canın 1: ilk darbede ölürsün. Karşılığında hasarın 3 katı. Can kartları ve ikinci şans (Revive) çıkmaz." */
+  glassCannon: challenge({
+    maxHp: 1,
+    damage: 3,
+    oneHit: true,
+    noCards: ['hp', 'regen'],
+    noAttachments: ['revive'],
+    noLoot: ['heal'],
+    firstAid: false,
+  }),
+};
+
+/** The XP a Giant leaves when it is not the run's last one (giantsNight). */
+export const GIANT_VISIT_XP = 40;
 
 /**
  * Cheats (V3): reachable only with the Cheats setting on, from the pause menu.

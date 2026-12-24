@@ -35,15 +35,26 @@ export function tankSlamRadius(run: Run): number {
   return TANK_SLAM.radius * specialFactor(run.cheats, 'tankSlam');
 }
 
-/** AI, movement and collisions for every zombie, then their spit projectiles. */
+/**
+ * AI, movement and collisions for every zombie. While a crate's freeze lasts
+ * they stand as they were caught, blows half swung and all, and nothing pushes
+ * them; those still rising from the ground come all the way up first. They can
+ * be hurt all the while, and fire goes on burning them.
+ */
 export function updateEnemies(run: Run, dt: number): void {
   const p = run.player;
+  const frozen = run.boosts.freeze > 0;
   for (const e of run.enemies) {
     e.prevX = e.x;
     e.prevZ = e.z;
     if (e.flash > 0) e.flash = Math.max(0, e.flash - SIM.hitFlashDecay * dt);
     if (!e.alive) {
       e.deathTime += dt;
+      continue;
+    }
+    if (frozen && e.emerge <= 0) {
+      e.knockX = 0;
+      e.knockZ = 0;
       continue;
     }
     e.age += dt;
@@ -88,7 +99,7 @@ export function updateEnemies(run: Run, dt: number): void {
     e.z += vz * dt;
   }
 
-  separate(run);
+  if (!frozen) separate(run);
 
   for (const e of run.enemies) {
     if (!e.alive) continue;

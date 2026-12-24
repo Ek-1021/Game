@@ -35,6 +35,8 @@ export const ICON_NAMES = [
   'kills',
   'ammo',
   'crate',
+  'freeze',
+  'levelUp',
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
@@ -47,6 +49,32 @@ function star(cx: number, cy: number, points: number, outer: number, inner: numb
     const r = i % 2 === 0 ? outer : inner;
     const a = turn + (i * Math.PI) / points;
     out.push(`${(cx + Math.sin(a) * r).toFixed(2)} ${(cy - Math.cos(a) * r).toFixed(2)}`);
+  }
+  return `M${out.join(' L')} Z`;
+}
+
+/** Six arms round the centre, each a bar with a pair of barbs near its tip (the arms meet in a cut-free hub). */
+function snowflake(): string {
+  const arm: [number, number][] = [
+    [0.95, 1.65],
+    [0.95, 5.1],
+    [3.3, 7.4],
+    [2.1, 8.6],
+    [0.95, 7.5],
+    [0.95, 10.6],
+    [-0.95, 10.6],
+    [-0.95, 7.5],
+    [-2.1, 8.6],
+    [-3.3, 7.4],
+    [-0.95, 5.1],
+    [-0.95, 1.65],
+  ];
+  const out: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    for (const [x, y] of arm) {
+      out.push(`${(12 + x * Math.cos(a) + y * Math.sin(a)).toFixed(2)} ${(12 + x * Math.sin(a) - y * Math.cos(a)).toFixed(2)}`);
+    }
   }
   return `M${out.join(' L')} Z`;
 }
@@ -273,6 +301,10 @@ const PATHS: Readonly<Record<IconName, string>> = {
     'M3.8 5 H20.2 L21 5.8 V19.2 L20.2 20 H3.8 L3 19.2 V5.8 Z ' +
     'M5.2 7.2 H18.8 V17.8 H5.2 Z ' +
     'M5.2 15.8 L16.4 7.2 H18.8 V9.2 L7.6 17.8 H5.2 Z',
+  // Three bars crossed into a six-armed ice crystal, a barb on every arm: everything stands still.
+  freeze: snowflake(),
+  // Two chevrons climbing over a bar: a level gained.
+  levelUp: 'M12 2 L20.5 10.5 V14.5 L12 6 L3.5 14.5 V10.5 Z M12 9.2 L20.5 17.7 V21.7 L12 13.2 L3.5 21.7 V17.7 Z',
   // A watchman's tally: four strokes and the slash across them.
   kills:
     'M4.2 5 H6 V19 H4.2 Z M7.9 5 H9.7 V19 H7.9 Z M11.6 5 H13.4 V19 H11.6 Z M15.3 5 H17.1 V19 H15.3 Z ' +

@@ -29,6 +29,7 @@ import {
   type CharacterId,
   type DifficultyId,
   type MapId,
+  type RunRules,
   type TimeOfDay,
   type AttachmentId,
   type EnemyKind,
@@ -110,6 +111,8 @@ export interface StatsSource {
   cheats: Readonly<CheatState>;
   /** Day or night (Y7): the night's XP bonus is listed as a source of its own. Absent counts as day. */
   timeOfDay?: TimeOfDay;
+  /** The rules in force (a challenge's change the base values). Absent counts as the main game's. */
+  rules?: RunRules;
 }
 
 /**
@@ -691,6 +694,7 @@ export class Menus {
       cheatBonus(run.cheats),
       run.timeOfDay === 'night',
       attachments,
+      run.rules,
     );
     let open = this.statsOpen.get(run);
     if (!open) {
@@ -701,8 +705,9 @@ export class Menus {
     const row = (kind: string, label: (Node | string)[], value: string) =>
       h('div', { class: `stat-row ${kind}`, 'data-row': kind }, [h('dt', {}, label), h('dd', {}, value)]);
     const lv = (level: number) => h('span', { class: 'stat-lv' }, `${t.hud.levelShort} ${level}`);
-    /** Which boost a value's supply source is: damage, or fire rate for the fire rate. */
-    const supplyLeft = (key: StatKey) => (key === 'fireRate' ? run.boosts.attackSpeed : run.boosts.damage);
+    /** Which boost a value's supply source is: fire rate, XP, or damage for the rest. */
+    const supplyLeft = (key: StatKey) =>
+      key === 'fireRate' ? run.boosts.attackSpeed : key === 'xpGain' ? run.boosts.xpGain : run.boosts.damage;
     /** What a source row says: where the boost comes from, with its level or its time left. */
     const sourceLabel = (src: StatSource, key: StatKey): (Node | string)[] => {
       switch (src.id) {
@@ -1219,6 +1224,7 @@ export class Menus {
       cheatBonus(run.cheats),
       run.timeOfDay === 'night',
       run.player.attachments ?? noAttachments(),
+      run.rules,
     );
     this.open('menu-cheat-swap', [
       h(

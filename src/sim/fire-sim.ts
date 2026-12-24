@@ -2,10 +2,13 @@
  * Bursts and fire (beta 1.2): the rocket launcher's burst (B3) and the fire
  * the Napalm Rocket leaves, the burst a zombie killed by a sniper round with
  * Explosive Bullets sets off (B1), and the flamethrower's scorch and the burn
- * it sets (B4). None of them ever harms the soldier.
+ * it sets (B4). None of them ever harms the soldier. The dead of the powder keg
+ * challenge do: their blasts are the last thing here.
  */
 import { CRATE, CRIT, type BlastDef } from '../config/balance';
 import type { Bullet, Enemy, FireZone, ShotRecord } from './entities';
+import type { BlastSource } from './events';
+import { hurtPlayer } from './player-sim';
 import type { Run } from './run';
 
 const near: number[] = [];
@@ -39,7 +42,7 @@ export function blastAt(
   def: BlastDef,
   damage: number,
   critChance: number,
-  source: 'rocket' | 'explosive',
+  source: BlastSource,
   exclude: number | null,
   dirX: number,
   dirZ: number,
@@ -193,6 +196,33 @@ export function updateBurns(run: Run, dt: number): void {
       e.burnLeft = 0;
       e.burnWait = 0;
       e.burnTick = 0;
+    }
+  }
+}
+
+/**
+ * The powder keg challenge: a zombie that died goes off after a short fuse, its
+ * blast hurting the zombies and the survivor near it. A zombie that blast kills
+ * gets a fuse of its own, so a crowd goes up in a chain.
+ */
+export function updateCharges(run: Run, dt: number): void {
+  const powder = run.rules.powder;
+  if (!powder || run.charges.length === 0) return;
+  const due: number[] = [];
+  run.charges.forEach((c, i) => {
+    c.wait -= dt;
+    if (c.wait <= 1e-9) due.push(i);
+  });
+  if (due.length === 0) return;
+  const going = due.map((i) => run.charges[i]!);
+  let w = 0;
+  for (const c of run.charges) if (c.wait > 1e-9) run.charges[w++] = c;
+  run.charges.length = w;
+  const p = run.player;
+  for (const c of going) {
+    blastAt(run, c.x, c.z, powder.blast, c.damage, 0, 'powder', null, 0, 1, null);
+    if (Math.hypot(p.x - c.x, p.z - c.z) <= powder.blast.radius && run.map.lineOfSight(c.x, c.z, p.x, p.z)) {
+      hurtPlayer(run, powder.playerDamage * run.mode.damage, c.x, c.z, 'blast');
     }
   }
 }

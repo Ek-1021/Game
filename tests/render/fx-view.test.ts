@@ -192,7 +192,7 @@ describe('FxView', () => {
     step(0);
     const chips = view.solid.alive;
     expect(chips).toBeGreaterThan(0);
-    view.onEvents([{ type: 'crateBroken', x: 4, z: 0, kind: 'xp' }], ctx());
+    view.onEvents([{ type: 'crateBroken', x: 4, z: 0, kind: 'xpGain' }], ctx());
     step(0);
     expect(view.solid.alive - chips).toBeGreaterThan(chips);
     expect(view.glow.alive).toBeGreaterThan(0);
@@ -207,7 +207,7 @@ describe('FxView', () => {
     run.loot.length = 0;
     step();
     expect(view.crates.lootShown()).toEqual([]);
-    view.onEvents([{ type: 'lootCollected', kind: 'heal', amount: 40, x: 1, z: 1 }], ctx());
+    view.onEvents([{ type: 'lootCollected', kind: 'heal', gun: null, amount: 40, x: 1, z: 1 }], ctx());
     step(0);
     expect(view.glow.alive).toBeGreaterThan(0);
   });

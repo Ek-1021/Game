@@ -1,4 +1,4 @@
-import { RUN, type WeaponId } from '../config/balance';
+import { RUN, type ChallengeId, type WeaponId } from '../config/balance';
 import { InputManager } from '../input/input-manager';
 import { CameraRig } from '../render/camera-rig';
 import {
@@ -18,7 +18,8 @@ import { Run } from '../sim/run';
 import { FixedStepLoop } from './loop';
 import { gateCheats } from './cheat-gate';
 
-export type Screen = 'menu' | 'playing' | 'paused' | 'levelup' | 'result';
+/** 'offer': a crate's gun asks for a yes or a no (Run.offer). */
+export type Screen = 'menu' | 'playing' | 'paused' | 'levelup' | 'offer' | 'result';
 
 /** Everything a view needs to draw one frame. */
 export interface FrameContext {
@@ -54,7 +55,7 @@ const MENU_DRIFT_RADIUS = 3.5;
 
 /**
  * Owns the main loop and the screen state machine:
- * menu → playing ⇄ paused, playing ⇄ levelup, playing → result → menu/playing.
+ * menu → playing ⇄ paused, playing ⇄ levelup, playing ⇄ offer, playing → result → menu/playing.
  * The simulation steps at a fixed 60 Hz; views interpolate between steps.
  */
 export class App {
@@ -154,12 +155,20 @@ export class App {
     cancelAnimationFrame(this.raf);
   }
 
-  /** Starts a fresh run and switches to play. */
-  newRun(seed?: number): void {
+  /** Starts a fresh run, a challenge's or the main game's with the map's options, and switches to play. */
+  newRun(seed?: number, challenge: ChallengeId | null = null): void {
     this.seedCounter = seed ?? (this.seedCounter * 1664525 + 1013904223) >>> 0;
     // The map's options picked before the run (Y6) hold for all of it.
     const s = this.settings.get();
-    this.run = new Run({ seed: this.seedCounter, aimMode: s.aimMode, character: s.character, difficulty: s.difficulty, timeOfDay: s.timeOfDay });
+    this.run = new Run({
+      seed: this.seedCounter,
+      aimMode: s.aimMode,
+      character: s.character,
+      difficulty: s.difficulty,
+      timeOfDay: s.timeOfDay,
+      crateSettings: s.crates,
+      challenge,
+    });
     this.run.setView(this.cameraRig.view);
     this.loop.reset();
     this.input.reset();
@@ -167,6 +176,11 @@ export class App {
     this.cameraRig.snap(this.run.player.x, this.run.player.z);
     for (const s of this.systems) s.onRunStart?.(this.run, this);
     this.setScreen('playing');
+  }
+
+  /** The same run again from the start, on a new city: a challenge stays that challenge. */
+  retry(): void {
+    this.newRun(undefined, this.run.challenge);
   }
 
   pause(): void {
@@ -177,7 +191,8 @@ export class App {
     if (this.screen !== 'paused') return;
     this.loop.reset();
     this.input.reset();
-    this.setScreen(this.run.state === 'levelup' ? 'levelup' : 'playing');
+    const { state } = this.run;
+    this.setScreen(state === 'levelup' || state === 'offer' ? state : 'playing');
   }
 
   toMenu(): void {
@@ -197,6 +212,15 @@ export class App {
     for (const fn of this.screenListeners) fn(this.screen);
     for (const s of this.systems) s.onScreen?.(this.screen, this);
     return true;
+  }
+
+  /** Answers a crate's gun; back to play, or to the cards of a level gained in the same step. */
+  answerOffer(take: boolean): void {
+    if (this.screen !== 'offer') return;
+    this.run.answerOffer(take);
+    this.loop.reset();
+    this.input.reset();
+    this.setScreen(this.run.state === 'levelup' ? 'levelup' : 'playing');
   }
 
   /** Picks a level-up card; returns to play when no rounds are left. */
@@ -252,7 +276,7 @@ export class App {
     if (events.length > 0) for (const s of this.systems) s.onEvents?.(events, ctx);
 
     if (this.screen === 'playing') {
-      if (run.state === 'levelup') this.setScreen('levelup');
+      if (run.state === 'levelup' || run.state === 'offer') this.setScreen(run.state);
       else if (run.state === 'victory' || run.state === 'defeat') this.setScreen('result');
     }
     this.setup.setDawn(dawnOf(run));
@@ -311,7 +335,7 @@ export class App {
 
   private autoPause(): void {
     this.input.reset();
-    if (this.screen === 'playing' || this.screen === 'levelup') this.setScreen('paused');
+    if (this.screen === 'playing' || this.screen === 'levelup' || this.screen === 'offer') this.setScreen('paused');
   }
 
   private aimPointAtClient(clientX: number, clientY: number): { x: number; z: number } | null {

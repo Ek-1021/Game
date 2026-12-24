@@ -21,7 +21,7 @@ function scene(props: PropPlacement[], buildings: BuildingSpec[] = []): Run {
 }
 
 function orbAt(run: Run, x: number, z: number, vx: number, vz: number, magnet: boolean): Orb {
-  const orb: Orb = { id: run.nextOrbId++, x, z, prevX: x, prevZ: z, value: 1, vx, vz, magnet, alive: true, age: 0 };
+  const orb: Orb = { id: run.nextOrbId++, x, z, prevX: x, prevZ: z, value: 1, vx, vz, magnet, vacuum: false, alive: true, age: 0 };
   run.orbs.push(orb);
   return orb;
 }

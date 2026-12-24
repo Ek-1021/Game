@@ -79,8 +79,8 @@ describe('SoundDirector', () => {
     const d = new SoundDirector(r);
     d.handle([{ type: 'crateDropped', x: 10, z: 0 }], 0);
     d.handle([{ type: 'crateHit', x: 10, z: 0, dirX: 1, dirZ: 0, damage: 10, broken: false, crit: false }], 1);
-    d.handle([{ type: 'crateBroken', x: 10, z: 0, kind: 'xp' }], 2);
-    d.handle([{ type: 'lootCollected', kind: 'xp', amount: 30, x: 10, z: 0 }], 3);
+    d.handle([{ type: 'crateBroken', x: 10, z: 0, kind: 'xpGain' }], 2);
+    d.handle([{ type: 'lootCollected', kind: 'xpGain', gun: null, amount: 1, x: 10, z: 0 }], 3);
     expect(r.calls.map((c) => c.name)).toEqual(['radio', 'woodHit', 'woodBreak', 'loot']);
     // The radio is the survivor's own: not faded by the crate's distance.
     expect(r.calls[0]?.opts.volume ?? 1).toBe(1);

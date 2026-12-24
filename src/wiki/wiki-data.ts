@@ -27,6 +27,7 @@ import {
   HEAL_FRACTION,
   INVENTORY,
   LOOT_KINDS,
+  LOOT_RARITY,
   MAP,
   MAP_IDS,
   MAX_UPGRADE_LEVEL,
@@ -34,6 +35,7 @@ import {
   NAPALM,
   NEW_GUN_LEVEL,
   NIGHT,
+  NORMAL_RULES,
   NEW_WEAPON_RARITY,
   PASSIVES,
   PIERCE,
@@ -62,11 +64,13 @@ import {
   type FlameDef,
   type GunSlot,
   type LootKind,
+  type LootRarity,
   type MapId,
   type Rarity,
   type UpgradeId,
   type WeaponId,
 } from '../config/balance';
+import { lootChances } from '../sim/crate-sim';
 import { GAME_VERSION } from '../config/version';
 import { Rng } from '../core/rng';
 import { BLOCK_KINDS, BLOCK_KIND_WEIGHTS, CHUNK_SIZE, type BlockKind } from '../sim/city-layout';
@@ -606,12 +610,14 @@ export function difficultyModes(): DifficultyModeRow[] {
 
 export interface LootRow {
   kind: LootKind;
-  /** Chance a broken crate holds this loot (each kind is equally likely). */
+  rarity: LootRarity;
+  /** Chance a broken crate holds this loot, by its rarity. */
   chance: number;
 }
 
 export function lootRows(): LootRow[] {
-  return LOOT_KINDS.map((kind) => ({ kind, chance: 1 / LOOT_KINDS.length }));
+  const chances = lootChances(LOOT_RARITY, NORMAL_RULES);
+  return LOOT_KINDS.map((kind) => ({ kind, rarity: LOOT_RARITY[kind], chance: chances[kind] }));
 }
 
 export interface BlockRow {

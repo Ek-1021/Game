@@ -6,6 +6,7 @@
  */
 import {
   MAX_UPGRADE_LEVEL,
+  SUPPLY_BOOST,
   UPGRADE_IDS,
   WEAPON_IDS,
   WEAPONS,
@@ -670,12 +671,20 @@ function crates(d: WikiData, t: Strings, w: WikiText): Section {
     switch (kind) {
       case 'heal':
         return w.crates.heal(c.healFraction);
-      case 'xp':
-        return w.crates.xp;
       case 'damage':
-        return w.crates.boost(c.boostPct, c.boostSec, w.crates.damage);
+        return w.crates.boost(SUPPLY_BOOST.damage.pct, SUPPLY_BOOST.damage.sec, w.crates.damage);
       case 'attackSpeed':
-        return w.crates.boost(c.boostPct, c.boostSec, w.crates.fireRate);
+        return w.crates.boost(SUPPLY_BOOST.attackSpeed.pct, SUPPLY_BOOST.attackSpeed.sec, w.crates.fireRate);
+      case 'xpGain':
+        return w.crates.boost(SUPPLY_BOOST.xpGain.pct, SUPPLY_BOOST.xpGain.sec, w.crates.xpGain);
+      case 'magnet':
+        return w.crates.magnet;
+      case 'freeze':
+        return w.crates.freeze(SUPPLY_BOOST.freeze.sec);
+      case 'levelUp':
+        return w.crates.levelUp;
+      case 'gun':
+        return w.crates.gun;
     }
   };
   return {
@@ -696,9 +705,14 @@ function crates(d: WikiData, t: Strings, w: WikiText): Section {
       {
         type: 'table',
         head: w.crates.lootHead,
-        rows: d.loot.map((l) => [{ text: t.supply.loot[l.kind], bold: true }, w.pct(l.chance), gives(l.kind)]),
-        widths: [2, 1, 4],
-        align: ['l', 'r', 'l'],
+        rows: d.loot.map((l) => [
+          { text: t.supply.loot[l.kind], bold: true },
+          l.rarity === 'never' ? '' : t.rarity[l.rarity],
+          w.pct(l.chance),
+          gives(l.kind),
+        ]),
+        widths: [2, 2, 1, 5],
+        align: ['l', 'l', 'r', 'l'],
       },
       { type: 'note', text: w.crates.boostNote },
     ],

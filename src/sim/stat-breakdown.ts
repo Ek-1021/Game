@@ -10,6 +10,7 @@ import {
   MAX_UPGRADE_LEVEL,
   MILITARY_DRUM,
   NIGHT,
+  NORMAL_RULES,
   PASSIVES,
   PIERCE,
   PLAYER,
@@ -33,6 +34,7 @@ import {
   regenAt,
   speedloaderCut,
   weaponBonus,
+  type BaseRules,
   type CheatBonus,
   type SupplyBonus,
   type UpgradeLevels,
@@ -188,8 +190,9 @@ export function statBreakdown(
   cheat: Readonly<CheatBonus> = NO_CHEAT,
   night = false,
   attachments: Readonly<Record<AttachmentId, boolean>> = NO_ATTACHMENTS,
+  rules: Readonly<BaseRules> = NORMAL_RULES,
 ): StatBreakdown {
-  const stats = computeStats(levels, supply, held, cheat, night, attachments);
+  const stats = computeStats(levels, supply, held, cheat, night, attachments, rules);
   // Only the gun in the hands counts: its base values and its level bonuses.
   const gun = stats.weapon;
   const def = WEAPONS[gun];
@@ -202,7 +205,7 @@ export function statBreakdown(
   const cardPierce = Math.min(pierce.card, PIERCE.max - ownPierce);
   return {
     // For a shotgun, the damage of one pellet.
-    damage: line('pct', def.damage, stats.damage, [
+    damage: line('pct', def.damage * rules.damage, stats.damage, [
       { id: gun, level: lv(gun), amount: weapon.damagePct },
       { id: 'damage', level: lv('damage'), amount: PASSIVES.damagePct * lv('damage') },
       { id: 'pierceOverflow', level: 0, amount: pierce.overflow * PIERCE.overflowDamagePct },
@@ -217,7 +220,7 @@ export function statBreakdown(
     // so it grows with every damage boost in the same sum.
     burn: line(
       'pct',
-      def.flame ? (def.damage * def.flame.burnTickShare) / def.flame.burnTickSec : 0,
+      def.flame ? (def.damage * rules.damage * def.flame.burnTickShare) / def.flame.burnTickSec : 0,
       stats.flame ? stats.flame.burnTick / stats.flame.burnTickSec : 0,
       def.flame
         ? [
@@ -244,7 +247,7 @@ export function statBreakdown(
       { id: 'weight', level: 0, amount: def.carryMovePct },
       { id: 'cheat', level: 0, amount: cheat.movePct },
     ]),
-    maxHp: line('flat', PLAYER.maxHp, stats.maxHp, [
+    maxHp: line('flat', rules.maxHp, stats.maxHp, [
       { id: 'hp', level: lv('hp'), amount: hpBonus(lv('hp')) },
       { id: 'cheat', level: 0, amount: cheat.maxHp },
     ]),
@@ -279,6 +282,7 @@ export function statBreakdown(
     xpGain: line('pct', 1, stats.xpGain, [
       { id: 'xpGain', level: lv('xpGain'), amount: PASSIVES.xpGainPct * lv('xpGain') },
       { id: 'night', level: 0, amount: night ? NIGHT.xpBonusPct : 0 },
+      { id: 'supply', level: 0, amount: supply.xpGainPct },
       { id: 'cheat', level: 0, amount: cheat.xpGainPct },
     ]),
     regen: line('flat', 0, stats.regen, [

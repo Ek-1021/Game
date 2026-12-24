@@ -17,7 +17,7 @@ import { swapPreview, type UpgradeChoice } from '../sim/upgrades';
 import { cheatBonus } from '../sim/cheats';
 import { gunInSlot, supplyBonus } from '../sim/stats';
 import type { SfxPlayer } from '../audio/sound-director';
-import { WEAPONS, type CharacterId, type WeaponId } from '../config/balance';
+import { WEAPONS, type ChallengeId, type CharacterId, type WeaponId } from '../config/balance';
 import { GAME_VERSION } from '../config/version';
 import { DamageNumbers } from './damage-numbers';
 import { applyTheme, h } from './dom';
@@ -25,6 +25,7 @@ import { FpsView } from './fps-view';
 import { Hud, type HudSource } from './hud';
 import { JoystickView } from './joystick-view';
 import { LevelUpView } from './levelup';
+import { OfferView } from './offer';
 import { Menus, type CheatSource, type MenuSettings, type ResultSource } from './menus';
 import './styles.css';
 import './fonts';
@@ -34,6 +35,8 @@ export interface UiRun extends HudSource, ResultSource, CheatSource {
   state: string;
   boosts: ResultSource['boosts'];
   crate: HudSource['crate'];
+  /** A crate's gun waiting for a yes or a no (Run.offer). */
+  offer: { take: WeaponId; drop: WeaponId } | null;
   choices: readonly UpgradeChoice[];
   /** Rerolls of the cards left this run (X2). */
   rerollsLeft: number;
@@ -50,11 +53,16 @@ export interface UiHost {
     onDeviceChange: ((d: InputDevice) => void) | null;
     touch: { move: StickTracker; aim: StickTracker };
   };
-  newRun(): void;
+  /** Starts a run: a challenge's, or the main game's. */
+  newRun(seed?: number, challenge?: ChallengeId | null): void;
+  /** The run just played again from the start; a challenge stays that challenge. */
+  retry(): void;
   pause(): void;
   resume(): void;
   toMenu(): void;
   chooseCard(i: number): void;
+  /** Takes a crate's gun for the one it would replace, or leaves it. */
+  answerOffer(take: boolean): void;
   /** Deals the level-up cards again (X2); false when nothing changed. */
   rerollCards(): boolean;
   /** Takes out another gun in play (U8); false when nothing changed. */
@@ -94,6 +102,7 @@ export class UiSystem implements AppSystem {
   readonly damage: DamageNumbers;
   readonly menus: Menus;
   readonly levelUp: LevelUpView;
+  readonly offer: OfferView;
   private readonly sticks: JoystickView;
   private readonly loadingEl: HTMLElement;
   private readonly fps: FpsView;
@@ -138,14 +147,16 @@ export class UiSystem implements AppSystem {
         cheatBonus(run.cheats),
         run.timeOfDay === 'night',
         run.player.attachments,
+        run.rules,
       );
     };
     this.levelUp = new LevelUpView(this.el, deps.thumbnail ? { thumbnail: deps.thumbnail, text, swapStats } : { text, swapStats });
+    this.offer = new OfferView(this.el, { text, swapStats });
     this.menus = new Menus(this.el, {
       actions: {
         play: () => host.newRun(),
         resume: () => host.resume(),
-        retry: () => host.newRun(),
+        retry: () => host.retry(),
         mainMenu: () => host.toMenu(),
         sound,
       },
@@ -173,6 +184,7 @@ export class UiSystem implements AppSystem {
       this.applyLang();
       this.hud.relabel();
       this.levelUp.relabel();
+      this.offer.relabel();
     });
 
     const { signal } = this.listening;
@@ -206,6 +218,7 @@ export class UiSystem implements AppSystem {
     this.hud.el.hidden = screen === 'menu' || screen === 'result';
     if (this.hud.el.hidden) this.damage.clear();
     if (screen !== 'levelup') this.levelUp.hide();
+    if (screen !== 'offer') this.offer.hide();
     switch (screen) {
       case 'menu':
         this.menus.showMain();
@@ -219,6 +232,15 @@ export class UiSystem implements AppSystem {
       case 'levelup':
         this.menus.hide();
         this.showCards();
+        break;
+      case 'offer':
+        this.menus.hide();
+        if (run.offer) {
+          this.offer.show(run.offer.take, run.offer.drop, (take) => {
+            this.deps.sfx?.play(take ? 'cardPick' : 'menu');
+            this.host.answerOffer(take);
+          });
+        }
         break;
       case 'result':
         this.menus.showResult(run);
@@ -280,8 +302,11 @@ export class UiSystem implements AppSystem {
       else if (ev.type === 'revived') this.hud.warn(() => this.t.hud.revived, ctx.run.time, 'revive');
       else if (ev.type === 'crateDropped') this.hud.warn(() => this.t.supply.dropped, ctx.run.time, 'supply');
       else if (ev.type === 'lootCollected') {
-        const { kind, amount } = ev;
-        this.hud.toast(() => this.t.supply.got[kind](amount), ctx.run.time);
+        const { kind, amount, gun } = ev;
+        this.hud.toast(
+          () => (kind !== 'gun' ? this.t.supply.got[kind](amount) : gun ? this.t.supply.gotGun(this.t.upgrades[gun].name) : ''),
+          ctx.run.time,
+        );
       }
     }
     for (const hit of struck.values()) this.damage.spawn(hit.x, hit.z, hit.damage, hit.killed, ctx.run.time, hit.crit);
@@ -350,6 +375,9 @@ export class UiSystem implements AppSystem {
           this.deps.sfx?.play('menu');
           this.host.resume();
         }
+        break;
+      case 'offer':
+        this.offer.answer(false);
         break;
       case 'menu':
       case 'result':

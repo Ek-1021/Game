@@ -4,7 +4,7 @@ import { FX } from '../../../src/render/fx/fx-config';
 import { OrbView, orbSize } from '../../../src/render/fx/orbs';
 import type { Orb } from '../../../src/sim/entities';
 
-const orb = (o: Partial<Orb>): Orb => ({ id: 1, x: 2, z: 3, prevX: 2, prevZ: 3, value: 1, vx: 0, vz: 0, magnet: false, alive: true, age: 1, ...o });
+const orb = (o: Partial<Orb>): Orb => ({ id: 1, x: 2, z: 3, prevX: 2, prevZ: 3, value: 1, vx: 0, vz: 0, magnet: false, vacuum: false, alive: true, age: 1, ...o });
 
 describe('OrbView', () => {
   it('draws a gem and a ground glow per live orb, bobbing above the ground', () => {

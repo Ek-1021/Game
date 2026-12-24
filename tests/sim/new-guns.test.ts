@@ -192,7 +192,7 @@ describe('attachments grow with the damage of their gun (Eren)', () => {
 
   it('the napalm fire bites harder with the Damage card, the launcher’s level and a crate’s boost', () => {
     const bite = (up: Partial<ReturnType<typeof initialLevels>>, boost = 0) => {
-      const s = computeStats({ ...initialLevels(), rocket: 1, ...up }, { damagePct: boost, attackSpeedPct: 0 }, 'rocket', undefined, false, { ...none, napalm: true });
+      const s = computeStats({ ...initialLevels(), rocket: 1, ...up }, { damagePct: boost, attackSpeedPct: 0, xpGainPct: 0 }, 'rocket', undefined, false, { ...none, napalm: true });
       expect(s.napalm!.tickDamage).toBeCloseTo(s.damage * NAPALM.tickShare, 9);
       return s.napalm!.tickDamage;
     };

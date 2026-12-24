@@ -345,13 +345,18 @@ export const wikiEn = {
     distance: 'Drops this far from the soldier',
     health: 'Crate health',
     pickup: 'Loot is taken from',
-    lootHead: ['Loot', 'Chance', 'What it gives'],
+    lootHead: ['Loot', 'Rarity', 'Chance', 'What it gives'],
     heal: (fraction: number): string => `Heals ${pctEn(fraction)} of max health.`,
-    xp: 'As much XP as the next level needs.',
+    magnet: 'Every XP orb on the map flies to the soldier, through walls, cars and crates. It stays on the ground while no orb is out.',
+    freeze: (sec: number): string =>
+      `Every zombie stops where it is for ${n(sec, 0)} s: it neither walks, strikes nor spits, and it can be hurt all the while. The clock runs on.`,
+    levelUp: 'One level, whatever the XP bar holds.',
+    gun: 'A gun the soldier does not have yet, whatever his level; the rarer its card, the rarer here. It goes into the hands at level 1. If its slot is taken, the game asks first which one to keep.',
     boost: (pct: number, sec: number, what: string): string => `${what} +${pctEn(pct)} for ${n(sec, 0)} s.`,
     boostNote: 'Taking the same boost again starts its time over.',
     damage: 'Damage',
     fireRate: 'Fire rate',
+    xpGain: 'XP gain',
   },
 
   map: {
@@ -729,13 +734,18 @@ export const wikiTr: WikiText = {
     distance: 'Askere uzaklığı',
     health: 'Sandığın canı',
     pickup: 'Ganimetin alındığı mesafe',
-    lootHead: ['Ganimet', 'Şans', 'Ne verir'],
+    lootHead: ['Ganimet', 'Nadirlik', 'Şans', 'Ne verir'],
     heal: (fraction: number): string => `Maksimum canın ${pctTr(fraction)} kadarını doldurur.`,
-    xp: 'Bir sonraki seviyeye yetecek kadar XP.',
+    magnet: 'Haritadaki bütün XP küreleri duvarların, araçların ve sandıkların içinden geçerek askere uçar. Yerde küre yokken alınmaz, durur.',
+    freeze: (sec: number): string =>
+      `Bütün zombiler ${nTr(sec, 0)} sn oldukları yerde donar: yürümez, vurmaz, tükürmez; bu sırada vurulabilirler. Süre akmaya devam eder.`,
+    levelUp: 'XP çubuğu ne kadar dolu olursa olsun bir seviye.',
+    gun: 'Seviyesi ne olursa olsun askerin henüz sahip olmadığı bir silah; kartı ne kadar nadirse burada da o kadar nadirdir. 1. seviyede ele gelir. Yuvası doluysa oyun önce hangisinin kalacağını sorar.',
     boost: (pct: number, sec: number, what: string): string => `${nTr(sec, 0)} sn boyunca ${what.toLocaleLowerCase('tr-TR')} +${pctTr(pct)}.`,
     boostNote: 'Aynı güçlendirme yeniden alınırsa süresi baştan başlar.',
     damage: 'Hasar',
     fireRate: 'Atış hızı',
+    xpGain: 'XP kazancı',
   },
 
   map: {
