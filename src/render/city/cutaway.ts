@@ -197,12 +197,14 @@ export class Cutaway {
     // Only what lies between the points and the camera can be in the way.
     const R = CUTAWAY.rings[CUTAWAY.rings.length - 1]![0];
     if (c.x + c.w / 2 < Math.min(px - R, cam.x) || c.x - c.w / 2 > Math.max(px + R, cam.x) || c.z + c.d / 2 < Math.min(pz - R, cam.z) || c.z - c.d / 2 > Math.max(pz + R, cam.z)) return false;
-    const least = c.crown !== undefined ? Infinity : (c.wanted ? CUTAWAY.closeAt : CUTAWAY.openAt) * points;
-    const core = c.crown !== undefined ? CUTAWAY.tree[c.wanted ? 1 : 0]! : CUTAWAY.core;
+    const tree = c.crown !== undefined;
+    const least = (c.wanted ? CUTAWAY.closeAt : CUTAWAY.openAt) * points;
+    const core = tree ? CUTAWAY.tree[c.wanted ? 1 : 0]! : CUTAWAY.core;
     let hidden = 0;
     for (let k = 0; k < POINTS.length; k++) {
       if (!this.free[k]) continue;
       const [dx, dz, r] = POINTS[k]!;
+      if (tree && r >= core) return false; // (the rings go outward)
       if (!hides(c, px + dx, pz + dz, cam)) continue;
       if (r < core || ++hidden > least) return true;
     }

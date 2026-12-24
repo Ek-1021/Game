@@ -22,10 +22,10 @@ const block = (over: Partial<Openable> = {}): Openable => ({ x: 0, z: 8, w: 12, 
 /** The height a thing is cut at, as the shader reads it. */
 const heightOf = (c: Cutaway, slot: number, cx = 0, cz = 0): number => c.data[((cx & 7) + (cz & 7) * 8) * CUT_SLOTS + slot]!;
 
-/** Lets `seconds` pass with the survivor standing at (px, pz). */
+/** Lets `seconds` pass with the survivor standing at (px, pz). Nothing moves but the things that open: tenths of a second do. */
 function stand(c: Cutaway, px: number, pz: number, seconds = 2): void {
   const cam = camera(px, pz);
-  for (let t = 0; t < seconds; t += 1 / 60) c.update(cam, px, pz, 1 / 60);
+  for (let t = 0; t < seconds; t += 0.1) c.update(cam, px, pz, 0.1);
 }
 
 describe('hides', () => {
