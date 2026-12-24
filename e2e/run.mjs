@@ -170,16 +170,22 @@ async function settled(page, what) {
     const px = new Uint8Array(4);
     const t0 = performance.now();
     const waits = [];
-    let quick = 0;
-    while (quick < 3 && performance.now() - t0 < 90000) {
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    // Even: the last frames took about the same, so nothing is still being loaded, built or compiled.
+    const even = () => {
+      const last = waits.slice(-4);
+      return last.length === 4 && (Math.max(...last) < 700 || Math.max(...last) < Math.min(...last) * 1.3);
+    };
+    let done = false;
+    while (!done && performance.now() - t0 < 90000) {
+      await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
       const t = performance.now();
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      const wait = performance.now() - t;
-      waits.push(Math.round(wait));
-      quick = wait < 700 && city.textures.complete && !city.loading ? quick + 1 : 0;
+      // Until the city is whole nothing counts.
+      if (!city.textures.complete || city.loading) waits.length = 0;
+      waits.push(Math.round(performance.now() - t));
+      done = even();
     }
-    return { ok: quick >= 3, s: (performance.now() - t0) / 1000, waits: waits.slice(0, 12), level: app.quality.level };
+    return { ok: done, s: (performance.now() - t0) / 1000, waits: waits.slice(-8), level: app.quality.level };
   });
   console.log(`info ${what}: settled after ${r.s.toFixed(1)} s, ${r.level} graphics, waits ${r.waits.join(' ')} ms`);
   if (!r.ok) throw new Error(`${what}: the city or the graphics did not settle in 90 s`);
@@ -1551,9 +1557,11 @@ async function guns(browser, engine) {
     r.cheatGun('rifle');
     r.applyUpgrade({ kind: 'attachment', id: 'militaryDrum' });
   });
+  // The first long gun brings its model and pictures to the graphics card: seconds, in software.
+  await settled(page, `guns (${engine}), the M4A1 in hand`);
   const drumShown = await until(page, () => document.querySelector('.ammo .ammo-num')?.textContent === '100/100');
   const drum = await run(() => ({ mag: window.__app.run.player.stats.magazine, ammo: window.__app.run.player.ammo, counter: document.querySelector('.ammo .ammo-num')?.textContent }));
-  console.log(`info guns (${engine}): the run's first frames, ms (pictures copied + waiting)/blocks: ${await run(() => `${window.__frames.slice(0, 40).join(' ')}; ${window.__app.quality.level}`)}`);
+  console.log(`info guns (${engine}): frames, ms (pictures copied + waiting)/blocks: ${await run(() => `${window.__frames.slice(0, 24).join(' ')} … ${window.__frames.slice(-12).join(' ')}; ${window.__app.quality.level}`)}`);
   check(`guns (${engine}): the military drum gives the M4A1 100 rounds, on the counter too`, drumShown && drum.mag === 100 && drum.ammo === 100, JSON.stringify(drum));
 
   // The Guns cheat asks before the shotgun takes the M4A1's slot (Z3).
