@@ -1078,6 +1078,71 @@ def box_pile(s):
     s.box((.70, .006, .5), (.72, .003, .15), (0, .5, 0), 'concrete', K2, foot=True, drop=lambda c, m: m.y < -.5)
 
 
+def slim(s, share=.46, smooth=48):
+    """Collapses a finished piece to about `share` of its triangles: from the game's camera a
+    piece is 20 to 120 pixels tall. Surfaces, tints and picture coordinates come along."""
+    import bmesh, bpy
+    o = s.out
+    n = len(o['pos']) // 3
+    if n < 70 or s.name.startswith('awning'):      # (striped cloth: its bands are its corners' tints)
+        return s
+    pos, back = np.unique(np.round(o['pos'], 4), axis=0, return_inverse=True)
+    tri = back.reshape(-1, 3)
+    ok = (tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])
+    # Two faces on the same three corners (seen from both sides) cannot share them.
+    key = np.sort(tri, 1)
+    _, first = np.unique(key, axis=0, return_index=True)
+    twin = np.ones(n, bool)
+    twin[first] = False
+    extra = np.flatnonzero(twin & ok)
+    tri[extra] = len(pos) + np.arange(len(extra) * 3).reshape(-1, 3)
+    pos = np.concatenate([pos, np.round(o['pos'], 4).reshape(-1, 3, 3)[extra].reshape(-1, 3)])
+    faces = np.flatnonzero(ok)
+    me = bpy.data.meshes.new('slim')
+    me.from_pydata(pos.tolist(), [], tri[faces].tolist())
+    corner = (faces[:, None] * 3 + np.arange(3)).ravel()
+    lay, tag = np.asarray(o['lay']), np.array([1 if t else 0 for t in o['tag']])
+    me.uv_layers.new(name='uv').data.foreach_set('uv', o['uv'][corner].astype('f4').ravel())
+    me.color_attributes.new('tint', 'FLOAT_COLOR', 'CORNER').data.foreach_set('color', np.c_[o['col'][corner], np.ones(len(corner))].astype('f4').ravel())
+    kinds, which = np.unique(np.c_[lay, tag][faces * 3], axis=0, return_inverse=True)
+    for k in range(len(kinds)):
+        me.materials.append(bpy.data.materials.new(f'm{k}'))
+    me.polygons.foreach_set('material_index', which.ravel().astype('i4'))
+    ob = bpy.data.objects.new('slim', me)
+    bpy.context.scene.collection.objects.link(ob)
+    m = ob.modifiers.new('d', 'DECIMATE')
+    m.ratio = share
+    m.use_collapse_triangulate = True
+    w = ob.modifiers.new('t', 'TRIANGULATE')
+    ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    bm = bmesh.new()
+    bm.from_mesh(ev)
+    bm.faces.ensure_lookup_table()
+    bm.normal_update()
+    uv, col = bm.loops.layers.uv['uv'], bm.loops.layers.float_color['tint']
+    out = {k: [] for k in ('pos', 'nor', 'col', 'lay', 'uv', 'tag')}
+    limit = np.cos(np.radians(smooth))
+    for f in bm.faces:
+        if f.calc_area() < 1e-6:
+            continue
+        for l in f.loops:
+            q = np.zeros(3)
+            for g in l.vert.link_faces:
+                if g.normal.dot(f.normal) > limit:
+                    q += np.array(g.normal) * g.calc_area()
+            q /= np.linalg.norm(q)
+            lay_, tag_ = kinds[f.material_index]
+            out['pos'].append(l.vert.co[:]), out['nor'].append(q), out['col'].append(l[col][:3]), out['uv'].append(l[uv].uv[:])
+            out['lay'].append(lay_), out['tag'].append(tag_)
+    bm.free()
+    bpy.data.objects.remove(ob)
+    s.out = {k: np.array(v) for k, v in out.items()}
+    s.out['col'] = s.out['col'].clip(0, 1)
+    if s.ground or s.name.startswith('awning'):
+        s.out['pos'][:, 1] = np.maximum(s.out['pos'][:, 1], 0)
+    return s
+
+
 GROUPS = ('facade', 'ruin', 'roof', 'indoor')
 
 
@@ -1090,7 +1155,7 @@ def build(names=None):
                 f(s)
                 if s.ground or n.startswith('awning'):      # nothing under the floor, or under the awning's hem
                     s.pos = [[(x, max(0, y), z) for x, y, z in t] for t in s.pos]
-                out.append(s.done())
+                out.append(slim(s.done()))
                 print(f'{n} {len(s.pos)}', end='  ', flush=True)
     print()
     return out

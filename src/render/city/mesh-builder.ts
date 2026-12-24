@@ -32,6 +32,8 @@ export interface Skin {
   glow?: number;
   /** Wetness of the ground, or a mark's opacity (1 by default for marks). */
   extra?: number;
+  /** Buildings and marks: 1 for what lies inside a room, out of the lamps' reach. */
+  indoors?: number;
 }
 
 /** Where a kit piece goes. */
@@ -49,6 +51,7 @@ export interface Placing {
   cloth?: Tint;
   /** Layer for that part instead of its own. */
   clothLayer?: number;
+  indoors?: number;
 }
 
 /** Typed array that grows. */
@@ -128,7 +131,7 @@ export class MeshBuilder {
     const cx = (b[1] - a[1]) * (d[2] - a[2]) - (b[2] - a[2]) * (d[1] - a[1]);
     const cy = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]);
     const cz = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]);
-    const i = p.map((q, k) => this.vertex(q[0], q[1], q[2], n, uv[k]![0], uv[k]![1], s.tints?.[k] ?? s.tint ?? WHITE, s.extra ?? 1, s.layer, s.layer, 0, s.glow ?? 0));
+    const i = p.map((q, k) => this.vertex(q[0], q[1], q[2], n, uv[k]![0], uv[k]![1], s.tints?.[k] ?? s.tint ?? WHITE, s.extra ?? 1, s.layer, s.layer, s.indoors ?? 0, s.glow ?? 0));
     if (cx * n[0] + cy * n[1] + cz * n[2] >= 0) {
       this.tri(i[0]!, i[1]!, i[2]!);
       this.tri(i[0]!, i[2]!, i[3]!);
@@ -213,7 +216,7 @@ export class MeshBuilder {
       const layer = dyed && at.clothLayer !== undefined ? at.clothLayer : own;
       const m = kit.uvScale / sizeOf(layer);
       const r = (o: number) => (kit.colour[i * 4 + o]! / 255) ** 2 * t[o]!;
-      this.vertex(at.x + X * c + Z * q, at.y + Y, at.z + Z * c - X * q, n, kit.uv[i * 2]! * m, kit.uv[i * 2 + 1]! * m, [r(0), r(1), r(2)], 1, layer);
+      this.vertex(at.x + X * c + Z * q, at.y + Y, at.z + Z * c - X * q, n, kit.uv[i * 2]! * m, kit.uv[i * 2 + 1]! * m, [r(0), r(1), r(2)], 1, layer, layer, at.indoors ?? 0);
     }
     const { idx } = this;
     idx.room(piece.indices);

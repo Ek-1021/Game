@@ -779,6 +779,7 @@ class BuildingBuilder {
     const w = x1 - x0;
     const d = z1 - z0;
     const s = this.solid;
+    const dim = 0.55;
     const big = this.spec.style === 'apartment' ? 26 : this.spec.style === 'shop' ? 46 : 60;
     if (w * d > big && Math.max(w, d) > 5 && depth < 6) {
       const T = 0.14;
@@ -786,7 +787,7 @@ class BuildingBuilder {
       const at = (across ? x0 : z0) + (across ? w : d) * r.range(0.36, 0.64);
       const [from, to] = across ? [z0, z1] : [x0, x1];
       const gap = r.range(from + 0.4, to - 1.5);
-      const wall = { layer: LAYER.inner, tint: shade(r.pick(ROOMS), 0.5) };
+      const wall = { layer: LAYER.inner, tint: shade(r.pick(ROOMS), dim), indoors: 1 };
       for (const [a, b] of [
         [from, gap],
         [gap + 1.05, to],
@@ -805,15 +806,14 @@ class BuildingBuilder {
       return;
     }
     const y = 0.05;
-    const dim = 0.55;
     const finish = this.spec.style === 'tower' ? [LAYER.tiles, LAYER.concrete] : [LAYER.parquet, LAYER.parquet, LAYER.tiles, LAYER.concrete];
-    s.floor(x0, z0, x1, z1, y, { layer: r.pick(finish), tint: shade(WHITE, dim * r.range(0.9, 1.15)) }, [r.int(0, 9) * 0.3, r.int(0, 9) * 0.3]);
+    s.floor(x0, z0, x1, z1, y, { layer: r.pick(finish), tint: shade(WHITE, dim * r.range(0.9, 1.15)), indoors: 1 }, [r.int(0, 9) * 0.3, r.int(0, 9) * 0.3]);
     // Inner faces of the walls (the partitions' own sides already stand; these close the room against the shell).
     const paper = shade(r.pick(ROOMS), dim);
     const foot = shade(paper, 0.55);
     const e = this.spec;
     const T = BUILDING_ART.wall;
-    const skin = { layer: LAYER.inner, tints: [foot, foot, paper, paper] };
+    const skin = { layer: LAYER.inner, tints: [foot, foot, paper, paper], indoors: 1 };
     const outer = (v: number, lim: number) => Math.abs(Math.abs(v) - (lim / 2 - T)) < 0.01;
     if (outer(z0, e.d)) s.sheet([[x0, y, z0], [x1, y, z0], [x1, H, z0], [x0, H, z0]], [0, 0, 1], EAST, DOWN, skin);
     if (outer(z1, e.d)) s.sheet([[x0, y, z1], [x1, y, z1], [x1, H, z1], [x0, H, z1]], [0, 0, -1], EAST, DOWN, skin);
@@ -836,13 +836,13 @@ class BuildingBuilder {
       const back = -p.min[2] + 0.04;
       const x = !lying && side === 1 ? x0 + back : !lying && side === 2 ? x1 - back : r.range(x0 + half, x1 - half);
       const z = !lying && side === 0 ? z0 + back : r.range(z0 + half, z1 - half);
-      this.put(name, { x, y, z, yaw, tint: shade(WHITE, dim * 1.15) });
+      this.put(name, { x, y, z, yaw, tint: shade(WHITE, dim * 1.15), indoors: 1 });
     }
     if (w > 2.4 && d > 2.4) {
       const cx = () => r.range(x0 + 1.1, x1 - 1.1);
       const cz = () => r.range(z0 + 1.1, z1 - 1.1);
-      for (let k = r.int(1, 3); k > 0; k--) this.marks.lay(PICTURES[r.pick(['dust', 'litter', 'leaves', 'rubble_scatter', 'litter'] as const)], cx(), cz(), y + 0.012, r.range(0, 6.28), { tint: shade(WHITE, dim * 1.1) }, r.chance(0.5));
-      if (e.ruin > 0.45 && r.chance(0.3)) this.put(`chunk_${r.int(1, 6)}`, { x: cx(), y, z: cz(), yaw: r.range(0, 6.28), tint: shade(WHITE, dim * 1.1) });
+      for (let k = r.int(1, 3); k > 0; k--) this.marks.lay(PICTURES[r.pick(['dust', 'litter', 'leaves', 'rubble_scatter', 'litter'] as const)], cx(), cz(), y + 0.012, r.range(0, 6.28), { tint: shade(WHITE, dim * 1.1), indoors: 1 }, r.chance(0.5));
+      if (e.ruin > 0.45 && r.chance(0.3)) this.put(`chunk_${r.int(1, 6)}`, { x: cx(), y, z: cz(), yaw: r.range(0, 6.28), tint: shade(WHITE, dim * 1.1), indoors: 1 });
     }
   }
 }

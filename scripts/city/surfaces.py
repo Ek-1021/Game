@@ -325,7 +325,7 @@ def pavement():
     c = mix(c, mix(lin('#26251a'), lin('#47432c'), p.fbm(.018, .8)), moss * .85)
     h += moss * .006 * p.fbm(.016, .7) + wash * .004 * rough
     ao = p.hollow(h) * .6
-    return p, aim(c, ao, '#625e57'), h, dict(ao=ao, strength=1.3)
+    return p, aim(c, ao, '#5a564f'), h, dict(ao=ao, strength=1.3)
 
 
 @surface
@@ -443,7 +443,7 @@ def dirt():
     blades(p, h, c, x, y, p.r.uniform(0, 7, m), p.r.uniform(.02, .10, m), np.full(m, .003), .003, straw * .8, straw, .25)
     c = c * (1 - .25 * step(.55, .8, p.fbm(1.0, 2)))[..., None]
     ao = p.hollow(h) * .65
-    return p, aim(c, ao, '#4d4438'), h, dict(ao=ao, strength=1.0)
+    return p, aim(c, ao, '#4d4438'), h, dict(ao=ao, strength=1.0, calm=.15)
 
 
 @surface
@@ -495,7 +495,7 @@ def grass():
     ao = np.clip(p.hollow(h, ((.010, 16), (.035, 14), (.10, 8))), 0, 1) * .85
     c = c * (.86 + .28 * p.fbm(.8, 1.9))[..., None]
     # Lit as a mat of blades, not as cliffs: only part of the height goes into the slopes.
-    return p, aim(c, ao, '#4a4a34'), ground + deep * .16, dict(ao=ao, strength=1.0)
+    return p, aim(c, ao, '#4a4a34'), ground + deep * .16, dict(ao=ao, strength=1.0, calm=.1)
 
 
 @surface
@@ -553,7 +553,7 @@ def rubble():
         blades(p, h, c, x, y, p.r.uniform(0, 7, count), p.r.uniform(lo, hi, count), p.r.uniform(.01, .05, count), wide, wood * .9, wood, .03)
     c = c * (.86 + .28 * p.fbm(.9, 2))[..., None]
     ao = p.hollow(h, ((.008, 40), (.03, 26), (.10, 14))) * .92
-    return p, aim(c, ao, '#5b564d'), h, dict(ao=ao, strength=1.0)
+    return p, aim(c, ao, '#4b463f'), h, dict(ao=ao, strength=1.0, calm=.25)
 
 
 @surface

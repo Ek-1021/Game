@@ -24,7 +24,7 @@ import type { CityUniforms } from './textures';
 /** Look of the city; tuned in the game's own light. */
 export const CITY_LOOK = {
   /** Strength of the relief. */
-  relief: { ground: 1.0, building: 1.15, mark: 1.1 },
+  relief: { ground: 1.15, building: 1.2, mark: 1.0 },
   /** Lifts the pictures' darks so they read at night, as SKIN_LOOK.lift does. */
   lift: { ground: 0.8, building: 1.25, mark: 0.95 },
   /** Fill light: direction to it (world), strength. */
@@ -32,10 +32,14 @@ export const CITY_LOOK = {
   fill: { ground: 0.0, building: 0.62, mark: 0.3 },
   /** Water: how dark wet ground gets, and how smooth water is. */
   damp: 0.42,
-  water: 0.07,
+  water: 0.24,
   /** What water and glass mirror. */
   mirror: 1.0,
   glow: 1.5,
+  /** Light left in the rooms an occlusion cut opens: they must not read as places to walk into. */
+  indoors: 0.42,
+  /** The same without shadows (low graphics), where nothing else keeps the moon out. */
+  indoorsUnshaded: 0.24,
 } as const;
 
 /** Roughness of each surface at mid height, and how much smoother its high, worn parts are. */
@@ -93,7 +97,7 @@ function cityPatch(kind: CityMaterialKind, full: boolean, u: CityUniforms): Shad
     uCitySurface: surfaces,
     uCitySky: { value: new Color(PAL.hemiSky).multiplyScalar(0.55) },
     uCityHorizon: { value: new Color(PAL.lampWarm).multiplyScalar(0.12).add(new Color(PAL.hemiSky).multiplyScalar(0.35)) },
-    uCityMoon: { value: new Color(PAL.moon).multiplyScalar(2.5) },
+    uCityMoon: { value: new Color(PAL.moon).multiplyScalar(1.1) },
   };
   const read = `
 vec2 cityUv = vCityUv;
@@ -114,14 +118,18 @@ cityDetail = mix( cityDetail, cityDetailB, cityK );
 cityS = mix( cityS, cityT, cityK );`;
   const wet = `
 float cityWet = 1.0 - vCityTint.a;
-float cityWater = smoothstep( 0.0, 0.16, cityWet * 1.25 - 0.2 - cityDetail.b * 0.95 );
-cityColor *= 1.0 - ${f(L.damp)} * smoothstep( 0.05, 0.6, cityWet ) - 0.25 * cityWater;`;
+// Water stands by the lie of the land, not in every pore: the height is read blurred.
+float cityLie = mix( textureLod( uCityDetail, vec3( cityUv, float( cityA ) ), log2( float( textureSize( uCityDetail, 0 ).x ) ) - 4.0 ).b, cityDetail.b, 0.04 );
+float cityWater = smoothstep( 0.0, 0.14, cityWet * 1.25 - 0.2 - cityLie * 0.95 );
+cityColor *= 1.0 - ${f(L.damp)} * smoothstep( 0.05, 0.6, cityWet ) - 0.25 * cityWater;
+// It only shines where it has already closed over the stones, or its edge would glitter.
+float cityShine = smoothstep( 0.35, 1.0, cityWater );`;
   const paint = `
 vec3 cityTint = vCityTint.rgb * vCityTint.rgb;
 vec3 cityPaint = cityColor;
 cityColor *= ${f(L.lift[kind])} / ( 1.0 + cityColor * ${f(+(L.lift[kind] - 1).toFixed(3))} );
 diffuseColor.rgb = cityColor * cityTint;
-${mark ? 'diffuseColor.a *= cityDetail.b * vCityTint.a;\nif ( diffuseColor.a < 0.02 ) discard;' : ''}`;
+${mark ? 'diffuseColor.a *= min( 1.0, cityDetail.b * 1.45 ) * vCityTint.a;\nif ( diffuseColor.a < 0.02 ) discard;' : ''}`;
   return {
     key: `city-${kind}-${full ? 'full' : 'plain'}`,
     apply(shader) {
@@ -150,7 +158,7 @@ uniform vec3 uCitySky, uCityHorizon, uCityMoon;${LAMP_FRAGMENT_HEAD}${full ? MIR
           `
 float cityGloss = ${gloss};
 roughnessFactor = mix( cityS.y - cityS.z * ( ${mark ? '0.5' : 'cityDetail.b'} - 0.5 ) * 2.0, 0.14, cityGloss );
-${ground ? `roughnessFactor = mix( roughnessFactor * ( 1.0 - 0.35 * smoothstep( 0.1, 0.8, cityWet ) ), ${f(L.water)}, cityWater );\ncityGloss = max( cityGloss, cityWater );` : ''}`,
+${ground ? `roughnessFactor = mix( roughnessFactor * ( 1.0 - 0.35 * smoothstep( 0.1, 0.8, cityWet ) ), ${f(L.water)}, cityShine );\ncityGloss = max( cityGloss, cityShine );` : ''}`,
         );
         s = insertAfter(
           s,
@@ -164,7 +172,7 @@ ${ground ? `roughnessFactor = mix( roughnessFactor * ( 1.0 - 0.35 * smoothstep( 
   vec3 cityB0 = cityP1 * citySt0.y + cityP0 * citySt1.y;
   float cityDet = max( dot( cityT0, cityT0 ), dot( cityB0, cityB0 ) );
   float cityInv = cityDet == 0.0 ? 0.0 : inversesqrt( cityDet );
-  vec2 cityN = ( cityDetail.rg * 2.0 - 1.0 ) * ${f(L.relief[kind])}${ground ? ' * ( 1.0 - cityWater )' : ''};
+  vec2 cityN = ( cityDetail.rg * 2.0 - 1.0 ) * ${f(L.relief[kind])}${ground ? ' * ( 1.0 - smoothstep( 0.0, 0.35, cityWater ) )' : ''};
   normal = normalize( ( cityT0 * cityN.x + cityB0 * cityN.y ) * cityInv * faceDirection + normal * sqrt( max( 0.05, 1.0 - dot( cityN, cityN ) ) ) );
 }`,
         );
@@ -183,10 +191,12 @@ ${ground ? `roughnessFactor = mix( roughnessFactor * ( 1.0 - 0.35 * smoothstep( 
         s,
         '#include <emissivemap_fragment>',
         `${LAMP_FRAGMENT}
+${ground ? '' : 'lampLight *= 1.0 - vCityMix.x;\nvisionLamp *= 1.0 - vCityMix.x;'}
 totalEmissiveRadiance += diffuseColor.rgb * lampLight;
 totalEmissiveRadiance += cityPaint * vCityMix.y * ${f(L.glow)};
 ${L.fill[kind] > 0 ? `totalEmissiveRadiance += diffuseColor.rgb * ( saturate( dot( inverseTransformDirection( normal, viewMatrix ), normalize( vec3( ${from} ) ) ) ) * ${f(L.fill[kind])} );` : ''}`,
       );
+      if (!ground) s = insertBefore(s, '#include <opaque_fragment>', `outgoingLight *= 1.0 - ${f(+(1 - (full ? L.indoors : L.indoorsUnshaded)).toFixed(3))} * vCityMix.x;`);
       shader.fragmentShader = s;
     },
   };

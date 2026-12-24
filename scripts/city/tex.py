@@ -141,13 +141,17 @@ class P:
         return 1 - np.exp(-a)
 
 
-def save(name, p, colour, height, out=1024, strength=1.0, ao=None, water=None):
-    """Writes the pair the game reads: name_col.webp, and name_nrm.jpg (red, green: normal; blue: height 0..1)."""
+def save(name, p, colour, height, out=1024, strength=1.0, ao=None, water=None, calm=0):
+    """Writes the pair the game reads: name_col.webp, and name_nrm.jpg (red, green: normal; blue: height 0..1).
+    `calm` 0..1 softens the colour's fine contrast, so that bodies stand out on the ground."""
     n = p.normal(height * strength)
     lo, hi = np.percentile(height, .5), np.percentile(height, 99.5)
     h = np.clip((height - lo) / max(1e-9, hi - lo), 0, 1) if water is None else water
     if ao is not None:
         colour = colour * (1 - ao)[..., None]
+    if calm:
+        # From the game's height single stones are specks: draw them towards what surrounds them (a hand's breadth).
+        colour = colour + (np.stack([p.blur(colour[..., k], .07) for k in range(3)], -1) - colour) * calm
     q = p.n // out
     small = lambda a: a.reshape(out, q, out, q, -1).mean((1, 3))
     c, n, h = small(colour), small(n), small(h[..., None])

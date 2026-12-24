@@ -212,10 +212,10 @@ def plaster():
     p = P(N, 6, 41)
     R, C = 84, 24
     # Where it came off.
-    depth, holes = spots(p, 4, .09, .44, .30, even=True)
+    depth, holes = spots(p, 3, .07, .20, .30, even=True)
     f = depth + ragged(p)
     g = depth + ragged(p, .34, ((.12, .08), (.05, .03)), .02)
-    small, _ = spots(p, 9, .02, .09, .45)
+    small, _ = spots(p, 7, .02, .08, .45)
     small = small + ragged(p, .10, ((.05, .04),), .015)
     bare = step(.02, .028, f)
     undercoat = np.maximum(step(-.075, -.069, g), step(0, .006, small))
@@ -310,9 +310,9 @@ def panels():
     worn = step(.64, .70, p.fbm(.6, 1.9) * .75 + p.fbm(.10, 1.8) * .25)
     rib = step(.36, .60, t) * (1 - worn * .7) * field
     c = mix(c, c * .74, field * (1 - stone))
-    c = mix(c, pebble * (.86 + .28 * k[1])[..., None], stone * (.40 + .30 * worn))
-    c = c * (1 - .22 * field * (1 - rib) + .08 * rib)[..., None]
-    h += field * (-.011 + stone * (.0008 + .0012 * tone)) + rib * .014
+    c = mix(c, pebble * (.86 + .28 * k[1])[..., None], stone * (.24 + .24 * worn))
+    c = c * (1 - .10 * field * (1 - rib) + .04 * rib)[..., None]
+    h += field * (-.011 + stone * (.0008 + .0012 * tone)) + rib * .006
     # Chamfer, joint and the old sealant in it, split and hanging out.
     h -= step(.035, .012, e) * .005 + joint * .022
     seal = joint * step(.30, .42, p.fbm(.45, 1.8))

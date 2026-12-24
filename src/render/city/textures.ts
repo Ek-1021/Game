@@ -38,6 +38,7 @@ function setUp(t: DataArrayTexture, color: boolean): DataArrayTexture {
   t.wrapS = t.wrapT = RepeatWrapping;
   t.magFilter = LinearFilter;
   t.minFilter = LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
   t.anisotropy = 4;
   if (color) t.colorSpace = SRGBColorSpace;
   t.needsUpdate = true;
@@ -119,7 +120,7 @@ export class CityTextures {
     for (let k = 0; k < most && this.ready.length > 0; k++) {
       const job = this.ready.shift() as Job;
       const image = job.texture.image as unknown as ImageBitmap;
-      this.arrays ??= { color: this.allocate(image.width, true), detail: this.allocate(image.width, false) };
+      this.arrays ??= { color: this.allocate(renderer, image.width, true), detail: this.allocate(renderer, image.width, false) };
       const into = job.color ? this.arrays.color : this.arrays.detail;
       this.copied++;
       // The smaller sizes are worked out from the whole array, once, with its last picture.
@@ -145,10 +146,12 @@ export class CityTextures {
     this.arrays?.detail.dispose();
   }
 
-  /** Room for every layer on the graphics card, still empty. */
-  private allocate(size: number, color: boolean): DataArrayTexture {
+  /** Room for every layer and its smaller sizes on the graphics card, still empty. */
+  private allocate(renderer: WebGLRenderer, size: number, color: boolean): DataArrayTexture {
     const t = setUp(new DataArrayTexture(null, size, size, SURFACES.length), color);
     t.source.dataReady = false;
+    // Now, while it asks for mipmaps: the room for them is only made here.
+    renderer.initTexture(t);
     return t;
   }
 }

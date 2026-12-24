@@ -1481,7 +1481,7 @@ def poster(d, w, h, ang, col, ink, torn=.006, away=None):
     c = mix(c, lin('#463a2b'), step(.030, .0, -e) * .40)
     c = mix(c, lin('#8d877b'), lift * .75)
     bubbles = d.blur(d.fbm(.06, 2.4, 1, 1.6), .003)
-    z = .002 + (bubbles - .5) * .010 + lift * .004
+    z = .002 + (bubbles - .5) * .0025 + lift * .004
     t.lay(k, c, z)
     d.drop(t, dark=.55, reach=.007)
     return u, v, e

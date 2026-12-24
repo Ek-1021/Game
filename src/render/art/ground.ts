@@ -30,11 +30,11 @@ export const WEAR = {
   gutter: 0.34,
   kerb: { width: 0.17, rise: 0.035, bevel: 0.025, stone: 1 },
   /** Along the chunk's four half-roads. */
-  roadCracks: [5, 9],
+  roadCracks: [9, 14],
   roadPatches: [2, 4],
   potholes: [1, 3],
-  crazed: [1, 3],
-  seals: [1, 3],
+  crazed: [2, 4],
+  seals: [2, 4],
   roadOil: [2, 5],
   skids: [0, 2],
   drains: 0.35,
@@ -174,7 +174,7 @@ class GroundBuilder {
           tint = shade(tint, 1.12);
           break;
         case 'rubble':
-          share = 0.2 + 0.75 * ramp(0.35, 0.75, slow * 0.55 + mid * 0.45);
+          share = 0.32 + 0.66 * ramp(0.3, 0.7, slow * 0.55 + mid * 0.45);
           wet *= 0.75;
           break;
         default: {
@@ -338,7 +338,7 @@ class GroundBuilder {
     });
     some(WEAR.roadCracks, () => {
       const p = this.onRoad(1.1, 2.2);
-      this.mark(r.pick(['crack_1', 'crack_2', 'crack_3']), p.x, p.z, r.chance(0.6) ? half(p.yaw) : r.range(0, 6.28), { scale: r.range(0.8, 1.35), mirror: r.chance(0.5) });
+      this.mark(r.pick(['crack_1', 'crack_2', 'crack_3']), p.x, p.z, r.chance(0.6) ? half(p.yaw) : r.range(0, 6.28), { scale: r.range(1.05, 1.8), mirror: r.chance(0.5) });
     });
     some(WEAR.roadOil, () => {
       const p = this.onRoad(1.2, 1.5);
