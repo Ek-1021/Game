@@ -134,6 +134,8 @@ describe('buildChunkGeometry', () => {
     expect(triCount(g.buildings)).toBeGreaterThan(500);
     const bare = buildChunkGeometry({ ...withBuildings, buildings: [], props: [] }, kit);
     expect(triCount(bare.buildings)).toBe(0);
-    expect(triCount(g.marks)).toBeGreaterThan(triCount(bare.marks) + 40);
+    // Walls carry the stains; the ground's own marks are of another layer.
+    const stains = (m: BufferGeometry) => Array.from({ length: m.getAttribute('surf').count }, (_, i) => m.getAttribute('surf').getX(i)).filter((l) => l === LAYER.stains).length / 4;
+    expect(stains(g.marks)).toBeGreaterThan(stains(bare.marks) + 10);
   });
 });

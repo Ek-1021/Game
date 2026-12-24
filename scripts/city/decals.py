@@ -624,6 +624,37 @@ def seal_1(d):
     return d.done(ao=.3, strength=1.6)
 
 
+@picture(MARKS, 2.0, .36, 206, name='joint_1', open_=.55, weed=26)
+@picture(MARKS, 2.0, .36, 217, name='joint_2', open_=.30, weed=9)
+def joint(d, open_, weed):
+    """The seam between two poured slabs, end to end so that seams join up: crumbled edges, earth in the gap, weeds."""
+    r = d.r
+    n = d.W
+    mid = d.hh / 2
+    ends = np.clip(np.minimum(d.x[0], d.w - d.x[0]) / .12, 0, 1)
+    off = mid + (d.curve(.5) - .5) * .012 * ends
+    e = np.abs(d.y - off[None])
+    # Edges have broken away in bites, more here than there.
+    a, b, i, m = d.cells(.05, 1.2, warp=.012, wave=.05)
+    bite = d.each(e + (d.fbm(.45, 1.8) - .5) * .13 * ends[None], i, m) < .012 + .020 * open_
+    bite = bite & (d.fbm(.6, 1.6) < .35 + .45 * open_)
+    gap = .0055 + .004 * d.fbm(.3, 1.6)
+    k = np.maximum(step(gap + .002, gap - .002, e), d.blur(bite * 1., .0022))
+    d.lay(step(.09, .0, e + (d.fbm(.10, 1.5) - .5) * .06) * .34, lin('#3b362f'))
+    d.lay(k * .96, soil(d, '#1b1815', '#3d362d'), -.012 * k + (d.fbm(.02) - .5) * .003)
+    d.drop(gravel(d, 60, (.003, .009), k * .8), dark=.35, reach=.005)
+    for part in (0, 1):
+        t = d.sheet()
+        for _ in range(weed):
+            x = r.uniform(.12, d.w - .12)
+            y = off[int(x * d.ppm)]
+            for _ in range(r.integers(3, 9)):
+                L = r.uniform(.03, .11) * (1.1 - .3 * part)
+                blade(t, x + r.normal(0, .012), y + r.normal(0, .005), r.uniform(0, 6.3), L, r.uniform(.0018, .0036), lin(BLADE[r.integers(len(BLADE))]) * r.uniform(.6, 1.1), r.normal(0, .8), r.uniform(.1, .3))
+        d.drop(t, dark=.5, reach=.007)
+    return d.done(ao=.4, strength=1.3, steep=1.2, guard=(0, 0, 1, 1))
+
+
 @picture(MARKS, 1.2, 1.2, 211, name='oil_1', spots=9, big=.36)
 @picture(MARKS, 1.2, 1.2, 224, name='oil_2', spots=22, big=.22)
 def oil(d, spots, big):

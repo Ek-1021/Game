@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildGround as lay, groundHeightAt, LETTERED_LANES, SIDEWALK_Y } from '../../src/render/art/ground';
 import { MeshBuilder } from '../../src/render/city/mesh-builder';
-import { LAYER } from '../../src/render/city/pictures';
-import { type BlockKind, type ChunkLayout, generateChunk } from '../../src/sim/city-layout';
+import { LAYER, PICTURES } from '../../src/render/city/pictures';
+import { type BlockKind, CHUNK_SIZE, type ChunkLayout, generateChunk } from '../../src/sim/city-layout';
 import { kit } from './city-stuff';
 
 const SEED = 20261216;
@@ -134,9 +134,10 @@ describe('buildGround', () => {
   });
 
   it('keeps what one can walk over low: kerbs, grass, lumps of rubble', () => {
-    for (const kind of ['plaza', 'buildings', 'parking'] as const) {
+    // Grass grows in the seams of a yard, below the knee; squares and car parks are bare.
+    for (const [kind, most] of [['plaza', 0.05], ['parking', 0.05], ['buildings', 0.31]] as const) {
       const p = buildGround(chunkOf(kind)).ground.getAttribute('position');
-      for (let i = 0; i < p.count; i++) if (p.getY(i) > SIDEWALK_Y + 0.05) throw new Error(`${kind}: ${p.getY(i)}`);
+      for (let i = 0; i < p.count; i++) if (p.getY(i) > SIDEWALK_Y + most) throw new Error(`${kind}: ${p.getY(i)}`);
     }
     const p = buildGround(chunkOf('rubble')).ground.getAttribute('position');
     let raised = 0;
@@ -156,6 +157,20 @@ describe('buildGround', () => {
         worn++;
       }
       expect(worn).toBeGreaterThan(20);
+    }
+  });
+
+  it('pours the yards in slabs, and draws no seam through a building', () => {
+    const joints = ['joint_1', 'joint_2'] as const;
+    const layout = chunkOf('buildings');
+    const lay = vi.spyOn(MeshBuilder.prototype, 'lay');
+    buildGround(layout);
+    const seams = lay.mock.calls.filter(([picture]) => joints.some((j) => PICTURES[j] === picture));
+    lay.mockRestore();
+    expect(seams.length).toBeGreaterThan(30);
+    for (const [, x, z] of seams) {
+      const inside = layout.buildings.some((b) => Math.abs(x + layout.cx * CHUNK_SIZE - b.x) < b.w / 2 && Math.abs(z + layout.cz * CHUNK_SIZE - b.z) < b.d / 2);
+      expect(inside, `${x}, ${z}`).toBe(false);
     }
   });
 

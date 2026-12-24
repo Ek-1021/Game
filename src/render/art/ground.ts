@@ -30,6 +30,10 @@ const SIDEWALK_IN = ASPHALT + 2;
 export const WEAR = {
   /** One piece of a demolished house's floor lies about so far from the next (m). */
   slab: 3.1,
+  /** A yard is poured in squares of this size (m); two metres of seam are one picture. */
+  pour: 4,
+  yardWeeds: 0.3,
+  yardMarks: [18, 28],
   gutter: 0.34,
   kerb: { width: 0.17, rise: 0.035, bevel: 0.025, stone: 1 },
   /** Along the chunk's four half-roads. */
@@ -189,9 +193,12 @@ class GroundBuilder {
           wet *= 0.75;
           break;
         default: {
-          // Yards: debris gathers along the walls.
-          share = 0.2 + 0.5 * mid;
-          tint = shade(tint, 0.82);
+          // Yards: poured slabs, broken up in a few places and along the walls, where debris gathers.
+          const wall = this.wallDistance(lx, lz);
+          share = Math.max(0.95 * ramp(0.55, 0.78, slow * 0.6 + mid * 0.4), 0.62 * ramp(2.2, 0.2, wall) * ramp(0.35, 0.7, mid));
+          // No two pours are of one colour; feet and rain darken them towards the walls.
+          const pour = hash2(Math.floor((lx - SIDEWALK_IN) / WEAR.pour), Math.floor((lz - SIDEWALK_IN) / WEAR.pour), this.layout.cx * 57 + this.layout.cz) / 4294967296;
+          tint = shade(blend(tint, [1, 0.95, 0.86], 0.6 * noise(wx, wz, 7, 0x2e)), (0.56 + 0.2 * pour) * (1 - 0.18 * ramp(1.6, 0, wall)));
           wet *= 0.8;
         }
       }
@@ -222,6 +229,13 @@ class GroundBuilder {
   /** Whether (x, z) is within `margin` metres of a building's footprint (negative: that far inside it). */
   atBuilding(x: number, z: number, margin: number): boolean {
     return this.layout.buildings.some((b) => Math.abs(x + this.ox - b.x) < b.w / 2 + margin && Math.abs(z + this.oz - b.z) < b.d / 2 + margin);
+  }
+
+  /** How far (x, z) is from the nearest building (0 inside one). */
+  wallDistance(x: number, z: number): number {
+    let near = Infinity;
+    for (const b of this.layout.buildings) near = Math.min(near, Math.hypot(Math.max(Math.abs(x + this.ox - b.x) - b.w / 2, 0), Math.max(Math.abs(z + this.oz - b.z) - b.d / 2, 0)));
+    return near;
   }
 
   surface(): void {
@@ -446,13 +460,37 @@ class GroundBuilder {
       const p = ring(r.chance(0.6) ? 0.22 : r.int(1, 2));
       if (this.fits(p.x, p.z, 0.3)) this.mark(r.pick(['weeds_1', 'weeds_2']), p.x, p.z, p.yaw + r.range(-0.2, 0.2), { scale: r.range(0.7, 1.3), mirror: r.chance(0.5) });
     });
-    if (this.layout.kind === 'plaza' || this.layout.kind === 'buildings') {
+    if (this.layout.kind === 'plaza') {
       for (let k = r.int(8, 14); k > 0; k--) {
         const x = r.range(SIDEWALK_IN + 1, S - SIDEWALK_IN - 1);
         const z = r.range(SIDEWALK_IN + 1, S - SIDEWALK_IN - 1);
         if (!this.fits(x, z, 1)) continue;
         this.mark(r.pick(['leaves', 'litter', 'dust', 'dust', 'crack_1', 'crack_2', 'crack_3', 'oil_2', 'weeds_1']), x, z, r.range(0, 6.28), { scale: r.range(0.7, 1.2), mirror: r.chance(0.5) });
       }
+    }
+  }
+
+  /** The seams between a yard's slabs, with grass in them, and what the years did to the concrete. */
+  yard(): void {
+    const r = this.rng;
+    const [lo, hi] = [SIDEWALK_IN, S - SIDEWALK_IN];
+    for (let line = lo + WEAR.pour; line < hi; line += WEAR.pour) {
+      for (let t = lo + 1; t < hi; t += 2) {
+        for (const vertical of [true, false]) {
+          const [x, z] = vertical ? [line, t] : [t, line];
+          const along = (q: number): readonly [number, number] => (vertical ? [x, z + q] : [x + q, z]);
+          if ([-1, 0, 1].some((q) => this.atBuilding(...along(q), 0.12))) continue;
+          this.mark(r.chance(0.45) ? 'joint_1' : 'joint_2', x, z, (vertical ? Math.PI / 2 : 0) + (r.chance(0.5) ? Math.PI : 0), { mirror: r.chance(0.5) });
+          if (r.chance(WEAR.yardWeeds)) this.tuft(...along(r.range(-0.9, 0.9)), r.range(0.12, 0.3), blend([1.0, 1.0, 0.85], [1.5, 1.3, 0.95], r.next()));
+        }
+      }
+    }
+    for (let k = r.int(WEAR.yardMarks[0], WEAR.yardMarks[1]); k > 0; k--) {
+      const x = r.range(lo + 1, hi - 1);
+      const z = r.range(lo + 1, hi - 1);
+      if (!this.fits(x, z, 1)) continue;
+      const name = r.pick(['crack_1', 'crack_2', 'crack_3', 'crack_2', 'patch_2', 'seal_1', 'oil_1', 'oil_2', 'dust', 'leaves', 'leaves', 'litter', 'rubble_scatter'] as const);
+      this.mark(name, x, z, name === 'patch_2' ? (r.int(0, 3) * Math.PI) / 2 : r.range(0, 6.28), { scale: r.range(0.8, 1.25), mirror: r.chance(0.5) });
     }
   }
 
@@ -578,6 +616,7 @@ class GroundBuilder {
     if (kind === 'parking') this.lotMarks();
     else if (kind === 'rubble') this.ruins();
     else if (kind === 'park') this.lawn();
+    else if (kind === 'buildings') this.yard();
   }
 }
 
