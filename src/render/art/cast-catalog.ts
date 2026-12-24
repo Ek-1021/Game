@@ -1,6 +1,6 @@
 /** The characters in the model lab: each one moving as in the game, or all of them side by side. */
 import { Color, Group, Matrix4, Mesh, Vector3 } from 'three';
-import { BOSS, EXPLODER, PLAYER, RUNNER, SIM, SPITTER, TANK, WALKER, WEAPONS } from '../../config/balance';
+import { BOSS, EXPLODER, LOOT_KINDS, type LootKind, PLAYER, RUNNER, SIM, SPITTER, TANK, WALKER, WEAPON_IDS, type WeaponId, WEAPONS } from '../../config/balance';
 import { PAL } from '../../config/palette';
 import { type Frame, frameOf } from '../rig/gait';
 import { poseSurvivor } from '../rig/poses';
@@ -13,6 +13,7 @@ import { createRigidMaterial } from '../skin/skin-material';
 import { type Loadout, SoldierView } from '../soldier-view';
 import type { CatalogEntry, CatalogModel } from './catalog';
 import type { RackItem } from './models/gun-rack';
+import { gunAsLoot, type SupplyItem } from './models/supply-rack';
 
 const DEMO = { fallSec: 0.9, deathLoopSec: 2.4, chaseSec: 0.8, idleSec: 0.9 } as const;
 
@@ -182,7 +183,32 @@ const gun = (item: RackItem, note: string): CatalogEntry => ({
   note,
 });
 
+const supplyMesh = (cast: Cast, item: SupplyItem): Mesh => {
+  const mesh = new Mesh(cast.supply.model(item), createRigidMaterial({ textures: cast.supply.textures, detail: 'full', reflections: nightReflections() }));
+  mesh.castShadow = true;
+  return mesh;
+};
+
+/** A piece of loot as it comes out of the crate, standing on the ground; `gun:<name>` is one of the guns. */
+async function lootModel(anim: string): Promise<CatalogModel> {
+  const cast = await loadCast({ only: ['soldier'] });
+  if (anim.startsWith('gun:')) {
+    const mesh = new Mesh(cast.guns.gun(anim.slice(4) as WeaponId), gunMaterial(cast));
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.copy(gunAsLoot(mesh.geometry));
+    mesh.castShadow = true;
+    return { object: new Group().add(mesh) };
+  }
+  return { object: supplyMesh(cast, anim as Exclude<LootKind, 'gun'>) };
+}
+
 export const CAST_CATALOG: Record<string, CatalogEntry> = {
+  crate: { build: async () => ({ object: supplyMesh(await loadCast({ only: ['soldier'] }), 'crate') }), note: 'İkmal sandığı — zeytin yeşili askerî sandık, sarı yıldız' },
+  loot: {
+    build: lootModel,
+    note: 'Sandık ganimeti — sağlık çantası, cephane kutusu, bantlı şarjörler, ışık çubukları, mıknatıs, donduran tüp, rütbe, silah',
+    anims: [...LOOT_KINDS.filter((k) => k !== 'gun'), ...WEAPON_IDS.map((w) => `gun:${w}`)],
+  },
   survivor: soldier('Asker — tabancayla', {}),
   'survivor-dual': soldier('Asker — çift tabanca', { dual: true }),
   'survivor-rifle': soldier('Asker — M4A1 omuzda, tabanca kılıfta', { weapon: 'rifle', stowed: 'pistol' }),

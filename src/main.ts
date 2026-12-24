@@ -35,7 +35,7 @@ const cityView = new CityView(app.setup.scene, app.quality, { builder: cityBuild
 app.addSystem(cityView);
 const gameView = new GameView(app.setup.scene, app.quality);
 app.addSystem(gameView);
-const fxView = new FxView(app.setup.scene, app.quality, { onVignette: createDamageOverlay(root) });
+const fxView = new FxView(app.setup.scene, app.quality, { onVignette: createDamageOverlay(root), onCold: (cold) => app.setup.setFrost(cold) });
 app.addSystem(fxView);
 // The characters and guns are files; the menu shows at once and play waits for them.
 let cast: Cast | null = null;
@@ -94,7 +94,7 @@ const maxTexture = app.quality.level === 'high' ? undefined : 1024;
 void loadCast({ onProgress: (share) => (castShare = share), ...(maxTexture ? { maxTexture } : {}) }).then((loaded) => {
   cast = loaded;
   gameView.equip(loaded);
-  fxView.equip(loaded.guns);
+  fxView.equip(loaded);
   ui.picturesReady();
   root.dataset.cast = '1';
 });

@@ -4,6 +4,7 @@ import { createPose, composeRig, setPart } from '../../src/render/rig/rig';
 import { WK } from '../../src/render/rig/skeletons';
 import { createActor } from '../../src/render/skin/actors';
 import { createRigidMaterial } from '../../src/render/skin/skin-material';
+import { RIME } from '../../src/render/skin/rime';
 import type { SkinnedCrowd } from '../../src/render/skin/skinned-crowd';
 import { castFromDisk, posedVertices, skinModel } from './support/cast';
 
@@ -20,13 +21,15 @@ describe('SkinnedCrowd', () => {
     const root = new Matrix4().makeRotationY(1).setPosition(-4, 0, 7);
     crowd.begin();
     crowd.add(new Matrix4().makeTranslation(3, 0, -2), pose, { flash: 0 });
-    crowd.add(root, pose, { flash: 0.75, shade: -0.5, heat: 0.25 });
+    crowd.add(root, pose, { flash: 0.75, shade: -0.5, heat: 0.25, frost: 0.5 });
     crowd.end();
     expect(crowd.count).toBe(2);
     expect(crowd.mesh.visible).toBe(true);
     expect(crowd.mesh.geometry.instanceCount).toBe(2);
     const look = crowd.mesh.geometry.getAttribute('aBody');
-    expect([look.getX(1), look.getY(1), look.getZ(1)]).toEqual([0.75, -0.5, 0.25]);
+    expect([look.getX(1), look.getY(1), look.getZ(1), look.getW(1)]).toEqual([0.75, -0.5, 0.25, 0.5]);
+    // A body nothing was said about is neither hot nor frozen.
+    expect([look.getZ(0), look.getW(0)]).toEqual([0, 0]);
 
     // The rows of the bone texture are part × bind, three texels a part.
     const parts = rig.parts.map(() => new Matrix4());
@@ -89,10 +92,13 @@ describe('the character materials', () => {
     for (const [quality, lib] of [['high', ShaderLib.physical], ['low', ShaderLib.lambert]] as const) {
       const s = compile(crowdOf(1, quality).mesh.material, lib);
       expect(s.vertexShader).toContain('transformed = ( skinned * vec4( transformed, 1.0 ) ).xyz;');
-      expect(s.vertexShader).toContain('attribute vec3 aBody;');
+      expect(s.vertexShader).toContain('attribute vec4 aBody;');
       expect(s.fragmentShader).toContain('uFlashColor * vFlash');
       expect(s.fragmentShader).toContain('uLift');
       expect(s.fragmentShader).toContain('bodyGlow');
+      // The rime of a freeze, in the same program at every quality: nothing is compiled when the cold comes.
+      expect(s.fragmentShader).toContain('if ( uRimeAny > 0.0 )');
+      expect(s.uniforms.uRimeAny).toBe(RIME.uRimeAny);
       expect(Object.keys(s.uniforms)).toEqual(expect.arrayContaining(['uBones', 'uFlashColor', 'uDetail', 'uGlow', 'uLift', 'uVivid']));
     }
   });

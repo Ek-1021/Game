@@ -7,6 +7,7 @@
  * `SoundSystem` hooks a director, the soundscape and an AudioEngine into the App.
  */
 import type { App, AppSystem, FrameContext, Screen } from '../app/app';
+import type { LootKind } from '../config/balance';
 import { Rng } from '../core/rng';
 import type { RunEvent } from '../sim/events';
 import type { Run } from '../sim/run';
@@ -53,6 +54,18 @@ export const SOUND = {
   rocketBlastPitch: 0.8,
   explosiveBlastPitch: 1.45,
   explosiveBlastVolume: 0.45,
+  /**
+   * The powder keg's chain. Each pop is turned down by how many others are
+   * still in the ear (they fade from it with `powderFade`), so that a chain of
+   * any density stays about as loud as `1 / powderFade` pops a second; closer
+   * together than `powderGap` they are one sound anyway.
+   */
+  powderFade: 0.3,
+  powderGap: 0.035,
+  /** The chime of each loot, in semitones from the one as written: what heals is low and round, what drives is high. */
+  lootPitch: { heal: -5, damage: -3, attackSpeed: 2, xpGain: 4 },
+  /** A gun taken from a crate also changes guns (`equip`); its own sound comes after that (s). */
+  lootGunDelay: 0.3,
 } as const;
 
 /** Anything that plays named sounds (the AudioEngine, or a test recorder). */
@@ -66,6 +79,9 @@ export class SoundDirector {
   private lastMoan = -Infinity;
   private lastXp = -Infinity;
   private xpSteps = 0;
+  /** Powder pops still in the ear, counted at `lastPowder`, when the last one was played. */
+  private powderLoad = 0;
+  private lastPowder = -Infinity;
   private readonly batch = new Map<SfxName, number>();
   private readonly rng: Rng;
 
@@ -87,6 +103,8 @@ export class SoundDirector {
     this.lastMoan = -Infinity;
     this.lastXp = -Infinity;
     this.xpSteps = 0;
+    this.powderLoad = 0;
+    this.lastPowder = -Infinity;
   }
 
   /** Plays the sounds for one batch of events at time `now` (s); in the `hush` before a horde nobody moans. */
@@ -202,6 +220,10 @@ export class SoundDirector {
         this.emit('explosion', this.at(ev.x, ev.z, this.vary(0.08), true));
         break;
       case 'blast': {
+        if (ev.source === 'powder') {
+          this.powder(ev.x, ev.z, now);
+          break;
+        }
         // A rocket's burst booms deeper than an Exploder's; an Explosive Bullet's pops higher and softer (beta 1.2).
         const opts = this.at(ev.x, ev.z, (ev.source === 'rocket' ? SOUND.rocketBlastPitch : SOUND.explosiveBlastPitch) * this.vary(0.08), true);
         if (ev.source !== 'rocket') opts.volume = (opts.volume ?? 1) * SOUND.explosiveBlastVolume;
@@ -225,7 +247,10 @@ export class SoundDirector {
         this.emit('woodBreak', this.at(ev.x, ev.z, this.vary(0.05)));
         break;
       case 'lootCollected':
-        this.emit('loot', { pitch: this.vary(0.02) });
+        this.loot(ev.kind);
+        break;
+      case 'boostEnded':
+        if (ev.kind === 'freeze') this.emit('thaw', { pitch: this.vary(0.04) });
         break;
       case 'victory':
         this.emit('victory', {});
@@ -244,6 +269,38 @@ export class SoundDirector {
     // The cooldown already limits moans; the per-batch cap would also block
     // ambient moans, which come between event batches.
     this.out.play('moan', this.at(x, z, this.vary(SOUND.moanSpread)));
+  }
+
+  /** What was in the crate is heard: each big find has a sound of its own, the rest a chime at its own height. */
+  private loot(kind: LootKind): void {
+    switch (kind) {
+      case 'freeze':
+        this.emit('freeze', { pitch: this.vary(0.03) });
+        break;
+      case 'magnet':
+        this.emit('magnet', { pitch: this.vary(0.03) });
+        break;
+      case 'levelUp':
+        this.emit('lootRank', { pitch: this.vary(0.03) });
+        break;
+      case 'gun':
+        this.emit('lootGun', { pitch: this.vary(0.03), delay: SOUND.lootGunDelay });
+        break;
+      default:
+        this.emit('loot', { pitch: 2 ** (SOUND.lootPitch[kind] / 12) * this.vary(0.01) });
+    }
+  }
+
+  /** One burst of a powder keg chain, at (x, z). */
+  private powder(x: number, z: number, now: number): void {
+    const since = now - this.lastPowder;
+    if (since >= 0 && since < SOUND.powderGap) return;
+    this.powderLoad = this.powderLoad * Math.exp(-Math.max(0, since) / SOUND.powderFade) + 1;
+    this.lastPowder = now;
+    const opts = this.at(x, z, this.vary(0.14), true);
+    // Loudness adds up by power: dividing it by the load keeps the sum level.
+    opts.volume = (opts.volume ?? 1) / Math.sqrt(this.powderLoad);
+    this.emit('powder', opts);
   }
 
   /** A horde has come: moans from the left, the right and ahead, one after another. */
@@ -316,7 +373,8 @@ export class SoundSystem implements AppSystem {
     const dt = Math.max(0, Math.min(0.25, run.time - this.lastTime));
     this.lastTime = run.time;
     this.scape.update(run, ctx.screen, ctx.dt);
-    if (dt <= 0 || ctx.screen !== 'playing' || hushed(run)) return;
+    // Nobody moans in the ice.
+    if (dt <= 0 || ctx.screen !== 'playing' || hushed(run) || run.boosts.freeze > 0) return;
     const p = run.player;
     const r2 = SOUND.ambientRadius ** 2;
     let near = 0;

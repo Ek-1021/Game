@@ -2,20 +2,24 @@
  * XP orbs: a small faceted light-green gem that spins and bobs half a metre
  * above the street, with a soft glow pool on the ground under it. Colours
  * and motion keep them apart from the spitter's acid (turquoise, arcing,
- * trailing glints) at a glance.
+ * trailing glints) at a glance. An orb the magnet has hold of races in with a
+ * streak of its light behind it.
  */
 import {
   AdditiveBlending,
   BufferGeometry,
   Color,
+  DataTexture,
   DynamicDrawUsage,
   InstancedMesh,
+  LinearFilter,
   Matrix4,
   MeshBasicMaterial,
   MeshLambertMaterial,
   OctahedronGeometry,
   PlaneGeometry,
   Quaternion,
+  RGBAFormat,
   Vector3,
 } from 'three';
 import { PAL } from '../../config/palette';
@@ -39,9 +43,31 @@ export function orbSize(value: number): number {
   return FX.orb.size * Math.min(FX.orb.maxGrow, grow);
 }
 
+/** A streak of light: bright and round at its head (v 0), thinning out to its tail. */
+function streakTexture(): DataTexture {
+  const [w, h] = [16, 64];
+  const data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const along = 1 - (y + 0.5) / h;
+    for (let x = 0; x < w; x++) {
+      const across = Math.abs((x + 0.5) / w - 0.5) * 2;
+      // Narrower toward the tail, so its outline is a drop and not a bar.
+      const side = Math.max(0, 1 - (across / (0.25 + 0.75 * along)) ** 2);
+      const a = side * side * along ** 1.7 * Math.min(1, (1 - along) / 0.06);
+      data.fill(Math.round(255 * a), (y * w + x) * 4, (y * w + x) * 4 + 4);
+    }
+  }
+  const t = new DataTexture(data, w, h, RGBAFormat);
+  t.magFilter = t.minFilter = LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 export class OrbView {
   readonly gems: InstancedMesh<BufferGeometry, MeshLambertMaterial>;
   readonly glows: InstancedMesh<BufferGeometry, MeshBasicMaterial>;
+  /** One for each orb the magnet draws in: its head at the orb, its tail where the orb came from. */
+  readonly streaks: InstancedMesh<BufferGeometry, MeshBasicMaterial>;
 
   constructor(readonly max: number) {
     const gemGeo = new OctahedronGeometry(1, 0);
@@ -68,7 +94,23 @@ export class OrbView {
     });
     this.glows = new InstancedMesh(glowGeo, glowMat, max);
     this.glows.name = 'xpGlows';
-    for (const m of [this.gems, this.glows]) {
+    const streakGeo = new PlaneGeometry(1, 1);
+    // Lying flat, from its tail at the origin's −z to its head on the origin.
+    streakGeo.rotateX(-Math.PI / 2);
+    streakGeo.translate(0, 0, -0.5);
+    const streakMat = new MeshBasicMaterial({
+      color: new Color(PAL.xp).multiplyScalar(FX.magnet.streak.strength),
+      alphaMap: streakTexture(),
+      blending: AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    });
+    this.streaks = new InstancedMesh(streakGeo, streakMat, max);
+    this.streaks.name = 'xpStreaks';
+    this.streaks.visible = false;
+    for (const m of [this.gems, this.glows, this.streaks]) {
       m.instanceMatrix.setUsage(DynamicDrawUsage);
       m.frustumCulled = false;
       m.count = 0;
@@ -77,6 +119,8 @@ export class OrbView {
 
   sync(orbs: readonly Orb[], alpha: number, time: number): void {
     let n = 0;
+    let racing = 0;
+    const S = FX.magnet.streak;
     for (const o of orbs) {
       if (!o.alive || n >= this.max) continue;
       const x = o.prevX + (o.x - o.prevX) * alpha;
@@ -94,20 +138,31 @@ export class OrbView {
       _q.identity();
       _m.compose(_p.set(x, gy + GLOW_LIFT, z), _q, _s.set(r, 1, r));
       this.glows.setMatrixAt(n, _m);
+      const speed = o.vacuum ? Math.hypot(o.vx, o.vz) : 0;
+      if (speed > 1) {
+        _q.setFromAxisAngle(_axis, Math.atan2(o.vx, o.vz));
+        const width = S.width * (size / FX.orb.size);
+        _m.compose(_p.set(x, y, z), _q, _s.set(width, 1, Math.min(S.length[1], Math.max(S.length[0], speed * S.perSpeed))));
+        this.streaks.setMatrixAt(racing++, _m);
+      }
       n++;
     }
     this.gems.count = n;
     this.glows.count = n;
     this.gems.instanceMatrix.needsUpdate = true;
     this.glows.instanceMatrix.needsUpdate = true;
+    this.streaks.count = racing;
+    this.streaks.visible = racing > 0;
+    if (racing > 0) this.streaks.instanceMatrix.needsUpdate = true;
   }
 
   dispose(): void {
-    for (const m of [this.gems, this.glows]) {
+    for (const m of [this.gems, this.glows, this.streaks]) {
       m.geometry.dispose();
       m.material.dispose();
       m.dispose();
     }
     this.glows.material.alphaMap?.dispose();
+    this.streaks.material.alphaMap?.dispose();
   }
 }

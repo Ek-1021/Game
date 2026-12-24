@@ -6,6 +6,8 @@ import { CHARACTER_VIEW, GameView, runnerHidden } from '../../src/render/game-vi
 import { SIDEWALK_Y } from '../../src/render/art/ground';
 import { QUALITY } from '../../src/render/quality';
 import { Run } from '../../src/sim/run';
+import { FX } from '../../src/render/fx/fx-config';
+import { RIME } from '../../src/render/skin/rime';
 import { castFromDisk, gunModel, skinModel } from './support/cast';
 
 const cast = castFromDisk();
@@ -241,5 +243,109 @@ describe('the ghosts\u2019 material', () => {
     expect(shader.fragmentShader.indexOf('diffuseColor.a = min(1.0')).toBeLessThan(shader.fragmentShader.indexOf('#include <opaque_fragment>'));
     expect(shader.uniforms.uGhostOpacity).toEqual({ value: CHARACTER_VIEW.stealth.opacity });
     expect(CHARACTER_VIEW.stealth.opacity).toBeLessThan(0.1);
+  });
+});
+
+describe('a freeze', () => {
+  /** A crowd of every kind that has walked for a while, and what steps it: `dt` of the run a frame. */
+  const caught = () => {
+    const scene = new Scene();
+    const view = equipped(scene);
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    view.onRunStart(run);
+    for (const [i, kind] of (['walker', 'walker', 'spitter', 'exploder', 'boss'] as const).entries()) run.spawnEnemy(kind, 4 + i * 2, 5 - i).emerge = 0;
+    const step = (n: number, dt = 1 / 60) => {
+      for (let i = 0; i < n; i++) {
+        run.time += dt;
+        for (const e of run.enemies) {
+          e.prevX = e.x;
+          e.prevZ = e.z;
+          // As the simulation does it: nothing of a frozen zombie moves on.
+          if (run.boosts.freeze > 0 && e.emerge <= 0) continue;
+          e.x -= 0.02;
+          e.animPhase += 0.02;
+        }
+        view.frame(ctx(run));
+      }
+    };
+    const actors = () => view.actors!;
+    const crowds = () => [actors().walkerA.crowd, actors().walkerB.crowd, actors().spitters.crowd, actors().exploders.crowd, actors().bosses.crowd];
+    /** Every bone of every zombie, as the graphics card gets it. */
+    const poses = () => crowds().map((c) => [...(c.bones.image as unknown as { data: Float32Array }).data.slice(0, c.count * c.rig.parts.length * 12)]);
+    const frosts = () => crowds().flatMap((c) => Array.from({ length: c.count }, (_, i) => c.mesh.geometry.getAttribute('aBody').getW(i)));
+    const drawn = () => {
+      let n = 0;
+      scene.traverseVisible((o) => {
+        if ((o as Mesh).isMesh) n++;
+      });
+      return n;
+    };
+    return { view, run, step, poses, frosts, drawn };
+  };
+
+  it('holds every zombie in the pose it was caught in, rime growing over it, and lets it go on from there', () => {
+    const { run, step, poses, frosts, drawn } = caught();
+    const furthest = (a: number[][], b: number[][]) => Math.max(...a.map((c, k) => Math.max(...c.map((v, i) => Math.abs(v - b[k]![i]!)))));
+    step(39);
+    const last = poses();
+    step(1);
+    /** How far a bone moves in one frame of walking. */
+    const stride = furthest(poses(), last);
+    expect(stride).toBeGreaterThan(0);
+    expect(frosts().every((f) => f === 0)).toBe(true);
+    expect(RIME.uRimeAny.value).toBe(0);
+    const [before, meshes] = [poses(), drawn()];
+    run.boosts.freeze = 6;
+    step(1);
+    const held = poses();
+    step(100);
+    expect(poses()).toEqual(held);
+    expect(frosts()).toHaveLength(5);
+    expect(frosts().every((f) => f === 1)).toBe(true);
+    expect(RIME.uRimeAny.value).toBe(1);
+    // The pose of the last frame before the ice, a frame's walk apart at most; and not one more thing to draw.
+    expect(furthest(held, before)).toBeLessThan(stride * 1.5);
+    expect(drawn()).toBe(meshes);
+    run.boosts.freeze = 0;
+    step(1);
+    // No jump: the time in the ice is not walked off at once.
+    expect(furthest(poses(), held)).toBeLessThan(stride * 2);
+    step(90);
+    expect(poses()).not.toEqual(held);
+    expect(RIME.uRimeAny.value).toBe(0);
+  });
+
+  it('has them strain against the ice just before it gives way', () => {
+    const { run, step, poses } = caught();
+    step(10);
+    run.boosts.freeze = 3;
+    step(2);
+    const held = poses();
+    run.boosts.freeze = FX.freeze.shiverSec * 0.3;
+    step(1);
+    expect(poses()).not.toEqual(held);
+    poses().forEach((c, k) => c.forEach((v, i) => expect(Math.abs(v - held[k]![i]!)).toBeLessThan(0.1)));
+  });
+
+  it('lets one that is still climbing out of the ground come up first', () => {
+    const { run, step, frosts } = caught();
+    run.enemies.length = 1;
+    run.enemies[0]!.emerge = 0.5;
+    run.boosts.freeze = 5;
+    step(30);
+    expect(frosts()).toEqual([0]);
+    run.enemies[0]!.emerge = 0;
+    step(60);
+    expect(frosts()).toEqual([1]);
+  });
+
+  it('is forgotten with the run', () => {
+    const { view, run, step } = caught();
+    run.boosts.freeze = 5;
+    step(60);
+    expect(view.cold.value).toBe(1);
+    view.onRunStart(new Run({ seed: 2, aimMode: 'auto', spawning: false }));
+    expect(view.cold.value).toBe(0);
+    expect(RIME.uRimeAny.value).toBe(0);
   });
 });

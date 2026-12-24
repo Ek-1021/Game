@@ -47,6 +47,18 @@ describe('SoundSystem', () => {
     expect(calls.length).toBe(0);
   });
 
+  it('has nobody moan in the ice of a freeze', () => {
+    const { calls, sys, run, ctx } = setup();
+    for (let i = 0; i < 30; i++) run.spawnEnemy('walker', run.player.x + 3 + (i % 5), run.player.z + Math.floor(i / 5));
+    sys.frame(ctx());
+    run.boosts.freeze = 8;
+    for (let i = 0; i < 1200; i++) {
+      run.time += 1 / 30;
+      sys.frame(ctx());
+    }
+    expect(calls).toEqual([]);
+  });
+
   it('holds the crowd\'s breath before a horde, its attacks included, but not the other warnings', () => {
     const { calls, sys, run, ctx } = setup(true);
     for (let i = 0; i < 30; i++) run.spawnEnemy('walker', run.player.x + 3 + (i % 5), run.player.z + Math.floor(i / 5));

@@ -1,4 +1,5 @@
 /** Loading the characters: every file asked for, progress told, and a file that fails asked for again. */
+import { RepeatWrapping } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RETRY_SEC } from '../../src/core/persist';
 import { CAST_NAMES, loadCast } from '../../src/render/skin/cast';
@@ -32,6 +33,12 @@ describe('loadCast', () => {
     });
     for (const name of CAST_NAMES) expect(cast[name].model.levels.length).toBeGreaterThanOrEqual(2);
     expect(cast.guns.gun('rocketShell').getAttribute('position').count).toBeGreaterThan(0);
+    // The crate, what it holds and the ice of a freeze come with the soldier.
+    expect(cast.supply.model('crate').getAttribute('position').count).toBeGreaterThan(0);
+    expect(cast.supply.model('magnet').getAttribute('position').count).toBeGreaterThan(0);
+    expect(cast.supply.textures.surface).toBeDefined();
+    expect(cast.supply.ice.wrapS).toBe(RepeatWrapping);
+    expect(asked).toContain('frost.webp');
     expect(new Set(asked).size).toBe(asked.length);
     expect(shares).toHaveLength(asked.length);
     expect(shares).toEqual([...shares].sort((a, b) => a - b));
