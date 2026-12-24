@@ -36,6 +36,8 @@ function fakeRun(): UiRun {
     cheatGun: () => false,
     canCheatAttachment: () => false,
     cheatAttachment: () => false,
+    canCheatLoot: () => true,
+    cheatLoot: () => true,
     cheatHeal: () => {},
     cheatEnemyStep: () => 0,
     cheatSpecialStep: () => 0,

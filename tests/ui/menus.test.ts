@@ -52,6 +52,8 @@ const RUN: CheatSource = {
   cheatGun: () => false,
   canCheatAttachment: () => false,
   cheatAttachment: () => false,
+  canCheatLoot: () => true,
+  cheatLoot: () => true,
   cheatHeal: () => {},
   cheatEnemyStep: () => 0,
   cheatSpecialStep: () => 0,
@@ -1214,6 +1216,7 @@ describe('Menus', () => {
         // Game
         'gameSpeed',
         'crateRate',
+        'loot',
         // Zombies, each kind with its values and its own cheat
         'walker:hp',
         'walker:damage',
@@ -1454,6 +1457,40 @@ describe('Menus', () => {
       expect(run.cheats.infiniteAmmo).toBe(true);
       flip('godMode');
       expect(run.invulnerable).toBe(false);
+    });
+
+    describe('the Loot list', () => {
+      const tile = (kind: string) => menus.el.querySelector<HTMLButtonElement>(`[data-loot="${kind}"]`)!;
+      const openLoot = (run: Run) => {
+        settings.update({ cheats: true });
+        menus.showCheats(run, () => calls.push('back-to-pause'));
+        cheatRow('loot').querySelector<HTMLButtonElement>('button')!.click();
+      };
+
+      it('lists every loot of the crates; a tap leaves one at the survivor’s feet and counts it', () => {
+        const run = openRun();
+        openLoot(run);
+        expect(menus.el.querySelector('h2')?.textContent).toBe(STR.cheats.lootTitle);
+        expect([...menus.el.querySelectorAll<HTMLElement>('.loot-tile')].map((e) => e.dataset.loot)).toEqual([...LOOT_KINDS]);
+        expect(tile('freeze').querySelector('.gun-tile-name')?.textContent).toBe(STR.supply.loot.freeze);
+        expect(tile('freeze').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.get);
+        tile('freeze').click();
+        tile('freeze').click();
+        expect(run.loot.map((l) => [l.kind, l.x, l.z])).toEqual([
+          ['freeze', run.player.x, run.player.z],
+          ['freeze', run.player.x, run.player.z],
+        ]);
+        expect(tile('freeze').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.lootDropped(2));
+        expect(tile('magnet').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.get);
+      });
+
+      it('has no gun to give once every gun is owned', () => {
+        const run = openRun();
+        for (const id of WEAPON_IDS) run.player.levels = { ...run.player.levels, [id]: 1 };
+        openLoot(run);
+        expect(tile('gun').disabled).toBe(true);
+        expect(tile('gun').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.lootNoGun);
+      });
     });
 
     describe('the Guns list (W2)', () => {

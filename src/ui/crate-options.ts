@@ -23,7 +23,7 @@ import { h } from './dom';
 import { icon, type IconName } from './icons';
 
 /** The magnet is the pickup range card's horseshoe, a gun the first one there is. */
-const LOOT_ICON: Readonly<Record<LootKind, IconName>> = {
+export const LOOT_ICON: Readonly<Record<LootKind, IconName>> = {
   heal: 'heal',
   damage: 'damage',
   attackSpeed: 'attackSpeed',

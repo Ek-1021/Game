@@ -5,6 +5,7 @@ import {
   MAP,
   MAX_UPGRADE_LEVEL,
   PASSIVES,
+  RARITIES,
   RARITY_WEIGHT,
   NEW_GUN_UNLOCK,
   WEAPONS,
@@ -22,6 +23,7 @@ import {
   EXPLOSIVE_BULLETS,
   NAPALM,
   PIERCE,
+  type Rarity,
   type WeaponId,
 } from '../../src/config/balance';
 import { GAME_VERSION } from '../../src/config/version';
@@ -33,9 +35,9 @@ import { computeStats, initialLevels, NO_SUPPLY } from '../../src/sim/stats';
 import { rollChoices } from '../../src/sim/upgrades';
 import {
   cardKey,
-  dealOutcomes,
   dealScenario,
   DEAL_SCENARIOS,
+  keyRarity,
   mapInfo,
   passiveLevels,
   pierceLevels,
@@ -48,6 +50,7 @@ import {
   xpRows,
   type CardKey,
 } from '../../src/wiki/wiki-data';
+import { dealOutcomes } from './deal-replay';
 import { wikiDocument, type Block, type Cell, type WikiDoc } from '../../src/wiki/wiki-doc';
 import { wikiEn, wikiTr } from '../../src/wiki/wiki-text';
 
@@ -104,16 +107,20 @@ function docShape(d: WikiDoc): unknown {
 }
 
 describe('wiki data: the level-up deal', () => {
-  it('lists every way a deal can come out, with chances that add up to 1', () => {
-    for (const playerLevel of [1, NEW_GUN_UNLOCK.minPlayerLevel]) {
-      const outcomes = dealOutcomes(initialLevels(), { playerLevel });
-      const total = outcomes.reduce((a, o) => a + o.p, 0);
-      expect(total).toBeCloseTo(1, 12);
-      for (const o of outcomes) {
-        expect(o.cards).toHaveLength(3);
-        expect(new Set(o.cards).size).toBe(3);
-      }
+  it('works out the same chances as the game’s own deal replayed in every order its cards can come', () => {
+    const outcomes = dealOutcomes(initialLevels(), { playerLevel: 1 });
+    expect(outcomes.reduce((a, o) => a + o.p, 0)).toBeCloseTo(1, 12);
+    expect(outcomes.every((o) => o.cards.length === 3 && new Set(o.cards).size === 3)).toBe(true);
+    const cards: Partial<Record<CardKey, number>> = {};
+    const rarities: Partial<Record<Rarity, number>> = {};
+    for (const o of outcomes) {
+      for (const k of o.cards) cards[k] = (cards[k] ?? 0) + o.p;
+      for (const r of new Set(o.cards.map(keyRarity))) rarities[r] = (rarities[r] ?? 0) + o.p;
     }
+    const s = dealScenario('start');
+    expect([...s.pool].sort()).toEqual(Object.keys(cards).sort());
+    for (const k of s.pool) expect(s.cardChance[k]).toBeCloseTo(cards[k]!, 12);
+    for (const r of RARITIES) expect(s.rarityChance[r]).toBeCloseTo(rarities[r] ?? 0, 12);
   });
 
   it('gives each scenario card chances that add up to the three cards dealt', () => {

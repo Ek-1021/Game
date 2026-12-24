@@ -72,11 +72,10 @@ import {
 } from '../config/balance';
 import { lootChances } from '../sim/crate-sim';
 import { GAME_VERSION } from '../config/version';
-import { Rng } from '../core/rng';
 import { BLOCK_KINDS, BLOCK_KIND_WEIGHTS, CHUNK_SIZE, type BlockKind } from '../sim/city-layout';
 import { xpToNext } from '../sim/leveling';
 import { computeStats, gunMaxLevel, initialLevels, NO_ATTACHMENTS, NO_SUPPLY, pierceOf, type UpgradeLevels } from '../sim/stats';
-import { availableUpgrades, cardRarity, rollChoices, type RollOptions, type UpgradeChoice } from '../sim/upgrades';
+import { cardRarity, cardWeight, DEAL_COUNT, dealPool, type RollOptions, type UpgradeChoice } from '../sim/upgrades';
 import { WORLD_MAX, WORLD_MIN } from '../sim/world-bounds';
 
 /** Levels the XP table lists (the player's level, not an upgrade's). */
@@ -85,62 +84,11 @@ export const XP_TABLE_LEVELS = 20;
 /** A card as the deal knows it: an upgrade, the card that brings a new gun, an attachment (X7), or first aid. */
 export type CardKey = `upgrade:${UpgradeId}` | `weapon:${WeaponId}` | `attachment:${AttachmentId}` | 'heal';
 
-export function cardKey(choice: UpgradeChoice): CardKey {
+export function cardKey(choice: UpgradeChoice | ReturnType<typeof dealPool>[number]): CardKey {
   if (choice.kind === 'heal') return 'heal';
   if (choice.kind === 'weapon') return `weapon:${choice.id}`;
   if (choice.kind === 'attachment') return `attachment:${choice.id}`;
   return `upgrade:${choice.id}`;
-}
-
-/**
- * Plays back a chosen sequence of picks to the deal: the n-th weighted pick
- * returns script[n], and the chance of that sequence is multiplied up. A
- * pick past the script returns 0 and is noted, so the caller can branch on
- * it. The deal draws only weighted picks; any other draw is a mistake here.
- */
-class ScriptedRng extends Rng {
-  /** Chance of the scripted picks so far. */
-  probability = 1;
-  /** Options at the first pick past the script, or null when every pick was scripted. */
-  unscripted: number | null = null;
-  private picks = 0;
-
-  constructor(private readonly script: readonly number[]) {
-    super(0);
-  }
-
-  override weightedIndex(weights: readonly number[]): number {
-    const n = this.picks++;
-    const index = this.script[n];
-    if (index === undefined) {
-      if (this.unscripted === null) this.unscripted = weights.length;
-      return 0;
-    }
-    let total = 0;
-    for (const w of weights) total += Math.max(0, w);
-    this.probability *= Math.max(0, weights[index] as number) / total;
-    return index;
-  }
-
-  override next(): number {
-    throw new Error('ScriptedRng: the card deal drew something other than a weighted pick');
-  }
-}
-
-/** Every way a deal can come out, each with its chance (the chances add up to 1). */
-export function dealOutcomes(levels: UpgradeLevels, opts: RollOptions): { cards: CardKey[]; p: number }[] {
-  const out: { cards: CardKey[]; p: number }[] = [];
-  const explore = (script: number[]): void => {
-    const rng = new ScriptedRng(script);
-    const cards = rollChoices(levels, rng, opts);
-    if (rng.unscripted !== null) {
-      for (let i = 0; i < rng.unscripted; i++) explore([...script, i]);
-      return;
-    }
-    out.push({ cards: cards.map(cardKey), p: rng.probability });
-  };
-  explore([]);
-  return out;
 }
 
 /** The guns of the heavy slot (every gun but the pistol). */
@@ -191,18 +139,44 @@ export function keyRarity(key: CardKey): Rarity {
   return cardRarity({ kind: 'upgrade', id: id as UpgradeId });
 }
 
+/**
+ * The exact chances of a deal, summed over every order its cards can be drawn
+ * in (weighted draws without replacement, as rollChoices draws them).
+ */
 export function dealScenario(id: DealScenarioId, gun: WeaponId | null = null): DealScenario {
   const { levels, opts } = scenarioInput(id, gun);
-  const outcomes = dealOutcomes(levels, opts);
-  const cardChance: Partial<Record<CardKey, number>> = {};
-  const rarityChance = Object.fromEntries(RARITIES.map((r) => [r, 0])) as Record<Rarity, number>;
-  for (const o of outcomes) {
-    for (const k of new Set(o.cards)) cardChance[k] = (cardChance[k] ?? 0) + o.p;
-    for (const r of new Set(o.cards.map(keyRarity))) rarityChance[r] += o.p;
-  }
-  const pool: CardKey[] = availableUpgrades(levels).map((u) => `upgrade:${u}` as CardKey);
-  for (const k of Object.keys(cardChance) as CardKey[]) if (!pool.includes(k)) pool.push(k);
-  return { id, gun: id === 'gunOwned' ? gun : null, pool, cardChance, rarityChance };
+  const entries = dealPool(levels, opts);
+  const weights = entries.map(cardWeight);
+  const bits = entries.map((e) => 1 << RARITIES.indexOf(cardRarity(e)));
+  const drawn = entries.map(() => false);
+  /** Chance that each card is drawn, and that the cards drawn are of just this set of rarities. */
+  const cards = entries.map(() => 0);
+  const sets = new Array<number>(1 << RARITIES.length).fill(0);
+  const draw = (picks: number, p: number, left: number, set: number): void => {
+    if (picks === 0) {
+      sets[set]! += p;
+      return;
+    }
+    for (let i = 0; i < weights.length; i++) {
+      if (drawn[i]) continue;
+      const q = (p * weights[i]!) / left;
+      cards[i]! += q;
+      drawn[i] = true;
+      draw(picks - 1, q, left - weights[i]!, set | bits[i]!);
+      drawn[i] = false;
+    }
+  };
+  draw(Math.min(DEAL_COUNT, entries.length), 1, weights.reduce((a, w) => a + w, 0), 0);
+  const pool = entries.map(cardKey);
+  return {
+    id,
+    gun: id === 'gunOwned' ? gun : null,
+    pool,
+    cardChance: Object.fromEntries(pool.map((k, i) => [k, cards[i]!])),
+    rarityChance: Object.fromEntries(
+      RARITIES.map((r, bit) => [r, sets.reduce((a, p, set) => (set & (1 << bit) ? a + p : a), 0)]),
+    ) as Record<Rarity, number>,
+  };
 }
 
 /** The deals the wiki works out: the start, the new guns' level, and that level with each heavy gun owned. */

@@ -18,9 +18,11 @@ import {
   CHARACTER_IDS,
   CHARACTERS,
   CHEATS,
+  DEFAULT_CRATE_SETTINGS,
   DIFFICULTY_IDS,
   DIFFICULTY_MODES,
   ENEMY_KINDS,
+  LOOT_KINDS,
   MAP_IDS,
   NEW_WEAPON_RARITY,
   NIGHT,
@@ -36,6 +38,7 @@ import {
   type TimeOfDay,
   type AttachmentId,
   type EnemyKind,
+  type LootKind,
   type SupplyBoost,
   type WeaponId,
 } from '../config/balance';
@@ -78,7 +81,7 @@ import { clear, h } from './dom';
 import { challengeEmblem } from './challenge-emblem';
 import { challengeSheet, challengeTile } from './challenge-view';
 import { foldGroup, radioGroup, stepper, toggle } from './controls';
-import { crateOptions } from './crate-options';
+import { crateOptions, LOOT_ICON } from './crate-options';
 import { icon } from './icons';
 import { MAP_ART, mapPicture } from './map-art';
 
@@ -143,6 +146,9 @@ export interface CheatSource extends StatsSource {
   canCheatAttachment(id: AttachmentId): boolean;
   cheatAttachment(id: AttachmentId): boolean;
   cheatHeal(): void;
+  /** The Loot cheat: leaves a crate's loot at the survivor's feet. */
+  canCheatLoot(kind: LootKind): boolean;
+  cheatLoot(kind: LootKind): boolean;
   /** Y4: the Game and Zombies groups. */
   cheatEnemyStep(kind: EnemyKind, stat: EnemyCheatStat, dir: 1 | -1): number;
   cheatSpecialStep(cheat: SpecialCheat, dir: 1 | -1): number;
@@ -1102,6 +1108,8 @@ export class Menus {
       return st;
     };
     const crates = special('crateRate', C.crateRate);
+    const lootOpen = this.button(C.lootOpen, () => this.showCheatLoot(run, () => this.showCheats(run, back)));
+    lootOpen.classList.add('cheat-loot-open');
 
     // ── Zombies ───────────────────────────────────────────
     const zombieGroups = ENEMY_KINDS.map((kind) => {
@@ -1156,6 +1164,7 @@ export class Menus {
           this.cheatGroup(run, 'game', C.groups.game, [
             row(C.gameSpeed, 'gameSpeed', gameSpeed.el),
             row(C.crateRate, 'crateRate', crates.el),
+            row(C.loot, 'loot', lootOpen),
           ]),
           this.cheatGroup(run, 'zombies', C.groups.zombies, zombieGroups),
         ]),
@@ -1313,6 +1322,57 @@ export class Menus {
     ]);
     this.back = back;
     this.redrawOpen = () => this.showCheatAttachments(run, back);
+  }
+
+  /**
+   * The Loot cheat's list, built like the Guns list: a tile per loot a crate can
+   * hold. A tap leaves one at the survivor's feet, and the tile counts them; they
+   * are taken, as a crate's are, once play goes on.
+   */
+  showCheatLoot(run: CheatSource, back: () => void, dropped: Partial<Record<LootKind, number>> = {}): void {
+    if (!this.deps.settings.get().cheats) return;
+    const t = this.t;
+    const C = t.cheats;
+    const tiles = LOOT_KINDS.map((kind) => {
+      const can = run.canCheatLoot(kind);
+      const rarity = DEFAULT_CRATE_SETTINGS.rarity[kind];
+      const n = dropped[kind] ?? 0;
+      const tile = h(
+        'button',
+        {
+          type: 'button',
+          class: `gun-tile loot-tile cut${can ? '' : ' locked'}`,
+          'data-loot': kind,
+          'data-rarity': rarity,
+          'data-key': `cheat-loot:${kind}`,
+          'aria-label': C.lootDrop(t.supply.loot[kind]),
+        },
+        [
+          h('span', { class: 'gun-tile-art' }, icon(LOOT_ICON[kind])),
+          h('span', { class: 'gun-tile-name' }, t.supply.loot[kind]),
+          h('span', { class: 'gun-tile-rarity' }, rarity === 'never' ? '' : t.rarity[rarity]),
+          h('span', { class: 'gun-tile-state' }, n > 0 ? C.lootDropped(n) : can ? C.get : C.lootNoGun),
+        ],
+      );
+      tile.disabled = !can;
+      tile.addEventListener('click', () => {
+        if (!run.cheatLoot(kind)) return;
+        this.deps.actions.sound?.();
+        this.showCheatLoot(run, back, { ...dropped, [kind]: n + 1 });
+        this.el.querySelector<HTMLElement>(`[data-key="cheat-loot:${kind}"]`)?.focus({ preventScroll: true });
+      });
+      return tile;
+    });
+    this.open('menu-cheat-loot', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, C.lootTitle),
+        h('p', { class: 'hint' }, C.lootHint),
+        h('div', { class: 'gun-tiles' }, tiles),
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
+      ]),
+    ]);
+    this.back = back;
+    this.redrawOpen = () => this.showCheatLoot(run, back, dropped);
   }
 
   /** Gives a gun through the cheat and shows the list again, the focus on its tile. */

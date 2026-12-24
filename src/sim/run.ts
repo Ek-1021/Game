@@ -50,7 +50,7 @@ import {
 } from './cheats';
 import { difficultyAt } from './difficulty';
 import { PLAYER_START } from './city-layout';
-import { CrateDirector, giveGun, lootChances } from './crate-sim';
+import { CrateDirector, crateGuns, giveGun, lootChances } from './crate-sim';
 import { burst, removeCorpses, updateEnemies, updateSpits } from './enemy-sim';
 import type { Bullet, Charge, Crate, Enemy, FireZone, Loot, Orb, Player, Spit } from './entities';
 import type { RunEvent } from './events';
@@ -787,6 +787,18 @@ export class Run {
     this.applyUpgrade(
       replaces ? { kind: 'weapon', id, level: NEW_GUN_LEVEL, replaces } : { kind: 'weapon', id, level: NEW_GUN_LEVEL },
     );
+    return true;
+  }
+
+  /** Whether the Loot cheat can leave this loot: a gun only while one is not owned. */
+  canCheatLoot(kind: LootKind): boolean {
+    return kind !== 'gun' || crateGuns(this).length > 0;
+  }
+
+  /** The Loot cheat: leaves loot at the survivor's feet, taken as a crate's is once play goes on. */
+  cheatLoot(kind: LootKind): boolean {
+    if (!this.canCheatLoot(kind)) return false;
+    this.dropLoot(kind, this.player.x, this.player.z);
     return true;
   }
 

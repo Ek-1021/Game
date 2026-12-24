@@ -415,6 +415,7 @@ export const wikiEn = {
     gameSpeed: (values: string): string => `Game speed: ${values}. The game runs faster with the same rules.`,
     crateRate: (step: number, min: number, max: number): string =>
       `Crate frequency: ±${pctEn(step)} a step, from ×${n(min, 2)} to ×${n(max, 0)} of the usual.`,
+    loot: 'Loot: + DROP opens everything a crate can hold; a tap leaves one at the soldier’s feet, taken as soon as the game goes on.',
     zombiesTitle: 'Zombies',
     zombies: (step: number, max: number, hpFloor: number, damageFloor: number): string =>
       `Each zombie has its own group: health, damage, move speed and attack speed, ±${pctEn(step)} a step up to +${pctEn(max)}. Health and attack speed go down to ${signedEn(hpFloor)} (a zombie must still die and still strike), damage and speed down to ${signedEn(damageFloor)}. A change reaches the zombies already out there too. The Exploder has no attack speed: it does not strike, it bursts.`,
@@ -815,6 +816,7 @@ export const wikiTr: WikiText = {
     gameSpeed: (values: string): string => `Oyun hızı: ${values}. Oyun aynı kurallarla daha hızlı akar.`,
     crateRate: (step: number, min: number, max: number): string =>
       `Sandık sıklığı: adım başına ±${pctTr(step)}, olağanın ×${nTr(min, 2)} katından ×${nTr(max, 0)} katına kadar.`,
+    loot: 'Ganimetler: + BIRAK sandıktan çıkabilecek her şeyi açar; dokunulan ganimet askerin ayağının dibine düşer ve oyuna dönünce hemen alınır.',
     zombiesTitle: 'Zombiler',
     zombies: (step: number, max: number, hpFloor: number, damageFloor: number): string =>
       `Her zombinin kendi grubu vardır: can, hasar, hareket hızı ve saldırı hızı; adım başına ±${pctTr(step)}, en çok +${pctTr(max)}. Can ve saldırı hızı en az ${signedTr(hpFloor)} değerine (zombi hâlâ ölebilmeli ve vurabilmeli), hasar ve hız ${signedTr(damageFloor)} değerine kadar iner. Değişiklik sahadaki zombilere de hemen işler. Patlayan’ın saldırı hızı yoktur: vurmaz, patlar.`,

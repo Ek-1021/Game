@@ -61,7 +61,7 @@ export function lootChances(
 }
 
 /** The guns a crate can hold: any the character may use and does not own, whatever the survivor's level. */
-function crateGuns(run: Run): WeaponId[] {
+export function crateGuns(run: Run): WeaponId[] {
   const { weapons } = CHARACTERS[run.character];
   return WEAPON_IDS.filter((g) => weapons.includes(g) && NEW_WEAPON_RARITY[g] !== null && run.player.levels[g] <= 0);
 }

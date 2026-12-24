@@ -1206,6 +1206,12 @@ async function layouts(browser, engine, only = null) {
       await page.waitForSelector('.menu-cheat-attachments');
       await examine('cheat-attachments');
       await press('BACK');
+      // The Loot cheat list, behind the Game group.
+      await page.click('[data-key="cheat-group:game"]');
+      await page.click('.cheat-loot-open');
+      await page.waitForSelector('.menu-cheat-loot');
+      await examine('cheat-loot');
+      await press('BACK');
       await press('BACK');
       await page.evaluate(() => {
         window.__app.run.cheatLevel(1);

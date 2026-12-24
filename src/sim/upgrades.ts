@@ -147,13 +147,11 @@ export function cardWeight(choice: UpgradeChoice | Entry): number {
   return choice.kind === 'weapon' && choice.replaces ? w * INVENTORY.fullSlotWeight : w;
 }
 
-/**
- * Weighted draw without replacement. If fewer upgrades remain than `count`,
- * the leftover slots collapse into a single first-aid card, unless the run's
- * rules have none: then fewer cards come, or none at all.
- */
-export function rollChoices(levels: UpgradeLevels, rng: Rng, opts: RollOptions = {}): UpgradeChoice[] {
-  const count = opts.count ?? 3;
+/** Cards in a deal. */
+export const DEAL_COUNT = 3;
+
+/** Every card this deal can draw, before any is drawn; each draw weighs what is left (cardWeight). */
+export function dealPool(levels: UpgradeLevels, opts: RollOptions = {}): Entry[] {
   const rules = opts.rules ?? NORMAL_RULES;
   const pool: Entry[] = availableUpgrades(levels)
     .filter((id) => !rules.noCards.includes(id))
@@ -164,6 +162,18 @@ export function rollChoices(levels: UpgradeLevels, rng: Rng, opts: RollOptions =
   for (const id of availableAttachments(levels, opts.playerLevel ?? 1, opts.attachments, opts.spent)) {
     if (!rules.noAttachments.includes(id)) pool.push({ kind: 'attachment', id });
   }
+  return pool;
+}
+
+/**
+ * Weighted draw without replacement. If fewer upgrades remain than `count`,
+ * the leftover slots collapse into a single first-aid card, unless the run's
+ * rules have none: then fewer cards come, or none at all.
+ */
+export function rollChoices(levels: UpgradeLevels, rng: Rng, opts: RollOptions = {}): UpgradeChoice[] {
+  const count = opts.count ?? DEAL_COUNT;
+  const rules = opts.rules ?? NORMAL_RULES;
+  const pool = dealPool(levels, opts);
   const out: UpgradeChoice[] = [];
   while (out.length < count && pool.length > 0) {
     const i = rng.weightedIndex(pool.map(cardWeight));

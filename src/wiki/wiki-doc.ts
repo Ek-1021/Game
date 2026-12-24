@@ -828,6 +828,7 @@ function cheats(d: WikiData, t: Strings, w: WikiText): Section {
       { type: 'h3', text: w.cheats.gameTitle },
       { type: 'p', text: w.cheats.gameSpeed(w.list(c.gameSpeeds.map((v) => t.cheats.gameSpeedValue(v)))) },
       { type: 'p', text: w.cheats.crateRate(c.specialStepPct, 1 + c.specialMinPct, 1 + c.specialMaxPct) },
+      { type: 'p', text: w.cheats.loot },
       { type: 'h3', text: w.cheats.zombiesTitle },
       { type: 'p', text: w.cheats.zombies(c.enemyStepPct, c.enemyMaxPct, c.enemyMinPct.hp, c.enemyMinPct.damage) },
       { type: 'p', text: w.cheats.specials(c.specialStepPct, 1 + c.specialMinPct, 1 + c.specialMaxPct) },
