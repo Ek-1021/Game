@@ -21,7 +21,7 @@ import type { BuildingSpec } from '../../sim/city-layout';
 import { type Kit, pieceOf } from '../city/kit';
 import { blend, MeshBuilder, type Placing, shade, type Tint, WHITE } from '../city/mesh-builder';
 import { LAYER, type PictureName, PICTURES } from '../city/pictures';
-import { OCCLUSION } from '../occlusion';
+import { CUTAWAY, type Openable } from '../city/cutaway';
 import type { Vec3 } from './geo';
 
 /** Visual building dimensions (metres). Not gameplay: collision uses the footprint only. */
@@ -40,8 +40,10 @@ export const BUILDING_ART = {
   recess: 0.17,
   frontRecess: 0.26,
   wall: 0.3,
-  /** Height of the rooms' walls and of the tops they end in: just under the occlusion cut, which leaves them whole. */
-  roomH: OCCLUSION.near.low - OCCLUSION.near.band / 2 - 0.01,
+  /** Height of the rooms' walls and of the tops they end in: just under where an opened building is cut. */
+  roomH: CUTAWAY.low - 0.005,
+  /** Height of the rooms' floors: clear of the pavement, which reaches a little way in under the walls. */
+  roomY: 0.12,
   /** Nothing below this height may stick out of the footprint (people walk there). */
   clearance: 2.45,
   /** Most copies of the costlier parts on one building. */
@@ -89,6 +91,12 @@ export function buildingHeights(spec: BuildingSpec): BuildingGrid {
   return { nx, nz, cw: spec.w / nx, cd: spec.d / nz, floors, full: spec.floors, groundH };
 }
 
+/** The building as the cutaway sees it: how high each of its columns hides what is behind it. */
+export function openable(spec: BuildingSpec): Openable {
+  const g = buildingHeights(spec);
+  return { x: spec.x, z: spec.z, w: spec.w, d: spec.d, nx: g.nx, nz: g.nz, tops: g.floors.map((f) => floorTop(g, f) + (f === g.full ? BUILDING_ART.parapet : 0)) };
+}
+
 // ── looks ──────────────────────────────────────────────────────────────────
 
 const PAINTS: readonly Tint[] = CITY_TINTS.paints;
@@ -96,12 +104,8 @@ const ROOMS: readonly Tint[] = CITY_TINTS.rooms;
 const CLOTHS: readonly Tint[] = CITY_TINTS.cloths;
 const STONE: Tint = CITY_TINTS.stone;
 
-/**
- * A wall or floor where the occlusion cut goes through it: one dark tone that no light changes (the
- * floors that were cut away still cast their shadow here). Such faces stand inside every building,
- * looking inwards, so nothing has to be drawn from both sides to look solid when it is cut open.
- */
-const SECTION = { layer: LAYER.concrete, tint: [0, 0, 0] as Tint, glow: 0.12 };
+/** The tops of the walls of an opened building: pale, so that its plan stands out from the dark rooms. */
+const SECTION = { layer: LAYER.concrete, tint: CITY_TINTS.section as Tint, glow: 0.05 };
 
 interface Facade {
   origin: Vec3;
@@ -769,20 +773,34 @@ class BuildingBuilder {
       }
       top(u, f.L, 0);
     }
-    // Above it the inside of the shell, floor by floor, and the first floor.
-    const { nx, nz, cw, cd, groundH } = this.grid;
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) s.floor(-hw + i * cw, -hd + j * cd, -hw + (i + 1) * cw, -hd + (j + 1) * cd, groundH - 0.1, SECTION);
+    // Above it the inside of the shell, floor by floor, seen for the moment it takes to open.
+    const inside = { layer: LAYER.inner, tint: shade(this.rng.pick(ROOMS), 0.6), indoors: 1 };
     for (const side of [0, 1, 2, 3] as const) {
       const f = this.facadeOf(side);
       f.floors.forEach((fl, k) => {
         for (let level = 0; level < fl; level++) {
           const [y0, y1] = [level === 0 ? H : this.top(level), this.top(level + 1) - 0.02];
           const [u0, u1] = [k * f.seg, (k + 1) * f.seg];
-          s.sheet([this.at(f, u0, y0, -0.02), this.at(f, u1, y0, -0.02), this.at(f, u1, y1, -0.02), this.at(f, u0, y1, -0.02)], minus(f.n), f.t, DOWN, SECTION);
+          s.sheet([this.at(f, u0, y0, -0.02), this.at(f, u1, y0, -0.02), this.at(f, u1, y1, -0.02), this.at(f, u0, y1, -0.02)], minus(f.n), f.t, DOWN, inside);
         }
       });
     }
+    s.part = this.marks.part = 'room';
     this.room(-hw + T, -hd + T, hw - T, hd - T, 0, H);
+    s.part = this.marks.part = 'shell';
+  }
+
+  /** A floor that darkens along its walls, where the light of the open roof does not reach. */
+  roomFloor(x0: number, z0: number, x1: number, z1: number, y: number, layer: number, light: number, shift: readonly [number, number]): void {
+    const rim = Math.min(0.7, (x1 - x0) * 0.3, (z1 - z0) * 0.3);
+    const out: Vec3[] = [[x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0]];
+    const mid: Vec3[] = [[x0 + rim, y, z0 + rim], [x0 + rim, y, z1 - rim], [x1 - rim, y, z1 - rim], [x1 - rim, y, z0 + rim]];
+    const [lit, dark] = [shade(WHITE, light), shade(WHITE, light * 0.34)];
+    this.solid.sheet(mid as [Vec3, Vec3, Vec3, Vec3], UP, EAST, SOUTH, { layer, tint: lit, indoors: 1 }, shift);
+    for (let k = 0; k < 4; k++) {
+      const m = (k + 1) % 4;
+      this.solid.sheet([out[k]!, out[m]!, mid[m]!, mid[k]!], UP, EAST, SOUTH, { layer, tints: [dark, dark, lit, lit], indoors: 1 }, shift);
+    }
   }
 
   /** Splits a space by a wall with a doorway until it is a room, then furnishes it. */
@@ -791,7 +809,8 @@ class BuildingBuilder {
     const w = x1 - x0;
     const d = z1 - z0;
     const s = this.solid;
-    const dim = 0.55;
+    const dim = 0.72;
+    const y = BUILDING_ART.roomY;
     const big = this.spec.style === 'apartment' ? 26 : this.spec.style === 'shop' ? 46 : 60;
     if (w * d > big && Math.max(w, d) > 5 && depth < 6) {
       const T = 0.14;
@@ -802,15 +821,15 @@ class BuildingBuilder {
       const wall = { layer: LAYER.inner, tint: shade(r.pick(ROOMS), dim), indoors: 1 };
       // The doorway's threshold.
       const sill = { layer: LAYER.concrete, tint: shade(WHITE, dim * 0.8), indoors: 1 };
-      if (across) s.floor(at - T / 2, gap, at + T / 2, gap + 1.05, 0.05, sill);
-      else s.floor(gap, at - T / 2, gap + 1.05, at + T / 2, 0.05, sill);
+      if (across) s.floor(at - T / 2, gap, at + T / 2, gap + 1.05, y, sill);
+      else s.floor(gap, at - T / 2, gap + 1.05, at + T / 2, y, sill);
       for (const [a, b] of [
         [from, gap],
         [gap + 1.05, to],
       ] as const) {
         if (b - a < 0.05) continue;
         const [px0, pz0, px1, pz1] = across ? [at - T / 2, a, at + T / 2, b] : [a, at - T / 2, b, at + T / 2];
-        s.box(px0, 0.03, pz0, px1, H, pz1, wall, '+y-y');
+        s.box(px0, y - 0.02, pz0, px1, H, pz1, wall, '+y-y');
         s.floor(px0, pz0, px1, pz1, H, SECTION);
       }
       if (across) {
@@ -822,9 +841,8 @@ class BuildingBuilder {
       }
       return;
     }
-    const y = 0.05;
     const finish = this.spec.style === 'tower' ? [LAYER.tiles, LAYER.concrete] : [LAYER.parquet, LAYER.parquet, LAYER.tiles, LAYER.concrete];
-    s.floor(x0, z0, x1, z1, y, { layer: r.pick(finish), tint: shade(WHITE, dim * r.range(0.9, 1.15)), indoors: 1 }, [r.int(0, 9) * 0.3, r.int(0, 9) * 0.3]);
+    this.roomFloor(x0, z0, x1, z1, y, r.pick(finish), dim * r.range(0.9, 1.15), [r.int(0, 9) * 0.3, r.int(0, 9) * 0.3]);
     // Inner faces of the walls (the partitions' own sides already stand; these close the room against the shell).
     const paper = shade(r.pick(ROOMS), dim);
     const foot = shade(paper, 0.55);
@@ -840,8 +858,8 @@ class BuildingBuilder {
     const things =
       e.style === 'shop' ? ['shelf', 'shelf_fallen', 'counter', 'shelf', 'box_pile', 'cabinet'] : e.style === 'tower' ? ['desk', 'chair_fallen', 'cabinet', 'desk', 'box_pile', 'table'] : ['bed', 'sofa', 'table', 'chair_fallen', 'cabinet', 'desk', 'shelf'];
     const n = Math.min(4, 1 + Math.floor((w * d) / 11));
+    const taken: [number, number, number][] = [];
     for (let k = 0; k < n; k++) {
-      if (!this.may('furniture')) break;
       const name = r.pick(things);
       const p = pieceOf(this.kit, name);
       // Backs to a wall: north, west or east; the fallen lie where they fell.
@@ -853,6 +871,10 @@ class BuildingBuilder {
       const back = -p.min[2] + 0.04;
       const x = !lying && side === 1 ? x0 + back : !lying && side === 2 ? x1 - back : r.range(x0 + half, x1 - half);
       const z = !lying && side === 0 ? z0 + back : r.range(z0 + half, z1 - half);
+      // Nothing stands in something else.
+      if (taken.some(([tx, tz, th]) => Math.max(Math.abs(tx - x), Math.abs(tz - z)) < th + half)) continue;
+      if (!this.may('furniture')) break;
+      taken.push([x, z, half]);
       this.put(name, { x, y, z, yaw, tint: shade(WHITE, dim * 1.15), indoors: 1 });
     }
     if (w > 2.4 && d > 2.4) {
@@ -872,7 +894,8 @@ export function raiseBuilding(spec: BuildingSpec, kit: Kit, solid: MeshBuilder, 
 /** One building on its own. */
 export function buildBuilding(spec: BuildingSpec, kit: Kit): { solid: BufferGeometry; marks: BufferGeometry } {
   const solid = new MeshBuilder(true);
-  const marks = new MeshBuilder();
+  const marks = new MeshBuilder(true);
+  solid.slot = marks.slot = 1;
   raiseBuilding(spec, kit, solid, marks);
   return { solid: solid.build(), marks: marks.build() };
 }

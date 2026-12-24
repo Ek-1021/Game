@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { triCount } from '../../src/render/art/geo';
 import { BUILDING_ART, buildBuilding, buildingHeights, floorTop } from '../../src/render/art/buildings';
 import { LAYER } from '../../src/render/city/pictures';
-import { OCCLUSION } from '../../src/render/occlusion';
+import { CUTAWAY } from '../../src/render/city/cutaway';
 import type { BuildingSpec } from '../../src/sim/city-layout';
 import { kit } from './city-stuff';
 
@@ -141,12 +141,14 @@ describe('buildBuilding', () => {
     const surf = solid.getAttribute('surf');
     let indoors = 0;
     for (let i = 0; i < pos.count; i++) {
-      if (surf.getZ(i) === 0) continue;
-      indoors++;
-      // Inside the shell, and no higher than a room (with what stands in it).
+      if (!(surf.getY(i) & 128)) continue;
+      // Lit as a room, but for the tops of its walls.
+      if (surf.getZ(i) > 0) indoors++;
+      else expect(pos.getY(i)).toBeCloseTo(BUILDING_ART.roomH);
+      // Inside the shell, and low enough to see the street behind over it, shelves and all.
       expect(Math.abs(pos.getX(i))).toBeLessThanOrEqual(s.w / 2);
       expect(Math.abs(pos.getZ(i))).toBeLessThanOrEqual(s.d / 2);
-      expect(pos.getY(i)).toBeLessThanOrEqual(BUILDING_ART.roomH + 0.01);
+      expect(pos.getY(i)).toBeLessThan(1.6);
     }
     expect(indoors).toBeGreaterThan(200);
   });
@@ -158,19 +160,19 @@ describe('buildBuilding', () => {
     expect(Array.from(a.marks.getAttribute('tint').array)).toEqual(Array.from(b.marks.getAttribute('tint').array));
   });
 
-  it('closes itself where the cut goes through it: wall tops just below the cut, dark insides above', () => {
+  it('closes itself where it is cut: wall tops just below the cut, inner faces above it to be seen while it opens', () => {
     const s = spec({ ruin: 0 });
     const { solid } = buildBuilding(s, kit);
     const [pos, nrm, surf] = [solid.getAttribute('position'), solid.getAttribute('normal'), solid.getAttribute('surf')];
-    const cut = OCCLUSION.near.low - OCCLUSION.near.band / 2;
-    expect(BUILDING_ART.roomH).toBeLessThan(cut);
-    expect(BUILDING_ART.roomH).toBeGreaterThan(cut - 0.05);
+    expect(BUILDING_ART.roomH).toBeLessThan(CUTAWAY.low);
+    expect(BUILDING_ART.roomH).toBeGreaterThan(CUTAWAY.low - 0.05);
+    // No window is cut through: the plan stands on whole sills.
+    expect(CUTAWAY.low).toBeLessThan(BUILDING_ART.streetSill);
     let tops = 0;
     let inside = 0;
     for (let i = 0; i < pos.count; i++) {
       if (nrm.getY(i) > 0.99 && Math.abs(pos.getY(i) - BUILDING_ART.roomH) < 1e-5) tops++;
-      // Section faces glow by themselves; those above the rooms look into the building.
-      if (surf.getW(i) > 0 && surf.getX(i) === LAYER.concrete && Math.abs(nrm.getY(i)) < 0.1) {
+      if (!(surf.getY(i) & 128) && surf.getZ(i) > 0 && surf.getX(i) === LAYER.inner && Math.abs(nrm.getY(i)) < 0.1) {
         inside++;
         expect(pos.getX(i) * nrm.getX(i) + pos.getZ(i) * nrm.getZ(i)).toBeLessThan(0);
       }
@@ -193,7 +195,7 @@ describe('buildBuilding', () => {
     expect([...depths].sort((a, b) => a - b)).toEqual([0, Math.round(BUILDING_ART.frontRecess * 100)]);
   });
 
-  it('covers the ground floor from above with floors, so the cut never shows a hole in the world', () => {
+  it('covers its whole footprint with room floors and wall tops, clear of the ground, so an open building shows no hole in the world', () => {
     for (const style of ['shop', 'apartment', 'tower'] as const) {
       const one = { x: 0, z: 0, w: 12, d: 16, floors: style === 'shop' ? 2 : 6, style, ruin: 0.5, front: 2 as const, seed: 9 };
       const { solid } = buildBuilding(one, kit);
@@ -204,7 +206,7 @@ describe('buildBuilding', () => {
       const p = [new Vector3(), new Vector3(), new Vector3()] as const;
       for (let i = 0; i < idx.count; i += 3) {
         const at = [0, 1, 2].map((k) => idx.getX(i + k));
-        if (at.some((v) => Math.abs(nrm.getY(v)) < 0.99 || (pos.getY(v) > 0.06 && Math.abs(pos.getY(v) - BUILDING_ART.roomH) > 1e-5))) continue;
+        if (at.some((v) => Math.abs(nrm.getY(v)) < 0.99 || (Math.abs(pos.getY(v) - BUILDING_ART.roomY) > 1e-5 && Math.abs(pos.getY(v) - BUILDING_ART.roomH) > 1e-5))) continue;
         p.forEach((v, k) => v.fromBufferAttribute(pos, at[k]!));
         area += p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0])).length() / 2;
       }

@@ -15,9 +15,11 @@ import { Group, type Material, Mesh, type Scene, Vector3 } from 'three';
 import type { AppSystem, FrameContext } from '../app/app';
 import { CHUNK_SIZE } from '../sim/city-layout';
 import type { Run } from '../sim/run';
+import { openable } from './art/buildings';
 import { groundHeightAt } from './art/ground';
 import { createFlatMaterial } from './art/material';
 import { createCityMaterial } from './city/material';
+import { Cutaway, cutawayPatch } from './city/cutaway';
 import { CityTextures } from './city/textures';
 import { CHUNK_LAYERS, type CancelBuild, type ChunkBuilder, type LayerName } from './city-builders';
 import type { ChunkGeometry } from './city-chunk';
@@ -75,10 +77,12 @@ const _player = new Vector3();
 export class CityView implements AppSystem {
   readonly group = new Group();
   readonly occlusion: OcclusionUniforms = createOcclusionUniforms();
+  readonly cutaway = new Cutaway();
   readonly textures = new CityTextures();
   materials: Record<LayerName, Material>;
 
   private seed: number | null = null;
+  private map: Run['map'] | null = null;
   private readonly chunks = new Map<string, ChunkView>();
   /** Requested, not yet arrived; the value identifies the request. */
   private readonly pending = new Map<string, Pending>();
@@ -101,10 +105,10 @@ export class CityView implements AppSystem {
     const t = this.textures.uniforms;
     return {
       ground: createCityMaterial('ground', t, { full }),
-      marks: createCityMaterial('mark', t, { full, patches: [occlusionPatch(u, { near: true })] }),
+      marks: createCityMaterial('mark', t, { full, patches: [cutawayPatch(this.cutaway.uniform)] }),
       buildings: createCityMaterial('building', t, {
         full,
-        patches: [occlusionPatch(u, { near: true, skip: true })],
+        patches: [cutawayPatch(this.cutaway.uniform)],
       }),
       props: createFlatMaterial({ roughness: CITY_VIEW.propRoughness, patches: [occlusionPatch(u)] }),
     };
@@ -128,6 +132,7 @@ export class CityView implements AppSystem {
     for (const key of [...this.pending.keys()]) this.abandon(key);
     for (const a of this.arrived.splice(0)) disposeChunk(a.geo);
     this.seed = run.map.seed;
+    this.map = run.map;
     const pcx = Math.floor(run.player.x / CHUNK_SIZE);
     const pcz = Math.floor(run.player.z / CHUNK_SIZE);
     const order: [number, number][] = [];
@@ -193,6 +198,7 @@ export class CityView implements AppSystem {
     const camera = ctx.camera.camera;
     camera.updateMatrixWorld();
     updateOcclusion(this.occlusion, camera, _player.set(x, groundHeightAt(x, z), z));
+    this.cutaway.update(camera, x, z, ctx.dt);
   }
 
   dispose(): void {
@@ -201,6 +207,7 @@ export class CityView implements AppSystem {
     for (const a of this.arrived.splice(0)) disposeChunk(a.geo);
     for (const m of Object.values(this.materials)) m.dispose();
     this.textures.dispose();
+    this.cutaway.dispose();
     this.builder.dispose?.();
     this.group.removeFromParent();
   }
@@ -265,12 +272,14 @@ export class CityView implements AppSystem {
     const view: ChunkView = { cx, cz, group, meshes };
     this.applyShadows(view);
     this.chunks.set(keyOf(cx, cz), view);
+    this.cutaway.add(cx, cz, (this.map as Run['map']).chunk(cx, cz).buildings.map(openable));
     this.group.add(group);
   }
 
   private drop(c: ChunkView): void {
     for (const layer of CHUNK_LAYERS) c.meshes[layer].geometry.dispose();
     this.group.remove(c.group);
+    this.cutaway.drop(c.cx, c.cz);
     this.chunks.delete(keyOf(c.cx, c.cz));
   }
 

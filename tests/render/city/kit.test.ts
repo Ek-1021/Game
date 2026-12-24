@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseKit, pieceOf } from '../../../src/render/city/kit';
 import { MeshBuilder } from '../../../src/render/city/mesh-builder';
 import { LAYER, PICTURES, SURFACES } from '../../../src/render/city/pictures';
-import { OCCLUSION } from '../../../src/render/occlusion';
+import { CUTAWAY } from '../../../src/render/city/cutaway';
 import { kit, kitBytes } from '../city-stuff';
 
 describe('the kit file', () => {
@@ -64,24 +64,25 @@ describe('MeshBuilder', () => {
     }
   });
 
-  it('tells the occlusion cut how far a face reaches north and south, if it lies wholly above the cut', () => {
-    const { over, reach } = OCCLUSION.skip;
-    const least = (f: (b: MeshBuilder) => void): number[] => {
+  it('says of every face what opens it, and whether nothing of it is left then', () => {
+    const codes = (f: (b: MeshBuilder) => void): number[] => {
       const b = new MeshBuilder(true);
+      b.slot = 5;
       f(b);
-      const t = b.build().getAttribute('tint');
-      return [...new Set(Array.from({ length: t.count }, (_, i) => t.getW(i)))];
+      const t = b.build().getAttribute('surf');
+      return [...new Set(Array.from({ length: t.count }, (_, i) => t.getY(i)))];
     };
     const look = { layer: LAYER.concrete };
-    // A floor 3 m deep: told so with a little to spare, the same at every corner.
-    const [w, ...rest] = least((b) => b.floor(0, 0, 9, 3, over + 1, look));
-    expect(rest).toEqual([]);
-    expect(w! * reach).toBeGreaterThan(3);
-    expect(w! * reach).toBeLessThan(3.2);
-    // Too low, or too deep to tell: never skipped.
-    expect(least((b) => b.floor(0, 0, 9, 3, over - 0.1, look))).toEqual([1]);
-    expect(least((b) => b.floor(0, 0, 9, 7, over + 1, look))).toEqual([1]);
-    expect(least((b) => b.piece(kit, pieceOf(kit, 'top_1'), { x: 0, y: over + 1, z: 0, yaw: 0.4 })).every((v) => v < 0.99)).toBe(true);
+    expect(codes((b) => b.floor(0, 0, 9, 3, CUTAWAY.low + 1, look))).toEqual([5 + 64]);
+    expect(codes((b) => b.floor(0, 0, 9, 3, 0.1, look))).toEqual([5]);
+    // A piece goes as a whole, or is cut through as a whole.
+    expect(codes((b) => b.piece(kit, pieceOf(kit, 'top_1'), { x: 0, y: CUTAWAY.low + 1, z: 0, yaw: 0.4 }))).toEqual([5 + 64]);
+    expect(codes((b) => b.piece(kit, pieceOf(kit, 'chunk_1'), { x: 0, y: 0, z: 0, yaw: 0 }))).toEqual([5]);
+    // Rooms are only there when it is open; the ground keeps its second surface instead.
+    expect(codes((b) => ((b.part = 'room'), b.floor(0, 0, 9, 3, 0.1, look)))).toEqual([5 + 128]);
+    const ground = new MeshBuilder();
+    ground.floor(0, 0, 1, 1, 9, look);
+    expect(ground.build().getAttribute('surf').getY(0)).toBe(LAYER.concrete);
   });
 
   it('packs a corner into 32 bytes: tint as its root, opacity, surface', () => {

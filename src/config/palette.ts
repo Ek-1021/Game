@@ -347,6 +347,8 @@ export const CITY_TINTS = {
     [1.04, 0.99, 0.93],
     [0.94, 0.97, 1.02],
   ],
+  /** The tops of the walls of a building opened to look inside. */
+  section: [1.12, 1.07, 0.98],
   /** Wallpapers and wall paints of the rooms. */
   rooms: [
     [1.15, 0.92, 0.88],

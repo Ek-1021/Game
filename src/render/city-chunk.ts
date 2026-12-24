@@ -160,16 +160,17 @@ export function buildChunkGeometry(layout: ChunkLayout, templates: PropTemplates
   const ox = layout.cx * CHUNK_SIZE;
   const oz = layout.cz * CHUNK_SIZE;
   const ground = new MeshBuilder();
-  const marks = new MeshBuilder();
+  const marks = new MeshBuilder(true);
   const buildings = new MeshBuilder(true);
   const props = new LayerBuilder();
 
   buildGround(layout, kit, ground, marks);
-  for (const spec of layout.buildings) {
+  layout.buildings.forEach((spec, k) => {
+    buildings.slot = marks.slot = k + 1;
     buildings.ox = marks.ox = spec.x - ox;
     buildings.oz = marks.oz = spec.z - oz;
     raiseBuilding(spec, kit, buildings, marks);
-  }
+  });
   for (const p of layout.props) {
     if (!isSolid(p.type)) continue;
     const m = propMatrix(p, ox, oz);

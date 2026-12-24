@@ -5,13 +5,13 @@
  *
  *   position  3 × float32  metres, chunk space
  *   normal    4 × int8
- *   tint      4 × uint8    colour multiplier, stored as its square root; the 4th is wetness (ground), opacity (marks) or how the occlusion cut may skip it (buildings)
+ *   tint      4 × uint8    colour multiplier, stored as its square root; the 4th is wetness (ground) or opacity (marks)
  *   uv        2 × float32  in pictures of layer A
- *   surf      4 × uint8    layer A, layer B, share of B (0..255), glow (0..255)
+ *   surf      4 × uint8    layer A, layer B (ground) or what opens it (buildings and marks, see cutaway.ts), share of B (0..255), glow (0..255)
  */
 import { BufferAttribute, BufferGeometry } from 'three';
-import { OCCLUSION } from '../occlusion';
 import type { Vec3 } from '../art/geo';
+import { cutCode, type CutPart } from './cutaway';
 import type { Kit, KitPiece } from './kit';
 import { type Picture, sizeOf } from './pictures';
 
@@ -81,14 +81,16 @@ export class MeshBuilder {
   ox = 0;
   oz = 0;
 
-  /** `skips`: marks the faces and pieces that lie wholly above the occlusion cut (OCCLUSION.skip) in tint.a. */
-  constructor(private readonly skips = false) {}
+  /** The thing being built, among those of its chunk that can be opened (0: none), and which part of it. */
+  slot = 0;
+  part: CutPart = 'shell';
 
-  /** `tint.a` of a face or piece that starts at height `y0` and reaches `deep` metres north to south. */
-  private skip(y0: number, deep: number): number {
-    const { over, reach } = OCCLUSION.skip;
-    // (a hand's breadth more, for the rounding to 8 bits)
-    return this.skips && y0 > over && deep + 0.1 < reach * 0.98 ? (deep + 0.1) / reach : 1;
+  /** `opens`: faces say what opens them (cutaway.ts) where the ground's name their second surface. */
+  constructor(private readonly opens = false) {}
+
+  /** The second byte of `surf` for a face or piece that starts at height `y0`. */
+  private second(layer: number, y0: number): number {
+    return this.opens ? cutCode(this.slot, this.part, y0) : layer;
   }
 
   get vertices(): number {
@@ -142,9 +144,8 @@ export class MeshBuilder {
     const cx = (b[1] - a[1]) * (d[2] - a[2]) - (b[2] - a[2]) * (d[1] - a[1]);
     const cy = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]);
     const cz = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]);
-    const z = p.map((q) => q[2]);
-    const extra = this.skips ? this.skip(Math.min(...p.map((q) => q[1])), Math.max(...z) - Math.min(...z)) : (s.extra ?? 1);
-    const i = p.map((q, k) => this.vertex(q[0], q[1], q[2], n, uv[k]![0], uv[k]![1], s.tints?.[k] ?? s.tint ?? WHITE, extra, s.layer, s.layer, s.indoors ?? 0, s.glow ?? 0));
+    const second = this.second(s.layer, Math.min(...p.map((q) => q[1])));
+    const i = p.map((q, k) => this.vertex(q[0], q[1], q[2], n, uv[k]![0], uv[k]![1], s.tints?.[k] ?? s.tint ?? WHITE, s.extra ?? 1, s.layer, second, s.indoors ?? 0, s.glow ?? 0));
     if (cx * n[0] + cy * n[1] + cz * n[2] >= 0) {
       this.tri(i[0]!, i[1]!, i[2]!);
       this.tri(i[0]!, i[2]!, i[3]!);
@@ -206,9 +207,8 @@ export class MeshBuilder {
     const ts = Math.sin(at.tip ?? 0);
     const tint = at.tint ?? WHITE;
     const first = this.vertices;
-    // Whichever way it is turned.
-    const deep = Math.hypot((piece.max[0] - piece.min[0]) * sx, (piece.max[2] - piece.min[2]) * sz);
-    const extra = at.tip ? 1 : this.skip(at.y + piece.min[1] * sy, deep);
+    // (a tipped piece reaches down by as much as it is deep)
+    const lowest = at.y + piece.min[1] * sy - Math.abs(ts) * Math.max(-piece.min[2], piece.max[2]) * sz;
     const n: [number, number, number] = [0, 0, 0];
     for (let k = 0; k < piece.count; k++) {
       const i = piece.first + k;
@@ -232,7 +232,7 @@ export class MeshBuilder {
       const layer = dyed && at.clothLayer !== undefined ? at.clothLayer : own;
       const m = kit.uvScale / sizeOf(layer);
       const r = (o: number) => (kit.colour[i * 4 + o]! / 255) ** 2 * t[o]!;
-      this.vertex(at.x + X * c + Z * q, at.y + Y, at.z + Z * c - X * q, n, kit.uv[i * 2]! * m, kit.uv[i * 2 + 1]! * m, [r(0), r(1), r(2)], extra, layer, layer, at.indoors ?? 0);
+      this.vertex(at.x + X * c + Z * q, at.y + Y, at.z + Z * c - X * q, n, kit.uv[i * 2]! * m, kit.uv[i * 2 + 1]! * m, [r(0), r(1), r(2)], 1, layer, this.second(layer, lowest), at.indoors ?? 0);
     }
     const { idx } = this;
     idx.room(piece.indices);
