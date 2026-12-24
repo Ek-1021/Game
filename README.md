@@ -244,10 +244,10 @@ rehberi, beta 1.2'nin dört silahını (Silahlar hilesiyle alınıp yürüyenler
 özel sandıkları ve başarımları (kazanma, saklama, hileyle kapanma, sıfırlama) dener; her sayfada konsol hatası sıfır
 olmalıdır. Hepsi geçerse çıkış kodu 0'dır. `--webkit` aynı ekran denetimini, gece ve silah denetimlerini Safari'nin motoru
 WebKit'te iPhone ve iPad biçimleriyle de yapar (`npx playwright install webkit` ister);
-`--shots <klasör>` her ekranın görüntüsünü kaydeder. GitHub'da `E2E` işi (`.github/workflows/e2e.yml`)
-`claude/` dallarına her push'ta ikisiyle birlikte çalışır ve görüntüleri eser olarak saklar. Akışlar orada
-`e2e/shards.mjs`'teki parçalara bölünüp yan yana koşar (`--shard <ad>` tek bir parçayı, `--flow <a,b>` adı verilen akışları koşar); her akış tam bir
-parçadadır, `shards.mjs` bunu her koşudan önce denetler.
+`--shots <klasör>` her ekranın görüntüsünü kaydeder. Akışlar `e2e/shards.mjs`'teki parçalara bölünmüştür
+(`--shard <ad>` tek bir parçayı, `--flow <a,b>` adı verilen akışları koşar); her akış tam bir parçadadır, `shards.mjs` bunu
+her koşudan önce denetler. GitHub'daki `Safari checks` işi (`.github/workflows/e2e.yml`) yalnızca WebKit parçalarını koşar ve
+yalnızca elle başlatılır.
 
 ### Hata ayıklama adresi
 
@@ -307,11 +307,11 @@ Diğer adres parametreleri:
 
 ## Yayın
 
-GitHub Actions iki iş akışı çalıştırır:
+Testler push'tan önce geliştirme ortamında koşar, GitHub'da ikinci kez koşmaz. GitHub Actions'ta iki iş akışı vardır:
 
-- `ci.yml`: `main` dışındaki her push'ta tip denetimi, testler ve derleme.
-- `deploy.yml`: `main`'e her push'ta aynı denetimlerden sonra `dist/`'i GitHub Pages'e
-  yükler. Actions sekmesinden elle de başlatılabilir.
+- `deploy.yml`: `main`'e her push'ta oyunu ve rehberi derleyip GitHub Pages'e yükler; test yapmaz. Actions sekmesinden
+  elle de başlatılabilir.
+- `e2e.yml`: Safari'nin motoruyla (WebKit) denemeler. Yalnızca elle başlatılır.
 
 İlk yayından önce depoda bir kez: **Settings → Pages → Build and deployment → Source →
 GitHub Actions**. Vite'ın `base` ayarı `/Game/` olduğu için oyun

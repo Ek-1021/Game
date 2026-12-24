@@ -24,10 +24,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
+      # No tests here (Eren, 2026-12-24): they run before the push, where the code is written.
       - run: npx vite build
-      # The game wiki (W5), built from the code just tested: dist/wiki/son-nobet-wiki-<lang>.pdf.
+      # The game wiki (W5), built from the same code: dist/wiki/son-nobet-wiki-<lang>.pdf.
       - run: python3 -m venv /tmp/wiki-venv && /tmp/wiki-venv/bin/pip install -r scripts/wiki/requirements.txt
       - run: /tmp/wiki-venv/bin/python scripts/wiki/build_wiki.py --out dist/wiki
       - uses: actions/configure-pages@v6
