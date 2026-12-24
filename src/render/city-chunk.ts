@@ -17,6 +17,7 @@ import { CROWNS, isSolid, LAMP_HEADS, lightLamp, propSizeKind, raiseProp } from 
 import type { Openable } from './city/cutaway';
 import type { Kit } from './city/kit';
 import { MeshBuilder } from './city/mesh-builder';
+import { intoStrips } from './city/strips';
 
 export interface ChunkGeometry {
   ground: BufferGeometry;
@@ -61,7 +62,7 @@ export function buildChunkGeometry(layout: ChunkLayout, kit: Kit): ChunkGeometry
   const oz = layout.cz * CHUNK_SIZE;
   const ground = new MeshBuilder();
   const marks = new MeshBuilder(true);
-  const buildings = new MeshBuilder(true);
+  const buildings = new MeshBuilder(true, true);
 
   buildGround(layout, kit, ground, marks);
   layout.buildings.forEach((spec, k) => {
@@ -80,5 +81,7 @@ export function buildChunkGeometry(layout: ChunkLayout, kit: Kit): ChunkGeometry
     raiseProp(buildings, kit, p.type, p.variant, templateRng(p.type, p.variant, sizeKeyOf(p.type, p.scale)), builtSize(p.type, p.scale));
     if (p.type === 'streetlight' && lampIsLit(layout, p)) lightLamp(buildings, kit, p.variant);
   }
-  return { ground: ground.build(), marks: marks.build(), buildings: buildings.build() };
+  const geo = { ground: ground.build(), marks: marks.build(), buildings: buildings.build() };
+  intoStrips(geo.ground);
+  return geo;
 }

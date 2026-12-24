@@ -2,7 +2,7 @@
 
 Each picture goes out twice: 1024 px for high graphics, 512 px (".s") for medium and low. What was not painted here (no file in
 WORK) stays as it is in the game, so one page can be changed without painting the whole city again."""
-import json, os, shutil
+import json, os, shutil, subprocess
 from PIL import Image
 from tex import WORK, OUT
 
@@ -45,6 +45,7 @@ def main():
         if os.path.exists(f'{WORK}/{k}.bin'):
             shutil.copy(f'{WORK}/{k}.bin', f'{OUT}/{k}.bin')
             new.append(f'{k}.bin')
+    subprocess.run(['node', f'{HERE}/shades.mjs'], check=True)
     # What the code needs to know of the pictures: the surfaces in order, and where each picture lies on its page.
     with open(f'{OUT}/pictures.json', 'w') as f:
         f.write('{\n "layers": [\n' + ',\n'.join('  ' + json.dumps({**l, 'mean': means[l['name']]}) for l in LAYERS) + '\n ],\n "atlas": {\n' + ',\n'.join(f'  "{k}": {json.dumps(v)}' for k, v in atlas.items()) + '\n }\n}\n')

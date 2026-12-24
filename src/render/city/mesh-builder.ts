@@ -14,6 +14,7 @@ import type { Vec3 } from '../art/geo';
 import { cutCode, type CutPart } from './cutaway';
 import type { KitPiece } from './kit';
 import { isPainted, type Picture, sizeOf } from './pictures';
+import { intoStrips } from './strips';
 
 export type Tint = readonly [number, number, number];
 export const WHITE: Tint = [1, 1, 1];
@@ -78,6 +79,8 @@ export class MeshBuilder {
   private readonly tex = new Pile(new Float32Array(2 << 12));
   private readonly srf = new Pile(new Uint8Array(4 << 12));
   private readonly idx = new Pile(new Uint32Array(3 << 12));
+  /** The triangles of the shadow map: the same walls, but coarser pieces. */
+  private readonly shd = new Pile(new Uint32Array(3 << 10));
   /** Where the thing being built stands (its own centre on the ground): place, turn about the vertical, size. */
   private at = { x: 0, y: 0, z: 0, cos: 1, sin: 0, scale: 1 };
 
@@ -89,8 +92,14 @@ export class MeshBuilder {
   slot = 0;
   part: CutPart = 'shell';
 
-  /** `opens`: faces say what opens them (cutaway.ts) where the ground's name their second surface. */
-  constructor(private readonly opens = false) {}
+  /**
+   * `opens`: faces say what opens them (cutaway.ts) where the ground's name their second surface.
+   * `casts`: it throws shadows, and keeps the triangles for them behind those of the picture (strips.ts).
+   */
+  constructor(
+    private readonly opens = false,
+    private readonly casts = false,
+  ) {}
 
   /** The second byte of `surf` for a face or piece that starts at height `y0`. */
   private second(layer: number, y0: number): number {
@@ -136,11 +145,12 @@ export class MeshBuilder {
 
   /** Corners counter-clockwise seen from the side they face. */
   tri(a: number, b: number, c: number): void {
-    const { idx } = this;
-    idx.room(3);
-    idx.a[idx.n++] = a;
-    idx.a[idx.n++] = b;
-    idx.a[idx.n++] = c;
+    for (const list of this.casts ? [this.idx, this.shd] : [this.idx]) {
+      list.room(3);
+      list.a[list.n++] = a;
+      list.a[list.n++] = b;
+      list.a[list.n++] = c;
+    }
   }
 
   /** Four corners around a quad facing `n` (wound to face it, whichever way they are given), each with its texture coordinate. */
@@ -244,26 +254,34 @@ export class MeshBuilder {
       const [look, shade]: [Tint, number] = isPainted(layer) ? [t, c2(1)] : [[c2(0) * t[0], c2(1) * t[1], c2(2) * t[2]], 1];
       this.vertex(at.x + X * c + Z * q, at.y + Y, at.z + Z * c - X * q, n, kit.uv[i * 2]! * m, kit.uv[i * 2 + 1]! * m, look, shade, layer, this.second(layer, lowest), at.indoors ?? 0, leafy ? kit.normal[i * 4 + 3]! / 127 : (at.glow ?? 0));
     }
-    const { idx } = this;
-    idx.room(piece.indices);
     // A piece mirrored by a negative scale is wound the other way round.
     const flip = sx * sy * sz < 0 ? 1 : 0;
-    for (let k = 0; k < piece.indices; k += 3) {
-      const at = piece.firstIndex + k;
-      idx.a[idx.n++] = kit.index[at]! + first;
-      idx.a[idx.n++] = kit.index[at + 1 + flip]! + first;
-      idx.a[idx.n++] = kit.index[at + 2 - flip]! + first;
-    }
+    const copy = (list: Pile<Uint32Array>, from: number, n: number) => {
+      list.room(n);
+      for (let k = from; k < from + n; k += 3) {
+        list.a[list.n++] = kit.index[k]! + first;
+        list.a[list.n++] = kit.index[k + 1 + flip]! + first;
+        list.a[list.n++] = kit.index[k + 2 - flip]! + first;
+      }
+    };
+    copy(this.idx, piece.firstIndex, piece.indices);
+    // (what stands in a room is in the shadow of the house)
+    if (this.casts && !at.indoors) copy(this.shd, piece.firstShade, piece.shades);
   }
 
+  /** What casts is drawn in strips (strips.ts): its index holds the picture's triangles, then the shadows'. */
   build(): BufferGeometry {
     const g = new BufferGeometry();
+    const index = new Uint32Array(this.idx.n + this.shd.n);
+    index.set(this.idx.cut());
+    index.set(this.shd.cut(), this.idx.n);
     g.setAttribute('position', new BufferAttribute(this.pos.cut(), 3));
     g.setAttribute('normal', new BufferAttribute(this.nrm.cut(), 4, true));
     g.setAttribute('tint', new BufferAttribute(this.col.cut(), 4, true));
     g.setAttribute('uv', new BufferAttribute(this.tex.cut(), 2));
     g.setAttribute('surf', new BufferAttribute(this.srf.cut(), 4));
-    g.setIndex(new BufferAttribute(this.vertices > 65535 ? this.idx.cut() : new Uint16Array(this.idx.cut()), 1));
+    g.setIndex(new BufferAttribute(this.vertices > 65535 ? index : new Uint16Array(index), 1));
+    if (this.casts) intoStrips(g, this.shd.n);
     return g;
   }
 }

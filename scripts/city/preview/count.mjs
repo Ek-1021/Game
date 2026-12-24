@@ -26,7 +26,8 @@ for (let cz = -4; cz <= 4; cz++) {
     const geo = buildChunkGeometry(layout, kit);
     const row = { ms: performance.now() - t, mb: 0 };
     for (const [layer, g] of Object.entries(geo)) {
-      row[layer] = (g.index ? g.index.count : g.attributes.position.count) / 3;
+      row[layer] = Math.min(g.drawRange.count, g.index.count) / 3;
+      if (layer === 'buildings') row.shadows = g.index.count / 3 - row[layer];
       for (const a of [...Object.values(g.attributes), ...(g.index ? [g.index] : [])]) row.mb += a.array.byteLength / 1e6;
     }
     (kinds[layout.kind] ??= []).push(row);
@@ -37,7 +38,7 @@ for (const [kind, rows] of Object.entries(kinds)) {
     const v = rows.map((r) => r[k] ?? 0);
     return `${k} ${+(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)}/${+Math.max(...v).toFixed(1)}`;
   };
-  console.log(`${kind} (${rows.length})`.padEnd(16), ['ground', 'marks', 'buildings', 'ms', 'mb'].map(cell).join('  '));
+  console.log(`${kind} (${rows.length})`.padEnd(16), ['ground', 'marks', 'buildings', 'shadows', 'ms', 'mb'].map(cell).join('  '));
 }
 console.log('\npiece, times used, triangles each, together');
 const list = [...used].map(([p, u]) => [nameOf.get(p) ?? '?', u.n, u.each, u.n * u.each]).sort((a, b) => b[3] - a[3]);

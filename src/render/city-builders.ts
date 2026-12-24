@@ -12,6 +12,7 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { generateChunk } from '../sim/city-layout';
 import type { Kit } from './city/kit';
+import { type Strips, useStrips } from './city/strips';
 import { buildChunkGeometry, type ChunkGeometry } from './city-chunk';
 
 export interface ChunkRequest {
@@ -42,6 +43,8 @@ interface PackedAttribute {
 interface PackedMesh {
   attributes: Record<string, PackedAttribute>;
   index: Uint16Array | Uint32Array | null;
+  /** What part of it lies where (city/strips.ts). */
+  strips: Strips | null;
 }
 
 export type ChunkArrays = Record<LayerName, PackedMesh>;
@@ -60,7 +63,9 @@ export function packChunk(geo: ChunkGeometry): { arrays: ChunkArrays; transfer: 
     }
     const index = (g.index?.array as PackedMesh['index'] | undefined) ?? null;
     if (index) transfer.push(index.buffer as ArrayBuffer);
-    arrays[layer] = { attributes, index };
+    const strips = (g.userData.strips as Strips | undefined) ?? null;
+    if (strips) transfer.push(strips.buffer as ArrayBuffer);
+    arrays[layer] = { attributes, index, strips };
   }
   return { arrays, transfer };
 }
@@ -69,9 +74,10 @@ export function unpackChunk(arrays: ChunkArrays): ChunkGeometry {
   const geo = {} as ChunkGeometry;
   for (const layer of CHUNK_LAYERS) {
     const g = new BufferGeometry();
-    const { attributes, index } = arrays[layer];
+    const { attributes, index, strips } = arrays[layer];
     for (const [name, a] of Object.entries(attributes)) g.setAttribute(name, new BufferAttribute(a.array, a.size, a.normalized));
     if (index) g.setIndex(new BufferAttribute(index, 1));
+    if (strips) useStrips(g, strips);
     g.computeBoundingSphere();
     geo[layer] = g;
   }

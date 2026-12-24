@@ -13,6 +13,9 @@ export interface KitPiece {
   count: number;
   firstIndex: number;
   indices: number;
+  /** Its coarse triangles, over the same corners, for the shadow map (scripts/city/shades.mjs); none if it throws no shadow. */
+  firstShade: number;
+  shades: number;
   min: readonly [number, number, number];
   max: readonly [number, number, number];
   /** Corners that take the building's colour: [first, count] within the piece. */
@@ -41,7 +44,7 @@ interface Header {
   uvScale: number;
   vertices: number;
   indices: number;
-  pieces: Record<string, { v: [number, number]; i: [number, number]; min: [number, number, number]; max: [number, number, number]; tint?: [number, number][] }>;
+  pieces: Record<string, { v: [number, number]; i: [number, number]; s: [number, number]; min: [number, number, number]; max: [number, number, number]; tint?: [number, number][] }>;
 }
 
 const MAGIC = 0x314b4e53; // "SNK1", little endian
@@ -67,7 +70,7 @@ export function parseKit(file: ArrayBuffer): Kit {
   const pieces = Object.fromEntries(
     Object.entries(h.pieces).map(([name, p]) => [
       name,
-      { data, first: p.v[0], count: p.v[1], firstIndex: p.i[0], indices: p.i[1], min: p.min, max: p.max, cloth: p.tint ?? [] },
+      { data, first: p.v[0], count: p.v[1], firstIndex: p.i[0], indices: p.i[1], firstShade: p.s[0], shades: p.s[1], min: p.min, max: p.max, cloth: p.tint ?? [] },
     ]),
   );
   return { pieces };

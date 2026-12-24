@@ -17,6 +17,7 @@ import { CHUNK_SIZE } from '../sim/city-layout';
 import type { Run } from '../sim/run';
 import { createCityMaterial } from './city/material';
 import { Cutaway, cutawayPatch } from './city/cutaway';
+import { drawInStrips } from './city/strips';
 import { CityTextures } from './city/textures';
 import { CHUNK_LAYERS, type CancelBuild, type ChunkBuilder, type LayerName } from './city-builders';
 import { type ChunkGeometry, openables } from './city-chunk';
@@ -246,6 +247,7 @@ export class CityView implements AppSystem {
       const mesh = new Mesh(geo[layer], this.materials[layer]);
       // The ground fills the screen and costs the most to draw: last, so that nothing standing on it is painted over it.
       if (layer === 'ground') mesh.renderOrder = 1;
+      if (layer !== 'marks') drawInStrips(mesh);
       mesh.name = layer;
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
