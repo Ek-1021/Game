@@ -1,0 +1,154 @@
+/**
+ * The city's two texture arrays: a colour picture and a detail picture
+ * (red/green: the surface's normal, blue: height, gloss or cover) for each
+ * surface in pictures.json. One pair serves the ground, the buildings and
+ * every mark on them, so a whole chunk needs no texture changes.
+ *
+ * Until the files have come every surface is drawn in its average colour, so
+ * the city never waits for them. On the graphics card the arrays are filled
+ * layer by layer from decoded pictures (no copy in the page's memory), a few
+ * a frame.
+ */
+import {
+  DataArrayTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RepeatWrapping,
+  SRGBColorSpace,
+  type Texture,
+  Vector3,
+  type WebGLRenderer,
+} from 'three';
+import { persist, Reconnections } from '../../core/persist';
+import type { QualityLevel } from '../quality';
+import { fetchBlob, type FetchBlob, textureOf } from '../skin/cast';
+import { SURFACES } from './pictures';
+
+const FILES = import.meta.glob<string>('../../assets/city/*.{webp,jpg}', { eager: true, query: '?url', import: 'default' });
+
+/** Pictures copied to the graphics card in one frame. */
+const PER_FRAME = 4;
+
+export interface CityUniforms {
+  uCityColor: { value: DataArrayTexture };
+  uCityDetail: { value: DataArrayTexture };
+}
+
+function setUp(t: DataArrayTexture, color: boolean): DataArrayTexture {
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.anisotropy = 4;
+  if (color) t.colorSpace = SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** One pixel for each surface: its average colour, and a flat, middling detail. */
+function stand(color: boolean): DataArrayTexture {
+  const data = new Uint8Array(SURFACES.length * 4);
+  SURFACES.forEach((s, i) => {
+    if (color) {
+      const hex = s.mean.getHex(SRGBColorSpace);
+      data.set([hex >> 16, (hex >> 8) & 255, hex & 255, 255], i * 4);
+    } else {
+      // Marks stay unseen, and nothing shines.
+      data.set([128, 128, s.kind === 'tiled' ? 128 : 0, 255], i * 4);
+    }
+  });
+  return setUp(new DataArrayTexture(data, 1, 1, SURFACES.length), color);
+}
+
+interface Job {
+  color: boolean;
+  layer: number;
+  texture: Texture;
+}
+
+export class CityTextures {
+  readonly uniforms: CityUniforms = { uCityColor: { value: stand(true) }, uCityDetail: { value: stand(false) } };
+  /** Decoded, waiting to be copied to the graphics card. */
+  private readonly ready: Job[] = [];
+  private arrays: { color: DataArrayTexture; detail: DataArrayTexture } | null = null;
+  private copied = 0;
+  /** Pictures each array still waits for. */
+  private left = { color: SURFACES.length, detail: SURFACES.length };
+  private run = 0;
+  private watching = false;
+  private last: { level: QualityLevel; get: FetchBlob; net: EventTarget } | null = null;
+
+  /** True once every picture is on the graphics card. */
+  get complete(): boolean {
+    return this.copied === SURFACES.length * 2;
+  }
+
+  /** Fetches the pictures (the small ones below high graphics); a file that fails is asked for again. */
+  async load(level: QualityLevel, get: FetchBlob = fetchBlob, net: EventTarget = window): Promise<void> {
+    const run = ++this.run;
+    this.last = { level, get, net };
+    this.ready.length = 0;
+    this.copied = 0;
+    this.left = { color: SURFACES.length, detail: SURFACES.length };
+    const link = new Reconnections(net);
+    const small = level === 'high' ? '' : '.s';
+    const one = async (name: string, color: boolean, layer: number): Promise<void> => {
+      const file = color ? `${name}_col${small}.webp` : `${name}_nrm${small}.jpg`;
+      const url = FILES[`../../assets/city/${file}`];
+      if (!url) throw new Error(`city picture missing: ${file}`);
+      const blob = await persist(() => get(url), link, (reason) => console.warn(`A city picture did not load (${file}):`, reason));
+      const texture = await textureOf(blob, false);
+      if (run === this.run) this.ready.push({ color, layer, texture });
+      else (texture.image as unknown as ImageBitmap).close();
+    };
+    await Promise.all(SURFACES.flatMap((s, i) => [one(s.name, true, i), one(s.name, false, i)]));
+    link.close();
+  }
+
+  /** Copies what has come to the graphics card; swaps the pictures in when the last one is there. */
+  upload(renderer: WebGLRenderer, most = PER_FRAME): void {
+    if (this.ready.length === 0) return;
+    if (!this.watching) {
+      this.watching = true;
+      // A lost graphics context takes the pictures with it: fetch them (from the browser's cache) and copy them again.
+      renderer.domElement.addEventListener('webglcontextrestored', () => {
+        this.arrays = null;
+        const l = this.last;
+        if (l) void this.load(l.level, l.get, l.net);
+      });
+    }
+    for (let k = 0; k < most && this.ready.length > 0; k++) {
+      const job = this.ready.shift() as Job;
+      const image = job.texture.image as unknown as ImageBitmap;
+      this.arrays ??= { color: this.allocate(image.width, true), detail: this.allocate(image.width, false) };
+      const into = job.color ? this.arrays.color : this.arrays.detail;
+      this.copied++;
+      // The smaller sizes are worked out from the whole array, once, with its last picture.
+      into.generateMipmaps = --this.left[job.color ? 'color' : 'detail'] === 0;
+      renderer.copyTextureToTexture(job.texture, into, null, new Vector3(0, 0, job.layer));
+      image.close();
+      job.texture.dispose();
+    }
+    if (!this.complete || !this.arrays) return;
+    const u = this.uniforms;
+    u.uCityColor.value.dispose();
+    u.uCityDetail.value.dispose();
+    u.uCityColor.value = this.arrays.color;
+    u.uCityDetail.value = this.arrays.detail;
+  }
+
+  dispose(): void {
+    this.run++;
+    for (const j of this.ready.splice(0)) (j.texture.image as unknown as ImageBitmap).close();
+    this.uniforms.uCityColor.value.dispose();
+    this.uniforms.uCityDetail.value.dispose();
+    this.arrays?.color.dispose();
+    this.arrays?.detail.dispose();
+  }
+
+  /** Room for every layer on the graphics card, still empty. */
+  private allocate(size: number, color: boolean): DataArrayTexture {
+    const t = setUp(new DataArrayTexture(null, size, size, SURFACES.length), color);
+    t.source.dataReady = false;
+    return t;
+  }
+}

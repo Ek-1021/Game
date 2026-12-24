@@ -11,8 +11,9 @@
  * `SyncChunkBuilder` builds in place (tests, the lab, and the fallback when
  * a worker cannot start or fails).
  */
-import { BufferGeometry, Float32BufferAttribute } from 'three';
+import { BufferAttribute, BufferGeometry } from 'three';
 import { generateChunk } from '../sim/city-layout';
+import type { Kit } from './city/kit';
 import { buildChunkGeometry, type ChunkGeometry, PropTemplates } from './city-chunk';
 
 export interface ChunkRequest {
@@ -34,30 +35,36 @@ export interface ChunkBuilder {
 }
 
 export type LayerName = keyof ChunkGeometry;
-export const CHUNK_LAYERS: readonly LayerName[] = ['ground', 'props', 'buildings', 'glass'];
-const ATTRIBUTES = [
-  ['position', 3],
-  ['normal', 3],
-  ['color', 3],
-  ['glow', 1],
-] as const;
-type AttributeName = (typeof ATTRIBUTES)[number][0];
+export const CHUNK_LAYERS: readonly LayerName[] = ['ground', 'marks', 'buildings', 'props'];
 
-export type ChunkArrays = Record<LayerName, Record<AttributeName, Float32Array>>;
+interface PackedAttribute {
+  array: Float32Array | Uint8Array | Int8Array;
+  size: number;
+  normalized: boolean;
+}
 
-/** Copies the chunk's attribute arrays out for postMessage (with their buffers to transfer). */
+interface PackedMesh {
+  attributes: Record<string, PackedAttribute>;
+  index: Uint16Array | Uint32Array | null;
+}
+
+export type ChunkArrays = Record<LayerName, PackedMesh>;
+
+/** Takes the chunk's arrays out for postMessage (with their buffers, which are handed over, not copied). */
 export function packChunk(geo: ChunkGeometry): { arrays: ChunkArrays; transfer: ArrayBuffer[] } {
   const arrays = {} as ChunkArrays;
   const transfer: ArrayBuffer[] = [];
   for (const layer of CHUNK_LAYERS) {
-    const out = {} as Record<AttributeName, Float32Array>;
-    for (const [name] of ATTRIBUTES) {
-      const src = geo[layer].getAttribute(name).array as Float32Array;
-      const copy = new Float32Array(src);
-      out[name] = copy;
-      transfer.push(copy.buffer);
+    const g = geo[layer];
+    const attributes: Record<string, PackedAttribute> = {};
+    for (const [name, a] of Object.entries(g.attributes)) {
+      const array = a.array as PackedAttribute['array'];
+      attributes[name] = { array, size: a.itemSize, normalized: a.normalized };
+      transfer.push(array.buffer as ArrayBuffer);
     }
-    arrays[layer] = out;
+    const index = (g.index?.array as PackedMesh['index'] | undefined) ?? null;
+    if (index) transfer.push(index.buffer as ArrayBuffer);
+    arrays[layer] = { attributes, index };
   }
   return { arrays, transfer };
 }
@@ -66,7 +73,9 @@ export function unpackChunk(arrays: ChunkArrays): ChunkGeometry {
   const geo = {} as ChunkGeometry;
   for (const layer of CHUNK_LAYERS) {
     const g = new BufferGeometry();
-    for (const [name, size] of ATTRIBUTES) g.setAttribute(name, new Float32BufferAttribute(arrays[layer][name], size));
+    const { attributes, index } = arrays[layer];
+    for (const [name, a] of Object.entries(attributes)) g.setAttribute(name, new BufferAttribute(a.array, a.size, a.normalized));
+    if (index) g.setIndex(new BufferAttribute(index, 1));
     g.computeBoundingSphere();
     geo[layer] = g;
   }
@@ -80,6 +89,11 @@ export interface BuildMessage extends ChunkRequest {
 export interface CancelMessage {
   type: 'cancel';
   id: number;
+}
+/** Sent once, first: where the modelled parts are. */
+export interface KitMessage {
+  type: 'kit';
+  url: string;
 }
 export type WorkerReply = { id: number; arrays: ChunkArrays } | { id: number; error: string };
 
@@ -96,23 +110,43 @@ function templatesFor(cache: Map<number, PropTemplates>, aoSamples: number): Pro
 export function handleChunkRequest(
   msg: BuildMessage,
   cache: Map<number, PropTemplates>,
+  kit: Kit,
 ): { response: WorkerReply; transfer: ArrayBuffer[] } {
-  const geo = buildChunkGeometry(generateChunk(msg.cx, msg.cz, msg.seed), templatesFor(cache, msg.aoSamples));
+  const geo = buildChunkGeometry(generateChunk(msg.cx, msg.cz, msg.seed), templatesFor(cache, msg.aoSamples), kit);
   const { arrays, transfer } = packChunk(geo);
-  for (const layer of CHUNK_LAYERS) geo[layer].dispose();
   return { response: { id: msg.id, arrays }, transfer };
 }
 
+/** Builds in place. The modelled parts may still be on their way: requests wait for them. */
 export class SyncChunkBuilder implements ChunkBuilder {
   private readonly cache = new Map<number, PropTemplates>();
+  private kit: Kit | null = null;
+  private coming: Promise<Kit> | null = null;
+
+  constructor(private readonly source: Kit | (() => Promise<Kit>)) {
+    if (typeof source !== 'function') this.kit = source;
+  }
 
   /** Number of template caches (one per AO quality seen). */
   get templateSets(): number {
     return this.cache.size;
   }
 
-  build(req: ChunkRequest, done: (geo: ChunkGeometry) => void): void {
-    done(buildChunkGeometry(generateChunk(req.cx, req.cz, req.seed), templatesFor(this.cache, req.aoSamples)));
+  build(req: ChunkRequest, done: (geo: ChunkGeometry) => void): CancelBuild | void {
+    const make = (kit: Kit) => done(buildChunkGeometry(generateChunk(req.cx, req.cz, req.seed), templatesFor(this.cache, req.aoSamples), kit));
+    if (this.kit) {
+      make(this.kit);
+      return;
+    }
+    let wanted = true;
+    this.coming ??= (this.source as () => Promise<Kit>)();
+    void this.coming.then((kit) => {
+      this.kit = kit;
+      if (wanted) make(kit);
+    });
+    return () => {
+      wanted = false;
+    };
   }
 
   dispose(): void {
@@ -136,18 +170,23 @@ interface Waiting {
 
 export class WorkerChunkBuilder implements ChunkBuilder {
   private worker: WorkerLike | null;
-  private readonly fallback = new SyncChunkBuilder();
+  private readonly fallback: SyncChunkBuilder;
   private readonly waiting = new Map<number, Waiting>();
   private nextId = 1;
 
   /**
    * @param create returns the worker, or null where workers are unavailable.
+   * @param kitUrl where the modelled parts are; the worker fetches them itself.
+   * @param loadKit fetches them here, should the worker fail.
    * @param warn reports a worker failure (the chunk is then built in place).
    */
   constructor(
     create: () => WorkerLike | null,
+    kitUrl: string,
+    loadKit: (url: string) => Promise<Kit>,
     private readonly warn: (msg: string) => void = (m) => console.warn(m),
   ) {
+    this.fallback = new SyncChunkBuilder(() => loadKit(kitUrl));
     let w: WorkerLike | null = null;
     try {
       w = create();
@@ -158,6 +197,7 @@ export class WorkerChunkBuilder implements ChunkBuilder {
     if (w) {
       w.onmessage = (e) => this.onReply(e.data as WorkerReply);
       w.onerror = (e) => this.onCrash(e);
+      w.postMessage({ type: 'kit', url: new URL(kitUrl, globalThis.location?.href ?? 'http://localhost/').href } satisfies KitMessage);
     }
   }
 

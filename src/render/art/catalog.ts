@@ -8,7 +8,7 @@ import { PAL } from '../../config/palette';
 import { Rng } from '../../core/rng';
 import { bakeAO } from './ao';
 import { CAST_CATALOG } from './cast-catalog';
-import { buildingGallery, chunkGallery, PROP_CATEGORIES, propGallery } from './city-catalog';
+import { buildingGallery, chunkGallery, cityStuff, PROP_CATEGORIES, propGallery } from './city-catalog';
 import { chamferBox, extrudeProfile, glow, hull, jitter, lathe, merge, place, prism, taperBox } from './geo';
 import { createFlatMaterial } from './material';
 import { buildCrate, buildLoot } from './models/crate';
@@ -78,13 +78,13 @@ export const CATALOG: Record<string, CatalogEntry> = {
     pitchDeg: 40,
   },
   buildings: {
-    build: (anim) => still(buildingGallery(anim)),
+    build: async (anim) => still(buildingGallery(anim, await cityStuff())),
     note: 'Binalar — her stil az, yarı ve çok yıkılmış hâlde',
     anims: ['shop', 'apartment', 'tower'],
     pitchDeg: 24,
   },
   chunk: {
-    build: (anim) => still(chunkGallery(anim)),
+    build: async (anim) => still(chunkGallery(anim, await cityStuff())),
     note: 'Şehir bloğu — oyundaki gibi kurulmuş tam parça (tohum 7)',
     anims: ['buildings', 'park', 'plaza', 'parking', 'rubble'],
     pitchDeg: 50,

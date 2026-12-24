@@ -8,7 +8,9 @@ import { SoundSystem } from './audio/sound-director';
 import { CHARACTERS, type CharacterId, type WeaponId } from './config/balance';
 import { characterPicture, gunPicture } from './render/character-picture';
 import { WorkerChunkBuilder } from './render/city-builders';
+import { loadKit } from './render/city/kit';
 import { CityView } from './render/city-view';
+import kitUrl from './assets/city/kit.bin?url';
 import { ColliderOverlay } from './render/debug-colliders';
 import { FxView } from './render/fx-view';
 import { GameView } from './render/game-view';
@@ -26,9 +28,12 @@ const app = new App(root, seedParam ? { seed: Number(seedParam) >>> 0 } : {});
 // City chunks are built in a worker so streaming never stalls a frame.
 const cityBuilder = new WorkerChunkBuilder(() =>
   typeof Worker === 'undefined' ? null : new Worker(new URL('./render/city-worker.ts', import.meta.url), { type: 'module' }),
+  kitUrl,
+  loadKit,
 );
 const cityView = new CityView(app.setup.scene, app.quality, { builder: cityBuilder });
 app.addSystem(cityView);
+void cityView.textures.load(app.quality.level);
 const gameView = new GameView(app.setup.scene, app.quality);
 app.addSystem(gameView);
 const fxView = new FxView(app.setup.scene, app.quality, { onVignette: createDamageOverlay(root) });

@@ -1,0 +1,243 @@
+/**
+ * The city's materials: ground, buildings and the marks lying on both. All
+ * read the same two texture arrays (textures.ts) by the layers written into
+ * the geometry (mesh-builder.ts).
+ *
+ * - `ground` mixes two surfaces by height (dirt settles in the joints, grass
+ *   breaks up at its edge) and can be wet: water fills what lies low.
+ * - `building` shows one surface; what an occlusion cut opens is drawn as a
+ *   dark section.
+ * - `mark` is laid over the others, see-through where its picture is.
+ *
+ * The moon stands behind the walls the camera sees, so a fill light from the
+ * camera's side brings out their relief (as SKIN_LOOK.fill does for bodies).
+ * On low graphics there are no normals, wetness or reflections.
+ */
+import { Color, MeshLambertMaterial, MeshStandardMaterial, type Side, type Vector3, Vector4 } from 'three';
+import { PAL } from '../../config/palette';
+import { insertAfter, insertBefore, type ShaderPatch } from '../art/shader-patch';
+import { visionPatch } from '../art/vision';
+import { LAMP_FRAGMENT, LAMP_FRAGMENT_HEAD, LAMP_VERTEX, LAMP_VERTEX_HEAD, LAMPS } from './lamp-light';
+import { type SurfaceName, SURFACES } from './pictures';
+import type { CityUniforms } from './textures';
+
+/** Look of the city; tuned in the game's own light. */
+export const CITY_LOOK = {
+  /** Strength of the relief. */
+  relief: { ground: 1.0, building: 1.15, mark: 1.1 },
+  /** Lifts the pictures' darks so they read at night, as SKIN_LOOK.lift does. */
+  lift: { ground: 0.8, building: 1.25, mark: 0.95 },
+  /** Fill light: direction to it (world), strength. */
+  fillFrom: [0.5, 0.45, 0.74],
+  fill: { ground: 0.0, building: 0.62, mark: 0.3 },
+  /** Water: how dark wet ground gets, and how smooth water is. */
+  damp: 0.42,
+  water: 0.07,
+  /** What water and glass mirror. */
+  mirror: 1.0,
+  glow: 1.5,
+} as const;
+
+/** Roughness of each surface at mid height, and how much smoother its high, worn parts are. */
+const ROUGH: Partial<Record<SurfaceName, readonly [number, number]>> = {
+  asphalt: [0.82, 0.12],
+  pavement: [0.86, 0.1],
+  plaza: [0.74, 0.18],
+  roof: [0.8, 0.1],
+  tiles: [0.5, 0.2],
+  parquet: [0.62, 0.15],
+  metal: [0.55, 0.1],
+  sheet: [0.5, 0.15],
+};
+
+/** How a wall looks where the occlusion cut goes through it. */
+const SECTION = { size: 3, dark: 0.2, blur: 1.5 } as const;
+
+export type CityMaterialKind = 'ground' | 'building' | 'mark';
+
+const f = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(n));
+
+const VERTEX_HEAD = `
+attribute vec4 tint;
+attribute vec4 surf;
+varying vec2 vCityUv;
+varying vec4 vCityTint;
+varying vec2 vCityMix;
+flat varying vec2 vCityLayer;`;
+
+const VERTEX = `
+vCityUv = uv;
+vCityTint = tint;
+vCityLayer = surf.xy;
+vCityMix = surf.zw / 255.0;`;
+
+/** World-space sky, horizon and lamp glow a smooth surface mirrors. */
+const MIRROR = `
+vec3 cityMirror( vec3 dir ) {
+  float up = clamp( dir.y, 0.0, 1.0 );
+  vec3 c = mix( uCityHorizon, uCitySky, sqrt( up ) );
+  return c + uCityMoon * pow( max( 0.0, dot( dir, normalize( vec3( -0.55, 1.0, -0.38 ) ) ) ), 48.0 );
+}`;
+
+function cityPatch(kind: CityMaterialKind, full: boolean, u: CityUniforms): ShaderPatch {
+  const L = CITY_LOOK;
+  const ground = kind === 'ground';
+  const mark = kind === 'mark';
+  const surfaces = {
+    value: SURFACES.map((s) => {
+      const [rough, polish] = ROUGH[s.name] ?? [0.92, 0.06];
+      return new Vector4(s.size, rough, polish, s.kind === 'atlas' ? 1 : 0);
+    }),
+  };
+  const uniforms = {
+    uCitySurface: surfaces,
+    uCitySky: { value: new Color(PAL.hemiSky).multiplyScalar(0.55) },
+    uCityHorizon: { value: new Color(PAL.lampWarm).multiplyScalar(0.12).add(new Color(PAL.hemiSky).multiplyScalar(0.35)) },
+    uCityMoon: { value: new Color(PAL.moon).multiplyScalar(2.5) },
+  };
+  const read = `
+vec2 cityUv = vCityUv;
+int cityA = int( vCityLayer.x + 0.5 );
+vec4 cityS = uCitySurface[ cityA ];
+vec3 cityColor = texture( uCityColor, vec3( cityUv, float( cityA ) ) ).rgb;
+vec3 cityDetail = texture( uCityDetail, vec3( cityUv, float( cityA ) ) ).rgb;`;
+  const mixB = `
+int cityB = int( vCityLayer.y + 0.5 );
+vec4 cityT = uCitySurface[ cityB ];
+vec2 cityUvB = cityUv * cityS.x / cityT.x;
+vec3 cityColorB = texture( uCityColor, vec3( cityUvB, float( cityB ) ) ).rgb;
+vec3 cityDetailB = texture( uCityDetail, vec3( cityUvB, float( cityB ) ) ).rgb;
+float cityW = vCityMix.x;
+float cityK = smoothstep( 0.0, 1.0, clamp( 0.5 + ( cityW - 0.5 + ( cityDetailB.b - cityDetail.b ) * 1.7 * min( 1.0, 4.0 * cityW * ( 1.0 - cityW ) ) ) * 2.6, 0.0, 1.0 ) );
+cityColor = mix( cityColor, cityColorB, cityK );
+cityDetail = mix( cityDetail, cityDetailB, cityK );
+cityS = mix( cityS, cityT, cityK );`;
+  const wet = `
+float cityWet = 1.0 - vCityTint.a;
+float cityWater = smoothstep( 0.0, 0.16, cityWet * 1.25 - 0.2 - cityDetail.b * 0.95 );
+cityColor *= 1.0 - ${f(L.damp)} * smoothstep( 0.05, 0.6, cityWet ) - 0.25 * cityWater;`;
+  const paint = `
+vec3 cityTint = vCityTint.rgb * vCityTint.rgb;
+vec3 cityPaint = cityColor;
+cityColor *= ${f(L.lift[kind])} / ( 1.0 + cityColor * ${f(+(L.lift[kind] - 1).toFixed(3))} );
+diffuseColor.rgb = cityColor * cityTint;
+${mark ? 'diffuseColor.a *= cityDetail.b * vCityTint.a;\nif ( diffuseColor.a < 0.02 ) discard;' : ''}`;
+  return {
+    key: `city-${kind}-${full ? 'full' : 'plain'}`,
+    apply(shader) {
+      Object.assign(shader.uniforms, uniforms, LAMPS, { uCityColor: u.uCityColor, uCityDetail: u.uCityDetail });
+      let v = insertAfter(shader.vertexShader, '#include <common>', `${VERTEX_HEAD}\n${LAMP_VERTEX_HEAD}`);
+      v = insertAfter(v, '#include <begin_vertex>', `${VERTEX}\n${LAMP_VERTEX}`);
+      shader.vertexShader = v;
+      let s = insertAfter(
+        shader.fragmentShader,
+        '#include <common>',
+        `
+varying vec2 vCityUv;
+varying vec4 vCityTint;
+varying vec2 vCityMix;
+flat varying vec2 vCityLayer;
+uniform highp sampler2DArray uCityColor, uCityDetail;
+uniform vec4 uCitySurface[ ${SURFACES.length} ];
+uniform vec3 uCitySky, uCityHorizon, uCityMoon;${LAMP_FRAGMENT_HEAD}${full ? MIRROR : ''}`,
+      );
+      s = insertAfter(s, '#include <map_fragment>', [read, ground ? mixB : '', ground && full ? wet : '', paint].join('\n'));
+      if (full) {
+        const gloss = mark ? '0.0' : 'cityS.w * cityDetail.b';
+        s = insertAfter(
+          s,
+          '#include <roughnessmap_fragment>',
+          `
+float cityGloss = ${gloss};
+roughnessFactor = mix( cityS.y - cityS.z * ( ${mark ? '0.5' : 'cityDetail.b'} - 0.5 ) * 2.0, 0.14, cityGloss );
+${ground ? `roughnessFactor = mix( roughnessFactor * ( 1.0 - 0.35 * smoothstep( 0.1, 0.8, cityWet ) ), ${f(L.water)}, cityWater );\ncityGloss = max( cityGloss, cityWater );` : ''}`,
+        );
+        s = insertAfter(
+          s,
+          '#include <normal_fragment_maps>',
+          `
+{
+  vec3 cityQ0 = dFdx( - vViewPosition ), cityQ1 = dFdy( - vViewPosition );
+  vec2 citySt0 = dFdx( vCityUv ), citySt1 = dFdy( vCityUv );
+  vec3 cityP1 = cross( cityQ1, normal ), cityP0 = cross( normal, cityQ0 );
+  vec3 cityT0 = cityP1 * citySt0.x + cityP0 * citySt1.x;
+  vec3 cityB0 = cityP1 * citySt0.y + cityP0 * citySt1.y;
+  float cityDet = max( dot( cityT0, cityT0 ), dot( cityB0, cityB0 ) );
+  float cityInv = cityDet == 0.0 ? 0.0 : inversesqrt( cityDet );
+  vec2 cityN = ( cityDetail.rg * 2.0 - 1.0 ) * ${f(L.relief[kind])}${ground ? ' * ( 1.0 - cityWater )' : ''};
+  normal = normalize( ( cityT0 * cityN.x + cityB0 * cityN.y ) * cityInv * faceDirection + normal * sqrt( max( 0.05, 1.0 - dot( cityN, cityN ) ) ) );
+}`,
+        );
+        const mirror = mark
+          ? ''
+          : `
+{
+  vec3 cityV = normalize( vViewPosition );
+  float cityF = 0.04 + 0.96 * pow( 1.0 - saturate( dot( normal, cityV ) ), 5.0 );
+  totalEmissiveRadiance += cityMirror( inverseTransformDirection( reflect( - cityV, normal ), viewMatrix ) ) * cityGloss * cityF * ${f(L.mirror)};
+}`;
+        s = insertAfter(s, '#include <emissivemap_fragment>', mirror);
+      }
+      const from = L.fillFrom.map((n) => f(n)).join(', ');
+      s = insertAfter(
+        s,
+        '#include <emissivemap_fragment>',
+        `${LAMP_FRAGMENT}
+totalEmissiveRadiance += diffuseColor.rgb * lampLight;
+totalEmissiveRadiance += cityPaint * vCityMix.y * ${f(L.glow)};
+${L.fill[kind] > 0 ? `totalEmissiveRadiance += diffuseColor.rgb * ( saturate( dot( inverseTransformDirection( normal, viewMatrix ), normalize( vec3( ${from} ) ) ) ) * ${f(L.fill[kind])} );` : ''}`,
+      );
+      shader.fragmentShader = s;
+    },
+  };
+}
+
+/**
+ * Cut-open walls in section: their insides (back faces, all that shows between
+ * a wall's two faces) are drawn as one dark surface of broken masonry, laid on
+ * the plane of the cut so that it does not bend with the faces behind it. It
+ * replaces the lit result: the cut-away floors still cast their shadow here.
+ */
+export function sectionPatch(cam: { value: Vector3 }, planeY: number): ShaderPatch {
+  const masonry = SURFACES.findIndex((s) => s.name === 'concrete');
+  return {
+    key: 'section',
+    apply(shader) {
+      shader.uniforms.uSectionCam = cam;
+      shader.vertexShader = insertAfter(shader.vertexShader, '#include <common>', 'varying vec3 vSectionWorld;');
+      shader.vertexShader = insertAfter(shader.vertexShader, '#include <project_vertex>', 'vSectionWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+      shader.fragmentShader = insertAfter(shader.fragmentShader, '#include <common>', 'varying vec3 vSectionWorld;\nuniform vec3 uSectionCam;');
+      shader.fragmentShader = insertBefore(
+        shader.fragmentShader,
+        '#include <opaque_fragment>',
+        `
+vec2 sectionP = uSectionCam.xz + ( vSectionWorld.xz - uSectionCam.xz ) * ( uSectionCam.y - ${f(planeY)} ) / max( uSectionCam.y - vSectionWorld.y, 0.05 );
+vec3 sectionColor = texture( uCityColor, vec3( sectionP / ${f(SECTION.size)}, ${f(masonry)} ), ${f(SECTION.blur)} ).rgb * ${f(SECTION.dark)};
+if ( ! gl_FrontFacing ) outgoingLight = sectionColor;`,
+      );
+    },
+  };
+}
+
+export interface CityMaterialOptions {
+  /** Off on low graphics: colour only. */
+  full: boolean;
+  side?: Side;
+  patches?: ShaderPatch[];
+}
+
+export function createCityMaterial(kind: CityMaterialKind, uniforms: CityUniforms, o: CityMaterialOptions): MeshStandardMaterial | MeshLambertMaterial {
+  const common = {
+    ...(o.side !== undefined ? { side: o.side } : {}),
+    ...(kind === 'mark' ? { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } : {}),
+  };
+  const m = o.full ? new MeshStandardMaterial({ ...common, roughness: 1, metalness: 0 }) : new MeshLambertMaterial(common);
+  const patches = [cityPatch(kind, o.full, uniforms), ...(o.patches ?? []), visionPatch()];
+  m.onBeforeCompile = (shader) => {
+    for (const p of patches) p.apply(shader);
+  };
+  const key = patches.map((p) => p.key).join('+');
+  m.customProgramCacheKey = () => key;
+  return m;
+}
+

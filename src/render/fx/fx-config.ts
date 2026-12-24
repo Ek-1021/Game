@@ -107,8 +107,6 @@ export const FX = {
   lamps: {
     street: { intensity: 22, distance: 13, decay: 1.4, pool: 6.5, poolStrength: 0.22 },
     fire: { intensity: 14, distance: 9, decay: 1.5, pool: 4, poolStrength: 0.3, height: 1.3, flicker: 0.28 },
-    /** Most ground glow pools drawn at once. */
-    maxPools: 64,
   },
   shake: { hurt: 0.32, bossSwing: 0.55, bossStep: 0.28, bossStepRange: 22, blastHurt: 0.7 },
   /**

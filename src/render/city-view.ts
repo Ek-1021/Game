@@ -1,7 +1,7 @@
 /**
  * Streams the ruined city around the survivor: the 3×3 chunks around the
- * survivor's chunk are kept as merged meshes (ground, props, buildings,
- * glass per chunk). When the survivor crosses into a new chunk, missing
+ * survivor's chunk are kept as merged meshes (ground, marks, buildings,
+ * props per chunk). When the survivor crosses into a new chunk, missing
  * neighbours are requested nearest first (a few at a time, from a worker in
  * the game) and added at most one per frame as they arrive; chunks left
  * behind are dropped, with a margin so walking along a border does not
@@ -11,19 +11,19 @@
  * Also owns the occlusion uniforms that keep the survivor and the street
  * around them visible behind props and buildings (see occlusion.ts).
  */
-import { DoubleSide, Group, Mesh, type Scene, Vector3 } from 'three';
+import { DoubleSide, Group, type Material, Mesh, type Scene, Vector3 } from 'three';
 import type { AppSystem, FrameContext } from '../app/app';
-import { PAL } from '../config/palette';
 import { CHUNK_SIZE } from '../sim/city-layout';
 import type { Run } from '../sim/run';
-import { linear } from './art/geo';
 import { groundHeightAt } from './art/ground';
-import { createFlatMaterial, type FlatMaterial } from './art/material';
-import { CHUNK_LAYERS, type CancelBuild, type ChunkBuilder, type LayerName, SyncChunkBuilder } from './city-builders';
+import { createFlatMaterial } from './art/material';
+import { createCityMaterial, sectionPatch } from './city/material';
+import { CityTextures } from './city/textures';
+import { CHUNK_LAYERS, type CancelBuild, type ChunkBuilder, type LayerName } from './city-builders';
 import type { ChunkGeometry } from './city-chunk';
 import {
-  capPatch,
   createOcclusionUniforms,
+  OCCLUSION,
   occlusionPatch,
   type OcclusionUniforms,
   updateOcclusion,
@@ -34,8 +34,6 @@ export const CITY_VIEW = {
   /** Chunks stay until the survivor is this far (m) past the 3×3 neighbourhood. */
   keepMargin: 8,
   propRoughness: 0.9,
-  buildingRoughness: 0.92,
-  glassRoughness: 0.24,
   /** Streaming requests allowed in flight at once (the run-start 3×3 is requested in one go). */
   maxInFlight: 2,
 } as const;
@@ -78,7 +76,8 @@ const _player = new Vector3();
 export class CityView implements AppSystem {
   readonly group = new Group();
   readonly occlusion: OcclusionUniforms = createOcclusionUniforms();
-  readonly materials: Record<LayerName, FlatMaterial>;
+  readonly textures = new CityTextures();
+  materials: Record<LayerName, Material>;
 
   private seed: number | null = null;
   private readonly chunks = new Map<string, ChunkView>();
@@ -88,22 +87,29 @@ export class CityView implements AppSystem {
   private readonly builder: ChunkBuilder;
   private quality: QualityProfile;
 
-  constructor(scene: Scene, quality: QualityProfile, opts: { builder?: ChunkBuilder } = {}) {
+  constructor(scene: Scene, quality: QualityProfile, opts: { builder: ChunkBuilder }) {
     this.quality = quality;
-    this.builder = opts.builder ?? new SyncChunkBuilder();
-    const u = this.occlusion;
-    this.materials = {
-      ground: createFlatMaterial({ kind: 'lambert' }),
-      props: createFlatMaterial({ roughness: CITY_VIEW.propRoughness, patches: [occlusionPatch(u)] }),
-      buildings: createFlatMaterial({
-        roughness: CITY_VIEW.buildingRoughness,
-        side: DoubleSide,
-        patches: [occlusionPatch(u, { near: true }), capPatch(u, linear(PAL.cutCap).clone(), linear(PAL.cutCapLine).clone())],
-      }),
-      glass: createFlatMaterial({ roughness: CITY_VIEW.glassRoughness, patches: [occlusionPatch(u, { near: true })] }),
-    };
+    this.builder = opts.builder;
+    this.materials = this.makeMaterials();
     this.group.name = 'city';
     scene.add(this.group);
+  }
+
+  /** Low graphics draw the colours only: no relief, water or reflections. */
+  private makeMaterials(): Record<LayerName, Material> {
+    const u = this.occlusion;
+    const full = this.quality.level !== 'low';
+    const t = this.textures.uniforms;
+    return {
+      ground: createCityMaterial('ground', t, { full }),
+      marks: createCityMaterial('mark', t, { full, patches: [occlusionPatch(u, { near: true })] }),
+      buildings: createCityMaterial('building', t, {
+        full,
+        side: DoubleSide,
+        patches: [occlusionPatch(u, { near: true }), sectionPatch(u.uOcclCam, OCCLUSION.near.low)],
+      }),
+      props: createFlatMaterial({ roughness: CITY_VIEW.propRoughness, patches: [occlusionPatch(u)] }),
+    };
   }
 
   get chunkCount(): number {
@@ -135,7 +141,14 @@ export class CityView implements AppSystem {
   }
 
   onQuality(profile: QualityProfile): void {
+    const changed = (profile.level === 'low') !== (this.quality.level === 'low');
     this.quality = profile;
+    if (changed) {
+      const old = this.materials;
+      this.materials = this.makeMaterials();
+      for (const c of this.chunks.values()) for (const layer of CHUNK_LAYERS) c.meshes[layer].material = this.materials[layer];
+      for (const m of Object.values(old)) m.dispose();
+    }
     for (const c of this.chunks.values()) this.applyShadows(c);
   }
 
@@ -177,6 +190,7 @@ export class CityView implements AppSystem {
     const x = p.prevX + (p.x - p.prevX) * ctx.alpha;
     const z = p.prevZ + (p.z - p.prevZ) * ctx.alpha;
     this.update(x, z);
+    this.textures.upload(ctx.renderer.renderer);
     const camera = ctx.camera.camera;
     camera.updateMatrixWorld();
     updateOcclusion(this.occlusion, camera, _player.set(x, groundHeightAt(x, z), z));
@@ -187,6 +201,7 @@ export class CityView implements AppSystem {
     for (const key of [...this.pending.keys()]) this.abandon(key);
     for (const a of this.arrived.splice(0)) disposeChunk(a.geo);
     for (const m of Object.values(this.materials)) m.dispose();
+    this.textures.dispose();
     this.builder.dispose?.();
     this.group.removeFromParent();
   }
@@ -262,11 +277,11 @@ export class CityView implements AppSystem {
     const q = this.quality;
     c.meshes.ground.castShadow = false;
     c.meshes.ground.receiveShadow = true;
+    c.meshes.marks.castShadow = false;
+    c.meshes.marks.receiveShadow = true;
     c.meshes.props.castShadow = q.shadows && q.level === 'high';
     c.meshes.props.receiveShadow = true;
     c.meshes.buildings.castShadow = q.shadows;
     c.meshes.buildings.receiveShadow = true;
-    c.meshes.glass.castShadow = false;
-    c.meshes.glass.receiveShadow = true;
   }
 }

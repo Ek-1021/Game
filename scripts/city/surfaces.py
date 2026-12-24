@@ -368,13 +368,13 @@ def plaza():
     h += (saw - peck * .0016) * (1 - worn * .7) + (p.fbm(.05, 1.3) - .5) * .0016
     # Andesite: grey with violet, brown or blue in it, dark and pale crystals.
     kinds = np.array([lin(t) for t in ('#6d6a65', '#605e5b', '#716a61', '#626361', '#68635f', '#74716a')])
-    c = kinds[p.r.integers(0, 6, 50)][s] * (.72 + .56 * q(4))[..., None]
+    c = kinds[p.r.integers(0, 6, 50)][s] * (.88 + .24 * q(4))[..., None]
     fresh = np.isin(s, [3, 17, 26, 39, 45])
-    c = mix(c, lin('#8f8a7e'), fresh * .55)
-    c = c * (.74 + .52 * p.fbm(.22, 1.7))[..., None]
+    c = mix(c, lin('#8f8a7e'), fresh * .2)
+    c = c * (.82 + .36 * p.fbm(.22, 1.7))[..., None]
     grain = p.blur(p.white(), .0022)
     grain = (grain - .5) / grain.std()
-    c = c * (1 + .11 * grain.clip(-2, 2))[..., None]
+    c = c * (1 + .08 * grain.clip(-2, 2))[..., None]
     c = mix(c, c * .6, peck * .7)
     c = mix(c, c * 1.22 + .006, worn * .55)
     c = mix(c, lin('#8a8476') * (.6 + .6 * p.fbm(.03, 1))[..., None], chip * .45)
@@ -389,7 +389,7 @@ def plaza():
     c = mix(c, dirt * 1.5, wash * .65)
     c = mix(c, lin('#2c2a28'), step(.70, .78, p.fbm(.5, 2.1)) * .35)
     ao = p.hollow(h) * .6
-    return p, aim(c, ao, '#6a675f'), h, dict(ao=ao, strength=1.35)
+    return p, aim(c, ao, '#54514b'), h, dict(ao=ao, strength=1.2)
 
 
 def earth(p, damp):

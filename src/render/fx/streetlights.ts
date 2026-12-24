@@ -1,29 +1,17 @@
 /**
  * Night lighting of the city: every lit street lamp and burning barrel gets
- * a soft warm pool on the ground (one additive InstancedMesh, cheap enough
- * for all of them), and the ones nearest the survivor also get a real point
+ * a soft warm pool on the city around it (worked out by the city's own
+ * materials, see city/lamp-light.ts), and the ones nearest the survivor also get a real point
  * light from a fixed pool of `maxPointLights`. The pool never changes size
  * during a run (a light count change recompiles every shader); unused lights
  * sit at intensity 0. Fires flicker, lamps hold steady.
  */
-import {
-  AdditiveBlending,
-  BufferGeometry,
-  Color,
-  DynamicDrawUsage,
-  InstancedBufferAttribute,
-  InstancedMesh,
-  Matrix4,
-  MeshBasicMaterial,
-  PlaneGeometry,
-  PointLight,
-  type Scene,
-} from 'three';
+import { Color, PointLight, type Scene } from 'three';
 import { PAL } from '../../config/palette';
 import { groundHeightAt } from '../art/ground';
+import { LAMP_COUNT, LAMP_LIGHT, LAMPS } from '../city/lamp-light';
 import type { QualityProfile } from '../quality';
 import { FX } from './fx-config';
-import { radialTexture } from './shared';
 
 /** A light source in the world: lamp head or fire, `y` its height above the ground. */
 export interface LitSpot {
@@ -33,9 +21,6 @@ export interface LitSpot {
   kind: 'street' | 'fire';
 }
 
-const POOL_LIFT = 0.016;
-const _m = new Matrix4();
-const _c = new Color();
 const lampColor = new Color(PAL.lampWarm);
 const fireColor = new Color(PAL.fire);
 
@@ -46,7 +31,6 @@ function flicker(t: number, seed: number): number {
 
 export class StreetLights {
   lights: PointLight[] = [];
-  readonly pools: InstancedMesh<BufferGeometry, MeshBasicMaterial>;
   private order: number[] = [];
   private dist: number[] = [];
 
@@ -54,25 +38,6 @@ export class StreetLights {
     private readonly scene: Scene,
     quality: QualityProfile,
   ) {
-    const geo = new PlaneGeometry(2, 2);
-    geo.rotateX(-Math.PI / 2);
-    const mat = new MeshBasicMaterial({
-      color: 0xffffff,
-      alphaMap: radialTexture(1.4),
-      blending: AdditiveBlending,
-      transparent: true,
-      depthWrite: false,
-      fog: true,
-      toneMapped: false,
-    });
-    this.pools = new InstancedMesh(geo, mat, FX.lamps.maxPools);
-    this.pools.instanceMatrix.setUsage(DynamicDrawUsage);
-    this.pools.instanceColor = new InstancedBufferAttribute(new Float32Array(FX.lamps.maxPools * 3), 3);
-    this.pools.instanceColor.setUsage(DynamicDrawUsage);
-    this.pools.frustumCulled = false;
-    this.pools.count = 0;
-    this.pools.name = 'lightPools';
-    scene.add(this.pools);
     this.setQuality(quality);
   }
 
@@ -91,7 +56,7 @@ export class StreetLights {
     }
   }
 
-  /** Lights the spots nearest (px, pz) and lays a glow pool under every spot. */
+  /** Lights the spots nearest (px, pz) and lays their glow on the city. */
   update(spots: readonly LitSpot[], px: number, pz: number, time: number): void {
     const n = spots.length;
     this.order.length = n;
@@ -130,23 +95,21 @@ export class StreetLights {
       }
     }
 
-    let k = 0;
-    for (let j = 0; j < n && k < FX.lamps.maxPools; j++) {
-      const s = spots[this.order[j]!]!;
+    for (let k = 0; k < LAMP_COUNT; k++) {
+      const at = LAMPS.uLampAt.value[k]!;
+      const idx = this.order[k];
+      if (idx === undefined) {
+        at.set(0, 0, 0, 0);
+        continue;
+      }
+      const s = spots[idx]!;
       const fire = s.kind === 'fire';
       const P = fire ? FX.lamps.fire : FX.lamps.street;
-      let strength = P.poolStrength;
-      if (fire) strength *= 1 + FX.lamps.fire.flicker * flicker(time, s.x * 0.37 + s.z * 0.61);
-      const r = P.pool;
-      _m.makeScale(r, 1, r).setPosition(s.x, groundHeightAt(s.x, s.z) + POOL_LIFT, s.z);
-      this.pools.setMatrixAt(k, _m);
-      _c.copy(fire ? fireColor : lampColor).multiplyScalar(strength);
-      this.pools.setColorAt(k, _c);
-      k++;
+      const near = 1 - Math.min(1, Math.max(0, (Math.sqrt(this.dist[idx]!) - LAMP_LIGHT.fadeFrom) / (LAMP_LIGHT.fadeTo - LAMP_LIGHT.fadeFrom)));
+      const shine = fire ? 1 + FX.lamps.fire.flicker * flicker(time, s.x * 0.37 + s.z * 0.61) : 1;
+      at.set(s.x, s.z, 1 / P.pool, P.poolStrength * shine * near);
+      LAMPS.uLampColor.value[k]!.copy(fire ? fireColor : lampColor);
     }
-    this.pools.count = k;
-    this.pools.instanceMatrix.needsUpdate = true;
-    if (this.pools.instanceColor) this.pools.instanceColor.needsUpdate = true;
   }
 
   dispose(): void {
@@ -154,10 +117,6 @@ export class StreetLights {
       this.scene.remove(l);
       l.dispose();
     }
-    this.scene.remove(this.pools);
-    this.pools.geometry.dispose();
-    this.pools.material.alphaMap?.dispose();
-    this.pools.material.dispose();
-    this.pools.dispose();
+    for (const at of LAMPS.uLampAt.value) at.set(0, 0, 0, 0);
   }
 }

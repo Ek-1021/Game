@@ -2,29 +2,32 @@
  * Turns one ChunkLayout into a handful of merged geometries in chunk-local
  * space ([0, 40] on X and Z, positioned at the chunk origin by CityView):
  *
- * - `ground`: asphalt, sidewalks, block surfaces and flat road markings
- *   (cheap Lambert, never cut by the occlusion shader);
- * - `props`: every solid prop, plus the glowing heads of lit streetlights;
- * - `buildings`: building shells;
- * - `glass`: building windows and puddles (glossy material).
+ * - `ground`: asphalt, kerbs, pavements, block surfaces (textured);
+ * - `marks`: what lies on the ground and the walls: cracks, paint, dirt,
+ *   graffiti (textured, see-through);
+ * - `buildings`: buildings with their rooms, roofs and rubble (textured);
+ * - `props`: every solid prop, plus the glowing heads of lit streetlights
+ *   (vertex colours).
  *
  * Props come from a template cache: one geometry per type, variant and size
  * bucket, with ambient occlusion baked into it once. A chunk only copies
  * transformed template vertices, so streaming a new chunk stays cheap.
  */
 import { BufferGeometry, Float32BufferAttribute, Matrix3, Matrix4, Vector3 } from 'three';
-import { CHUNK_SIZE, type ChunkLayout, type PropPlacement, type PropType } from '../sim/city-layout';
+import { CHUNK_SIZE, type ChunkLayout, type PropPlacement } from '../sim/city-layout';
 import { PROP_SIZE_STEP, sizeKeyOf, templateRng } from '../sim/prop-shapes';
 import { bakeAO } from './art/ao';
-import { buildBuilding } from './art/buildings';
+import { raiseBuilding } from './art/buildings';
 import { buildGround, groundHeightAt } from './art/ground';
-import { buildProp, LAMP_HEADS, lampGlow, PROP_LAYER, PROP_VARIANTS, propSizeKind } from './art/props';
+import { buildProp, isSolid, LAMP_HEADS, lampGlow, PROP_VARIANTS, propSizeKind, type SolidProp } from './art/props';
+import type { Kit } from './city/kit';
+import { MeshBuilder } from './city/mesh-builder';
 
 export interface ChunkGeometry {
   ground: BufferGeometry;
-  props: BufferGeometry;
+  marks: BufferGeometry;
   buildings: BufferGeometry;
-  glass: BufferGeometry;
+  props: BufferGeometry;
 }
 
 /** Template baking settings; tuned from close-up screenshots. */
@@ -50,7 +53,7 @@ export class PropTemplates {
     return this.cache.size;
   }
 
-  get(type: PropType, variant: number, size: number): BufferGeometry {
+  get(type: SolidProp, variant: number, size: number): BufferGeometry {
     const v = ((variant % PROP_VARIANTS[type]) + PROP_VARIANTS[type]) % PROP_VARIANTS[type];
     const step = PROP_SIZE_STEP[type] ?? 0;
     const sizeKey = sizeKeyOf(type, size);
@@ -58,7 +61,7 @@ export class PropTemplates {
     let g = this.cache.get(key);
     if (!g) {
       g = buildProp(type, v, templateRng(type, v, sizeKey), step > 0 ? sizeKey * step : 1);
-      if (PROP_LAYER[type] === 'solid' && this.aoSamples > 0) {
+      if (this.aoSamples > 0) {
         bakeAO(g, { samples: this.aoSamples, distance: PROP_AO.distance, strength: PROP_AO.strength, groundY: 0 });
       }
       this.cache.set(key, g);
@@ -153,27 +156,25 @@ function lampIsLit(layout: ChunkLayout, p: PropPlacement): boolean {
   return false;
 }
 
-export function buildChunkGeometry(layout: ChunkLayout, templates: PropTemplates): ChunkGeometry {
+export function buildChunkGeometry(layout: ChunkLayout, templates: PropTemplates, kit: Kit): ChunkGeometry {
   const ox = layout.cx * CHUNK_SIZE;
   const oz = layout.cz * CHUNK_SIZE;
-  const ground = new LayerBuilder();
+  const ground = new MeshBuilder();
+  const marks = new MeshBuilder();
+  const buildings = new MeshBuilder();
   const props = new LayerBuilder();
-  const buildings = new LayerBuilder();
-  const glass = new LayerBuilder();
 
-  ground.add(buildGround(layout));
+  buildGround(layout, kit, ground, marks);
+  for (const spec of layout.buildings) {
+    buildings.ox = marks.ox = spec.x - ox;
+    buildings.oz = marks.oz = spec.z - oz;
+    raiseBuilding(spec, kit, buildings, marks);
+  }
   for (const p of layout.props) {
+    if (!isSolid(p.type)) continue;
     const m = propMatrix(p, ox, oz);
-    const layer = PROP_LAYER[p.type];
-    const target = layer === 'ground' ? ground : layer === 'glass' ? glass : props;
-    target.add(templates.get(p.type, p.variant, p.scale), m);
+    props.add(templates.get(p.type, p.variant, p.scale), m);
     if (p.type === 'streetlight' && lampIsLit(layout, p)) props.add(lampGlowOf(p.variant % LAMP_HEADS.length), m);
   }
-  for (const spec of layout.buildings) {
-    const b = buildBuilding(spec);
-    const m = new Matrix4().makeTranslation(spec.x - ox, 0, spec.z - oz);
-    buildings.add(b.solid, m);
-    glass.add(b.glass, m);
-  }
-  return { ground: ground.build(), props: props.build(), buildings: buildings.build(), glass: glass.build() };
+  return { ground: ground.build(), marks: marks.build(), buildings: buildings.build(), props: props.build() };
 }

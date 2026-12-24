@@ -6,9 +6,9 @@
  * cast of a torch. The edges are soft on their inner side, so the light is
  * already down to the dark at the very line where a zombie stops being drawn
  * (the game view hides what is out of sight). What shines by itself (muzzle
- * flashes, tracers, XP orbs, acid spit, street lamps, the crates' beacons) is
- * left as it is: in the dark a lamp still shines, and a glob of acid flying
- * out of the dark can still be dodged.
+ * flashes, tracers, XP orbs, acid spit, the crates' beacons) is left as it is: a
+ * glob of acid flying out of the dark can still be dodged. A street lamp still
+ * lights its patch of the city out there (`visionLamp`, city/lamp-light.ts).
  *
  * The uniforms are one set for the whole scene, like the scene's fog: the
  * patch hands the same objects to every program, and the night view
@@ -68,6 +68,8 @@ const FRAGMENT_HEAD = [
   'uniform float uVisionOn, uVisionCosEdge, uVisionCosFull, uVisionRange, uVisionRangeSoft, uVisionSense, uVisionSenseSoft, uVisionDark, uVisionTintMix;',
   'uniform vec2 uVisionEye, uVisionDir;',
   'uniform vec3 uVisionTint;',
+  '/** 0..1: a lamp on this surface; a material that knows of one sets it. */',
+  'float visionLamp = 0.0;',
 ].join('\n');
 
 const FRAGMENT = [
@@ -79,6 +81,7 @@ const FRAGMENT = [
   '  float visionNear = 1.0 - smoothstep( uVisionSense - uVisionSenseSoft, uVisionSense, visionDist );',
   '  float visionLit = max( visionCone, visionNear );',
   '  vec3 visionLight = mix( vec3( uVisionDark ), mix( vec3( 1.0 ), uVisionTint, uVisionTintMix * visionCone ), visionLit );',
+  '  visionLight = max( visionLight, vec3( visionLamp ) );',
   '  gl_FragColor.rgb *= mix( vec3( 1.0 ), visionLight, uVisionOn );',
   '}',
 ].join('\n');

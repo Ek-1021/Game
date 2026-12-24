@@ -17,8 +17,8 @@
  *
  * On screen the hole is the projection of a ground disc around the
  * survivor, so it hugs the street instead of being an arbitrary circle.
- * Buildings also get a near cut (see OCCLUSION.near) and `capPatch`, which
- * paints what shows through a cut as a solid section.
+ * Buildings also get a near cut (see OCCLUSION.near); what it opens shows the
+ * rooms inside, and the cut walls in section (`city/material.ts`).
  *
  * The uniforms are shared objects: every patched material reads the same
  * values, updated once per frame by `updateOcclusion`. `occlusionAt` is the
@@ -27,8 +27,8 @@
  * Note: the world position comes from `modelMatrix`, so the patch suits
  * plain meshes (the city), not instanced ones.
  */
-import { type Camera, type Color, Vector2, Vector3 } from 'three';
-import { insertAfter, insertBefore, type ShaderPatch } from './art/shader-patch';
+import { type Camera, Vector2, Vector3 } from 'three';
+import { insertAfter, type ShaderPatch } from './art/shader-patch';
 
 /** Look of the cut; tuned from in-game screenshots. */
 export const OCCLUSION = {
@@ -158,72 +158,6 @@ ${DITHER}`,
     cut = max(cut, (1.0 - smoothstep(r * ${f(O.soft)}, r, length(hidden))) * front);
   }
   if (cut > occlDither(gl_FragCoord.xy)) discard;
-}`,
-      );
-    },
-  };
-}
-
-/** Look of the section cap. */
-export const CAP = {
-  /** Spacing and width (m) of the diagonal section hatch. */
-  hatchSpacing: 0.9,
-  hatchWidth: 0.07,
-  /** Height of the plane the hatch is drawn on: the near cut's storey height. */
-  planeY: OCCLUSION.near.low,
-} as const;
-
-/**
- * Where the cap hatch lands for a back-face point `p`: the view ray from the
- * camera through `p`, met with the horizontal plane at CAP.planeY, as (x, z).
- * The inside of a far wall and the floor below it then share one flat hatch,
- * as on a drawn section, instead of the hatch bending into chevrons where
- * walls meet. Mirrors the fragment shader in `capPatch`.
- */
-export function capPlanePoint(p: Vector3, cam: Vector3): Vector2 {
-  const t = (cam.y - CAP.planeY) / Math.max(cam.y - p.y, 0.05);
-  return new Vector2(cam.x + (p.x - cam.x) * t, cam.z + (p.z - cam.z) * t);
-}
-
-/**
- * Section cap for cut-open shells: back faces (the inside of walls and the
- * downward floor, all that shows through a cut) are drawn in one flat colour
- * with a thin diagonal hatch, the drafting convention for a cut, so the
- * opening reads as a solid block at the cut height instead of a hollow box.
- * The colour replaces the lit result: the cut-away floors are still in the
- * moon's shadow map and would otherwise darken the cap.
- */
-export function capPatch(u: OcclusionUniforms, color: Color, line: Color): ShaderPatch {
-  const base = { value: color };
-  const hatch = { value: line };
-  return {
-    key: 'cap',
-    apply(shader) {
-      shader.uniforms.uCapColor = base;
-      shader.uniforms.uCapLine = hatch;
-      // Same uniform object as the occlusion patch's camera, under its own name.
-      shader.uniforms.uCapCam = u.uOcclCam;
-      shader.vertexShader = insertAfter(shader.vertexShader, '#include <common>', 'varying vec3 vCapWorld;');
-      shader.vertexShader = insertAfter(
-        shader.vertexShader,
-        '#include <project_vertex>',
-        'vCapWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;',
-      );
-      shader.fragmentShader = insertAfter(
-        shader.fragmentShader,
-        '#include <common>',
-        'varying vec3 vCapWorld;\nuniform vec3 uCapColor;\nuniform vec3 uCapLine;\nuniform vec3 uCapCam;',
-      );
-      shader.fragmentShader = insertBefore(
-        shader.fragmentShader,
-        '#include <opaque_fragment>',
-        `if (!gl_FrontFacing) {
-  float capT = (uCapCam.y - ${f(CAP.planeY)}) / max(uCapCam.y - vCapWorld.y, 0.05);
-  vec2 capP = uCapCam.xz + (vCapWorld.xz - uCapCam.xz) * capT;
-  float hatchU = (capP.x + capP.y) * ${f(1 / (CAP.hatchSpacing * Math.SQRT2))};
-  float hatchD = abs(fract(hatchU) - 0.5) / max(fwidth(hatchU), 1e-4);
-  float hatchW = ${f(CAP.hatchWidth / CAP.hatchSpacing)} / max(fwidth(hatchU), 1e-4);
-  outgoingLight = mix(uCapColor, uCapLine, 1.0 - smoothstep(hatchW * 0.5, hatchW * 0.5 + 1.0, hatchD));
 }`,
       );
     },

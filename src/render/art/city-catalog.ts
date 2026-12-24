@@ -2,40 +2,60 @@
  * Lab galleries for the city art (lab.html?model=props|buildings|chunk):
  * every prop variant by category, each building style in three states of
  * ruin, and a whole city block by kind, built exactly as the game builds
- * them (templates with baked AO, the chunk builder) under plain materials.
+ * them (templates with baked AO, the chunk builder).
  */
 import { Box3, DoubleSide, Group, type Material, Mesh, type BufferGeometry, type Object3D } from 'three';
-import { type BlockKind, type BuildingStyle, CHUNK_SIZE, generateChunk, type PropType } from '../../sim/city-layout';
+import { type BlockKind, type BuildingStyle, CHUNK_SIZE, generateChunk } from '../../sim/city-layout';
 import { buildChunkGeometry, PropTemplates } from '../city-chunk';
 import { buildBuilding } from './buildings';
 import { createFlatMaterial } from './material';
-import { LAMP_HEADS, lampGlow, PROP_LAYER, PROP_VARIANTS } from './props';
+import kitUrl from '../../assets/city/kit.bin?url';
+import { createCityMaterial } from '../city/material';
+import { type Kit, loadKit } from '../city/kit';
+import { CityTextures } from '../city/textures';
+import { LAMP_HEADS, lampGlow, PROP_VARIANTS, type SolidProp } from './props';
 
 /** Prop types grouped as the lab shows them (one row per type, one column per variant). */
-export const PROP_CATEGORIES: Record<string, readonly PropType[]> = {
+export const PROP_CATEGORIES: Record<string, readonly SolidProp[]> = {
   vehicles: ['car', 'van', 'carBurnt'],
   street: ['streetlight', 'trafficLight', 'barrier', 'cone', 'bench', 'booth', 'hydrant'],
   nature: ['tree', 'deadTree', 'bush', 'planter', 'fountain'],
   junk: ['dumpster', 'trashBags', 'fireBarrel', 'debris', 'rubblePile', 'wallRuin'],
-  decals: ['manhole', 'crosswalk', 'crack', 'puddle', 'parkingLine'],
 };
 
 /** Gallery layout (m): gap between items and the size shown for sized props. */
 const GALLERY = {
   gap: 1.2,
-  size: { rubblePile: 2.6, wallRuin: 7 } as Partial<Record<PropType, number>>,
+  size: { rubblePile: 2.6, wallRuin: 7 } as Partial<Record<SolidProp, number>>,
   /** Block seed for the chunk gallery (the same one the screenshots use). */
   chunkSeed: 7,
   /** Ruin shown for each building style: barely, half and badly destroyed. */
   ruins: [0.15, 0.5, 0.85],
 } as const;
 
-function materials(): { solid: Material; glass: Material; ground: Material; buildings: Material } {
+/** What the city's galleries are made with: the modelled parts and the painted surfaces. */
+export interface CityStuff {
+  kit: Kit;
+  textures: CityTextures;
+}
+
+let stuff: Promise<CityStuff> | null = null;
+
+/** Fetches them once; the pictures fill in as they come. */
+export function cityStuff(): Promise<CityStuff> {
+  stuff ??= loadKit(kitUrl).then((kit) => {
+    const textures = new CityTextures();
+    void textures.load('high');
+    return { kit, textures };
+  });
+  return stuff;
+}
+
+function materials(t: CityTextures): { ground: Material; marks: Material; buildings: Material } {
   return {
-    solid: createFlatMaterial({ roughness: 0.9 }),
-    glass: createFlatMaterial({ roughness: 0.24 }),
-    ground: createFlatMaterial({ kind: 'lambert' }),
-    buildings: createFlatMaterial({ roughness: 0.92, side: DoubleSide }),
+    ground: createCityMaterial('ground', t.uniforms, { full: true }),
+    marks: createCityMaterial('mark', t.uniforms, { full: true }),
+    buildings: createCityMaterial('building', t.uniforms, { full: true, side: DoubleSide }),
   };
 }
 
@@ -62,7 +82,7 @@ function centre(root: Group): Group {
 export function propGallery(category: string, aoSamples = 24): Group {
   const types = PROP_CATEGORIES[category] ?? PROP_CATEGORIES.vehicles!;
   const templates = new PropTemplates({ aoSamples });
-  const mat = materials();
+  const solid = createFlatMaterial({ roughness: 0.9 });
   const root = new Group();
   root.name = `props:${category}`;
   let z = 0;
@@ -76,12 +96,11 @@ export function propGallery(category: string, aoSamples = 24): Group {
     const depth = Math.max(...row.map((r) => r.box.max.z - r.box.min.z));
     let x = 0;
     for (const { geo, box, v } of row) {
-      const layer = PROP_LAYER[type];
-      const m = mesh(geo, layer === 'glass' ? mat.glass : layer === 'ground' ? mat.ground : mat.solid, `${type}:${v}`);
+      const m = mesh(geo, solid, `${type}:${v}`);
       m.position.set(x - box.min.x, 0, z + depth / 2 - (box.min.z + box.max.z) / 2);
       root.add(m);
       if (type === 'streetlight') {
-        const glow = mesh(lampGlow(v % LAMP_HEADS.length), mat.solid);
+        const glow = mesh(lampGlow(v % LAMP_HEADS.length), solid);
         glow.position.copy(m.position);
         root.add(glow);
       }
@@ -99,20 +118,22 @@ const STYLE_SIZE: Record<BuildingStyle, { w: number; d: number; floors: number }
 };
 
 /** One building style, front to the camera (south), at three ruin levels. */
-export function buildingGallery(style: string): Group {
+export function buildingGallery(style: string, stuff: CityStuff): Group {
   const s = (style in STYLE_SIZE ? style : 'apartment') as BuildingStyle;
   const size = STYLE_SIZE[s];
-  const mat = materials();
+  const mat = materials(stuff.textures);
   const root = new Group();
   root.name = `buildings:${s}`;
   GALLERY.ruins.forEach((ruin, i) => {
     const x = i * (size.w + 4);
-    const b = buildBuilding({ x: 0, z: 0, w: size.w, d: size.d, floors: size.floors, style: s, ruin, front: 2, seed: 101 + i * 17 });
+    const b = buildBuilding({ x: 0, z: 0, w: size.w, d: size.d, floors: size.floors, style: s, ruin, front: 2, seed: 101 + i * 17 }, stuff.kit);
     const solid = mesh(b.solid, mat.buildings, `${s}:${ruin}`);
-    const glass = mesh(b.glass, mat.glass);
+    solid.onBeforeRender = (renderer) => stuff.textures.upload(renderer);
+    const marks = mesh(b.marks, mat.marks);
+    marks.castShadow = false;
     solid.position.x = x;
-    glass.position.x = x;
-    root.add(solid, glass);
+    marks.position.x = x;
+    root.add(solid, marks);
   });
   return centre(root);
 }
@@ -131,12 +152,12 @@ function chunkOfKind(kind: BlockKind) {
 }
 
 /** A whole city block of one kind, centred on the origin. */
-export function chunkGallery(kind: string, aoSamples = 24): Group {
+export function chunkGallery(kind: string, stuff: CityStuff, aoSamples = 24): Group {
   const kinds: readonly BlockKind[] = ['buildings', 'park', 'plaza', 'parking', 'rubble'];
   const k = (kinds as readonly string[]).includes(kind) ? (kind as BlockKind) : 'buildings';
   const layout = chunkOfKind(k);
-  const geo = buildChunkGeometry(layout, new PropTemplates({ aoSamples }));
-  const mat = materials();
+  const geo = buildChunkGeometry(layout, new PropTemplates({ aoSamples }), stuff.kit);
+  const mat = materials(stuff.textures);
   const root = new Group();
   root.name = `chunk:${k}`;
   root.userData.kind = layout.kind;
@@ -144,14 +165,15 @@ export function chunkGallery(kind: string, aoSamples = 24): Group {
   inner.position.set(-CHUNK_SIZE / 2, 0, -CHUNK_SIZE / 2);
   const layers: [keyof typeof geo, Material][] = [
     ['ground', mat.ground],
-    ['props', mat.solid],
+    ['marks', mat.marks],
     ['buildings', mat.buildings],
-    ['glass', mat.glass],
+    ['props', createFlatMaterial({ roughness: 0.9 })],
   ];
   for (const [name, m] of layers) {
     const part = mesh(geo[name], m);
     part.name = name;
-    part.castShadow = name !== 'ground';
+    part.castShadow = name !== 'ground' && name !== 'marks';
+    if (name === 'ground') part.onBeforeRender = (renderer) => stuff.textures.upload(renderer);
     inner.add(part);
   }
   root.add(inner);
