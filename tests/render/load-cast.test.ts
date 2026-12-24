@@ -30,7 +30,7 @@ describe('loadCast', () => {
         return blobOf(url);
       },
     });
-    for (const name of CAST_NAMES) expect(cast[name].model.levels).toHaveLength(2);
+    for (const name of CAST_NAMES) expect(cast[name].model.levels.length).toBeGreaterThanOrEqual(2);
     expect(cast.guns.gun('rocketShell').getAttribute('position').count).toBeGreaterThan(0);
     expect(new Set(asked).size).toBe(asked.length);
     expect(shares).toHaveLength(asked.length);

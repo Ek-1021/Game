@@ -16,11 +16,11 @@ Aynı mesajdaki "3B tarzında bir oyun olmayacak" sözü low poly'yi bırakmak o
 - Hareketler hâlâ oyunun kendi kodu (`src/render/rig/`). Simülasyonla aynı ölçüyü paylaşır: namlu merminin çıktığı yerde,
   Tank'ın yumrukları darbenin ortasında, ayaklar adımın bastığı yerde. Bu yüzden hazır animasyon kullanılmadı.
 - `src/render/skin/`: bir tür zombinin hepsi tek çizimle çizilir; kemikler bir dokudan okunur.
-- İki ayrıntı düzeyi: yüksek ayarda 40 bedene kadar ayrıntılı, kalabalıkta ve düşük ayarda hafif model
-  (`CHARACTER_VIEW.fullDetailBodies`). Tank ve Dev orta ayarda da ayrıntılı kalır.
+- Zombilerin üç ayrıntı düzeyi var (Asker ile Dev'in iki): görünen toplam zombi arttıkça hafif modele geçilir, sınırlar
+  grafik ayarına göre `CHARACTER_VIEW.detailBodies`. Tank ve Dev, yüksek ve orta ayarda bir düzey daha ayrıntılı kalır.
 - Işık: oyun kamerası karanlık şehre yukarıdan bakar; gerçek renkler orada siyaha döner. `SKIN_LOOK` koyu tonları açar ve
   kamera tarafından hafif bir dolgu ışığı verir. Değerler oyunun içinde gece ve gündüz bakılarak seçildi.
-- Modeller dosyadan yüklenir (toplam ≈ 8,7 MB, ilk ziyarette bir kez; sonra çevrimdışı da var). Menü hemen açılır, oyun
+- Modeller dosyadan yüklenir (toplam ≈ 9 MB, ilk ziyarette bir kez; sonra çevrimdışı da var). Menü hemen açılır, oyun
   karakterler gelene kadar bekler ve yüzdeyi yazar. İnmeyen dosya yeniden istenir (`src/core/persist.ts`, seslerle ortak).
 - Modeller nasıl yapılır: `scripts/models/README.md`.
 

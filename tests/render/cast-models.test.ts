@@ -26,15 +26,15 @@ const PARTS: Record<CastName, readonly string[]> = {
   exploder: EXPLODER_PARTS,
   boss: WALKER_PARTS,
 };
-/** Triangles at most: near, and in a crowd or on a weak phone. */
-const BUDGET: Record<CastName, [number, number]> = {
+/** Triangles at most: a few in view, many, and a horde; there is one soldier and one Giant, so they have no third. */
+const BUDGET: Record<CastName, number[]> = {
   soldier: [15000, 7000],
-  walkerA: [4600, 2000],
-  walkerB: [4600, 2000],
-  spitter: [5500, 2400],
-  runner: [7500, 3000],
-  tank: [7000, 3000],
-  exploder: [7500, 3000],
+  walkerA: [4600, 2000, 950],
+  walkerB: [4600, 2000, 950],
+  spitter: [5500, 2400, 1150],
+  runner: [7500, 3000, 1350],
+  tank: [7000, 3000, 1550],
+  exploder: [7500, 3000, 1350],
   boss: [9000, 4500],
 };
 
@@ -49,8 +49,8 @@ describe('the character files', () => {
       for (const b of m.bind) expect(b.elements.every(Number.isFinite)).toBe(true);
     });
 
-    it(`(${name}) have two sound levels of detail within their budget`, () => {
-      expect(m.levels).toHaveLength(2);
+    it(`(${name}) have sound levels of detail within their budget`, () => {
+      expect(m.levels).toHaveLength(BUDGET[name].length);
       m.levels.forEach((g, l) => {
         const n = g.getAttribute('position').count;
         expect(triangles(g), `level ${l}`).toBeLessThanOrEqual(BUDGET[name][l]!);

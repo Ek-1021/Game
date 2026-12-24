@@ -18,7 +18,7 @@
 
 - Şehir ilk açılışta ~2–3 sn boş görünür; bu sırada yükleme işareti çıkar.
 - Yeni modellerin gerçek telefondaki hızı ve ısınması ölçülmedi (kapsayıcıda ekran kartı yok). Takılırsa ilk bakılacak yer
-  `CHARACTER_VIEW.fullDetailBodies` ve grafik ayarları.
+  `CHARACTER_VIEW.detailBodies` ve grafik ayarları.
 - Grafik ayarı yeniden Otomatik yapılınca başlangıç düzeyi sayfa yenilenene kadar yeniden hesaplanmaz.
 - `npm run e2e` Windows'ta başlamaz (npm/npx kabuksuz çalıştırılıyor).
 - Gerçek telefonda ve Safari'de ses denenmedi.

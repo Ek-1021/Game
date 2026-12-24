@@ -1,6 +1,6 @@
 /**
  * A character model as the game keeps it (.snm, written by scripts/models):
- * one skinned mesh at two levels of detail, tied to the parts the pose
+ * one skinned mesh at two or three levels of detail, tied to the parts the pose
  * functions move (pelvis, torso, head, upper arm …) instead of the dozens of
  * bones it was authored with. The mesh stays in the pose it was modelled in;
  * each part's `bind` matrix takes it from there to the part's own rest frame

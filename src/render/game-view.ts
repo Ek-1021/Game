@@ -27,7 +27,7 @@ import { ghostPatch } from './art/material';
 import { NightView } from './night-view';
 import { approachAngle, attackStage, enemyDying, enemyRootY, exploderFuse } from './enemy-anim';
 import { BlobShadows } from './fx/blob-shadows';
-import type { QualityProfile } from './quality';
+import type { QualityLevel, QualityProfile } from './quality';
 import { type Frame, frameOf } from './rig/gait';
 import { poseSurvivor } from './rig/poses';
 import { createPose, type Pose } from './rig/rig';
@@ -54,8 +54,13 @@ import { SoldierView } from './soldier-view';
 
 /** Look of the character layer; tuned from screenshots. */
 export const CHARACTER_VIEW = {
-  /** A crowd of more bodies than this is drawn with the lighter model even on high quality: nobody tells them apart in it. */
-  fullDetailBodies: 40,
+  /**
+   * How many zombies may be in view for the full and for the middle model; more are drawn with the lightest one:
+   * the more there are, the less each is looked at, and the triangles stay within what a phone can draw.
+   */
+  detailBodies: { high: [40, 130], medium: [0, 60], low: [0, 25] } as Record<QualityLevel, readonly [number, number]>,
+  /** Going back to a finer model waits until this many fewer are in view, so the models do not flicker at the line. */
+  detailSlack: 8,
   maxWalkers: 320,
   maxSpitters: 160,
   maxRunners: 96,
@@ -155,6 +160,8 @@ export class GameView implements AppSystem {
   private run: Run | null = null;
   private readonly visuals = new Map<number, EnemyVisual>();
   private stamp = 0;
+  /** The zombies' level of detail in the last frame. */
+  private detail = 0;
   private lastSimTime = 0;
   private playerFacing = 0;
   private aim = 0;
@@ -290,8 +297,10 @@ export class GameView implements AppSystem {
     const turnK = 1 - Math.exp(-CHARACTER_VIEW.enemyTurnRate * dt);
     const moveK = 1 - Math.exp(-CHARACTER_VIEW.movingRate * dt);
     for (const e of run.enemies) this.drawEnemy(run, e, a, t, turnK, moveK);
+    this.detail = this.detailFor(troops.reduce((n, t) => n + t.crowd.count, 0));
     for (const t of troops) {
-      t.crowd.setLevel(this.detailOf(t));
+      // The Tanks and the Giant are few and big: one level finer than the rest wherever the shadows are drawn.
+      t.crowd.setLevel(t.big && this.quality.shadows ? Math.max(0, this.detail - 1) : this.detail);
       t.crowd.end();
     }
     this.blobs.end();
@@ -299,11 +308,12 @@ export class GameView implements AppSystem {
     for (const [id, v] of this.visuals) if (v.seen !== this.stamp) this.visuals.delete(id);
   }
 
-  /** Which of its models a crowd is drawn with: from the game's camera a zombie is a few dozen pixels tall. */
-  private detailOf(t: Troop): 0 | 1 {
-    const { level } = this.quality;
-    if (level === 'high') return t.crowd.count > CHARACTER_VIEW.fullDetailBodies ? 1 : 0;
-    return level === 'medium' && t.big ? 0 : 1;
+  /** Which of their models the zombies are drawn with when `bodies` of them are in view: 0 the finest. */
+  private detailFor(bodies: number): number {
+    const [full, middle] = CHARACTER_VIEW.detailBodies[this.quality.level];
+    const at = (n: number): number => (n <= full ? 0 : n <= middle ? 1 : 2);
+    const now = at(bodies);
+    return now < this.detail ? Math.min(this.detail, at(bodies + CHARACTER_VIEW.detailSlack)) : now;
   }
 
   /** Zombies with a remembered heading/walk blend (for tests and debugging). */

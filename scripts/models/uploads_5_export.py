@@ -1,8 +1,8 @@
 import sys,os; from togame import *
 f=sys.argv[1]
-C={'m1':('walkerA',1.70,WALK,(4400,1900),{}),'m2':('walkerB',1.80,WALK,(4400,1900),{}),
- 'm3':('spitter',1.86,WALK+['jaw','sac'],(5200,2300),{'JawDowm':{'jaw':1},'JawUp':{'head':1}}),
- 'm4':('tank',1.70,WALK,(6500,3000),{}),'m5':('boss',1.78,WALK,(9000,4500),{})}[f]
+C={'m1':('walkerA',1.70,WALK,(4400,1900,900),{}),'m2':('walkerB',1.80,WALK,(4400,1900,900),{}),
+ 'm3':('spitter',1.86,WALK+['jaw','sac'],(5200,2300,1100),{'JawDowm':{'jaw':1},'JawUp':{'head':1}}),
+ 'm4':('tank',1.70,WALK,(6500,3000,1500),{}),'m5':('boss',1.78,WALK,(9000,4500),{})}[f]
 bpy.ops.wm.open_mainfile(filepath=S+f'/sol/{f}.blend'); arm=next(o for o in bpy.data.objects if o.type=='ARMATURE'); ms=[o for o in bpy.data.objects if o.type=='MESH']
 names=[b.name.split(':')[-1] for b in arm.data.bones]; un=[n for n in names if partmap(n,C[4]) is None]; print('UNMAPPED',f,un)
 ex=dict(C[4])

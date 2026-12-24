@@ -31,6 +31,6 @@ Ortak parçalar: `kit` ve `sculpt` (giysi ve yontu araçları), `gunkit`, `pose`
 
 ## Biçim
 
-`.snm`: "SNM1", başlık uzunluğu, JSON başlık, ikili bloklar. İki ayrıntı düzeyi; konum 16 bit, normal 8 bit, en çok 4 kemik.
+`.snm`: "SNM1", başlık uzunluğu, JSON başlık, ikili bloklar. İki ya da üç ayrıntı düzeyi; konum 16 bit, normal 8 bit, en çok 4 kemik.
 Okuyan: `src/render/skin/skin-model.ts`. Doku dosyaları: `_col.webp` renk (gerekirse saydamlık), `_nrm.jpg` kırmızı ve yeşilde
 yüzey normali, mavide parlama, `_orm.jpg` gölgelenme, pürüzlülük, metal (yalnız asker ve silahlar).

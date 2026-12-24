@@ -113,27 +113,36 @@ describe('GameView', () => {
     expect(view.recoil).toBe(1);
   });
 
-  it('draws the lighter models in a big crowd and on lower quality, the big ones in full wherever it can', () => {
+  it('draws lighter models the more zombies are in view, the big ones a level finer, and does not flicker at the line', () => {
     const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
     view.onRunStart(run);
     const { runners, tanks } = view.actors!;
     const level = (name: 'runner' | 'tank', t: typeof runners) =>
       skinModel(name).levels.findIndex((g) => g.getIndex() === t.crowd.mesh.geometry.getIndex());
-    run.spawnEnemy('runner', 20, 0);
-    run.spawnEnemy('tank', -20, 0);
-    view.frame(ctx(run));
-    expect([level('runner', runners), level('tank', tanks)]).toEqual([0, 0]);
-    for (let i = 0; i < CHARACTER_VIEW.fullDetailBodies; i++) run.spawnEnemy('runner', 20, i);
-    view.frame(ctx(run));
-    expect(level('runner', runners)).toBe(1);
-    run.enemies.length = 2;
+    /** The levels of the runners and the tank with `n` zombies in view, the tank among them. */
+    const levels = (n: number) => {
+      while (run.enemies.length < n) run.spawnEnemy(run.enemies.length === 0 ? 'tank' : 'runner', 20, run.enemies.length % 20);
+      run.enemies.length = n;
+      view.frame(ctx(run));
+      return [level('runner', runners), level('tank', tanks)];
+    };
+    const [full, middle] = CHARACTER_VIEW.detailBodies.high;
+    const slack = CHARACTER_VIEW.detailSlack;
+    expect(levels(full)).toEqual([0, 0]);
+    expect(levels(full + 1)).toEqual([1, 0]);
+    expect(levels(full)).toEqual([1, 0]);
+    expect(levels(full - slack)).toEqual([0, 0]);
     view.onQuality(QUALITY.medium);
-    view.frame(ctx(run));
-    expect([level('runner', runners), level('tank', tanks)]).toEqual([1, 0]);
+    const [, many] = CHARACTER_VIEW.detailBodies.medium;
+    expect(levels(2)).toEqual([1, 0]);
+    expect(levels(many + 1)).toEqual([2, 1]);
+    expect(levels(many - slack)).toEqual([1, 0]);
     view.onQuality(QUALITY.low);
-    view.frame(ctx(run));
-    expect([level('runner', runners), level('tank', tanks)]).toEqual([1, 1]);
+    expect(levels(2)).toEqual([1, 1]);
+    expect(levels(CHARACTER_VIEW.detailBodies.low[1] + 1)).toEqual([2, 2]);
     view.onQuality(QUALITY.high);
+    expect(levels(2)).toEqual([0, 0]);
+    expect(middle).toBeGreaterThan(full);
   });
 
   it('holds play until its characters have loaded, and draws none before', () => {

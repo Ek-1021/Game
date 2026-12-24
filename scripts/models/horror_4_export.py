@@ -22,4 +22,4 @@ if kind=='exploder':
     print('MOVED',n_)
     bc=V(bpy.context.scene['belly']); z=[v.co.z for v in o.data.vertices]; H={'exploder':1.74}[kind]; k=H/(max(z)-min(z)); p=(G@bc+V((0,-min(z),0)))*k; piv={'belly':(0,p.y,p.z*.4)}
 for g in[g for g in o.vertex_groups if not g.name.startswith('mixamorig') and g.name!='Belly']: o.vertex_groups.remove(g)
-export(f'{S}/snm/{kind}.snm',arm,[o],parts,height={'runner':1.80,'exploder':1.74}[kind],lods=(8000,2900),extra=ex,pivots=piv)
+export(f'{S}/snm/{kind}.snm',arm,[o],parts,height={'runner':1.80,'exploder':1.74}[kind],lods=(8000,2900,1300),extra=ex,pivots=piv)
