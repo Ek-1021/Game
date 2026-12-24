@@ -1842,7 +1842,10 @@
 }
 
 /* Both ways on stay in reach, however long the character's list is. */
-.menu-characters .actions {
+.menu-characters .actions,
+.menu-challenges .actions,
+.menu-challenge .actions,
+.menu-map-options .actions {
   position: sticky;
   bottom: 0;
   z-index: 1;
@@ -1853,12 +1856,41 @@
   background: linear-gradient(to bottom, transparent 0, var(--c-bg) 18px);
 }
 
-.menu-characters .actions .btn {
+/* Over the map's picture the strip runs the width of the page, not of the panel. */
+.menu-challenges.screen,
+.menu-challenge.screen,
+.menu-map-options.screen {
+  overflow-x: hidden;
+}
+
+.menu-challenges .actions,
+.menu-challenge .actions,
+.menu-map-options .actions {
+  background: none;
+}
+
+.menu-challenges .actions::before,
+.menu-challenge .actions::before,
+.menu-map-options .actions::before {
+  content: '';
+  position: absolute;
+  inset: 0 -100vw;
+  z-index: -1;
+  background: linear-gradient(to bottom, transparent 0, var(--c-bg) 18px);
+}
+
+.menu-characters .actions .btn,
+.menu-challenges .actions .btn,
+.menu-challenge .actions .btn,
+.menu-map-options .actions .btn {
   flex: 1 1 0;
   max-width: 20rem;
 }
 
-.menu-characters.screen {
+.menu-characters.screen,
+.menu-challenges.screen,
+.menu-challenge.screen,
+.menu-map-options.screen {
   padding-bottom: 0;
 }
 
@@ -1995,6 +2027,7 @@
    it where the screen is narrow), DIFFICULTY and BACK under it. Behind the
    maps and their options stands the map's own picture, blurred, not the 3D
    city; a night picked turns both to night. */
+.menus .menu-modes.screen,
 .menus .menu-maps.screen,
 .menus .menu-map-options.screen,
 .menus .menu-challenges.screen,
@@ -2151,6 +2184,13 @@
   color: var(--rarity, var(--c-text-dim));
 }
 
+/* A rarity keeps its own colour; one that was changed is underlined instead. */
+.loot-row .stepper.changed .step-value {
+  color: var(--rarity);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
 .loot-row[data-rarity='never'] {
   --rarity: var(--c-text-faint);
 }
@@ -2195,8 +2235,84 @@
   justify-self: start;
 }
 
-/* The challenges: a card on the maps screen, a tile for each, and one read in full. */
-.challenges-card,
+/* After PLAY: the main game and the challenges, side by side, or one over the other on a narrow page. */
+.menu-modes .menu-panel {
+  width: min(100%, 60rem);
+}
+
+.mode-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 16px;
+}
+
+.mode-card {
+  --cut: 14px;
+  --fill: var(--c-panel-solid);
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 10px 10px 16px;
+  text-align: left;
+}
+
+.mode-card:hover,
+.mode-card:focus-visible {
+  --edge: var(--c-warm);
+}
+
+.mode-art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4%;
+  aspect-ratio: 16 / 8;
+  margin-bottom: 6px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 60%, var(--c-warm-dim), transparent 72%);
+}
+
+.mode-art .map-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mode-art .challenge-emblem {
+  width: 25%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.mode-art .challenge-emblem:nth-child(2) {
+  width: 34%;
+}
+
+.mode-name {
+  padding: 0 8px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(24px, 3vw, 34px);
+  line-height: 1.05;
+}
+
+.mode-line {
+  padding: 0 8px;
+  font-size: 15px;
+  color: var(--c-text-dim);
+}
+
+.mode-count {
+  padding: 0 8px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--c-warm);
+}
+
+/* The challenges: a tile for each, and one read in full. */
 .challenge-tile {
   --cut: 14px;
   --fill: var(--c-panel-solid);
@@ -2206,23 +2322,12 @@
   text-align: left;
 }
 
-.challenges-card {
-  grid-template-columns: auto 1fr;
-  padding: 14px 20px 14px 16px;
-}
-
-.challenges-card:hover,
-.challenges-card:focus-visible,
 .challenge-tile:hover,
 .challenge-tile:focus-visible {
   --edge: var(--c-warm);
 }
 
-.challenges-card-art {
-  display: flex;
-}
-
-.challenges-card-art .challenge-emblem + .challenge-emblem {
+.challenge-emblem {
   margin-left: -10px;
 }
 
@@ -2237,11 +2342,6 @@
 .challenge-emblem > * {
   width: 100%;
   height: 100%;
-}
-
-.challenges-card .challenge-emblem {
-  width: 52px;
-  height: 52px;
 }
 
 .challenge-text {
@@ -2364,7 +2464,7 @@
 
 .challenge-terms {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
   gap: 10px 22px;
   margin: 8px 0 14px;
 }
@@ -3241,13 +3341,15 @@
     justify-content: flex-start;
   }
 
-  /* A cheat's keys are narrow: they stay beside its name. */
-  .cheats .row {
+  /* A cheat's or a crate setting's keys are narrow: they stay beside its name. */
+  .cheats .row,
+  .map-options .row:has(.stepper) {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 10px;
   }
 
-  .cheats .row-controls {
+  .cheats .row-controls,
+  .map-options .row:has(.stepper) .row-controls {
     justify-content: flex-end;
   }
 
@@ -3417,7 +3519,10 @@
     padding-bottom: calc(var(--safe-b) + 14px);
   }
 
-  .menu-characters .actions {
+  .menu-characters .actions,
+  .menu-challenges .actions,
+  .menu-challenge .actions,
+  .menu-map-options .actions {
     padding-top: 10px;
     padding-bottom: calc(var(--safe-b) + 14px);
   }

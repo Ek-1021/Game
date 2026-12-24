@@ -97,10 +97,16 @@ export const tr = {
     reset: 'HER ZAMANKİ SANDIKLARA DÖN',
   },
 
+  modes: {
+    title: 'OYNA',
+    main: 'STANDART OYUN',
+    mainLine: 'Karakterini ve haritanı seç, istediğin gibi ayarla.',
+  },
+
   challenges: {
     title: 'MEYDAN OKUMALAR',
     hint: 'Aynı nöbet, kendine özgü kurallarla. Kurallarını okumak için birine dokun.',
-    cardLine: 'Özel kurallar, tek hedef: şafağa kadar dayan.',
+    cardLine: 'Ayar yok: belanı seç, doğrudan başla.',
     count: (won: number, of: number): string => `${of} taneden ${won} tamamlandı`,
     won: 'Tamamlandı',
     danger: (n: number, of: number): string => `Tehlike: ${of} üzerinden ${n}`,
@@ -108,7 +114,9 @@ export const tr = {
     termsTitle: 'Şartlar',
     startsWith: 'Başlangıç silahı',
     win: 'Kazanmak için',
-    ownTerms: 'Harita için seçtiğin zorluk, zaman ve sandık ayarları burada geçmez.',
+    character: 'Karakter',
+    map: 'Harita',
+    ownTerms: 'Sandıklar dahil her şey meydan okumayla hazır gelir. Seçecek bir şey yok, doğrudan başla.',
     play: 'BAŞLA',
     names: {
       oldFaithful: 'Emektar',
@@ -269,7 +277,7 @@ export const tr = {
   howTo: {
     title: 'NASIL OYNANIR',
     desktop: [
-      'Önce karakterini, sonra haritayı ya da bir meydan okumayı seç: haritaya dokununca oyun başlar.',
+      'OYNA bölümünde karakterini seçip bir haritaya dokun ya da kuralları hazır bir meydan okumaya gir.',
       'WASD ya da ok tuşlarıyla hareket et.',
       'Otomatik nişanda silah en yakın zombiye kendisi ateş eder.',
       'Manuel nişanda fareyle nişan al, sol tıkı basılı tutarak ateş et.',
@@ -278,7 +286,7 @@ export const tr = {
       'Esc ile duraklat. 10. dakikada Dev gelir: onu yen.',
     ],
     touch: [
-      'Önce karakterini, sonra haritayı ya da bir meydan okumayı seç: haritaya dokununca oyun başlar.',
+      'OYNA bölümünde karakterini seçip bir haritaya dokun ya da kuralları hazır bir meydan okumaya gir.',
       'Ekrana dokunup sürükleyerek hareket et.',
       'Otomatik nişanda silah en yakın zombiye kendisi ateş eder.',
       'Manuel nişanda sol joystick hareket, sağ joystick nişan; sağa basılı tuttukça ateş eder.',

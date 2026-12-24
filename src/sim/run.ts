@@ -242,9 +242,9 @@ export class Run {
     this.dodgeRng = root.fork(6);
     this.critRng = root.fork(7);
     this.aimMode = opts.aimMode;
-    this.character = opts.character ?? DEFAULT_CHARACTER;
     this.challenge = opts.challenge ?? null;
     this.rules = this.challenge ? CHALLENGES[this.challenge] : NORMAL_RULES;
+    this.character = this.rules.character ?? opts.character ?? DEFAULT_CHARACTER;
     this.difficulty = this.rules.difficulty ?? opts.difficulty ?? 'normal';
     this.timeOfDay = this.rules.timeOfDay ?? opts.timeOfDay ?? 'day';
     this.crateSettings = (this.challenge ? null : opts.crateSettings) ?? DEFAULT_CRATE_SETTINGS;

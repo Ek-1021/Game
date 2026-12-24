@@ -127,6 +127,9 @@ describe('Menus', () => {
     menus = new Menus(parent, { actions, settings, isTouch: () => touch });
   });
 
+  /** On from PLAY to the standard run's screens. */
+  const standard = () => menus.el.querySelector<HTMLButtonElement>('[data-mode="main"]')!.click();
+
   it('opens on the title, the story and the start button', () => {
     menus.showMain();
     expect(menus.el.hidden).toBe(false);
@@ -136,11 +139,13 @@ describe('Menus', () => {
     const actions = [...menus.el.querySelectorAll('nav.actions button')].map((b) => b.textContent);
     expect(actions).toEqual([STR.menu.play, STR.menu.howTo, STR.menu.settings, STR.menu.wiki]);
     expect(document.activeElement).toBe(byText(menus.el, STR.menu.play));
-    // PLAY leads to the characters, they to the maps (Y6); the run starts from a map.
+    // PLAY leads to the two kinds of run, the standard one to the characters, they to the maps (Y6); the run starts from a map.
     byText(menus.el, STR.menu.play).click();
+    expect(menus.el.querySelector('h2')?.textContent).toBe(STR.modes.title);
+    standard();
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.characters.title);
     byText(menus.el, STR.characters.choose).click();
-    expect(calls).toEqual(['sound', 'sound']);
+    expect(calls).toEqual(['sound', 'sound', 'sound']);
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.maps.title);
   });
 
@@ -148,10 +153,26 @@ describe('Menus', () => {
     const text = (sel: string) => menus.el.querySelector(sel)?.textContent ?? '';
     const click = (sel: string) => menus.el.querySelector<HTMLButtonElement>(sel)!.click();
 
-    it('the maps screen leads to the seven challenges, each with its name, its line and how hard it is', () => {
+    it('PLAY leads to two ways on: the standard run with its picks, and the challenges, which come complete', () => {
+      menus.showMain();
+      byText(menus.el, STR.menu.play).click();
+      expect([...menus.el.querySelectorAll('.mode-name')].map((n) => n.textContent)).toEqual([STR.modes.main, STR.challenges.title]);
+      click('[data-mode="main"]');
+      expect(menus.el.querySelector('.menu-characters')).not.toBeNull();
+      expect(menus.escape()).toBe(true);
+      click('[data-mode="challenges"]');
+      expect(menus.el.querySelector('.menu-challenges')).not.toBeNull();
+      expect(menus.escape()).toBe(true);
+      expect(menus.el.querySelector('.menu-modes')).not.toBeNull();
+      // Nothing about the challenges stands among the maps.
       menus.showMaps(() => {});
-      expect(text('.challenges-card')).toContain(STR.challenges.count(0, 7));
-      click('.challenges-card');
+      expect(menus.el.textContent).not.toContain(STR.challenges.title);
+    });
+
+    it('the seven challenges are listed, each with its name, its line and how hard it is', () => {
+      menus.showModes(() => {});
+      expect(text('[data-mode="challenges"]')).toContain(STR.challenges.count(0, 7));
+      click('[data-mode="challenges"]');
       const tiles = [...menus.el.querySelectorAll<HTMLElement>('.challenge-tile')];
       expect(tiles.map((t) => t.dataset.challenge)).toEqual([...CHALLENGE_IDS]);
       for (const t of tiles) {
@@ -164,19 +185,21 @@ describe('Menus', () => {
     });
 
     it('a challenge shows its rules and terms before it starts, and BACK goes the way it came', () => {
-      menus.showMaps(() => {});
-      click('.challenges-card');
+      menus.showModes(() => {});
+      click('[data-mode="challenges"]');
       click('[data-challenge="giantsNight"]');
       expect(calls.filter((c) => c.startsWith('play'))).toEqual([]);
       const rules = [...menus.el.querySelectorAll('.challenge-rules li')].map((li) => li.textContent);
       expect(rules).toEqual(STR.challenges.rules.giantsNight(CHALLENGES.giantsNight, (g) => STR.upgrades[g].name));
+      expect(text('.challenge-terms')).toContain(STR.characters.names.soldier);
+      expect(text('.challenge-terms')).toContain(STR.maps.names.demirkent);
       expect(text('.challenge-terms')).toContain(STR.upgrades.rocket.name);
       expect(text('.challenge-terms')).toContain(STR.maps.times.night);
       expect(text('.challenge-terms')).toContain(STR.maps.difficulties.hard);
       expect(menus.escape()).toBe(true);
       expect(menus.el.querySelector('.menu-challenges')).not.toBeNull();
       expect(menus.escape()).toBe(true);
-      expect(menus.el.querySelector('.menu-maps')).not.toBeNull();
+      expect(menus.el.querySelector('.menu-modes')).not.toBeNull();
     });
 
     it('START plays that challenge', () => {
@@ -327,6 +350,7 @@ describe('Menus', () => {
     const open = () => {
       menus.showMain();
       byText(menus.el, STR.menu.play).click();
+      standard();
     };
 
     it('shows the soldier picked: name, starting gun and the kind of weapons, no other gun named', () => {
@@ -381,6 +405,7 @@ describe('Menus', () => {
     it('CHOOSE MAP opens the maps: one card with its picture, name and the options picked, and the options button under it', () => {
       menus.showMain();
       byText(menus.el, STR.menu.play).click();
+      standard();
       byText(menus.el, STR.characters.choose).click();
       const cards = [...menus.el.querySelectorAll<HTMLButtonElement>('.map-card')];
       expect(cards.map((c) => c.dataset.map)).toEqual(['demirkent']);
@@ -424,12 +449,15 @@ describe('Menus', () => {
       expect(settings.get().map).toBe('demirkent');
     });
 
-    it('BACK goes to the characters, and from there to the main menu', () => {
+    it('BACK goes to the characters, to the two kinds of run, and to the main menu', () => {
       menus.showMain();
       byText(menus.el, STR.menu.play).click();
+      standard();
       byText(menus.el, STR.characters.choose).click();
       byText(menus.el, STR.menu.back).click();
       expect(menus.el.querySelector('h2')?.textContent).toBe(STR.characters.title);
+      byText(menus.el, STR.menu.back).click();
+      expect(menus.el.querySelector('h2')?.textContent).toBe(STR.modes.title);
       byText(menus.el, STR.menu.back).click();
       expect(menus.el.querySelector('h1')?.textContent).toBe(STR.gameTitle);
     });

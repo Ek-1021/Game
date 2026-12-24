@@ -37,6 +37,7 @@ export const ICON_NAMES = [
   'crate',
   'freeze',
   'levelUp',
+  'skull',
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
@@ -309,6 +310,11 @@ const PATHS: Readonly<Record<IconName, string>> = {
   kills:
     'M4.2 5 H6 V19 H4.2 Z M7.9 5 H9.7 V19 H7.9 Z M11.6 5 H13.4 V19 H11.6 Z M15.3 5 H17.1 V19 H15.3 Z ' +
     'M2.2 15.4 L19.8 5.2 L20.8 6.9 L3.2 17.1 Z',
+  // A skull, sockets, nose and the gaps between its teeth cut out: how dangerous a challenge is.
+  skull:
+    'M12 2 C6.6 2 3 5.7 3 10.5 C3 13.5 4.3 15.6 6.2 16.9 V20 C6.2 21 6.9 21.7 7.9 21.7 H16.1 C17.1 21.7 17.8 21 17.8 20 V16.9 C19.7 15.6 21 13.5 21 10.5 C21 5.7 17.4 2 12 2 Z ' +
+    'M8.2 8.4 A2.4 2.6 0 1 0 8.21 8.4 Z M15.8 8.4 A2.4 2.6 0 1 0 15.81 8.4 Z M12 13.4 L10.6 16.2 H13.4 Z ' +
+    'M9.3 18.6 H10.3 V21.7 H9.3 Z M13.7 18.6 H14.7 V21.7 H13.7 Z',
 };
 
 /** A fresh SVG element for `name` (class `icon icon-<name>`). */

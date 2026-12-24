@@ -144,12 +144,19 @@ export const en = {
     reset: 'BACK TO THE USUAL CRATES',
   },
 
+  /** The two ways on after PLAY. */
+  modes: {
+    title: 'PLAY',
+    main: 'STANDARD RUN',
+    mainLine: 'Pick your character and the map, and set it up your way.',
+  },
+
   /** Challenge runs, inside PLAY: the list, and each one's rules and terms. */
   challenges: {
     title: 'CHALLENGES',
     hint: 'The same watch under rules of its own. Tap one to read its rules.',
-    /** On the maps screen's card. */
-    cardLine: 'Special rules, one goal: hold out until dawn.',
+    /** On the card after PLAY. */
+    cardLine: 'Nothing to set up: pick your trouble and start.',
     count: (won: number, of: number): string => `${won} of ${of} completed`,
     won: 'Completed',
     danger: (n: number, of: number): string => `Danger ${n} of ${of}`,
@@ -157,7 +164,9 @@ export const en = {
     termsTitle: 'Terms',
     startsWith: 'Starts with',
     win: 'To win',
-    ownTerms: 'The difficulty, time and crate settings you picked for the map do not count here.',
+    character: 'Character',
+    map: 'Map',
+    ownTerms: 'All of it comes with the challenge, crates included. Nothing to pick: just start.',
     play: 'START',
     names: {
       oldFaithful: 'Old Faithful',
@@ -336,7 +345,7 @@ export const en = {
   howTo: {
     title: 'HOW TO PLAY',
     desktop: [
-      'Pick a character, then a map or a challenge: tap the map to begin.',
+      'Under PLAY, pick a character and tap a map to begin, or take on a challenge with rules of its own.',
       'Move with WASD or the arrow keys.',
       'With auto aim the gun fires at the nearest zombie by itself.',
       'With manual aim, aim with the mouse and hold the left button to fire.',
@@ -345,7 +354,7 @@ export const en = {
       'Press Esc to pause. At minute 10 the Giant comes: defeat it.',
     ],
     touch: [
-      'Pick a character, then a map or a challenge: tap the map to begin.',
+      'Under PLAY, pick a character and tap a map to begin, or take on a challenge with rules of its own.',
       'Touch the screen and drag to move.',
       'With auto aim the gun fires at the nearest zombie by itself.',
       'With manual aim the left stick moves and the right stick aims; holding the right side fires.',

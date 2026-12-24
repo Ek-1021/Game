@@ -196,6 +196,7 @@ async function desktop(browser) {
   check('desktop: the version label sits small in the bottom-left corner (beta 1.4)', version.text === 'beta 1.4' && version.bottomLeft, `"${version.text}"`);
 
   await page.click('.menus .btn.primary');
+  await page.click('.menu-modes [data-mode="main"]');
   await page.waitForSelector('.menu-characters .character-detail');
   const who = await page.evaluate(() => {
     const art = document.querySelector('.character-portrait img');
@@ -705,6 +706,7 @@ async function phone(browser) {
   await page.goto(`${BASE}?debug&seed=5`);
   await page.waitForSelector('#app[data-ready="1"]');
   await page.tap('.menus .btn.primary');
+  await page.tap('.menu-modes [data-mode="main"]');
   await page.tap('.menu-characters .btn.primary');
   await page.waitForSelector('.menus .map-card');
   await page.tap('.menus .map-card');
@@ -866,6 +868,7 @@ async function offline(browser) {
   let t1 = 0;
   if (opened) {
     await page.tap('.menus .btn.primary');
+    await page.tap('.menu-modes [data-mode="main"]');
     await page.tap('.menu-characters .btn.primary');
     await page.waitForSelector('.menus .map-card');
     await page.tap('.menus .map-card');
@@ -928,6 +931,7 @@ async function loading(browser) {
   await page.goto(`${BASE}?debug&seed=3`);
   await page.waitForSelector('#app[data-ready="1"]', { timeout: 60000 });
   await page.click('.menus .btn.primary');
+  await page.click('.menu-modes [data-mode="main"]');
   const line = () => page.textContent('.loading');
   await page.waitForFunction(() => /\d+%/.test(document.querySelector('.loading')?.textContent ?? ''), null, { timeout: 15000 });
   const before = await page.evaluate(() => !!document.querySelector('.character-portrait img'));
@@ -1148,6 +1152,17 @@ async function layouts(browser, engine, only = null) {
       await page.waitForSelector('#app[data-ready="1"]', { timeout: 30000 });
       await examine('main');
       await press('PLAY');
+      await page.waitForSelector('.menu-modes');
+      await examine('modes');
+      await page.click('[data-mode="challenges"]');
+      await page.waitForSelector('.menu-challenges');
+      await examine('challenges');
+      await page.click('[data-challenge="gunRace"]');
+      await page.waitForSelector('.menu-challenge');
+      await examine('challenge');
+      await press('BACK');
+      await press('BACK');
+      await page.click('[data-mode="main"]');
       await page.waitForSelector('.menu-characters');
       await examine('characters');
       await press('BACK');
@@ -1256,6 +1271,7 @@ async function cheats(browser) {
   const run = (fn) => page.evaluate(fn);
 
   await page.click('.menus .btn.primary');
+  await page.click('.menu-modes [data-mode="main"]');
   await page.click('.menu-characters .btn.primary');
   await page.click('.menus .map-card');
   await page.waitForFunction(() => window.__app.screen === 'playing');
@@ -1911,6 +1927,7 @@ async function night(browser, engine) {
   await page.goto(`${BASE}?debug&seed=5`);
   await page.waitForSelector('.menus h1.title');
   await page.click('.menus .btn.primary');
+  await page.click('.menu-modes [data-mode="main"]');
   await page.click('.menu-characters .btn.primary');
   await page.waitForSelector('.menus .map-options-open');
   await page.click('.menus .map-options-open');

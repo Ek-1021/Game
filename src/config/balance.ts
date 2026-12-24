@@ -1521,7 +1521,7 @@ export const CHALLENGE_DANGER: Readonly<Record<ChallengeId, number>> = {
   marathon: 3,
   powderKeg: 2,
   bloodDebt: 2,
-  giantsNight: 1,
+  giantsNight: 2,
   glassCannon: 3,
 };
 
@@ -1533,6 +1533,9 @@ export interface GiantVisit {
 
 /** What a run may change of the game. NORMAL_RULES changes nothing. */
 export interface RunRules {
+  /** Who is played, and where; null leaves them to the player. */
+  character: CharacterId | null;
+  map: MapId | null;
   /** The run's difficulty and time of day; null leaves them to the player. */
   difficulty: DifficultyId | null;
   timeOfDay: TimeOfDay | null;
@@ -1592,6 +1595,8 @@ export interface DebtDef {
 }
 
 export const NORMAL_RULES: RunRules = {
+  character: null,
+  map: null,
   difficulty: null,
   timeOfDay: null,
   startingGun: null,
@@ -1610,7 +1615,19 @@ export const NORMAL_RULES: RunRules = {
   giants: [{ atSec: RUN.bossTimeSec, hp: 1 }],
 };
 
-const challenge = (rules: Partial<RunRules>): RunRules => ({ ...NORMAL_RULES, difficulty: 'normal', timeOfDay: 'day', ...rules });
+/**
+ * A challenge comes complete: character, map, difficulty and time of day are its
+ * own (Eren: "sen zaten karakter ya da harita seçmediğin için direkt zaten
+ * hazır bir kurallar, sınırlar içerisinde oynuyorsun").
+ */
+const challenge = (rules: Partial<RunRules>): RunRules => ({
+  ...NORMAL_RULES,
+  character: DEFAULT_CHARACTER,
+  map: MAP_IDS[0]!,
+  difficulty: 'normal',
+  timeOfDay: 'day',
+  ...rules,
+});
 
 export const CHALLENGES: Readonly<Record<ChallengeId, RunRules>> = {
   /** "Baştan sona tek bir Glock. Yeni silah, çift tabanca ve sandıktan silah yok." */
@@ -1660,7 +1677,7 @@ export const CHALLENGES: Readonly<Record<ChallengeId, RunRules>> = {
     startingGun: 'rocket',
     newGuns: false,
     noLoot: ['gun'],
-    horde: { kind: 'tank', alive: [3, 26], perSec: [0.3, 1], surge: [0, 0] },
+    horde: { kind: 'tank', alive: [6, 40], perSec: [0.45, 1.6], surge: [0, 0] },
     giants: [
       { atSec: 150, hp: 0.3 },
       { atSec: 300, hp: 0.5 },

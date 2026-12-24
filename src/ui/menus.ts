@@ -14,6 +14,7 @@ import {
   ATTACHMENT_IDS,
   ATTACHMENTS,
   CHALLENGE_IDS,
+  CHALLENGES,
   CHARACTER_IDS,
   CHARACTERS,
   CHEATS,
@@ -264,7 +265,7 @@ export class Menus {
         h('p', { class: 'tagline' }, t.tagline),
         h('p', { class: 'story' }, t.story),
         h('nav', { class: 'actions' }, [
-          this.button(t.menu.play, () => this.showCharacters(() => this.showMain()), 'primary'),
+          this.button(t.menu.play, () => this.showModes(() => this.showMain()), 'primary'),
           this.button(t.menu.howTo, () => this.showHowTo(() => this.showMain())),
           this.button(t.menu.settings, () => this.showSettings(() => this.showMain())),
           this.wikiButton(() => this.showMain()),
@@ -275,7 +276,54 @@ export class Menus {
   }
 
   /**
-   * The character screen, after PLAY and before the maps: a tile for each
+   * The two ways on after PLAY: the main game, whose character, map and options
+   * the player picks, and the challenges, which come complete (Eren: "Bu
+   * challenge'la oynama işini play butonunun içinde bir seçenek olarak göster").
+   */
+  showModes(back: () => void): void {
+    const t = this.t;
+    const C = t.challenges;
+    const { map } = this.deps.settings.get();
+    const again = () => this.showModes(back);
+    const card = (mode: string, art: Node[], name: string, line: string, more: Node[], onOpen: () => void) => {
+      const b = h('button', { type: 'button', class: 'mode-card cut', 'data-mode': mode, 'data-key': `mode:${mode}` }, [
+        h('span', { class: 'mode-art', 'aria-hidden': 'true' }, art),
+        h('span', { class: 'mode-name' }, name),
+        h('span', { class: 'mode-line' }, line),
+        ...more,
+      ]);
+      b.addEventListener('click', () => {
+        this.deps.actions.sound?.();
+        onOpen();
+      });
+      return b;
+    };
+    this.open('menu-modes', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, t.modes.title),
+        h('div', { class: 'mode-list' }, [
+          card('main', [mapPicture(map, '')], t.modes.main, t.modes.mainLine, [], () => this.showCharacters(again)),
+          card(
+            'challenges',
+            (['powderKeg', 'giantsNight', 'glassCannon'] as const).map((id) => h('span', { class: 'challenge-emblem' }, challengeEmblem(id))),
+            C.title,
+            C.cardLine,
+            [h('span', { class: 'mode-count' }, C.count(this.challengesWon().length, CHALLENGE_IDS.length))],
+            () => this.showChallenges(again),
+          ),
+        ]),
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back)]),
+      ]),
+    ]);
+    this.standMapBehind(map);
+    // One of the two is the way on, so the first takes the focus rather than BACK.
+    this.el.querySelector<HTMLButtonElement>('.mode-card')?.focus({ preventScroll: true });
+    this.back = back;
+    this.redrawOpen = again;
+  }
+
+  /**
+   * The character screen, first of the main game's and before the maps: a tile for each
    * character and, for the one picked, who they are, their starting gun and
    * the kind of weapons they use, without naming the guns still to be found.
    * The pick is kept for the next run, so a player who changes nothing goes on
@@ -353,8 +401,7 @@ export class Menus {
   /**
    * The maps screen (Y6), after the character: each map a card with its picture and
    * name, the options picked for it under the name. A tap on the card starts
-   * the run; the button under it opens the map's options. Under the maps is the
-   * way to the challenges (Eren: "play butonunun içinde bir seçenek").
+   * the run; the button under it opens the map's options.
    */
   showMaps(back: () => void): void {
     const a = this.deps.actions;
@@ -388,7 +435,6 @@ export class Menus {
         h('h2', { class: 'heading' }, M.title),
         h('p', { class: 'hint' }, M.hint),
         h('div', { class: 'map-list' }, cards),
-        this.challengesCard(() => this.showMaps(back)),
         h('nav', { class: 'actions' }, [this.button(t.menu.back, back)]),
       ]),
     ]);
@@ -397,29 +443,6 @@ export class Menus {
     this.el.querySelector<HTMLButtonElement>('.map-card')?.focus({ preventScroll: true });
     this.back = back;
     this.redrawOpen = () => this.showMaps(back);
-  }
-
-  /** The card on the maps screen that leads to the challenges, with how many are completed. */
-  private challengesCard(back: () => void): HTMLButtonElement {
-    const C = this.t.challenges;
-    const won = this.challengesWon();
-    const card = h('button', { type: 'button', class: 'challenges-card cut', 'data-key': 'challenges' }, [
-      h(
-        'span',
-        { class: 'challenges-card-art', 'aria-hidden': 'true' },
-        (['giantsNight', 'powderKeg', 'glassCannon'] as const).map((id) => h('span', { class: 'challenge-emblem' }, challengeEmblem(id))),
-      ),
-      h('span', { class: 'challenge-text' }, [
-        h('span', { class: 'challenge-name' }, C.title),
-        h('span', { class: 'challenge-line' }, C.cardLine),
-        h('span', { class: 'map-card-picked' }, C.count(won.length, CHALLENGE_IDS.length)),
-      ]),
-    ]);
-    card.addEventListener('click', () => {
-      this.deps.actions.sound?.();
-      this.showChallenges(back);
-    });
-    return card;
   }
 
   private challengesWon(): readonly ChallengeId[] {
@@ -455,17 +478,17 @@ export class Menus {
   /** One challenge's rules and terms, and START; `reading` leaves START out (from the pause menu). */
   showChallenge(id: ChallengeId, back: () => void, reading = false): void {
     const t = this.t;
-    const { character, map } = this.deps.settings.get();
+    const { map } = CHALLENGES[id];
     this.open('menu-challenge', [
       h('div', { class: 'menu-panel' }, [
-        challengeSheet(t, id, this.challengesWon().includes(id), CHARACTERS[character].startingGun),
+        challengeSheet(t, id, this.challengesWon().includes(id)),
         h('nav', { class: 'actions' }, [
           ...(reading ? [] : [this.button(t.challenges.play, () => this.deps.actions.play(id), 'primary')]),
           this.button(t.menu.back, back, reading ? 'primary' : ''),
         ]),
       ]),
     ]);
-    this.standMapBehind(map);
+    this.standMapBehind(map ?? this.deps.settings.get().map);
     this.back = back;
     this.redrawOpen = () => this.showChallenge(id, back, reading);
   }
