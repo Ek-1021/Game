@@ -65,6 +65,8 @@ Uzaktan seçilmesi gereken küçük eşyalar.
 
 ## 5. Binalar
 
+**Yapıldı (2026-12-24):** üç tür de oyunda, sıfırdan; model aramana gerek yok.
+
 Kamera yukarıdan baktığı için çatılar çok görünür. Şu an her bina az, orta ya da çok yıkık olabiliyor; aynı binanın sağlam ve yıkık hâli olursa çok iyi olur.
 
 | No | Ad | Oyundaki İngilizcesi | Açıklama | Boyut ve adet | Aranacak kelimeler |
@@ -130,6 +132,8 @@ Haritada en çok tekrar eden parçalar; hafif olmalı.
 | 9.8 | Beton saksı |  | İçinde çalı ya da kuru dal. | 1,7 × 1,7 m, 1 model | concrete planter |
 
 ## 10. Zemin ve duvar kaplamaları
+
+**Yapıldı (2026-12-24):** hepsi oyunda, sıfırdan; resim aramana gerek yok.
 
 Bunlar model değil, resim (texture). Tekrar edince ek yeri belli olmayan (seamless / tileable) olmalı.
 

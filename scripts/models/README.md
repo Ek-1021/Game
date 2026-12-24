@@ -1,7 +1,7 @@
 # Model betikleri
 
 Karakterleri ve silahları Blender'ın Python modülüyle (`bpy`) kurar, oyunun okuduğu dosyalara çevirir. Oyun ve testler bunları
-çalıştırmaz; yalnızca model değişince gerekir. Ham dosyalar ve ara ürünler depoya konmaz (`.models/`, git dışında).
+çalıştırmaz; yalnızca model değişince gerekir. Şehrin (zemin ve binalar) betikleri ayrı: `scripts/city/README.md`. Ham dosyalar ve ara ürünler depoya konmaz (`.models/`, git dışında).
 
 ## Kurulum
 

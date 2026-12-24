@@ -24,6 +24,32 @@ Aynı mesajdaki "3B tarzında bir oyun olmayacak" sözü low poly'yi bırakmak o
   karakterler gelene kadar bekler ve yüzdeyi yazar. İnmeyen dosya yeniden istenir (`src/core/persist.ts`, seslerle ortak).
 - Modeller nasıl yapılır: `scripts/models/README.md`.
 
+## Zemin ve binalar
+
+- Bütün yüzeyler tek bir doku dizisinde (20 katman): zemin, binalar ve üstlerindeki izler onu paylaşır, blok başına dört çizim.
+  Dosyalar `src/assets/city/`, nasıl yapıldıkları `scripts/city/README.md`.
+- `src/render/city/`: `material.ts` (iki yüzeyi yüksekliğe göre karıştırır, su birikintisi, dolgu ışığı), `textures.ts` (inene kadar
+  her yüzey ortalama renginde çizilir), `mesh-builder.ts`, `kit.ts`. Şehri kuran: `art/ground.ts`, `art/buildings.ts`.
+- Çatlak, çukur, yama, boya, is, yazı gibi izler ayrı bir ağdır (`marks`): döşenen resim tekrar ettiğini belli etmesin diye tek
+  seferlik her şey orada.
+- Yüksek grafikte 1024, orta ve düşükte 512 piksel iner. Düşükte kabartma, su ve yansıma yoktur.
+- Kamerayla Asker arasındaki bina kesilince çizgili kapak yerine loş, eşyalı odalar görünür. Odalar bilerek karanlık tutulur
+  (`CITY_LOOK.indoors`): gezilebilir yer sanılmamalı.
+- Sokak lambasının ve varilin ışığını şehrin kendi malzemesi hesaplar (`city/lamp-light.ts`), yere serilen parlak daire kalktı.
+  Lambalar gece görüş konisinin dışında da yeri aydınlatır; zombiler orada yine görünmez.
+- Zemin bilerek koyu ve sakin: Asker ile zombiler üstünde seçilmeli. Resimlerin küçük boyları (mipmap) olmazsa uzaktan her şey
+  karıncalanır; `tests/render/city/textures.test.ts` bunu denetler.
+
+### Telefon yükü (ölçülen)
+
+| | Eski | Yeni |
+|---|---|---|
+| İndirme (bir kez; çevrimdışı oyun için öbür boy da arkadan iner, toplam 13,3 MB) | 0 | yüksekte 10,9 MB, orta ve düşükte 2,9 MB |
+| Doku belleği (hesap) | 0 | yüksekte ≈ 224 MB, orta ve düşükte ≈ 56 MB |
+| Bina bloğunda üçgen | – | ortalama 20 bin, en çok 30 bin |
+| Bir karede üçgen (gölge ve 14 zombi dahil, aynı yer) | 279 bin | 411 bin |
+| Bir karede çizim | 40 | 39 |
+
 ## Bakarken bilinmesi gerekenler
 
 - Karakter boyu ve eklem yerleri modelden okunur (`frameOf`). Yeni model aynı 15 parçaya ayrılıp `.snm` yazılınca hareketler
@@ -33,9 +59,9 @@ Aynı mesajdaki "3B tarzında bir oyun olmayacak" sözü low poly'yi bırakmak o
 
 ## Hâlâ low poly olanlar
 
-Sırayla değişecek: şehir (binalar, araçlar, eşyalar, zemin), ikmal sandığı ve ganimetler, alev ve patlama parçaları,
+Sırayla değişecek: araçlar, sokak eşyaları (lambalar, ağaçlar, moloz yığınları, yıkık duvarlar), ikmal sandığı ve ganimetler, alev ve patlama parçaları,
 arayüz simgeleri.
 
 ## Denenmeyenler
 
-- Gerçek telefonda hız ve ısınma; Safari'de görüntü yalnız GitHub'daki WebKit denetimiyle görüldü.
+- Gerçek telefonda hız, ısınma ve doku belleği; Safari'de görüntü yalnız GitHub'daki WebKit denetimiyle görüldü.

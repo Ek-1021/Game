@@ -10,6 +10,9 @@ konmaz: Mixamo dosyaları olduğu gibi dağıtılamaz.
 | `gun_*` | Sıfırdan, gerçek ölçülerle kodla modellendi |
 | `walkerA`, `walkerB`, `spitter`, `tank`, `boss` | [Mixamo](https://www.mixamo.com/) karakterleri; Eren gönderdi (2026-12-24). Dosyalardaki adları: ZombieGirl, Yaku_zombie, parasiteZombie, PumpkinHulk, skeletonZombie. Sadeleştirildi, renkleri oyunun paletine çevrildi |
 
+Zemin ve binalar (`src/assets/city/`: resimler ve `kit.bin`) sıfırdan, `scripts/city/` ile kodla yapıldı; başkasının dokusu ya da
+modeli kullanılmadı.
+
 Hareketlerin hepsi oyunun kendi kodundadır (`src/render/rig/`); Mixamo animasyonu kullanılmadı.
 
 ## İzinler

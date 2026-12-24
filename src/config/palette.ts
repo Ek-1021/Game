@@ -8,41 +8,26 @@ export const PAL = {
   // ── ground ──────────────────────────────────────────────
   asphalt: 0x2b2f36,
   asphaltDark: 0x23272d,
-  asphaltPatch: 0x33373e,
-  roadLine: 0xa89a6c,
   crosswalk: 0x8f8d86,
-  curb: 0x6e6a63,
   sidewalk: 0x57534d,
-  sidewalkDark: 0x4b4843,
   manhole: 0x2f3236,
   puddle: 0x1a2128,
   /** Concrete gutter along the curbs, oil stains on asphalt and lot paving. */
-  gutter: 0x3a3a3a,
-  oil: 0x1b1d21,
   /** Darker stone frame around a plaza, and the pads of demolished houses. */
-  plazaBorder: 0x48463f,
-  foundation: 0x5f5b53,
 
   // ── buildings ───────────────────────────────────────────
   concrete: 0x787369,
   concreteDark: 0x5c5850,
   concreteLight: 0x918b80,
   /** Section cap where the occlusion cut opens a building, and its diagonal hatch. */
-  cutCap: 0x2b2d31,
-  cutCapLine: 0x3b3e44,
   brick: 0x6d4235,
   brickDark: 0x56342a,
   plaster: 0x8a7f70,
   plasterDark: 0x6c6457,
-  plasterTeal: 0x55645f,
   windowDark: 0x12161b,
   windowGlass: 0x293640,
-  windowLit: 0xffbf73,
   shutter: 0x666a6e,
-  shutterDark: 0x4d5155,
-  awningRed: 0x6a3a36,
   awningTeal: 0x3b5655,
-  awningMustard: 0x786837,
   signBoard: 0x3a3d40,
   rebar: 0x4a3a30,
 
@@ -84,7 +69,6 @@ export const PAL = {
 
   // ── nature ──────────────────────────────────────────────
   grass: 0x37452c,
-  grassDry: 0x55543a,
   dirt: 0x4a4034,
   foliage: 0x3d4f30,
   foliageDark: 0x2d3b25,
@@ -332,3 +316,43 @@ export const UI = {
 export function hexToCss(hex: number): string {
   return `#${hex.toString(16).padStart(6, '0')}`;
 }
+
+/**
+ * Multipliers over the city's painted surfaces (1 = as painted, linear), so one picture of plaster
+ * serves houses of every colour.
+ */
+export const CITY_TINTS = {
+  /** Faded house paints: straw, cream, salmon, pale blue, sea grey, grey. */
+  paints: [
+    [1.08, 0.96, 0.74],
+    [1.1, 1.04, 0.93],
+    [1.02, 0.82, 0.75],
+    [0.78, 0.87, 0.95],
+    [0.74, 0.83, 0.83],
+    [0.88, 0.87, 0.86],
+  ],
+  /** Brick and concrete: as they are, warmer, cooler. */
+  masonry: [
+    [1, 1, 1],
+    [1.04, 0.99, 0.93],
+    [0.94, 0.97, 1.02],
+  ],
+  /** Wallpapers and wall paints of the rooms. */
+  rooms: [
+    [1.15, 0.92, 0.88],
+    [0.84, 0.98, 1.12],
+    [1.2, 1.08, 0.78],
+    [1.12, 1.1, 1.04],
+    [0.95, 0.88, 1.02],
+    [1.05, 0.98, 0.86],
+  ],
+  /** Awnings: oxblood, sea green, mustard, grey. */
+  cloths: [
+    [0.62, 0.36, 0.32],
+    [0.42, 0.55, 0.57],
+    [0.74, 0.62, 0.38],
+    [0.62, 0.62, 0.6],
+  ],
+  stone: [1, 0.98, 0.95],
+  roadPaint: [0.95, 0.88, 0.68],
+} as const;

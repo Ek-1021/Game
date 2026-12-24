@@ -11,6 +11,7 @@
  * The marks a layout asks for by name (crosswalks, manholes, parking lines,
  * cracks, puddles) are drawn here too.
  */
+import { CITY_TINTS } from '../../config/palette';
 import { hash2, Rng } from '../../core/rng';
 import { ASPHALT, CHUNK_SIZE, Cell, type ChunkLayout, localIndex } from '../../sim/city-layout';
 import { type Kit, pieceOf } from '../city/kit';
@@ -373,7 +374,7 @@ class GroundBuilder {
       for (const vertical of [true, false]) {
         const wear = noise(this.ox + (vertical ? 0 : t), this.oz + (vertical ? t : 0), 5, 0x1a);
         if (wear > 0.8) continue;
-        const o = { opacity: 0.95 - wear * 0.6, tint: [0.95, 0.88, 0.68] as const };
+        const o = { opacity: 0.95 - wear * 0.6, tint: CITY_TINTS.roadPaint };
         if (vertical) this.mark('line', 0, t, 0, o);
         else this.mark('line', t, 0, Math.PI / 2, o);
       }

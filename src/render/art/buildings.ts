@@ -15,6 +15,7 @@
  * the buildings between the camera and the survivor at about head height.
  */
 import type { BufferGeometry } from 'three';
+import { CITY_TINTS } from '../../config/palette';
 import { Rng } from '../../core/rng';
 import type { BuildingSpec } from '../../sim/city-layout';
 import { type Kit, pieceOf } from '../city/kit';
@@ -89,31 +90,10 @@ export function buildingHeights(spec: BuildingSpec): BuildingGrid {
 
 // ── looks ──────────────────────────────────────────────────────────────────
 
-/** Faded house paints. */
-const PAINTS: readonly Tint[] = [
-  [1.08, 0.96, 0.74],
-  [1.1, 1.04, 0.93],
-  [1.02, 0.82, 0.75],
-  [0.78, 0.87, 0.95],
-  [0.74, 0.83, 0.83],
-  [0.88, 0.87, 0.86],
-];
-/** Wallpapers and wall paints of the rooms. */
-const ROOMS: readonly Tint[] = [
-  [1.15, 0.92, 0.88],
-  [0.84, 0.98, 1.12],
-  [1.2, 1.08, 0.78],
-  [1.12, 1.1, 1.04],
-  [0.95, 0.88, 1.02],
-  [1.05, 0.98, 0.86],
-];
-const CLOTHS: readonly Tint[] = [
-  [0.62, 0.36, 0.32],
-  [0.42, 0.55, 0.57],
-  [0.74, 0.62, 0.38],
-  [0.62, 0.62, 0.6],
-];
-const STONE: Tint = [1, 0.98, 0.95];
+const PAINTS: readonly Tint[] = CITY_TINTS.paints;
+const ROOMS: readonly Tint[] = CITY_TINTS.rooms;
+const CLOTHS: readonly Tint[] = CITY_TINTS.cloths;
+const STONE: Tint = CITY_TINTS.stone;
 
 interface Facade {
   origin: Vec3;
@@ -184,7 +164,7 @@ class BuildingBuilder {
     const kinds = spec.style === 'tower' ? [LAYER.panels, LAYER.panels, LAYER.concrete] : spec.style === 'shop' ? [LAYER.plaster, LAYER.brick] : [LAYER.plaster, LAYER.plaster, LAYER.plaster, LAYER.brick];
     this.wallLayer = r.pick(kinds);
     const tone = r.range(0.86, 1.04);
-    this.wallTint = shade(this.wallLayer === LAYER.plaster ? r.pick(PAINTS) : r.pick([WHITE, [1.04, 0.99, 0.93], [0.94, 0.97, 1.02]] as const), tone);
+    this.wallTint = shade(this.wallLayer === LAYER.plaster ? r.pick(PAINTS) : r.pick(CITY_TINTS.masonry), tone);
     this.trim = shade(STONE, r.range(0.78, 1));
     this.cloth = r.pick(CLOTHS);
     this.rail = r.pick(['balcony_rail_1', 'balcony_rail_1', 'balcony_rail_2']);

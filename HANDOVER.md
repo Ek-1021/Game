@@ -7,8 +7,9 @@
 
 - Yayındaki sürüm: **beta 1.4** (`src/config/version.ts`), 2026-12-24: Asker, bütün zombiler ve silahlar **yarı gerçekçi**
   modellerle değişti, eski kodla kurulan modeller silindi. Nasıl çalıştığı ve kararlar: `docs/handover/yari-gercekci.md`.
-- Yarı gerçekçi tarza geçiş sürüyor (Eren'in kararı, 2026-12-24). **Hâlâ low poly olanlar:** şehir (binalar, araçlar,
-  eşyalar), ikmal sandığı ve ganimetler, alev ve patlama parçaları, arayüz simgeleri.
+- Yarı gerçekçi tarza geçiş sürüyor (Eren'in kararı, 2026-12-24). Zemin ve binalar `claude/yari-gercekci-sehir-2satfk` dalında
+  hazır, yayın için Eren'in onayını bekliyor. **Hâlâ low poly olanlar:** araçlar,
+  sokak eşyaları, ikmal sandığı ve ganimetler, alev ve patlama parçaları, arayüz simgeleri.
 - `claude/hizlandirma-yarim` (yalnız `src/render/art/ao.ts`): yarım, denenmemiş hızlandırma işinin yedeği. Eren durdurdu;
   o istemeden sürdürülmez, `main`'e alınmaz, silinmez.
 - Gereken model ve görsellerin listesi `docs/handover/model-listesi.md`. Gelen modelin önce iznine bakılır: başka oyundan
@@ -27,6 +28,7 @@
 ## Eren'in kararını bekleyenler
 
 - Asker'e hangi başka başlangıç tabancaları gelsin, yüksek kalibreli olan var mı? (C3)
+- Yeni zemin ve binalar yayınlansın mı?
 - Yeni modeller ve ışıkları telefonda nasıl görünüyor? Kamera uzaklığı ve karakter boyutu yeterli mi?
 - "SON NÖBET" ve "Dev" adları kalıcı mı?
 - İlk dakikaların zorluğu nasıl?
