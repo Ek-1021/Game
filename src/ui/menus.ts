@@ -14,7 +14,6 @@ import {
   ATTACHMENT_IDS,
   ATTACHMENTS,
   CHALLENGE_IDS,
-  CHALLENGES,
   CHARACTER_IDS,
   CHARACTERS,
   CHEATS,
@@ -80,12 +79,11 @@ import type { WikiDoc } from '../wiki/wiki-doc';
 
 const isAttachmentId = (id: string): id is AttachmentId => id in ATTACHMENTS;
 import { clear, h } from './dom';
-import { challengeEmblem } from './badges';
 import { challengeSheet, challengeTile } from './challenge-view';
 import { foldGroup, radioGroup, stepper, toggle } from './controls';
 import { crateOptions, LOOT_ICON } from './crate-options';
 import { icon } from './icons';
-import { MAP_ART, mapPicture } from './map-art';
+import { CHALLENGE_ART, challengePicture, MAP_ART, mapPicture, type MapArt } from './map-art';
 
 export interface MenuActions {
   /** Starts a run: a challenge's, or the main game's. */
@@ -209,6 +207,19 @@ export class Menus {
   /** Whether the loot rarities are open on the map's options. */
   private raritiesOpen = false;
 
+  /**
+   * Marks the open screen while all of it is in view (`data-fits`): the dark
+   * strip under its buttons is there to cover what scrolls by, and would hang
+   * in the middle of a tall page with nothing to cover.
+   */
+  private readonly fits =
+    typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(() => {
+          const screen = this.el.querySelector<HTMLElement>('.screen');
+          screen?.toggleAttribute('data-fits', screen.scrollHeight <= screen.clientHeight + 1);
+        });
+
   constructor(
     parent: HTMLElement,
     private readonly deps: MenusDeps,
@@ -315,7 +326,7 @@ export class Menus {
           card('main', [mapPicture(map, '')], t.modes.main, t.modes.mainLine, [], () => this.showCharacters(again)),
           card(
             'challenges',
-            (['powderKeg', 'giantsNight', 'glassCannon'] as const).map((id) => h('span', { class: 'challenge-emblem' }, challengeEmblem(id))),
+            [challengePicture()],
             C.title,
             C.cardLine,
             [h('span', { class: 'mode-count' }, C.count(this.challengesWon().length, CHALLENGE_IDS.length))],
@@ -480,7 +491,7 @@ export class Menus {
         h('nav', { class: 'actions' }, [this.button(t.menu.back, back)]),
       ]),
     ]);
-    this.standMapBehind(this.deps.settings.get().map);
+    this.standBehind(CHALLENGE_ART);
     this.back = back;
     this.redrawOpen = () => this.showChallenges(back);
   }
@@ -488,7 +499,6 @@ export class Menus {
   /** One challenge's rules and terms, and START; `reading` leaves START out (from the pause menu). */
   showChallenge(id: ChallengeId, back: () => void, reading = false): void {
     const t = this.t;
-    const { map } = CHALLENGES[id];
     this.open('menu-challenge', [
       h('div', { class: 'menu-panel' }, [
         challengeSheet(t, id, this.challengesWon().includes(id)),
@@ -498,7 +508,7 @@ export class Menus {
         ]),
       ]),
     ]);
-    this.standMapBehind(map ?? this.deps.settings.get().map);
+    this.standBehind(CHALLENGE_ART);
     this.back = back;
     this.redrawOpen = () => this.showChallenge(id, back, reading);
   }
@@ -568,10 +578,14 @@ export class Menus {
 
   /** Puts a map's blurred picture behind the open screen, by day or by night as picked. */
   private standMapBehind(map: MapId): void {
+    this.standBehind(MAP_ART[map]);
     const screen = this.el.querySelector<HTMLElement>('.screen');
-    if (!screen) return;
-    screen.style.setProperty('--map-backdrop', `url("${MAP_ART[map].backdrop}")`);
-    screen.dataset.time = this.deps.settings.get().timeOfDay;
+    if (screen) screen.dataset.time = this.deps.settings.get().timeOfDay;
+  }
+
+  /** Puts a picture, blurred, behind the open screen in place of the 3D city. */
+  private standBehind({ backdrop }: MapArt): void {
+    this.el.querySelector<HTMLElement>('.screen')?.style.setProperty('--map-backdrop', `url("${backdrop}")`);
   }
 
   showHowTo(back: () => void): void {
@@ -1519,7 +1533,10 @@ export class Menus {
     this.back = null;
     this.redrawOpen = null;
     clear(this.el);
-    this.el.append(h('section', { class: `screen ${kind}` }, content));
+    const screen = h('section', { class: `screen ${kind}` }, content);
+    this.el.append(screen);
+    this.fits?.disconnect();
+    for (const box of [screen, ...screen.children]) this.fits?.observe(box);
     // The pause menu's own screens (stats, settings, cheats) stand where the HUD is: styles.css hides it under them.
     this.el.parentElement?.setAttribute('data-menu', kind);
     this.el.hidden = false;

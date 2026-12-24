@@ -1864,27 +1864,19 @@
   background: linear-gradient(to bottom, transparent 0, var(--c-bg) 18px);
 }
 
-/* Over the map's picture the strip runs the width of the page, not of the panel. */
-.menu-challenges.screen,
-.menu-challenge.screen,
-.menu-map-options.screen {
-  overflow-x: hidden;
-}
-
+/* Over a picture the strip runs the width of the page, not of the panel. Drawn as a border image: what lies outside
+   the box that way takes no part in scrolling, so the page grows no wider. */
 .menu-challenges .actions,
 .menu-challenge .actions,
 .menu-map-options .actions {
   background: none;
+  border-image: linear-gradient(to bottom, transparent 0, var(--c-bg) 18px) fill 0 / 0 / 0 100vw;
 }
 
-.menu-challenges .actions::before,
-.menu-challenge .actions::before,
-.menu-map-options .actions::before {
-  content: '';
-  position: absolute;
-  inset: 0 -100vw;
-  z-index: -1;
-  background: linear-gradient(to bottom, transparent 0, var(--c-bg) 18px);
+/* The whole screen is in view: nothing passes under the buttons, so there is nothing to cover (Menus.fits). */
+.menus .screen[data-fits] .actions {
+  background: none;
+  border-image: none;
 }
 
 .menu-characters .actions .btn,
@@ -2269,16 +2261,19 @@
   --edge: var(--c-warm);
 }
 
+/* On a short page the pictures give way, so that both cards and BACK are in view at once. */
 .mode-art {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4%;
+  width: 100%;
   aspect-ratio: 16 / 8;
+  max-height: 40svh;
   margin-bottom: 6px;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 60%, var(--c-warm-dim), transparent 72%);
+}
+
+@media (orientation: portrait) {
+  .mode-art {
+    max-height: 19svh;
+  }
 }
 
 .mode-art .map-art {
@@ -2288,14 +2283,9 @@
   object-fit: cover;
 }
 
-.mode-art .challenge-emblem {
-  width: 25%;
-  height: auto;
-  aspect-ratio: 1;
-}
-
-.mode-art .challenge-emblem:nth-child(2) {
-  width: 34%;
+/* The soldier sits low in the picture. */
+.mode-card[data-mode='challenges'] .map-art {
+  object-position: 50% 80%;
 }
 
 .mode-name {

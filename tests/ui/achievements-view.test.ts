@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readdirSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ACHIEVEMENT_GROUPS, ACHIEVEMENTS, type AchievementId } from '../../src/achievements/definitions';
 import { AchievementStore, noLifetime } from '../../src/achievements/store';
@@ -11,7 +12,6 @@ import { noCheats } from '../../src/sim/cheats';
 import { achievementHow } from '../../src/ui/achievement-text';
 import { AchievementNotice } from '../../src/ui/achievements-view';
 import { badge, challengeEmblem, lockedBadge } from '../../src/ui/badges';
-import { MOTIFS } from '../../src/ui/badge-motifs';
 import { Menus, type CheatSource, type ResultSource } from '../../src/ui/menus';
 
 const EN = stringsFor('en');
@@ -97,20 +97,13 @@ describe('the texts', () => {
 });
 
 describe('the badges', () => {
-  it('draw a picture of its own for every achievement, and give none away before it is earned', () => {
-    const files = ACHIEVEMENTS.map((a) => badge(a.id).src);
-    expect(new Set(files).size).toBe(ACHIEVEMENTS.length);
-    for (const src of files) {
-      const svg = decodeURIComponent(src.slice('data:image/svg+xml,'.length));
-      const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
-      expect(doc.documentElement.tagName.toLowerCase()).toBe('svg');
-      expect(svg).not.toMatch(/undefined|NaN|<text|<image/);
+  it('have a file for every achievement and one for its plate, and none left over', () => {
+    const files = readdirSync('src/assets/badges').sort();
+    expect(files).toEqual(ACHIEVEMENTS.flatMap((a) => [`${a.id}.webp`, `${a.id}-locked.webp`]).sort());
+    for (const { id } of ACHIEVEMENTS) {
+      expect(badge(id).src).toContain(`/${id}.webp`);
+      expect(lockedBadge(id).src).toContain(`/${id}-locked.webp`);
     }
-    // One plate a shape, and a question mark's for the secret ones.
-    const plates = new Set(ACHIEVEMENTS.map((a) => lockedBadge(a.id).src));
-    expect(plates.size).toBeLessThanOrEqual(8);
-    for (const src of plates) expect(files).not.toContain(src);
-    expect(Object.keys(MOTIFS).sort()).toEqual(ACHIEVEMENTS.map((a) => a.id).sort());
   });
 
   it('show a challenge\u2019s emblem in full, earned or not', () => {

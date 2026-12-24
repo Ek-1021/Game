@@ -1027,7 +1027,7 @@ const endReport = (page, sel) =>
     const sc = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0 && !e.closest('[hidden]'));
     const sr = sc.getBoundingClientRect();
     const sticky = [...sc.querySelectorAll('nav.actions')].find((n) => getComputedStyle(n).position === 'sticky');
-    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .howto li, .stats > div, .card, .gun-tile, .character-tile, .character-info p, .wiki-p, .wiki-note')].filter(
+    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .howto li, .stats > div, .card, .gun-tile, .character-tile, .character-info p, .wiki-p, .wiki-note, .ach-row, .challenge-tile')].filter(
       (e) => e.getClientRects().length > 0 && !(sticky && sticky.contains(e)),
     );
     const last = content.at(-1);
@@ -1044,13 +1044,17 @@ const endReport = (page, sel) =>
  * (real touch events through the DevTools Protocol) on a Chromium touch
  * screen, the Page Down key in mobile WebKit (Playwright drives no touch
  * moves or wheel there), the mouse wheel elsewhere. Never by setting scrollTop.
+ * As many swipes as the screen needs; it gives up once two in a row move nothing.
  */
 async function scrollToEnd(page, cdp, sel, keys = false) {
   const vp = page.viewportSize();
   const x = Math.round(vp.width * 0.3);
-  for (let i = 0; i < 12; i++) {
+  let last = -1;
+  for (let stuck = 0; stuck < 2; ) {
     const r = await endReport(page, sel);
     if (r.max <= 0 || r.top >= r.max - 1) return;
+    stuck = r.top > last ? 0 : stuck + 1;
+    last = r.top;
     if (cdp) {
       const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 7 }] });
       const y0 = Math.round(vp.height * 0.8);
@@ -1140,6 +1144,11 @@ async function layouts(browser, engine, only = null) {
     };
 
     try {
+      // One achievement is there already: with none, there is nothing to reset.
+      await page.addInitScript(() => {
+        const key = 'son-nobet.achievements.v1';
+        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ unlocked: { reportIn: 1_760_000_000_000 } }));
+      });
       await page.goto(`${BASE}?debug&seed=5`);
       await page.waitForSelector('#app[data-ready="1"]', { timeout: 30000 });
       await examine('main');
@@ -1164,6 +1173,7 @@ async function layouts(browser, engine, only = null) {
       await page.click('[data-mode="main"]');
       await page.waitForSelector('.menu-characters');
       await examine('characters');
+      await press('BACK');
       await press('BACK');
       await press('HOW TO PLAY');
       await examine('howto');
@@ -2504,7 +2514,8 @@ async function main() {
     const b = spawnSync('npm', ['run', 'build'], { stdio: 'inherit' });
     if (b.status !== 0) process.exit(b.status ?? 1);
   }
-  const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', detached: true });
+  // Only reads dist/, so another preview of the project may run beside it.
+  const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'ignore', detached: true });
   let code = 1;
   try {
     if (!(await waitForServer(BASE, 20000))) throw new Error(`vite preview did not answer on ${BASE}`);

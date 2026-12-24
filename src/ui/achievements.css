@@ -173,7 +173,7 @@
   align-items: flex-start;
   margin-top: 0;
   padding: 18px 0 calc(var(--safe-b) + 28px);
-  background: linear-gradient(to bottom, transparent 0, var(--c-bg) 18px);
+  border-image: linear-gradient(to bottom, transparent 0, var(--c-bg) 18px) fill 0 / 0 / 0 100vw;
 }
 
 .menu-achievements .actions .btn {
