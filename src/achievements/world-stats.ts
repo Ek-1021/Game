@@ -14,11 +14,11 @@ import { ACHIEVEMENT_IDS, isAchievementId, type AchievementId } from './definiti
 import type { AchievementStore } from './store';
 
 /**
- * Where the counter answers, without a slash at the end; null until it is set
- * up, and with null nothing is ever asked of anyone. This is the only place to
- * fill in (server/achievements/README.md).
+ * Where the counter answers, without a slash at the end; with null nothing is
+ * ever asked of anyone. This is the only place that names it
+ * (server/achievements/README.md).
  */
-export const COUNTER_URL: string | null = null;
+export const COUNTER_URL: string | null = 'https://son-nobet-achievements.son-nobet.workers.dev';
 
 /** The one host whose players are counted: not a copy, a preview or a developer's machine. */
 export const LIVE_HOST = 'ek-1021.github.io';

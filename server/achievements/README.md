@@ -3,7 +3,8 @@
 Oyundaki "Oyuncuların %12'si" satırının arkasındaki küçük sunucu. Cloudflare'in **ücretsiz** planında çalışır: bir
 Worker (`src/worker.ts`, `src/api.ts`) ve sayıları tutan tek bir Durable Object (`src/counter.ts`, SQLite).
 
-**Şu an yayında değil.** Oyun bu sunucu olmadan da eksiksiz çalışır; yalnızca yüzde satırı görünmez.
+**Yayında** (2026-12-24, Eren'in Cloudflare hesabı): `https://son-nobet-achievements.son-nobet.workers.dev`. Oyun bu sunucu
+olmadan da eksiksiz çalışır; yalnızca yüzde satırı görünmez.
 
 ## Ne yapar
 
@@ -24,7 +25,8 @@ ulaşılabilirken açan herkes. Oyun, 10 oyuncudan az varken yüzde göstermez (
 
 ## Kötüye kullanım
 
-Hesap istemeyen bir sayaç kandırılabilir. Şunlar zararı sınırlar: bir adresten dakikada yaklaşık 30 mesaj, günde en
+Hesap istemeyen bir sayaç kandırılabilir. Şunlar zararı sınırlar: bir adresten dakikada yaklaşık 30 mesaj (Cloudflare bunu her
+makinesinde ayrı sayar: aynı anda çok bağlantı açan daha fazlasını gönderebilir), günde en
 çok 2.000 yeni oyuncu, en çok 4 KB mesaj, yalnızca bilinen başarımlar, yalnızca oyunun sayfasından gelen istek.
 
 Yine de mümkün olanlar: biri betikle günde 2.000'e kadar sahte oyuncu ekleyip yüzdeleri kaydırabilir, o gün gerçek
@@ -32,29 +34,28 @@ yeni oyuncuların sayılmasını geciktirebilir ya da günlük istek hakkını b
 bir oyuncunun kaydına dokunamaz, oyunu bozamaz. Sahte bir gün, `players` tablosundaki `day` sütunundan bulunup
 temizlenebilir (hazır bir aracı yok, küçük bir kod ister).
 
-## Yayınlama
+## Yeniden yayınlama
 
-Bir kez yapılır. İlk dört adım telefondaki tarayıcıdan yapılabilir.
+Yeni bir başarım eklenince ya da buradaki kod değişince gerekir. Sayılar silinmez.
 
-1. <https://dash.cloudflare.com> adresinde ücretsiz hesap aç, e-postayı doğrula. Ücretsiz plan yeter.
-2. **Workers & Pages** sayfasını bir kez aç ve sorarsa `workers.dev` alt alan adını seç (örnek: `sonnobet`).
-3. **API Tokens → Create Token** ile **Edit Cloudflare Workers** şablonundan bir anahtar oluştur, yalnızca bu hesaba izin ver.
-4. **Workers & Pages** sayfasındaki **Account ID** değerini al.
-5. Anahtarı ve hesap numarasını ortam değişkeni yapıp yayınla (depoya, sohbete ya da bir dosyaya yazma):
+1. Eren <https://dash.cloudflare.com/profile/api-tokens> sayfasında **Create Token → Edit Cloudflare Workers** şablonuyla yalnızca
+   bu hesap için bir anahtar oluşturur. Anahtar sohbete, depoya ya da bir dosyaya yazılmaz: Claude güvenli bir form açar
+   (`request_credential`, `api.cloudflare.com`). Kendi bilgisayarında yayınlayan, `CLOUDFLARE_API_TOKEN` değişkenini kullanır.
+2. Hesap numarası: `curl https://api.cloudflare.com/client/v4/accounts` (anahtarı vekil ekler).
+3. Yayınla:
 
    ```sh
    cd server/achievements
-   # CLOUDFLARE_API_TOKEN ve CLOUDFLARE_ACCOUNT_ID ortamda tanımlı olmalı
-   npx wrangler@latest deploy
+   CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=… npx wrangler@latest deploy
    ```
 
-   Komutun çalıştığı yerin `api.cloudflare.com` adresine çıkışı olmalı. Sonunda adresi yazar:
-   `https://son-nobet-achievements.<alt alan adı>.workers.dev`
-6. Dene: `curl https://…workers.dev/v1/stats` → `{"players":0,"counts":{…}}`
-7. Bu adresi, sonunda `/` olmadan, `src/achievements/world-stats.ts` içindeki `COUNTER_URL` sabitine yaz ve oyunu yayınla.
+   Önce denemek için sonuna `--name son-nobet-achievements-test` ekle: ayrı sayıları olan bir kopya kurulur. İşi bitince
+   `npx wrangler@latest delete --name son-nobet-achievements-test`. Gerçek sayaca deneme oyuncusu gönderme.
+4. Bak: `curl https://son-nobet-achievements.son-nobet.workers.dev/v1/stats`
+5. İş bitince anahtar silinebilir: sayaç anahtarsız çalışmaya devam eder.
 
-`ratelimits` ayarının ücretsiz planda açık olduğu belgelerde açıkça yazmıyor. Yayınlama bu yüzden hata verirse
-`wrangler.jsonc` içindeki o satırı sil: kod onsuz da çalışır, günlük sınır kalır.
+Adres `src/achievements/world-stats.ts` içindeki `COUNTER_URL` sabitinde yazılıdır. Bütün ayarlar (`ratelimits` dahil) ücretsiz
+planda çalışıyor (2026-12-24'te denendi: aynı bağlantıdan gelen 31. mesajdan sonrası geri çevrildi).
 
 ## Yayınlamadan deneme
 

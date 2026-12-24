@@ -1097,12 +1097,15 @@ const LAYOUT_DEVICES = {
 };
 
 const MENU_SCREEN = '.menus .screen';
+/** A screen's own way back, in its strip of actions: other buttons hold the word too ("BACK TO THE USUAL CRATES"). */
+const BACK = '.menus nav.actions button:has-text("BACK")';
 /** How many screens the layout flow looks at: one that is skipped is a failure too. */
-const LAYOUT_SCREENS = 22;
+const LAYOUT_SCREENS = 24;
 
 /**
- * Every screen on every device shape (V1): the main menu, how to play, the
- * settings (from the menu and from the pause), the pause menu, the stats, the
+ * Every screen on every device shape (V1): the main menu, the way to a run
+ * (its two kinds, the challenges, the characters, the maps and their options),
+ * the achievements, how to play, the settings (from the menu and from the pause), the pause menu, the stats, the
  * cheats, the level-up cards and the result. Each must start inside its
  * scroll area, overflow no side, take taps where it shows, and scroll to its
  * end.
@@ -1141,7 +1144,7 @@ async function layouts(browser, engine, only = null) {
       if (SHOTS && end.max > 0) await page.screenshot({ path: `${SHOTS}/${engine}-${label.replace(/\W+/g, '_')}-${name}-end.png` });
     };
     const press = async (text) => {
-      await page.click(`.menus button:has-text("${text}")`);
+      await page.click(text === 'BACK' ? BACK : `.menus button:has-text("${text}")`);
       await page.waitForTimeout(150);
     };
 
@@ -1175,6 +1178,17 @@ async function layouts(browser, engine, only = null) {
       await page.click('[data-mode="main"]');
       await page.waitForSelector('.menu-characters');
       await examine('characters');
+      await page.click('.menu-characters .btn.primary');
+      await page.waitForSelector('.menu-maps');
+      await examine('maps');
+      // The map's options at their longest: every loot's rarity open, and crates that are not the usual ones.
+      await page.click('.map-options-open');
+      await page.click('[data-key="crates:rarities"]');
+      await page.click('[data-option="crate-rate"] .up');
+      await examine('map-options');
+      await page.click('[data-key="crates:reset"]');
+      await press('BACK');
+      await press('BACK');
       await press('BACK');
       await press('BACK');
       await press('HOW TO PLAY');
@@ -1300,7 +1314,7 @@ async function cheats(browser) {
   await page.click('.menus button:has-text("SETTINGS")');
   const lastRow = await page.$$eval('.settings .row-label', (els) => els.at(-1)?.textContent);
   await page.click('.menus [role="radio"]:has-text("Yes")');
-  await page.click('.menus button:has-text("BACK")');
+  await page.click(BACK);
   await page.waitForTimeout(150);
   const onButtons = await pauseButtons();
   check(
@@ -1423,7 +1437,7 @@ async function cheats(browser) {
       rifleTile.state === 'Owned',
     `${JSON.stringify(tiles)} → rifle level ${got.level}, in hands ${got.weapon}, tile ${JSON.stringify(rifleTile)}`,
   );
-  await page.click('.menus button:has-text("BACK")');
+  await page.click(BACK);
   await page.waitForTimeout(150);
   await page.click('[data-cheat="godMode"] [role="switch"]');
   await page.click('[data-cheat="infiniteAmmo"] [role="switch"]');
@@ -1483,7 +1497,7 @@ async function cheats(browser) {
   await page.waitForTimeout(150);
   await page.click('.menus button:has-text("SETTINGS")');
   await page.click('.menus [role="radio"]:has-text("No")');
-  await page.click('.menus button:has-text("BACK")');
+  await page.click(BACK);
   await page.waitForTimeout(150);
   const after = await pauseButtons();
   const reset = await run(() => {
@@ -1686,8 +1700,8 @@ async function guns(browser, engine) {
   );
 
   // The stats: pellets, the shell load time and the turn speed; the drum rests while the M4A1 is gone (Q2).
-  await page.click('.menus button:has-text("BACK")');
-  await page.click('.menus button:has-text("BACK")');
+  await page.click(BACK);
+  await page.click(BACK);
   await page.click('.menus button:has-text("STATS")');
   const stats = await run(() => ({
     keys: [...document.querySelectorAll('.menu-stats [data-stat]')].map((e) => e.dataset.stat),
@@ -1736,7 +1750,7 @@ async function guns(browser, engine) {
       afterPick.keys.includes('reloadTime'),
     `before ${JSON.stringify(beforePick)}; after ${JSON.stringify(afterPick)}`,
   );
-  await page.click('.menus button:has-text("BACK")');
+  await page.click(BACK);
   await page.click('.menus button:has-text("RESUME")');
   await until(page, () => window.__app.screen === 'playing');
 
@@ -1783,8 +1797,8 @@ async function guns(browser, engine) {
     shell: window.__app.run.player.stats.reloadSec,
     tiles: [...document.querySelectorAll('.attachment-tile')].map((e) => `${e.dataset.attachment}:${e.classList.contains('owned') ? 'owned' : e.classList.contains('locked') ? 'locked' : 'get'}`),
   }));
-  await page.click('.menus button:has-text("BACK")');
-  await page.click('.menus button:has-text("BACK")');
+  await page.click(BACK);
+  await page.click(BACK);
   await page.click('.menus button:has-text("RESUME")');
   await until(page, () => window.__app.screen === 'playing');
   // One health left and a ring of walkers close by: the shotgun kills one a shot, so another strikes first
@@ -1862,7 +1876,7 @@ async function arsenal(browser, engine) {
   };
   /** Back from the Guns list (or the stats) to the pause menu, then on to play. */
   const resume = async (backs) => {
-    for (let i = 0; i < backs; i++) await page.click('.menus button:has-text("BACK")');
+    for (let i = 0; i < backs; i++) await page.click(BACK);
     await page.click('.menus button:has-text("RESUME")');
     await until(page, () => window.__app.screen === 'playing');
   };
@@ -1902,8 +1916,8 @@ async function arsenal(browser, engine) {
     );
     first = false;
     // The stats: the gun's own rows.
-    await page.click('.menus button:has-text("BACK")');
-    await page.click('.menus button:has-text("BACK")');
+    await page.click(BACK);
+    await page.click(BACK);
     await page.click('.menus button:has-text("STATS")');
     await page.waitForSelector('.menu-stats [data-stat]');
     const keys = await page.$$eval('.menu-stats [data-stat]', (els) => els.map((e) => e.dataset.stat));
@@ -1915,13 +1929,13 @@ async function arsenal(browser, engine) {
     );
     if (gun === 'rocket') {
       // The Napalm Rocket from the Attachments cheat: the rocket's bursts leave fire.
-      await page.click('.menus button:has-text("BACK")');
+      await page.click(BACK);
       await page.click('.menus button:has-text("CHEATS")');
       await page.click('.cheat-attachments-open');
       await page.waitForSelector('.menu-cheat-attachments');
       await page.click('.attachment-tile[data-attachment="napalm"]');
       await page.waitForTimeout(150);
-      await page.click('.menus button:has-text("BACK")');
+      await page.click(BACK);
       await resume(1);
     } else {
       await resume(1);
@@ -2315,7 +2329,7 @@ async function night(browser, engine) {
   const hint = await page.textContent('[data-hint="time"]');
   check(`night (${engine}): the map's options pick the night and say what it does`, (await page.getAttribute('[data-key="map-time:night"]', 'aria-checked')) === 'true' && !!hint && hint.includes('30'), `"${hint}"`);
   // back to the maps, then the card starts the run
-  await page.click('.menus button:has-text("BACK")');
+  await page.click(BACK);
   await page.waitForSelector('.menus .map-card');
   await page.click('.menus .map-card');
   const started = await until(page, () => window.__app.screen === 'playing' && window.__app.run.timeOfDay === 'night', null, 10000);
