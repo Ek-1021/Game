@@ -63,6 +63,13 @@ describe('Decals', () => {
     expect(g.boundingBox!.getSize(new Vector3()).toArray()).toEqual([1, 0, 1]);
   });
 
+  it('lies face up, the warning ring too: a face turned down is never drawn', () => {
+    for (const shape of ['blood', 'ring'] as const) {
+      const normal = new Decals(2, 'additive', new Rng(1), shape).mesh.geometry.getAttribute('normal');
+      for (let i = 0; i < normal.count; i++) expect(normal.getY(i)).toBeGreaterThan(0.99);
+    }
+  });
+
   it('reads the page it is given; the warning ring has none', () => {
     const page = new Texture();
     const shaders = (['crack', 'ring'] as const).map((shape) => {

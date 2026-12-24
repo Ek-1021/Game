@@ -4,12 +4,14 @@
  * materials, see city/lamp-light.ts), and the ones nearest the survivor also get a real point
  * light from a fixed pool of `maxPointLights`. The pool never changes size
  * during a run (a light count change recompiles every shader); unused lights
- * sit at intensity 0. Fires flicker, lamps hold steady.
+ * sit at intensity 0. Fires flicker, lamps hold steady. By day neither shows on
+ * the ground beside the sun (daylight.ts).
  */
 import { Color, PointLight, type Scene } from 'three';
 import { PAL } from '../../config/palette';
 import { groundHeightAt } from '../art/ground';
 import { LAMP_COUNT, LAMP_LIGHT, LAMPS } from '../city/lamp-light';
+import { DAY, DAY_LAMPS } from '../daylight';
 import type { QualityProfile } from '../quality';
 import { FX } from './fx-config';
 
@@ -67,6 +69,10 @@ export class StreetLights {
       this.dist[i] = (s.x - px) ** 2 + (s.z - pz) ** 2;
     }
     this.order.sort((a, b) => this.dist[a]! - this.dist[b]!);
+    const burns = {
+      street: 1 + (DAY_LAMPS.street - 1) * DAY.uDay.value,
+      fire: 1 + (DAY_LAMPS.fire - 1) * DAY.uDay.value,
+    };
 
     for (let i = 0; i < this.lights.length; i++) {
       const l = this.lights[i]!;
@@ -82,14 +88,14 @@ export class StreetLights {
         l.color.copy(fireColor);
         l.distance = F.distance;
         l.decay = F.decay;
-        l.intensity = F.intensity * (1 + F.flicker * flicker(time, s.x * 0.37 + s.z * 0.61));
+        l.intensity = burns.fire * F.intensity * (1 + F.flicker * flicker(time, s.x * 0.37 + s.z * 0.61));
         l.position.set(s.x, gy + s.y, s.z);
       } else {
         const L = FX.lamps.street;
         l.color.copy(lampColor);
         l.distance = L.distance;
         l.decay = L.decay;
-        l.intensity = L.intensity;
+        l.intensity = burns.street * L.intensity;
         // Just under the lamp head so the light leaves the shade.
         l.position.set(s.x, gy + s.y - 0.35, s.z);
       }
@@ -107,7 +113,7 @@ export class StreetLights {
       const P = fire ? FX.lamps.fire : FX.lamps.street;
       const near = 1 - Math.min(1, Math.max(0, (Math.sqrt(this.dist[idx]!) - LAMP_LIGHT.fadeFrom) / (LAMP_LIGHT.fadeTo - LAMP_LIGHT.fadeFrom)));
       const shine = fire ? 1 + FX.lamps.fire.flicker * flicker(time, s.x * 0.37 + s.z * 0.61) : 1;
-      at.set(s.x, s.z, 1 / P.pool, P.poolStrength * shine * near);
+      at.set(s.x, s.z, 1 / P.pool, P.poolStrength * shine * near * burns[s.kind]);
       LAMPS.uLampColor.value[k]!.copy(fire ? fireColor : lampColor);
     }
   }

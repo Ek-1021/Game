@@ -49,7 +49,8 @@ import {
 } from './rig/zombie-poses';
 import { actorMaterials, type ActorOptions, createActor } from './skin/actors';
 import type { Cast, CastName } from './skin/cast';
-import { nightReflections } from './skin/reflections';
+import { DAY } from './daylight';
+import { worldReflections } from './skin/reflections';
 import { RIME } from './skin/rime';
 import { createRigidMaterial } from './skin/skin-material';
 import type { SkinnedCrowd } from './skin/skinned-crowd';
@@ -224,7 +225,7 @@ export class GameView implements AppSystem {
     return {
       flash: this.flash,
       quality: this.quality.level,
-      ...(shiny ? { reflections: nightReflections() } : {}),
+      ...(shiny ? { reflections: worldReflections() } : {}),
       ...(ghost
         ? { transparent: true, depthWrite: false, patches: [ghostPatch(new Color(PAL.ghostRim), CHARACTER_VIEW.stealth)] }
         : {}),
@@ -235,7 +236,7 @@ export class GameView implements AppSystem {
     return createRigidMaterial({
       textures: cast.guns.textures,
       detail: this.quality.level === 'low' ? 'plain' : 'full',
-      reflections: nightReflections(),
+      reflections: worldReflections(),
     });
   }
 
@@ -362,6 +363,7 @@ export class GameView implements AppSystem {
     this.playerZ = z;
     const L = V.playerLight;
     this.light.position.set(x, gy + L.height, z);
+    this.light.intensity = L.intensity * (1 - DAY.uDay.value);
     this.blobs.add(x, z, V.playerBlobRadius, gy);
     if (!actors) return;
     // The left pistol points where it aims; idle, it follows the right one.

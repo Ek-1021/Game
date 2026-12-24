@@ -11,7 +11,7 @@ import {
 } from '../render/quality';
 import { GameRenderer } from '../render/renderer';
 import { SceneSetup } from '../render/scene-setup';
-import { dawnOf, nightStrength } from '../render/night-view';
+import { dawnOf, dayStrength, nightStrength } from '../render/night-view';
 import { browserStorage, SettingsStore } from '../settings/settings';
 import type { RunEvent } from '../sim/events';
 import { Run } from '../sim/run';
@@ -281,6 +281,7 @@ export class App {
     }
     this.setup.setDawn(dawnOf(run));
     this.setup.setNight(nightStrength(run, this.screen));
+    this.setup.setDay(dayStrength(run, this.screen));
 
     // Camera: follow the interpolated survivor; drift gently on the menu.
     const p = run.player;

@@ -141,7 +141,7 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   silahı ve silah seti görünür. Seçilen karakter saklanır.
 - **HARİTA SEÇ** haritalar ekranını açar; harita kartına dokununca oyun başlar. Şimdilik tek harita var:
   **Kül Mahallesi** (İngilizcesi **Cinderfall**). Kartın altındaki **ÖZELLEŞTİR** düğmesi haritanın seçeneklerini açar; seçimler saklanır:
-  - **Zaman:** Gündüz (oyun her zamanki gibi) ya da Gece. Gece her XP küresi %30 fazla XP verir,
+  - **Zaman:** Gündüz (güneş tepede, bütün sokak görünür) ya da Gece. Gece her XP küresi %30 fazla XP verir,
     ama asker yalnızca önündeki ışıklı koniyi görür; yanlar ve arka karanlıktır, oradaki zombiler
     görünmez. Otomatik nişanda asker konide zombi yoksa yavaşça sağa sola bakar, görmediği yerden
     vurulunca o yöne döner ve ateş eder.

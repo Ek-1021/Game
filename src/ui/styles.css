@@ -91,6 +91,17 @@
   visibility: hidden;
 }
 
+/* Numbers over the city get a dark edge all round: by day the paving under them is as pale as they are. */
+.hud,
+.dmg-layer {
+  --number-edge:
+    1px 0 0 var(--c-shadow),
+    -1px 0 0 var(--c-shadow),
+    0 -1px 0 var(--c-shadow),
+    0 1px 0 var(--c-shadow),
+    0 0 4px var(--c-shadow);
+}
+
 .hud {
   position: absolute;
   inset: 0;
@@ -280,7 +291,8 @@
 .kills .icon {
   width: 20px;
   height: 20px;
-  color: var(--c-text-dim);
+  color: var(--c-text);
+  filter: drop-shadow(0 1px 1px var(--c-shadow));
 }
 
 .pause-btn {
@@ -420,9 +432,7 @@
   line-height: 1;
   letter-spacing: 0.02em;
   color: var(--c-text);
-  text-shadow:
-    0 1px 0 var(--c-shadow),
-    0 0 3px var(--c-shadow);
+  text-shadow: var(--number-edge);
 }
 
 .hpbar.low i {
@@ -474,9 +484,7 @@
   line-height: 1;
   letter-spacing: 0.02em;
   color: var(--c-text);
-  text-shadow:
-    0 1px 0 var(--c-shadow),
-    0 0 3px var(--c-shadow);
+  text-shadow: var(--number-edge);
 }
 
 .ammo-row.dual .ammo {
@@ -822,9 +830,7 @@
   font-size: 16px;
   line-height: 1;
   color: var(--c-text);
-  text-shadow:
-    0 1px 0 var(--c-shadow),
-    0 0 4px var(--c-shadow);
+  text-shadow: var(--number-edge);
   will-change: transform, opacity;
 }
 

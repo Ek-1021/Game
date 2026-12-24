@@ -3,6 +3,7 @@ import { CHUNK_SIZE, generateChunk } from '../../../src/sim/city-layout';
 import { QUALITY } from '../../../src/render/quality';
 import { type LitSpot, StreetLights } from '../../../src/render/fx/streetlights';
 import { LAMP_COUNT, LAMP_LIGHT, LAMPS } from '../../../src/render/city/lamp-light';
+import { DAY } from '../../../src/render/daylight';
 import { Scene } from 'three';
 
 const spots: LitSpot[] = [
@@ -39,6 +40,16 @@ describe('StreetLights', () => {
     expect(at.slice(5).every((l) => l.w === 0)).toBe(true);
     sl.dispose();
     expect(at.every((l) => l.w === 0)).toBe(true);
+  });
+
+  it('puts them all out by day', () => {
+    const sl = new StreetLights(new Scene(), QUALITY.low);
+    DAY.uDay.value = 1;
+    sl.update(spots, 0, 0, 0);
+    DAY.uDay.value = 0;
+    expect(sl.lights.every((l) => l.intensity === 0)).toBe(true);
+    expect(LAMPS.uLampAt.value.every((l) => l.w === 0)).toBe(true);
+    sl.dispose();
   });
 
   it('never needs more lamps than it has where it matters', () => {

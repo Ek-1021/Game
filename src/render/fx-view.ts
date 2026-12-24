@@ -156,6 +156,7 @@ export class FxView implements AppSystem {
     this.acid = new Decals(MAX_ACID, 'additive', new Rng(0xac1d), 'acid');
     this.cracks = new Decals(FX.decals.cracks, 'normal', new Rng(0xc7ac), 'crack');
     this.warnings = new Decals(FX.decals.warnings, 'additive', new Rng(0x3a7), 'ring');
+    this.warnings.mesh.material.opacity = FX.slam.warnStrength;
     const BL = FX.blast.light;
     this.blastLight = new PointLight(PAL.blastFire, 0, BL.distance, BL.decay);
     this.blastLight.name = 'blastLight';

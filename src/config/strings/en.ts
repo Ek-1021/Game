@@ -120,7 +120,7 @@ export const en = {
       `${time} · ${difficulty}${customCrates ? ' · Custom crates' : ''}`,
     time: 'Time',
     times: { day: 'Day', night: 'Night' } satisfies Record<TimeOfDay, string>,
-    dayHint: 'The city as you know it.',
+    dayHint: 'The sun is out and the whole street is in view.',
     nightHint: (xpPct: number): string =>
       `Orbs give ${pct(xpPct)} more XP, but you see only a cone ahead: the sides and the back are dark.`,
     difficulty: 'Difficulty',
@@ -738,6 +738,9 @@ export const en = {
   result: {
     victory: 'DAWN HAS COME',
     victorySub: 'The Giant fell. The watch is over; morning is here.',
+    /** The same after a run by day, when there is no dawn to wait for. */
+    victoryDay: 'THE STREET IS YOURS',
+    victoryDaySub: 'The Giant fell. The watch is over, and the sun is still high.',
     defeat: 'THE WATCH IS OVER',
     defeatSub: 'Tonight the city took you too.',
     time: 'Time',

@@ -93,7 +93,7 @@ describe('the character materials', () => {
       const s = compile(crowdOf(1, quality).mesh.material, lib);
       expect(s.vertexShader).toContain('transformed = ( skinned * vec4( transformed, 1.0 ) ).xyz;');
       expect(s.vertexShader).toContain('attribute vec4 aBody;');
-      expect(s.fragmentShader).toContain('uFlashColor * vFlash');
+      expect(s.fragmentShader).toContain('uFlashColor * ( vFlash * ');
       expect(s.fragmentShader).toContain('uLift');
       expect(s.fragmentShader).toContain('bodyGlow');
       // The rime of a freeze, in the same program at every quality: nothing is compiled when the cold comes.

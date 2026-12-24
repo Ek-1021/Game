@@ -321,7 +321,7 @@ export const wikiEn = {
     bossNote: 'The Giant is the strongest zombie on every difficulty.',
     nightTitle: 'The night',
     nightIntro:
-      'By day the city is as it always was. At night the soldier sees only a cone ahead, tinted like a torch; the sides and the back are dark, and the zombies there are not drawn at all. What shines by itself still shows in the dark: muzzle flashes, XP orbs, acid spit, street lamps, the crates’ beacons. Walls do not cut the sight.',
+      'By day the sun is out, the street lamps are off and the whole street is in view. At night the soldier sees only a cone ahead, tinted like a torch; the sides and the back are dark, and the zombies there are not drawn at all. What shines by itself still shows in the dark: muzzle flashes, XP orbs, acid spit, street lamps, the crates’ beacons. Walls do not cut the sight.',
     xpBonus: 'Extra XP per orb',
     cone: 'Cone of sight',
     coneValue: (deg: number, range: number): string => `${n(deg, 0)}°, ${n(range, 0)} m`,
@@ -729,7 +729,7 @@ export const wikiTr: WikiText = {
     bossNote: 'Dev, her zorlukta en güçlü zombidir.',
     nightTitle: 'Gece',
     nightIntro:
-      'Gündüz şehir her zamanki gibidir. Gece asker yalnızca önündeki, fener ışığı gibi renklenmiş bir koniyi görür; yanlar ve arka karanlıktır ve oradaki zombiler hiç çizilmez. Kendiliğinden parlayanlar karanlıkta da görünür: namlu ateşi, XP küreleri, asit tükürüğü, sokak lambaları, sandıkların işaret ışıkları. Duvarlar görüşü kesmez.',
+      'Gündüz güneş tepededir, sokak lambaları söner ve bütün sokak görünür. Gece asker yalnızca önündeki, fener ışığı gibi renklenmiş bir koniyi görür; yanlar ve arka karanlıktır ve oradaki zombiler hiç çizilmez. Kendiliğinden parlayanlar karanlıkta da görünür: namlu ateşi, XP küreleri, asit tükürüğü, sokak lambaları, sandıkların işaret ışıkları. Duvarlar görüşü kesmez.',
     xpBonus: 'Küre başına ek XP',
     cone: 'Görüş konisi',
     coneValue: (deg: number, range: number): string => `${nTr(deg, 0)}°, ${nTr(range, 0)} m`,

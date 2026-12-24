@@ -1468,6 +1468,7 @@ export class Menus {
 
   showResult(run: ResultSource): void {
     const won = run.state === 'victory';
+    const byDay = run.timeOfDay === 'day';
     const a = this.deps.actions;
     const t = this.t;
     const R = t.result;
@@ -1475,8 +1476,8 @@ export class Menus {
     this.open(`menu-result ${won ? 'victory' : 'defeat'}${earned.length > 0 ? ' with-earned' : ''}`, [
       h('div', { class: 'menu-panel' }, [
         ...(run.challenge ? [h('p', { class: 'result-challenge' }, t.challenges.names[run.challenge])] : []),
-        h('h2', { class: 'heading result-title' }, won ? R.victory : R.defeat),
-        h('p', { class: 'tagline' }, won ? R.victorySub : R.defeatSub),
+        h('h2', { class: 'heading result-title' }, won ? (byDay ? R.victoryDay : R.victory) : R.defeat),
+        h('p', { class: 'tagline' }, won ? (byDay ? R.victoryDaySub : R.victorySub) : R.defeatSub),
         h('dl', { class: 'stats' }, [
           h('div', {}, [h('dt', {}, R.time), h('dd', {}, formatTime(run.time))]),
           h('div', {}, [h('dt', {}, R.kills), h('dd', {}, String(run.kills))]),

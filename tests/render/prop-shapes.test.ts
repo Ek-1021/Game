@@ -238,13 +238,13 @@ describe('prop shapes follow the art', () => {
             for (let j = 0; j < cols.nz; j++) {
               for (let i = 0; i < cols.nx; i++) {
                 const [x, z] = cols.point(i, j);
-                if (distance(s, x, z) <= GRID + 1e-9) maxNear = Math.max(maxNear, cols.at(i, j));
                 // Each grid point belongs to the shape it lies deepest in; on a shared edge to the taller, which stops what comes there.
                 const d = distance(s, x, z);
+                if (d <= GRID + 1e-9) maxNear = Math.max(maxNear, cols.at(i, j));
                 if (d > 1e-9 || shapes.some((o) => distance(o, x, z) < d - (o.top > s.top ? -1e-3 : 1e-9))) continue;
                 maxCol = Math.max(maxCol, cols.at(i, j));
                 // Nearest grid point where the model stands at least STEP_OVER tall.
-                let near = Infinity;
+                let near = cols.at(i, j) >= STEP_OVER ? 0 : Infinity;
                 for (let dj = -reach - 1; dj <= reach + 1 && near > 0; dj++) {
                   for (let di = -reach - 1; di <= reach + 1; di++) {
                     if (cols.at(i + di, j + dj) >= STEP_OVER) near = Math.min(near, Math.hypot(di, dj) * GRID);

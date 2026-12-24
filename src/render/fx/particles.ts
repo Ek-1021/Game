@@ -6,7 +6,6 @@
  * allocates and never grows past `max`.
  */
 import {
-  AdditiveBlending,
   BufferGeometry,
   Color,
   DynamicDrawUsage,
@@ -24,6 +23,7 @@ import {
 } from 'three';
 import { Rng } from '../../core/rng';
 import { withVision } from '../art/vision';
+import { withDayGlow } from './day-glow';
 
 export type ParticleBlending = 'additive' | 'normal';
 
@@ -124,7 +124,7 @@ export class ParticleSystem {
     const additive = blending === 'additive';
     const geo = additive ? streakGeometry() : new IcosahedronGeometry(0.5, 0);
     const mat: Material = additive
-      ? new MeshBasicMaterial({ blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false })
+      ? withDayGlow(new MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false }))
       : withVision(new MeshLambertMaterial({ flatShading: true, blending: NormalBlending }));
     this.mesh = new InstancedMesh(geo, mat, max);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);

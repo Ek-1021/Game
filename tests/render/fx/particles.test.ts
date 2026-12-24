@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, Matrix4, NormalBlending, Vector3 } from 'three';
+import { CustomBlending, Color, Matrix4, NormalBlending, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../../../src/core/rng';
 import { type EmitOptions, ParticleSystem } from '../../../src/render/fx/particles';
@@ -22,8 +22,8 @@ const posOf = (ps: ParticleSystem, i: number) => {
 };
 
 describe('ParticleSystem', () => {
-  it('blends additively for glows and normally for solid bits', () => {
-    expect(new ParticleSystem(8, 'additive').mesh.material).toMatchObject({ blending: AdditiveBlending, depthWrite: false });
+  it('adds light for glows (and covers by day, day-glow.ts) and normally for solid bits', () => {
+    expect(new ParticleSystem(8, 'additive').mesh.material).toMatchObject({ blending: CustomBlending, depthWrite: false });
     expect(new ParticleSystem(8, 'normal').mesh.material).toMatchObject({ blending: NormalBlending });
   });
 

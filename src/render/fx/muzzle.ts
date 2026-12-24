@@ -5,7 +5,6 @@
  * idle) so the shader's light count never changes mid-fight.
  */
 import {
-  AdditiveBlending,
   BufferGeometry,
   DoubleSide,
   Float32BufferAttribute,
@@ -16,6 +15,7 @@ import {
 } from 'three';
 import { PAL } from '../../config/palette';
 import { Rng } from '../../core/rng';
+import { withDayGlow } from './day-glow';
 import { FX } from './fx-config';
 
 /** Four-pointed cone of flame along +Z (unit length), white-hot at the base. */
@@ -61,14 +61,13 @@ export class MuzzleFlash {
     this.mat = new MeshBasicMaterial({
       color: PAL.muzzle,
       vertexColors: true,
-      blending: AdditiveBlending,
       transparent: true,
       depthWrite: false,
       side: DoubleSide,
       fog: false,
       toneMapped: false,
     });
-    this.cone = new Mesh(flashGeometry(), this.mat);
+    this.cone = new Mesh(flashGeometry(), withDayGlow(this.mat, { tint: PAL.shotDay }));
     this.flash.add(this.cone);
     this.flash.visible = false;
     this.flash.name = 'muzzleFlash';

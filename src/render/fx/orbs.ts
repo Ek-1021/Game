@@ -6,7 +6,6 @@
  * streak of its light behind it.
  */
 import {
-  AdditiveBlending,
   BufferGeometry,
   Color,
   DataTexture,
@@ -25,8 +24,10 @@ import {
 import { PAL } from '../../config/palette';
 import type { Orb } from '../../sim/entities';
 import { groundHeightAt } from '../art/ground';
+import { withDayGlow } from './day-glow';
 import { FX } from './fx-config';
 import { radialTexture } from './shared';
+import { DAY } from '../daylight';
 
 const _m = new Matrix4();
 const _q = new Quaternion();
@@ -34,6 +35,8 @@ const _p = new Vector3();
 const _s = new Vector3();
 const _axis = new Vector3(0, 1, 0);
 const GLOW_LIFT = 0.018;
+/** The gem's colour, and how much it shines by itself, by night and by day. */
+const GEM = { night: new Color(PAL.xpCore), day: new Color(PAL.xp), shine: [0.85, 0.3] } as const;
 /** Seconds a fresh orb takes to pop up to full size. */
 const POP = 0.22;
 
@@ -75,7 +78,7 @@ export class OrbView {
     const gemMat = new MeshLambertMaterial({
       color: PAL.xpCore,
       emissive: new Color(PAL.xp),
-      emissiveIntensity: 0.85,
+      emissiveIntensity: GEM.shine[0],
       flatShading: true,
     });
     this.gems = new InstancedMesh(gemGeo, gemMat, max);
@@ -86,13 +89,12 @@ export class OrbView {
     const glowMat = new MeshBasicMaterial({
       color: new Color(PAL.xp).multiplyScalar(FX.orb.glowStrength),
       alphaMap: radialTexture(2.2),
-      blending: AdditiveBlending,
       transparent: true,
       depthWrite: false,
       fog: false,
       toneMapped: false,
     });
-    this.glows = new InstancedMesh(glowGeo, glowMat, max);
+    this.glows = new InstancedMesh(glowGeo, withDayGlow(glowMat, { tint: PAL.xpDay }), max);
     this.glows.name = 'xpGlows';
     const streakGeo = new PlaneGeometry(1, 1);
     // Lying flat, from its tail at the origin's −z to its head on the origin.
@@ -101,13 +103,12 @@ export class OrbView {
     const streakMat = new MeshBasicMaterial({
       color: new Color(PAL.xp).multiplyScalar(FX.magnet.streak.strength),
       alphaMap: streakTexture(),
-      blending: AdditiveBlending,
       transparent: true,
       depthWrite: false,
       fog: false,
       toneMapped: false,
     });
-    this.streaks = new InstancedMesh(streakGeo, streakMat, max);
+    this.streaks = new InstancedMesh(streakGeo, withDayGlow(streakMat), max);
     this.streaks.name = 'xpStreaks';
     this.streaks.visible = false;
     for (const m of [this.gems, this.glows, this.streaks]) {
@@ -118,6 +119,10 @@ export class OrbView {
   }
 
   sync(orbs: readonly Orb[], alpha: number, time: number): void {
+    // In the sun a gem that is pale and shines as at night would be a white speck.
+    const day = DAY.uDay.value;
+    this.gems.material.color.copy(GEM.night).lerp(GEM.day, day);
+    this.gems.material.emissiveIntensity = GEM.shine[0] + (GEM.shine[1] - GEM.shine[0]) * day;
     let n = 0;
     let racing = 0;
     const S = FX.magnet.streak;

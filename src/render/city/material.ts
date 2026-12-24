@@ -13,11 +13,15 @@
  * The moon stands behind the walls the camera sees, so a fill light from the
  * camera's side brings out their relief (as SKIN_LOOK.fill does for bodies).
  * On low graphics there are no normals, wetness or reflections.
+ *
+ * The pictures are painted dark, for the night. By day (daylight.ts) they are
+ * lifted to the brightness such ground has in the sun.
  */
 import { Color, DoubleSide, MeshLambertMaterial, MeshStandardMaterial, Vector4 } from 'three';
 import { PAL } from '../../config/palette';
 import { insertAfter, insertBefore, type ShaderPatch } from '../art/shader-patch';
 import { visionPatch } from '../art/vision';
+import { byDay, DAY, lightDir } from '../daylight';
 import { lampCode, LAMPS } from './lamp-light';
 import { type Surface, type SurfaceName, SURFACES } from './pictures';
 import type { CityUniforms } from './textures';
@@ -28,19 +32,29 @@ export const CITY_LOOK = {
   relief: { ground: 1.15, building: 1.2, mark: 1.0 },
   /** Lifts the pictures' darks so they read at night, as SKIN_LOOK.lift does. */
   lift: { ground: 0.8, building: 1.25, mark: 0.95 },
+  dayLift: { ground: 3.4, building: 2.0, mark: 2.6 },
+  /** Lifted colours pale; by day this gives them back. */
+  dayVivid: 1.3,
   /** Fill light: direction to it (world), strength. */
   fillFrom: [0.5, 0.45, 0.74],
   fill: { ground: 0.0, building: 0.62, mark: 0.3 },
+  dayFill: { ground: 0.0, building: 0.3, mark: 0.15 },
   /** Water: how dark wet ground gets, and how smooth water is. */
   damp: 0.42,
+  dayDamp: 0.3,
   water: 0.24,
   /** What water and glass mirror. */
   mirror: 1.0,
   glow: 1.5,
+  /** By day the lamps are off and a lit window hardly shows. */
+  dayGlow: 0.12,
   /** Light left in the rooms an occlusion cut opens: they must not read as places to walk into. */
   indoors: 0.42,
   /** The same without shadows (low graphics), where nothing else keeps the moon out. */
   indoorsUnshaded: 0.24,
+  /** By day the rooms are dim beside the street, not dark. */
+  dayIndoors: 0.62,
+  dayIndoorsUnshaded: 0.4,
 } as const;
 
 /** Roughness of each surface at mid height, and how much smoother its high, worn parts are. */
@@ -81,8 +95,8 @@ vCityMix = surf.zw / 255.0;`;
 const MIRROR = `
 vec3 cityMirror( vec3 dir ) {
   float up = clamp( dir.y, 0.0, 1.0 );
-  vec3 c = mix( uCityHorizon, uCitySky, sqrt( up ) );
-  return c + uCityMoon * pow( max( 0.0, dot( dir, normalize( vec3( -0.55, 1.0, -0.38 ) ) ) ), 48.0 );
+  vec3 c = mix( mix( uCityHorizon, uCityHorizonDay, uDay ), mix( uCitySky, uCitySkyDay, uDay ), sqrt( up ) );
+  return c + mix( uCityMoon, uCitySun, uDay ) * pow( max( 0.0, dot( dir, ${lightDir()} ) ), 48.0 );
 }`;
 
 /** Brightness (linear) of the paint in the pictures of painted things: a car of this grey looks as it was drawn. */
@@ -115,6 +129,9 @@ function cityPatch(kind: CityMaterialKind, full: boolean, u: CityUniforms): Shad
     uCitySky: { value: new Color(PAL.hemiSky).multiplyScalar(0.55) },
     uCityHorizon: { value: new Color(PAL.lampWarm).multiplyScalar(0.12).add(new Color(PAL.hemiSky).multiplyScalar(0.35)) },
     uCityMoon: { value: new Color(PAL.moon).multiplyScalar(1.1) },
+    uCitySkyDay: { value: new Color(PAL.daySky) },
+    uCityHorizonDay: { value: new Color(PAL.dayFog).multiplyScalar(0.8) },
+    uCitySun: { value: new Color(PAL.daySun).multiplyScalar(2) },
   };
   const read = `
 vec2 cityUv = vCityUv;
@@ -141,19 +158,21 @@ if ( cityWet > 0.16 ) {
   float cityLie = mix( textureLod( uCityDetail, vec3( cityUv, float( cityA ) ), log2( float( textureSize( uCityDetail, 0 ).x ) ) - 4.0 ).b, cityDetail.b, 0.04 );
   cityWater = smoothstep( 0.0, 0.14, cityWet * 1.25 - 0.2 - cityLie * 0.95 );
 }
-cityColor *= 1.0 - ${f(L.damp)} * smoothstep( 0.05, 0.6, cityWet ) - 0.25 * cityWater;
+cityColor *= 1.0 - ${byDay(L.damp, L.dayDamp)} * smoothstep( 0.05, 0.6, cityWet ) - 0.25 * cityWater;
 // It only shines where it has already closed over the stones, or its edge would glitter.
 float cityShine = smoothstep( 0.35, 1.0, cityWater );`;
   const paint = `
 vec3 cityTint = vCityTint.rgb * vCityTint.rgb;
 ${kind === 'building' ? PAINTED : ''}vec3 cityPaint = cityColor;
-cityColor *= ${f(L.lift[kind])} / ( 1.0 + cityColor * ${f(+(L.lift[kind] - 1).toFixed(3))} );
-diffuseColor.rgb = cityColor * cityTint;
+float cityLift = ${byDay(L.lift[kind], L.dayLift[kind])};
+cityColor *= cityLift / ( 1.0 + cityColor * ( cityLift - 1.0 ) );
+cityColor = max( vec3( 0.0 ), mix( vec3( dot( cityColor, vec3( 0.3, 0.59, 0.11 ) ) ), cityColor, ${byDay(1, L.dayVivid)} ) );
+${mark ? '' : '// A lamp that is off is grey glass.\ncityTint = mix( cityTint, vec3( 0.45 ), vCityMix.y * uDay );\n'}diffuseColor.rgb = cityColor * cityTint;
 ${mark ? 'diffuseColor.a *= min( 1.0, cityDetail.b * 1.45 ) * vCityTint.a;\nif ( diffuseColor.a < 0.02 ) discard;' : ''}`;
   return {
     key: `city-${kind}-${full ? 'full' : 'plain'}`,
     apply(shader) {
-      Object.assign(shader.uniforms, uniforms, LAMPS, { uCityColor: u.uCityColor, uCityDetail: u.uCityDetail });
+      Object.assign(shader.uniforms, uniforms, LAMPS, DAY, { uCityColor: u.uCityColor, uCityDetail: u.uCityDetail });
       let v = insertAfter(shader.vertexShader, '#include <common>', `${VERTEX_HEAD}\n${lamps.vertexHead}`);
       v = insertAfter(v, '#include <begin_vertex>', `${VERTEX}\n${lamps.vertex}`);
       shader.vertexShader = v;
@@ -167,7 +186,8 @@ varying vec2 vCityMix;
 flat varying vec2 vCityLayer;
 uniform highp sampler2DArray uCityColor, uCityDetail;
 uniform vec4 uCitySurface[ ${SURFACES.length} ];
-uniform vec3 uCitySky, uCityHorizon, uCityMoon;
+uniform vec3 uCitySky, uCityHorizon, uCityMoon, uCitySkyDay, uCityHorizonDay, uCitySun;
+uniform float uDay;
 ${lamps.fragmentHead}${full ? MIRROR : ''}`,
       );
       s = insertAfter(s, '#include <map_fragment>', [read, ground ? mixB : '', ground && full ? wet : '', paint].join('\n'));
@@ -222,10 +242,10 @@ ${ground ? `roughnessFactor = mix( roughnessFactor * ( 1.0 - 0.35 * smoothstep( 
         `${lamps.fragment}
 ${ground ? '' : 'lampLight *= 1.0 - vCityMix.x;\nvisionLamp *= 1.0 - vCityMix.x;'}
 totalEmissiveRadiance += diffuseColor.rgb * lampLight;
-totalEmissiveRadiance += cityPaint * vCityMix.y * ${f(L.glow)};
-${L.fill[kind] > 0 ? `totalEmissiveRadiance += diffuseColor.rgb * ( saturate( dot( inverseTransformDirection( normal, viewMatrix ), normalize( vec3( ${from} ) ) ) ) * ${f(L.fill[kind])} );` : ''}`,
+totalEmissiveRadiance += cityPaint * vCityMix.y * ${byDay(L.glow, L.dayGlow)};
+${L.fill[kind] > 0 ? `totalEmissiveRadiance += diffuseColor.rgb * ( saturate( dot( inverseTransformDirection( normal, viewMatrix ), normalize( vec3( ${from} ) ) ) ) * ${byDay(L.fill[kind], L.dayFill[kind])} );` : ''}`,
       );
-      if (!ground) s = insertBefore(s, '#include <opaque_fragment>', `outgoingLight *= 1.0 - ${f(+(1 - (full ? L.indoors : L.indoorsUnshaded)).toFixed(3))} * vCityMix.x;`);
+      if (!ground) s = insertBefore(s, '#include <opaque_fragment>', `outgoingLight *= mix( 1.0, ${full ? byDay(L.indoors, L.dayIndoors) : byDay(L.indoorsUnshaded, L.dayIndoorsUnshaded)}, vCityMix.x );`);
       shader.fragmentShader = s;
     },
   };

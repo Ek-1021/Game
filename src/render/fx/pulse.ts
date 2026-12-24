@@ -3,8 +3,9 @@
  * when the magnet calls the orbs, outward when the cold breaks out. A few at
  * most at once, each drawn only while it runs.
  */
-import { AdditiveBlending, Color, DataTexture, Group, LinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, RGBAFormat } from 'three';
+import { Color, DataTexture, Group, LinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, RGBAFormat } from 'three';
 import { groundHeightAt } from '../art/ground';
+import { withDayGlow } from './day-glow';
 
 export interface PulseLook {
   /** Radius at the start and at the end (m). */
@@ -47,7 +48,7 @@ export class Pulses {
     this.rings = Array.from({ length: max }, () => {
       const mesh = new Mesh(
         this.geo,
-        new MeshBasicMaterial({ alphaMap: this.tex, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false }),
+        withDayGlow(new MeshBasicMaterial({ alphaMap: this.tex, transparent: true, depthWrite: false, fog: false, toneMapped: false })),
       );
       mesh.frustumCulled = false;
       mesh.visible = false;

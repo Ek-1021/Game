@@ -8,7 +8,6 @@
  * darker is fainter).
  */
 import {
-  AdditiveBlending,
   BufferGeometry,
   Color,
   DoubleSide,
@@ -22,6 +21,7 @@ import {
 } from 'three';
 import { PAL } from '../../config/palette';
 import type { Bullet } from '../../sim/entities';
+import { withDayGlow } from './day-glow';
 import { FX } from './fx-config';
 
 const FWD = new Vector3(0, 0, 1);
@@ -80,14 +80,13 @@ export class Tracers {
     const mat = new MeshBasicMaterial({
       color: PAL.tracer,
       vertexColors: true,
-      blending: AdditiveBlending,
       transparent: true,
       depthWrite: false,
       side: DoubleSide,
       fog: false,
       toneMapped: false,
     });
-    this.mesh = new InstancedMesh(streakGeometry(FX.tracer.width), mat, max);
+    this.mesh = new InstancedMesh(streakGeometry(FX.tracer.width), withDayGlow(mat, { tint: PAL.shotDay }), max);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     for (let i = 0; i < max; i++) this.mesh.setColorAt(i, _c.setRGB(1, 1, 1));

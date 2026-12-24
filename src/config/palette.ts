@@ -205,6 +205,9 @@ export const PAL = {
   slamWarn: 0xff5030,
   muzzle: 0xffd27a,
   tracer: 0xffe3ab,
+  /** Shots and orbs in the sun: what their glow is multiplied by, so it stands out on pale paving. */
+  shotDay: 0xffb45a,
+  xpDay: 0xb4d07a,
   spark: 0xffc070,
   hurt: 0xe5484d,
   lampWarm: 0xffb25e,
@@ -231,6 +234,12 @@ export const PAL = {
   dawnFog: 0x7e6a62,
   dawnHemiSky: 0xd9ab86,
   dawnSun: 0xffc48a,
+  /** A run by day: a hazy blue sky, a warm white sun, and the street's light thrown back up. */
+  daySky: 0xa9c3d6,
+  dayFog: 0xb9c6cc,
+  dayHemiSky: 0xcfe0f4,
+  dayHemiGround: 0x9a8f80,
+  daySun: 0xffebcb,
 
   // ── model lab (developer tool) studio light ─────────────
   labSky: 0x2a2e35,

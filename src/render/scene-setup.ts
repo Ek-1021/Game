@@ -12,25 +12,33 @@ import {
 import { PAL } from '../config/palette';
 import type { ViewBox } from '../config/balance';
 import { NIGHT_VIEW, withVision } from './art/vision';
+import { DAY, MOON_DIR, SUN_DIR } from './daylight';
 import { FX } from './fx/fx-config';
 import type { QualityProfile } from './quality';
+import { paintWorldReflections } from './skin/reflections';
 
-/** Night lighting levels; dawn values blend in on victory. */
+/** Lighting levels of the night and the day; dawn values blend in on a night's victory. */
 const LIGHT = {
   hemiNight: 1.6,
   hemiDawn: 2.4,
+  hemiDay: 1.9,
   moonNight: 3.0,
   sunDawn: 3.4,
-  /** Direction toward the moon (from the followed point). */
-  moonDir: new Vector3(-0.55, 1, -0.38).normalize(),
+  sunDay: 4.8,
+  /** Directions toward the moon and the sun (from the followed point). */
+  moonDir: MOON_DIR.clone().normalize(),
+  sunDir: SUN_DIR.clone().normalize(),
+  /** The day's haze begins farther off, so the far end of the street stays clear. */
+  dayClear: 1.35,
   /** Distance of the shadow camera from its target. */
   lightDistance: 60,
 } as const;
 
 const up = new Vector3(0, 1, 0);
+const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 
 /**
- * Sky colour, fog, ambient hemisphere and a moon that casts shadows over the
+ * Sky colour, fog, ambient hemisphere and a moon (by day: the sun) that casts shadows over the
  * visible area and follows the survivor (snapped to shadow texels so edges
  * do not crawl while walking).
  */
@@ -49,7 +57,11 @@ export class SceneSetup {
   private readonly tmp = new Vector3();
   private dawn = 0;
   private night = 0;
+  private day = 0;
   private frost = 0;
+  /** What `frame` was last given. */
+  private reach = 0;
+  private cameraDistance = 0;
 
   private readonly skyNight = new Color(PAL.sky);
   private readonly skyDawn = new Color(PAL.dawnSky);
@@ -60,6 +72,12 @@ export class SceneSetup {
   private readonly moonColor = new Color(PAL.moon);
   private readonly sunColor = new Color(PAL.dawnSun);
   private readonly frostColor = new Color(PAL.frostLight);
+  private readonly skyDay = new Color(PAL.daySky);
+  private readonly fogDay = new Color(PAL.dayFog);
+  private readonly hemiSkyDay = new Color(PAL.dayHemiSky);
+  private readonly hemiGroundNight = new Color(PAL.hemiGround);
+  private readonly hemiGroundDay = new Color(PAL.dayHemiGround);
+  private readonly daySun = new Color(PAL.daySun);
 
   constructor(profile: QualityProfile) {
     this.scene.background = this.skyNight.clone();
@@ -112,14 +130,21 @@ export class SceneSetup {
     cam.top = this.shadowHalf;
     cam.bottom = -this.shadowHalf;
     cam.updateProjectionMatrix();
-    // Fog starts past the followed point and swallows the far edge of the view.
-    this.fog.near = cameraDistance * 0.95;
-    this.fog.far = cameraDistance + reach * 1.6;
+    this.reach = reach;
+    this.cameraDistance = cameraDistance;
+    this.placeFog();
+  }
+
+  /** Fog starts past the followed point and swallows the far edge of the view. */
+  private placeFog(): void {
+    const clear = 1 + (LIGHT.dayClear - 1) * this.day;
+    this.fog.near = this.cameraDistance * 0.95 * clear;
+    this.fog.far = (this.cameraDistance + this.reach * 1.6) * clear;
   }
 
   /** Moves the moon and its shadow box with the followed point. */
   follow(x: number, z: number): void {
-    const dir = LIGHT.moonDir;
+    const dir = this.day > 0.5 ? LIGHT.sunDir : LIGHT.moonDir;
     this.right.crossVectors(up, dir).normalize();
     this.upInLight.crossVectors(dir, this.right).normalize();
     const texel = (2 * this.shadowHalf) / this.shadowMapSize;
@@ -144,6 +169,18 @@ export class SceneSetup {
     this.paintLights();
   }
 
+  /** 1 while a run by day is played: the sun is out (daylight.ts). */
+  setDay(strength: number): void {
+    const k = Math.max(0, Math.min(1, strength));
+    if (k === this.day) return;
+    this.day = k;
+    DAY.uDay.value = k;
+    paintWorldReflections(k);
+    this.placeFog();
+    this.paintSky();
+    this.paintLights();
+  }
+
   /** How cold a crate's freeze has made it (0..1): the world's light turns a little blue, the city's own lamps do not. */
   setFrost(cold: number): void {
     const k = Math.max(0, Math.min(1, cold));
@@ -157,11 +194,13 @@ export class SceneSetup {
     const F = FX.freeze.light;
     const blue = this.frost * F.mix;
     const lift = 1 + this.frost * F.lift;
-    this.fog.color.lerpColors(this.fogNight, this.fogDawn, k);
-    this.hemi.color.lerpColors(this.hemiSkyNight, this.hemiSkyDawn, k).lerp(this.frostColor, blue);
-    this.hemi.intensity = (LIGHT.hemiNight + (LIGHT.hemiDawn - LIGHT.hemiNight) * k) * lift;
-    this.moon.color.lerpColors(this.moonColor, this.sunColor, k).lerp(this.frostColor, blue);
-    this.moon.intensity = (LIGHT.moonNight + (LIGHT.sunDawn - LIGHT.moonNight) * k) * lift;
+    const d = this.day;
+    this.fog.color.lerpColors(this.fogNight, this.fogDawn, k).lerp(this.fogDay, d);
+    this.hemi.color.lerpColors(this.hemiSkyNight, this.hemiSkyDawn, k).lerp(this.hemiSkyDay, d).lerp(this.frostColor, blue);
+    this.hemi.groundColor.lerpColors(this.hemiGroundNight, this.hemiGroundDay, d);
+    this.hemi.intensity = lerp(lerp(LIGHT.hemiNight, LIGHT.hemiDawn, k), LIGHT.hemiDay, d) * lift;
+    this.moon.color.lerpColors(this.moonColor, this.sunColor, k).lerp(this.daySun, d).lerp(this.frostColor, blue);
+    this.moon.intensity = lerp(lerp(LIGHT.moonNight, LIGHT.sunDawn, k), LIGHT.sunDay, d) * lift;
   }
 
   /**
@@ -178,7 +217,7 @@ export class SceneSetup {
 
   private paintSky(): void {
     const sky = this.scene.background as Color;
-    sky.lerpColors(this.skyNight, this.skyDawn, this.dawn);
+    sky.lerpColors(this.skyNight, this.skyDawn, this.dawn).lerp(this.skyDay, this.day);
     sky.multiplyScalar(1 - this.night * (1 - NIGHT_VIEW.dark));
   }
 }

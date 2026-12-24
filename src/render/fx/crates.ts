@@ -8,7 +8,6 @@
  * The models are files, so there is nothing to see until `equip`.
  */
 import {
-  AdditiveBlending,
   BufferGeometry,
   Color,
   Group,
@@ -27,10 +26,11 @@ import { groundHeightAt } from '../art/ground';
 import type { GunRack } from '../art/models/gun-rack';
 import { gunAsLoot, LOOT_POSE, LOOT_SIGNATURE, type SupplyRack } from '../art/models/supply-rack';
 import type { QualityProfile } from '../quality';
-import { nightReflections } from '../skin/reflections';
+import { worldReflections } from '../skin/reflections';
 import { createRigidMaterial } from '../skin/skin-material';
 import { FX } from './fx-config';
 import { radialTexture } from './shared';
+import { withDayGlow } from './day-glow';
 
 const GLOW_LIFT = 0.02;
 
@@ -46,15 +46,16 @@ export function crateDropOffset(age: number): number {
 }
 
 function glowMaterial(color: number, strength: number, tex: ReturnType<typeof radialTexture>): MeshBasicMaterial {
-  return new MeshBasicMaterial({
-    color: new Color(color).multiplyScalar(strength),
-    alphaMap: tex,
-    blending: AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
-    fog: false,
-    toneMapped: false,
-  });
+  return withDayGlow(
+    new MeshBasicMaterial({
+      color: new Color(color).multiplyScalar(strength),
+      alphaMap: tex,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    }),
+  );
 }
 
 /** What is drawn for one piece of loot; `look` is its kind, or the gun it is. */
@@ -118,7 +119,7 @@ export class CrateView {
   /** Makes the materials for the present quality, and has the loot drawn anew with them. */
   private paint(supply: SupplyRack, guns: GunRack): void {
     const made = (rack: SupplyRack | GunRack): SupplyMaterial =>
-      createRigidMaterial({ textures: rack.textures, detail: this.plain ? 'plain' : 'full', reflections: nightReflections() });
+      createRigidMaterial({ textures: rack.textures, detail: this.plain ? 'plain' : 'full', reflections: worldReflections() });
     (this.crate.material as Material).dispose();
     // The crate's own: it blinks when it is hit.
     this.crate.material = made(supply);

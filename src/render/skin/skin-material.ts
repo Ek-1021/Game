@@ -24,6 +24,7 @@ import { PAL } from '../../config/palette';
 import { insertAfter, insertBefore, type ShaderPatch } from '../art/shader-patch';
 import { RIME, RIME_FRAGMENT, RIME_HEAD, RIME_ROUGHNESS } from './rime';
 import { visionPatch } from '../art/vision';
+import { byDay, DAY, NO_DAY } from '../daylight';
 
 /** Per-body attribute: hit flash 0..1, shade −1..1, heat 0..1, frost 0..1. */
 export const BODY_ATTRIBUTE = 'aBody';
@@ -41,14 +42,20 @@ export const SKIN_LOOK = {
   lift: 3.8,
   /** … and the soldier's: his cloth is lighter to begin with. */
   liftCloth: 2.8,
+  /** By day (daylight.ts) the sun does most of that: the share of the lift that is left. */
+  dayLift: 0.68,
   /** Keeps the lifted colours from paling: the zombies' hides, and the soldier's camouflage. */
   vivid: 1.42,
   vividCloth: 1.05,
   /** A faint light from where the camera is: the moon stands behind the bodies, so the side that is seen lies in its shade. */
   fill: 0.34,
+  dayFill: 0.2,
   /** A cold edge of moonlight round every body: its strength, and how thin it is. */
   rim: 0.18,
+  dayRim: 0.05,
   rimPower: 3.5,
+  /** By day a body that is hit flashes less, or it would vanish on the sunlit ground. */
+  dayFlash: 0.4,
   /** How far one body's brightness may stray from the next. */
   shade: 0.16,
 } as const;
@@ -71,9 +78,9 @@ export interface SkinMaterialOptions {
   side?: Side;
   transparent?: boolean;
   depthWrite?: boolean;
-  /** What shiny surfaces mirror (`nightReflections`); none: they only catch the lights. */
+  /** What shiny surfaces mirror (`worldReflections`); none: they only catch the lights. */
   reflections?: Texture;
-  /** Darkened outside the night's sight; off for a picture drawn away from the world. */
+  /** Darkened outside the night's sight and lit by the day; off for a picture drawn away from the world. */
   vision?: boolean;
   patches?: ShaderPatch[];
 }
@@ -133,7 +140,7 @@ function normalPatch(): ShaderPatch {
 }
 
 /** Hit flash, shade and glow; the detail texture's blue is glow, so the normal's z is worked out from x and y. */
-function bodyPatch(detail: Texture, flash: Color, lift: number, vivid: number, full: boolean): ShaderPatch {
+function bodyPatch(detail: Texture, flash: Color, lift: number, vivid: number, full: boolean, world: boolean): ShaderPatch {
   const uniforms: Record<string, IUniform> = {
     uFlashColor: { value: flash },
     uDetail: { value: detail },
@@ -141,7 +148,8 @@ function bodyPatch(detail: Texture, flash: Color, lift: number, vivid: number, f
     uShade: { value: SKIN_LOOK.shade },
     uLift: { value: lift },
     uVivid: { value: vivid },
-    uRim: { value: new Color(PAL.moon).multiplyScalar(SKIN_LOOK.rim) },
+    uRim: { value: new Color(PAL.moon) },
+    ...(world ? DAY : NO_DAY),
   };
   return {
     key: full ? 'body' : 'bodyPlain',
@@ -160,7 +168,7 @@ function bodyPatch(detail: Texture, flash: Color, lift: number, vivid: number, f
       let f = insertAfter(
         shader.fragmentShader,
         '#include <common>',
-        `varying vec4 vBody;\nvarying float vFlash;\nuniform vec3 uFlashColor;\nuniform vec2 uGlow;\nuniform float uShade, uLift, uVivid;\nuniform vec3 uRim;\nuniform sampler2D uDetail;\n${RIME_HEAD}`,
+        `varying vec4 vBody;\nvarying float vFlash;\nuniform vec3 uFlashColor;\nuniform vec2 uGlow;\nuniform float uShade, uLift, uVivid, uDay;\nuniform vec3 uRim;\nuniform sampler2D uDetail;\n${RIME_HEAD}`,
       );
       f = insertAfter(
         f,
@@ -168,7 +176,8 @@ function bodyPatch(detail: Texture, flash: Color, lift: number, vivid: number, f
         [
           // What shines keeps the colour it was painted with.
           'vec3 bodyPaint = diffuseColor.rgb;',
-          'diffuseColor.rgb *= uLift / ( 1.0 + diffuseColor.rgb * ( uLift - 1.0 ) ) * ( 1.0 + vBody.y * uShade );',
+          `float bodyLift = uLift * ${byDay(1, SKIN_LOOK.dayLift)};`,
+          'diffuseColor.rgb *= bodyLift / ( 1.0 + diffuseColor.rgb * ( bodyLift - 1.0 ) ) * ( 1.0 + vBody.y * uShade );',
           'diffuseColor.rgb = max( vec3( 0.0 ), mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), diffuseColor.rgb, uVivid ) );',
         ].join('\n'),
       );
@@ -180,10 +189,11 @@ function bodyPatch(detail: Texture, flash: Color, lift: number, vivid: number, f
           `float bodyRim = pow( 1.0 - bodyFacing, ${SKIN_LOOK.rimPower.toFixed(1)} );`,
           RIME_FRAGMENT,
           ...(full ? [RIME_ROUGHNESS] : []),
-          `totalEmissiveRadiance += diffuseColor.rgb * bodyFacing * ${SKIN_LOOK.fill.toFixed(2)};`,
-          'totalEmissiveRadiance += uRim * bodyRim * ( 0.15 + diffuseColor.rgb );',
+          `totalEmissiveRadiance += diffuseColor.rgb * bodyFacing * ${byDay(SKIN_LOOK.fill, SKIN_LOOK.dayFill)};`,
+          `totalEmissiveRadiance += uRim * bodyRim * ${byDay(SKIN_LOOK.rim, SKIN_LOOK.dayRim)} * ( 0.15 + diffuseColor.rgb );`,
           'float bodyGlow = texture2D( uDetail, vMapUv ).b;',
-          'totalEmissiveRadiance += bodyPaint * bodyGlow * ( 1.0 - 0.85 * rimeAll ) * mix( uGlow.x, uGlow.x + uGlow.y, vBody.z ) + uFlashColor * vFlash;',
+          'totalEmissiveRadiance += bodyPaint * bodyGlow * ( 1.0 - 0.85 * rimeAll ) * mix( uGlow.x, uGlow.x + uGlow.y, vBody.z );',
+          `totalEmissiveRadiance += uFlashColor * ( vFlash * ${byDay(1, SKIN_LOOK.dayFlash)} );`,
         ].join('\n'),
       );
       shader.fragmentShader = f;
@@ -233,7 +243,7 @@ export function createSkinMaterial(o: SkinMaterialOptions): MeshStandardMaterial
   const full = o.detail === 'full';
   return patched(surface(o), full ? 'skinFull' : 'skinPlain', [
     skinPatch(o.bones, true),
-    bodyPatch(o.textures.detail, o.flash, cloth ? SKIN_LOOK.liftCloth : SKIN_LOOK.lift, cloth ? SKIN_LOOK.vividCloth : SKIN_LOOK.vivid, full),
+    bodyPatch(o.textures.detail, o.flash, cloth ? SKIN_LOOK.liftCloth : SKIN_LOOK.lift, cloth ? SKIN_LOOK.vividCloth : SKIN_LOOK.vivid, full, o.vision !== false),
     ...(full ? [normalPatch()] : []),
     ...(o.patches ?? []),
     ...(o.vision === false ? [] : [visionPatch()]),

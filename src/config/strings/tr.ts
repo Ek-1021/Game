@@ -72,7 +72,7 @@ export const tr = {
       `${time} · ${difficulty}${customCrates ? ' · Özel sandıklar' : ''}`,
     time: 'Zaman',
     times: { day: 'Gündüz', night: 'Gece' },
-    dayHint: 'Şehir bildiğin gibi.',
+    dayHint: 'Güneş tepede, bütün sokak görünür.',
     nightHint: (xpPct: number): string =>
       `Küreler ${pct(xpPct)} daha çok XP verir ama yalnızca önündeki bir koniyi görürsün: yanların ve arkan karanlıktır.`,
     difficulty: 'Zorluk',
@@ -610,6 +610,8 @@ export const tr = {
   result: {
     victory: 'ŞAFAK SÖKTÜ',
     victorySub: 'Dev düştü. Nöbet bitti, sabah geldi.',
+    victoryDay: 'SOKAK SENİN',
+    victoryDaySub: 'Dev düştü. Nöbet bitti, güneş hâlâ tepede.',
     defeat: 'NÖBET BİTTİ',
     defeatSub: 'Şehir bu gece seni de aldı.',
     time: 'Süre',

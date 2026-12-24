@@ -8,7 +8,7 @@ import { BufferGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, Quaternion, V
 import { WEAPONS } from '../../config/balance';
 import type { Bullet } from '../../sim/entities';
 import type { GunRack } from '../art/models/gun-rack';
-import { nightReflections } from '../skin/reflections';
+import { worldReflections } from '../skin/reflections';
 import { createRigidMaterial } from '../skin/skin-material';
 import { FX } from './fx-config';
 
@@ -46,7 +46,7 @@ export class Rockets {
   /** Gives the rockets their model, once it has loaded. */
   equip(rack: GunRack): void {
     this.mesh.geometry = rack.gun('rocketShell');
-    this.mesh.material = createRigidMaterial({ textures: rack.textures, detail: 'full', reflections: nightReflections() });
+    this.mesh.material = createRigidMaterial({ textures: rack.textures, detail: 'full', reflections: worldReflections() });
   }
 
   /** Places a body on each live rocket at its interpolated position. */

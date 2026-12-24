@@ -27,6 +27,11 @@ export function nightStrength(run: Run, screen: Screen): number {
   return isNight(run) ? 1 - dawnOf(run) : 0;
 }
 
+/** Is the sun out (daylight.ts)? In a run by day; the menu's city keeps its evening. */
+export function dayStrength(run: Run, screen: Screen): number {
+  return screen === 'menu' || isNight(run) ? 0 : 1;
+}
+
 /**
  * Writes the shared uniforms from what is drawn this frame (the survivor's
  * in-between position and heading), and answers what the view may show.

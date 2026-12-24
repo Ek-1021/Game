@@ -38,8 +38,10 @@ describe('the playable square', () => {
     for (let seed = 1; seed <= 60; seed++) {
       const kinds = new Set<BlockKind>();
       let fountains = 0;
-      for (let cx = -MAP.chunkRadius; cx <= MAP.chunkRadius; cx++) {
+      search: for (let cx = -MAP.chunkRadius; cx <= MAP.chunkRadius; cx++) {
         for (let cz = -MAP.chunkRadius; cz <= MAP.chunkRadius; cz++) {
+          // All found: the rest of this city cannot take any of it away.
+          if (kinds.size === 5 && fountains >= 2) break search;
           const c = generateChunk(cx, cz, seed);
           kinds.add(c.kind);
           fountains += c.props.filter((p) => p.type === 'fountain').length;

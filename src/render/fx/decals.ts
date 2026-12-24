@@ -11,7 +11,6 @@
  * shows.
  */
 import {
-  AdditiveBlending,
   BufferGeometry,
   Color,
   DynamicDrawUsage,
@@ -30,6 +29,7 @@ import { Rng } from '../../core/rng';
 import { groundHeightAt } from '../art/ground';
 import { radialTexture } from './shared';
 import { withVision } from '../art/vision';
+import { withDayGlow } from './day-glow';
 
 export type DecalBlending = 'normal' | 'additive';
 
@@ -65,7 +65,7 @@ const _s = new Vector3();
 const _y = new Vector3(0, 1, 0);
 const _c = new Color();
 
-/** Pushes one upward-facing triangle (counter-clockwise seen from above). */
+/** Pushes one upward-facing triangle; its corners go round from +x to +z. */
 function upTri(pos: number[], ax: number, az: number, bx: number, bz: number, cx: number, cz: number): void {
   pos.push(ax, 0, az, cx, 0, cz, bx, 0, bz);
 }
@@ -94,11 +94,11 @@ function ringGeometry(): BufferGeometry {
     const a1 = ((i + 1) / n) * Math.PI * 2;
     const [c0, s0, c1, s1] = [Math.cos(a0), Math.sin(a0), Math.cos(a1), Math.sin(a1)];
     // the ring: two triangles between the inner and outer circle
-    upTri(pos, c0 * inner, s0 * inner, c1 * 0.5, s1 * 0.5, c0 * 0.5, s0 * 0.5);
-    upTri(pos, c0 * inner, s0 * inner, c1 * inner, s1 * inner, c1 * 0.5, s1 * 0.5);
+    upTri(pos, c0 * inner, s0 * inner, c0 * 0.5, s0 * 0.5, c1 * 0.5, s1 * 0.5);
+    upTri(pos, c0 * inner, s0 * inner, c1 * 0.5, s1 * 0.5, c1 * inner, s1 * inner);
     for (let k = 0; k < 6; k++) uv.push(0.5, 0.5);
     // the faint disc inside it
-    upTri(pos, 0, 0, c1 * inner, s1 * inner, c0 * inner, s0 * inner);
+    upTri(pos, 0, 0, c0 * inner, s0 * inner, c1 * inner, s1 * inner);
     for (let k = 0; k < 3; k++) uv.push(discUv[0]!, discUv[1]!);
   }
   return flatGeometry(pos, uv);
@@ -171,13 +171,14 @@ export class Decals {
     const common = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
     const mat =
       blending === 'additive'
-        ? new MeshBasicMaterial({ ...common, ...(painted ? {} : { alphaMap: radialTexture(1.2) }), blending: AdditiveBlending, fog: false, toneMapped: false })
+        ? new MeshBasicMaterial({ ...common, ...(painted ? {} : { alphaMap: radialTexture(1.2) }), fog: false, toneMapped: false })
         : new MeshLambertMaterial({ ...common });
     mat.defines = { ...mat.defines, ...(painted ? { SPLAT_SHINE: SHINE.toFixed(2) } : {}) };
     mat.onBeforeCompile = (shader) => patchAlpha(shader, painted ? this.picture : undefined);
     mat.customProgramCacheKey = () => (painted ? 'decal-splat' : 'decal-alpha');
     // Blood and scorch are lit like the ground, so the night's dark covers them; a glow shines through it.
-    if (blending !== 'additive') withVision(mat);
+    if (blending === 'additive') withDayGlow(mat as MeshBasicMaterial);
+    else withVision(mat);
     this.mesh = new InstancedMesh(geo, mat, max);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(max * 3), 3);

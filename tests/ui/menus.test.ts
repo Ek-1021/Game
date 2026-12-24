@@ -591,8 +591,14 @@ describe('Menus', () => {
     expect(manual.getAttribute('aria-checked')).toBe('true');
   });
 
+  it('speaks of the dawn only after a night', () => {
+    menus.showResult({ ...result('victory', 642, 812, 23), timeOfDay: 'day' });
+    expect(menus.el.querySelector('h2')?.textContent).toBe(STR.result.victoryDay);
+    expect(menus.el.textContent).toContain(STR.result.victoryDaySub);
+  });
+
   it('reports a won run with its time, kills and level', () => {
-    menus.showResult(result('victory', 642, 812, 23));
+    menus.showResult({ ...result('victory', 642, 812, 23), timeOfDay: 'night' });
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.result.victory);
     expect(menus.el.textContent).toContain(STR.result.victorySub);
     const stats = [...menus.el.querySelectorAll('.stats dd')].map((d) => d.textContent);
