@@ -1552,15 +1552,17 @@ async function guns(browser, engine) {
   await settled(page, `guns (${engine})`);
 
   // The military drum (Z4): the M4A1 at level 1, then the legendary attachment.
-  await run(() => {
+  const drum = await run(() => {
     const r = window.__app.run;
     r.cheatGun('rifle');
     r.applyUpgrade({ kind: 'attachment', id: 'militaryDrum' });
+    return { mag: r.player.stats.magazine, ammo: r.player.ammo };
   });
   // The first long gun brings its model and pictures to the graphics card: seconds, in software.
   await settled(page, `guns (${engine}), the M4A1 in hand`);
-  const drumShown = await until(page, () => document.querySelector('.ammo .ammo-num')?.textContent === '100/100');
-  const drum = await run(() => ({ mag: window.__app.run.player.stats.magazine, ammo: window.__app.run.player.ammo, counter: document.querySelector('.ammo .ammo-num')?.textContent }));
+  // Play goes on meanwhile and the soldier may have fired: the counter shows what is left of the 100.
+  const drumShown = await until(page, () => document.querySelector('.ammo .ammo-num')?.textContent === `${window.__app.run.player.ammo}/100`);
+  drum.counter = await page.textContent('.ammo .ammo-num');
   console.log(`info guns (${engine}): frames, ms (pictures copied + waiting)/blocks: ${await run(() => `${window.__frames.slice(0, 24).join(' ')} … ${window.__frames.slice(-12).join(' ')}; ${window.__app.quality.level}`)}`);
   check(`guns (${engine}): the military drum gives the M4A1 100 rounds, on the counter too`, drumShown && drum.mag === 100 && drum.ammo === 100, JSON.stringify(drum));
 
