@@ -120,7 +120,7 @@ describe('UiSystem', () => {
     for (const u of built.splice(0)) u.dispose();
   });
   let sounds: string[];
-  let loading: boolean;
+  let loading: { characters: number } | 'city' | null;
 
   beforeEach(() => {
     document.body.innerHTML = '';
@@ -128,7 +128,7 @@ describe('UiSystem', () => {
     document.body.append(root);
     host = fakeHost();
     sounds = [];
-    loading = false;
+    loading = null;
     ui = make(root, host, { sfx: { play: (n) => void sounds.push(n) }, loading: () => loading });
     host.ui = ui;
   });
@@ -160,7 +160,7 @@ describe('UiSystem', () => {
       expect(v?.textContent).toBe(GAME_VERSION);
       expect(v?.hidden).toBe(false);
     }
-    expect(GAME_VERSION).toBe('beta 1.3');
+    expect(GAME_VERSION).toBe('beta 1.4');
   });
 
   it('shows the HUD in play and keeps it current every frame', () => {
@@ -417,11 +417,14 @@ describe('UiSystem', () => {
     expect(root.querySelector('.ui')?.getAttribute('data-device')).toBe('keyboard');
     host.input.onDeviceChange?.('touch');
     expect(root.querySelector('.ui')?.getAttribute('data-device')).toBe('touch');
-    loading = true;
+    loading = 'city';
     ui.frame(ctx('menu'));
     expect(visible('.loading')).toBe(true);
     expect(root.querySelector('.loading')?.textContent).toContain(STR.loading);
-    loading = false;
+    loading = { characters: 0.42 };
+    ui.frame(ctx('menu'));
+    expect(root.querySelector('.loading')?.textContent).toContain(STR.loadingCharacters(42));
+    loading = null;
     ui.frame(ctx('menu'));
     expect(visible('.loading')).toBe(false);
   });
@@ -434,7 +437,7 @@ describe('UiSystem', () => {
     document.body.append(root);
     root.append(canvas);
     host = fakeHost();
-    ui = make(root, host, { canvas });
+    ui = make(root, host, { canvas, loading: () => 'city' });
     host.ui = ui;
     expect(document.documentElement.lang).toBe('en');
     expect(canvas.getAttribute('aria-label')).toBe(STR.a11y.gameCanvas);
@@ -444,6 +447,7 @@ describe('UiSystem', () => {
     expect(document.documentElement.lang).toBe('tr');
     expect(canvas.getAttribute('aria-label')).toBe(TR.a11y.gameCanvas);
     expect([...root.querySelectorAll('.menus button')].map((b) => b.textContent)).toContain(TR.menu.play);
+    ui.frame(ctx('menu'));
     expect(root.querySelector('.loading')?.textContent).toContain(TR.loading);
     expect(root.querySelector('.hud .pause-btn')?.getAttribute('aria-label')).toBe(TR.hud.pause);
   });

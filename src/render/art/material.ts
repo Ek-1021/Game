@@ -4,7 +4,7 @@
  * vertex colour as emissive light. That is how eyes, the spitter's sac,
  * lamps and lit windows shine without a bloom pass.
  *
- * Further shader patches (e.g. the crowd's per-instance hit flash) compose
+ * Further shader patches (e.g. the night's sight) compose
  * through `patches`, each with a cache key so three.js compiles one program
  * per distinct patch set.
  */
@@ -13,10 +13,6 @@ import { insertAfter, insertBefore, type ShaderPatch } from './shader-patch';
 import { visionPatch } from './vision';
 
 export { insertAfter, insertBefore, type ShaderPatch } from './shader-patch';
-
-/** Name of the per-instance hit-flash attribute read by `flashPatch`. */
-export const FLASH_ATTRIBUTE = 'aFlash';
-
 
 export interface FlatMaterialOptions {
   /** 'standard' = soft specular sheen; 'lambert' = cheaper diffuse only. */
@@ -38,7 +34,6 @@ export interface FlatMaterialOptions {
 export type FlatMaterial = (MeshStandardMaterial | MeshLambertMaterial) & {
   userData: { glow: { value: number } };
 };
-
 
 /** Adds `attribute float glow` → emissive = diffuse colour × glow × strength. */
 function glowPatch(uniform: { value: number }): ShaderPatch {
@@ -66,37 +61,6 @@ function glowPatch(uniform: { value: number }): ShaderPatch {
   };
 }
 
-/**
- * Per-instance hit flash for crowds: reads `attribute float aFlash` (0..1,
- * one value per instance on an InstancedBufferAttribute) and adds the flash
- * colour as emissive light, so a struck zombie blinks bright for a moment.
- */
-export function flashPatch(color: Color): ShaderPatch {
-  const uniform = { value: color };
-  return {
-    key: 'flash',
-    apply(shader) {
-      shader.uniforms.uFlashColor = uniform;
-      shader.vertexShader = insertAfter(
-        shader.vertexShader,
-        '#include <common>',
-        `attribute float ${FLASH_ATTRIBUTE};\nvarying float vFlash;`,
-      );
-      shader.vertexShader = insertAfter(shader.vertexShader, '#include <color_vertex>', `vFlash = ${FLASH_ATTRIBUTE};`);
-      shader.fragmentShader = insertAfter(
-        shader.fragmentShader,
-        '#include <common>',
-        'varying float vFlash;\nuniform vec3 uFlashColor;',
-      );
-      shader.fragmentShader = insertAfter(
-        shader.fragmentShader,
-        '#include <emissivemap_fragment>',
-        'totalEmissiveRadiance += uFlashColor * vFlash;',
-      );
-    },
-  };
-}
-
 /** How a ghostly body is drawn (`ghostPatch`). */
 export interface GhostLook {
   /** Alpha of a surface facing the camera. */
@@ -107,15 +71,15 @@ export interface GhostLook {
   rimPower: number;
   /** How far the outline takes on the rim colour (0..1). */
   rimMix: number;
-  /** Alpha added by a full hit flash: a ghost struck shows for a moment. Needs `flashPatch` before it. */
+  /** Alpha added by a full hit flash: a ghost struck shows for a moment. Reads the body's `vFlash` (skin/skin-material.ts). */
   hitOpacity: number;
 }
 
 /**
  * A ghost (Y4, the Runners' stealth cheat): the body is all but clear, the
  * ground seen through it, and only its outline shows faintly, tinted
- * `rimColor`. Needs a transparent material with depthWrite off, and
- * `flashPatch` in front of it (it reads the flash for the hit reveal).
+ * `rimColor`. For a character's material (skin/skin-material.ts, whose hit
+ * flash it reads), transparent and with depthWrite off.
  */
 export function ghostPatch(rimColor: Color, look: GhostLook): ShaderPatch {
   const uniforms = {

@@ -7,7 +7,6 @@ import {
   jitter,
   lathe,
   merge,
-  mirrorX,
   paint,
   place,
   prism,
@@ -158,13 +157,6 @@ describe('operations', () => {
     expect(max.x - min.x).toBeCloseTo(1, 5);
     expect(max.y - min.y).toBeCloseTo(2, 5);
     expect((min.x + max.x) / 2).toBeCloseTo(3, 5);
-  });
-
-  it('mirrorX flips the shape but keeps faces outward', () => {
-    const g = mirrorX(place(taperBox(0.2, 0.2, 0.6, 0.6, 1, 0.05, RED), { pos: [1, 0, 0] }));
-    const { min, max } = bbox(g);
-    expect((min.x + max.x) / 2).toBeCloseTo(-1, 5);
-    checkClosedAndWound(g, new Vector3(-1, 0, 0));
   });
 
   it('jitter moves shared corners together so the surface stays closed', () => {

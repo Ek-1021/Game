@@ -1,0 +1,36 @@
+# Model betikleri
+
+Karakterleri ve silahları Blender'ın Python modülüyle (`bpy`) kurar, oyunun okuduğu dosyalara çevirir. Oyun ve testler bunları
+çalıştırmaz; yalnızca model değişince gerekir. Ham dosyalar ve ara ürünler depoya konmaz (`.models/`, git dışında).
+
+## Kurulum
+
+```
+python3 -m venv .models/venv && .models/venv/bin/pip install bpy==5.3.1 pillow numpy
+git clone --depth 1 https://github.com/makehumancommunity/mpfb2 .models/mpfb2
+```
+
+MakeHuman varlık paketleri (`makehuman_system_assets`, `skins02`, `shoes01`, `gloves01`, `pants01`, `shirts01`; CC0 sürümleri)
+`.models/mh/data/` altına açılır. Yollar `MODELS_WORK` ve `MPFB` değişkenleriyle değiştirilebilir (`paths.py`).
+
+## Sıra
+
+Her betik bir öncekinin blend dosyasını (`sol/`) açar, sonuç `snm/` altına yazılır ve `src/assets/models/`'a kopyalanır.
+
+| Model | Sıra |
+|---|---|
+| Asker | `soldier_1_body` → `soldier_2_kit` → `soldier_3_helmet` → `soldier_4_materials` → `soldier_5_bind` → `soldier_6_bake 4096` → `soldier_7_export 13000 2600 0.977 7000` → `soldier_8_textures` |
+| Koşucu | `horror_1_body runner` → `runner_2_sculpt` → `horror_3_bake runner 1024` → `horror_4_export runner` |
+| Patlayan | `horror_1_body exploder` → `exploder_2_sculpt` → `horror_3_bake exploder 1024` → `horror_4_export exploder` |
+| Silahlar | `guns` → `guns_2_bake 2048` → `guns_3_export` |
+| Mixamo zombileri | `uploads_1_import <fbx> .models/sol/<m1..m5>.blend <evre> <boy> <eğim>` → `uploads_2_textures` → `uploads_3_islands` → `uploads_4_paint <m1..m5>` ve `uploads_5_export <m1..m5>` |
+
+`m1`–`m5`: walkerA (.12 1.70 14), walkerB (.62 1.82 12), spitter (.30 1.88 16), tank (.10 2.35 14), boss (.55 2.75 14).
+Ortak parçalar: `kit` ve `sculpt` (giysi ve yontu araçları), `gunkit`, `pose` (iskelet), `nodes`, `gunmat`, `hmat` (malzemeler),
+`togame` (Mixamo iskeletini oyunun parçalarına çevirir, `.snm` yazar). `check.py <dosyalar>` üçgen yönlerini ve normalleri denetler.
+
+## Biçim
+
+`.snm`: "SNM1", başlık uzunluğu, JSON başlık, ikili bloklar. İki ayrıntı düzeyi; konum 16 bit, normal 8 bit, en çok 4 kemik.
+Okuyan: `src/render/skin/skin-model.ts`. Doku dosyaları: `_col.webp` renk (gerekirse saydamlık), `_nrm.jpg` kırmızı ve yeşilde
+yüzey normali, mavide parlama, `_orm.jpg` gölgelenme, pürüzlülük, metal (yalnız asker ve silahlar).

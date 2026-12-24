@@ -243,6 +243,25 @@ describe('Menus', () => {
       other.el.querySelector<HTMLButtonElement>('.character-tile')!.click();
       expect(settings.get().character).toBe('soldier');
     });
+
+    it('opened before the models have loaded, gets its pictures when they come and keeps the focus', () => {
+      let loaded = false;
+      const picture = (id: string) => (loaded ? `data:${id}` : null);
+      const early = new Menus(parent, { actions: { play() {}, resume() {}, retry() {}, mainMenu() {} }, settings, isTouch: () => false, portrait: picture, thumbnail: picture });
+      early.showCharacters(() => {});
+      expect(early.el.querySelector('.character-portrait img')).toBeNull();
+      const tile = early.el.querySelector<HTMLButtonElement>('.character-tile')!;
+      tile.focus();
+      loaded = true;
+      early.picturesReady();
+      expect(early.el.querySelector('.character-portrait img')?.getAttribute('src')).toBe('data:soldier');
+      expect(early.el.querySelector('.character-start img')?.getAttribute('src')).toBe('data:pistol');
+      expect((document.activeElement as HTMLElement).dataset.character).toBe('soldier');
+      // A screen that lacks nothing is left as it is.
+      const portrait = early.el.querySelector('.character-portrait');
+      early.picturesReady();
+      expect(early.el.querySelector('.character-portrait')).toBe(portrait);
+    });
   });
 
   describe('maps (Y6)', () => {

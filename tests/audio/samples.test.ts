@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LOOP_FILES, loadSamples, RETRY_SEC, TAKES } from '../../src/audio/samples';
+import { LOOP_FILES, loadSamples, TAKES } from '../../src/audio/samples';
+import { RETRY_SEC } from '../../src/core/persist';
 import type { LoopName, LoopSource, SfxName } from '../../src/audio/sfx';
 
 const DIR = resolve(import.meta.dirname, '../../src/audio/samples');

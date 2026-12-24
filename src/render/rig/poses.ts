@@ -177,7 +177,7 @@ function handTurn(out: Quaternion, yaw: number, pitch: number): Quaternion {
 // the chest.
 
 /** From the right shoulder to the right wrist, aimed straight ahead (torso space). */
-const DUAL_REACH_R = new Vector3(0.025, -0.08, 0.5);
+const DUAL_REACH_R = new Vector3(-0.033, -0.08, 0.5);
 const DUAL_REACH_L = new Vector3(-DUAL_REACH_R.x, DUAL_REACH_R.y, DUAL_REACH_R.z);
 /** Right wrist at the low ready, from the torso pivot. */
 const DUAL_LOW_R = new Vector3(-0.15, 0.05, 0.27);
@@ -319,9 +319,6 @@ export function longGunWrists(
   out.sup.copy(hold.support).applyQuaternion(out.hand).add(out.gun);
   return out;
 }
-
-/** The survivor's shoulders, torso space (from the torso pivot), and his arm's reach (m). */
-export const SURVIVOR_SHOULDERS = { right: SHOULDER_R, left: SHOULDER_L, reach: SURVIVOR_UPPER_ARM + SURVIVOR_FOREARM };
 
 /** Running: each foot is on the ground a third of the cycle and swings high behind him. */
 const RUN_GAIT: Gait = { stride: SIM.playerStride, duty: 0.36, lift: 0.26, toeOff: 0.85, heel: 0.16 };

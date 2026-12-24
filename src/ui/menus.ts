@@ -226,6 +226,11 @@ export class Menus {
     if (key) this.el.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true });
   }
 
+  /** The models have loaded: an open screen that was drawn without its pictures gets them. */
+  picturesReady(): void {
+    if (this.el.querySelector('span.character-art, .gun-tile-art svg')) this.redraw();
+  }
+
   showMain(): void {
     const t = this.t;
     const langs = radioGroup<Lang>(

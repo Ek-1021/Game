@@ -51,12 +51,6 @@ export function setRootOffset(pose: Pose, partCount: number, x: number, y: numbe
   pose[o + 2] = z;
 }
 
-export function partIndex(rig: RigDef, name: string): number {
-  const i = rig.parts.findIndex((p) => p.name === name);
-  if (i < 0) throw new Error(`rig has no part "${name}"`);
-  return i;
-}
-
 const _euler = new Euler();
 const _quat = new Quaternion();
 const _pos = new Vector3();

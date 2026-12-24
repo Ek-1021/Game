@@ -1,20 +1,39 @@
-import { Color, Matrix4, type MeshStandardMaterial, Scene, ShaderLib } from 'three';
+import { Matrix4, type Mesh, type MeshStandardMaterial, Scene, ShaderLib, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { FrameContext } from '../../src/app/app';
 import { RUN } from '../../src/config/balance';
 import { CHARACTER_VIEW, GameView, runnerHidden } from '../../src/render/game-view';
-import { flashPatch, ghostPatch } from '../../src/render/art/material';
 import { SIDEWALK_Y } from '../../src/render/art/ground';
 import { QUALITY } from '../../src/render/quality';
 import { Run } from '../../src/sim/run';
+import { castFromDisk, gunModel, skinModel } from './support/cast';
+
+const cast = castFromDisk();
+const equipped = (scene = new Scene()): GameView => {
+  const v = new GameView(scene, QUALITY.high);
+  v.equip(cast);
+  return v;
+};
+const walkers = (v: GameView): number => v.actors!.walkerA.crowd.count + v.actors!.walkerB.crowd.count;
 
 function ctx(run: Run, alpha = 1, quality = QUALITY.high): FrameContext {
   return { run, alpha, dt: RUN.fixedDt, time: 0, screen: 'playing', quality } as unknown as FrameContext;
 }
 
 describe('GameView', () => {
-  const scene = new Scene();
-  const view = new GameView(scene, QUALITY.high);
+  const view = equipped();
+  /** Where he stands: the root of his body, under the middle of his pelvis. */
+  const feet = () => {
+    const p = new Vector3().setFromMatrixPosition(view.actors!.soldier.body.parts[0]!);
+    return p.sub(atOrigin);
+  };
+  const atOrigin = (() => {
+    const v = equipped();
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    run.player.x = run.player.prevX = run.player.z = run.player.prevZ = 0;
+    v.frame(ctx(run));
+    return new Vector3().setFromMatrixPosition(v.actors!.soldier.body.parts[0]!).setZ(0);
+  })();
 
   it('draws every zombie in its crowd, corpses included, and the boss on its own', () => {
     const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
@@ -27,9 +46,9 @@ describe('GameView', () => {
     run.spawnEnemy('boss', 0, -6);
     run.killEnemy(dead, 0, 1);
     view.frame(ctx(run));
-    expect(view.walkers.count).toBe(3);
-    expect(view.spitters.count).toBe(2);
-    expect(view.bosses.count).toBe(1);
+    expect(walkers(view)).toBe(3);
+    expect(view.actors!.spitters.crowd.count).toBe(2);
+    expect(view.actors!.bosses.crowd.count).toBe(1);
     // one blob per zombie plus the survivor
     expect(view.blobs.mesh.count).toBe(7);
   });
@@ -44,7 +63,7 @@ describe('GameView', () => {
     run.player.x = 1;
     run.enemies.length = 0;
     view.frame(ctx(run, 0.5));
-    expect(view.survivor.position.x).toBeCloseTo(0.5);
+    expect(feet().x).toBeCloseTo(0.5);
     expect(view.trackedEnemies()).toBe(0);
   });
 
@@ -54,49 +73,80 @@ describe('GameView', () => {
     view.onEvents([{ type: 'shot', x: 0, z: 0, dirX: 0, dirZ: 1, weapon: 'pistol', hand: 'right' }]);
     expect(view.recoil).toBe(1);
     view.onQuality(QUALITY.medium);
-    expect(view.walkers.meshes.every((m) => !m.castShadow)).toBe(true);
+    expect(view.actors!.walkerA.crowd.mesh.castShadow).toBe(false);
     view.onQuality(QUALITY.high);
-    expect(view.walkers.meshes.every((m) => m.castShadow)).toBe(true);
+    expect(view.actors!.walkerA.crowd.mesh.castShadow).toBe(true);
   });
 
-  it('puts the M4A1 in the survivor\'s hands once the rifle is taken, and the pistol back for a new run', () => {
+  it('puts the guns he owns in his hands and on him, and the pistol back for a new run', () => {
     const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
     view.onRunStart(run);
     view.frame(ctx(run));
-    const hand = () => view.survivor.meshes.find((m) => m.name === 'handR')!.geometry;
-    const pistolHand = hand();
-    const torsoVerts = view.survivor.meshes.find((m) => m.name === 'torso')!.geometry.getAttribute('position').count;
+    const soldier = view.actors!.soldier;
+    const away = () => soldier.children.find((c) => c.name === 'gunAway') as Mesh;
+    expect(soldier.gun.geometry).toBe(gunModel('pistol'));
+    expect(away().visible).toBe(false);
     run.applyUpgrade({ kind: 'weapon', id: 'rifle', level: 1 });
     view.frame(ctx(run));
-    expect(hand()).not.toBe(pistolHand);
-    expect(hand().getAttribute('position').count).toBeGreaterThan(pistolHand.getAttribute('position').count);
-    // The body stays the same shape.
-    expect(view.survivor.meshes.find((m) => m.name === 'torso')!.geometry.getAttribute('position').count).toBe(torsoVerts);
+    expect(soldier.gun.geometry).toBe(gunModel('rifle'));
+    expect(away().geometry).toBe(gunModel('pistol'));
+    expect(run.switchWeapon('pistol')).toBe(true);
+    view.frame(ctx(run));
+    expect(soldier.gun.geometry).toBe(gunModel('pistol'));
+    expect(away().geometry).toBe(gunModel('rifle'));
     const fresh = new Run({ seed: 2, aimMode: 'auto', spawning: false });
     view.onRunStart(fresh);
     view.frame(ctx(fresh));
-    expect(hand()).toBe(pistolHand);
+    expect(soldier.gun.geometry).toBe(gunModel('pistol'));
+    expect(away().visible).toBe(false);
   });
 
-  it('puts the other gun away: the pistol in the holster under the rifle, the rifle on the back under the pistol (U8)', () => {
+  it('gives him the second pistol with its attachment and kicks each hand on its own shot', () => {
     const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
     view.onRunStart(run);
+    run.applyUpgrade({ kind: 'attachment', id: 'dualPistols' });
     view.frame(ctx(run));
-    const verts = (name: string) => view.survivor.meshes.find((m) => m.name === name)!.geometry.getAttribute('position').count;
-    const plain = { hand: verts('handR'), thigh: verts('thighR'), torso: verts('torso') };
-    run.applyUpgrade({ kind: 'weapon', id: 'rifle', level: 1 });
+    expect(view.actors!.soldier.children.find((c) => c.name === 'gunLeft')!.visible).toBe(true);
+    view.onEvents([{ type: 'shot', x: 0, z: 0, dirX: 0, dirZ: 1, weapon: 'pistol', hand: 'left' }]);
+    expect([view.recoil, view.recoilLeft]).toEqual([0, 1]);
+    view.onEvents([{ type: 'shot', x: 0, z: 0, dirX: 0, dirZ: 1, weapon: 'pistol', hand: 'right' }]);
+    expect(view.recoil).toBe(1);
+  });
+
+  it('draws the lighter models in a big crowd and on lower quality, the big ones in full wherever it can', () => {
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    view.onRunStart(run);
+    const { runners, tanks } = view.actors!;
+    const level = (name: 'runner' | 'tank', t: typeof runners) =>
+      skinModel(name).levels.findIndex((g) => g.getIndex() === t.crowd.mesh.geometry.getIndex());
+    run.spawnEnemy('runner', 20, 0);
+    run.spawnEnemy('tank', -20, 0);
     view.frame(ctx(run));
-    expect(verts('thighR')).toBeGreaterThan(plain.thigh);
-    expect(verts('torso')).toBe(plain.torso);
-    expect(run.switchWeapon('pistol')).toBe(true);
+    expect([level('runner', runners), level('tank', tanks)]).toEqual([0, 0]);
+    for (let i = 0; i < CHARACTER_VIEW.fullDetailBodies; i++) run.spawnEnemy('runner', 20, i);
     view.frame(ctx(run));
-    expect(verts('handR')).toBe(plain.hand);
-    expect(verts('thighR')).toBe(plain.thigh);
-    expect(verts('torso')).toBeGreaterThan(plain.torso);
-    expect(run.switchWeapon('rifle')).toBe(true);
+    expect(level('runner', runners)).toBe(1);
+    run.enemies.length = 2;
+    view.onQuality(QUALITY.medium);
     view.frame(ctx(run));
-    expect(verts('thighR')).toBeGreaterThan(plain.thigh);
-    expect(verts('torso')).toBe(plain.torso);
+    expect([level('runner', runners), level('tank', tanks)]).toEqual([1, 0]);
+    view.onQuality(QUALITY.low);
+    view.frame(ctx(run));
+    expect([level('runner', runners), level('tank', tanks)]).toEqual([1, 1]);
+    view.onQuality(QUALITY.high);
+  });
+
+  it('holds play until its characters have loaded, and draws none before', () => {
+    const early = new GameView(new Scene(), QUALITY.high);
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    run.spawnEnemy('walker', 3, 0);
+    expect(early.holds()).toBe(true);
+    early.frame(ctx(run));
+    early.onQuality(QUALITY.low);
+    early.equip(cast);
+    expect(early.holds()).toBe(false);
+    early.frame(ctx(run));
+    expect(walkers(early)).toBe(1);
   });
 
   it('stands characters and their contact shadows on the raised sidewalk, not inside it', () => {
@@ -108,14 +158,17 @@ describe('GameView', () => {
     run.spawnEnemy('walker', 2, 12);
     run.spawnEnemy('walker', 9, 12);
     const rootY: number[] = [];
-    const add = view.walkers.add.bind(view.walkers);
-    view.walkers.add = (root, pose, flash) => {
-      rootY.push(root.elements[13] as number);
-      return add(root, pose, flash);
-    };
+    const crowds = [view.actors!.walkerA.crowd, view.actors!.walkerB.crowd];
+    const adds = crowds.map((c) => c.add.bind(c));
+    crowds.forEach((c, i) => {
+      c.add = (root, pose, look) => {
+        rootY.push(root.elements[13] as number);
+        return adds[i]!(root, pose, look);
+      };
+    });
     view.frame(ctx(run));
-    view.walkers.add = add;
-    expect(view.survivor.position.y).toBeCloseTo(SIDEWALK_Y, 6);
+    crowds.forEach((c, i) => (c.add = adds[i]!));
+    expect(feet().y).toBeCloseTo(SIDEWALK_Y, 6);
     expect((rootY[1] as number) - (rootY[0] as number)).toBeCloseTo(SIDEWALK_Y, 6);
     const m = new Matrix4();
     const blobY = (i: number) => {
@@ -128,13 +181,12 @@ describe('GameView', () => {
 
     run.player.x = run.player.prevX = 2;
     view.frame(ctx(run));
-    expect(view.survivor.position.y).toBeCloseTo(0, 6);
+    expect(feet().y).toBeCloseTo(0, 6);
   });
 });
 
 describe('the Runners’ stealth cheat (Y4)', () => {
-  const scene = new Scene();
-  const view = new GameView(scene, QUALITY.high);
+  const view = equipped();
 
   it('draws a running Runner as a ghost with no contact shadow, and shows it from its pounce and in its fall', () => {
     const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
@@ -145,37 +197,37 @@ describe('the Runners’ stealth cheat (Y4)', () => {
     const dead = run.spawnEnemy('runner', 0, 20);
     run.killEnemy(dead, 0, 1);
     view.frame(ctx(run));
-    expect(view.runners.count).toBe(3);
-    expect(view.ghostRunners.count).toBe(0);
+    expect(view.actors!.runners.crowd.count).toBe(3);
+    expect(view.actors!.ghostRunners.crowd.count).toBe(0);
     run.setRunnerStealth(true);
     expect(runnerHidden(run, running)).toBe(true);
     expect(runnerHidden(run, pouncing)).toBe(false);
     expect(runnerHidden(run, dead)).toBe(false);
     view.frame(ctx(run));
-    expect(view.ghostRunners.count).toBe(1);
-    expect(view.runners.count).toBe(2);
+    expect(view.actors!.ghostRunners.crowd.count).toBe(1);
+    expect(view.actors!.runners.crowd.count).toBe(2);
     // the survivor and the two Runners that show: none under the ghost
     expect(view.blobs.mesh.count).toBe(3);
   });
 
   it('draws the ghosts see-through, last of the crowds, and casting no shadow', () => {
-    const m = view.ghostRunners.meshes[0]!.material as MeshStandardMaterial;
+    const m = view.actors!.ghostRunners.crowd.mesh.material as MeshStandardMaterial;
     expect(m.transparent).toBe(true);
     expect(m.depthWrite).toBe(false);
-    expect(view.crowds().at(-1)).toBe(view.ghostRunners);
-    expect(view.ghostRunners.meshes.every((mesh) => !mesh.castShadow)).toBe(true);
+    expect(view.actors!.troops.at(-1)).toBe(view.actors!.ghostRunners);
+    expect(view.actors!.ghostRunners.crowd.mesh.castShadow).toBe(false);
   });
 });
 
-describe('ghostPatch', () => {
+describe('the ghosts\u2019 material', () => {
   it('fits the real shader: a faint body, its outline brighter, a hit showing it for a moment', () => {
     const shader = {
       uniforms: {} as Record<string, unknown>,
       vertexShader: ShaderLib.physical.vertexShader,
       fragmentShader: ShaderLib.physical.fragmentShader,
     };
-    flashPatch(new Color(1, 1, 1)).apply(shader as never);
-    ghostPatch(new Color(0.5, 0.6, 0.7), CHARACTER_VIEW.stealth).apply(shader as never);
+    const m = equipped().actors!.ghostRunners.crowd.mesh.material as MeshStandardMaterial;
+    m.onBeforeCompile(shader as never, null as never);
     expect(shader.fragmentShader).toContain('float ghostRim');
     expect(shader.fragmentShader.indexOf('diffuseColor.a = min(1.0')).toBeLessThan(shader.fragmentShader.indexOf('#include <opaque_fragment>'));
     expect(shader.uniforms.uGhostOpacity).toEqual({ value: CHARACTER_VIEW.stealth.opacity });

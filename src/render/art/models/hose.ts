@@ -15,7 +15,7 @@ export const WAND_HOSE_INLET: readonly [number, number, number] = [0, WAND_Y, WA
  * outside the right forearm: this point is the middle of a block of nearby
  * points from which no part of the hose passes through the arms, the body or
  * the legs in any pose the survivor takes with the flamethrower
- * (tests/render/new-guns.test.ts checks it).
+ * (tests/render/gun-hold.test.ts checks it).
  */
 export const WAND_HOSE: readonly Vec3[] = [[-0.1, WAND_Y - 0.08, WAND_REAR - 0.1], WAND_HOSE_INLET];
 
@@ -34,8 +34,8 @@ export const PACK_HOSE_OUTLET: Vec3 = [-0.05, 0.93, -0.36];
 export const HOSE_ROUTE: readonly Vec3[] = [
   PACK_HOSE_OUTLET,
   [-0.17, 0.9, -0.3],
-  [-0.255, 0.92, -0.12],
-  [-0.265, 0.95, 0.08],
+  [-0.275, 0.92, -0.12],
+  [-0.295, 0.955, 0.08],
 ];
 
 /** Pieces it is drawn in, and its radius (m). */

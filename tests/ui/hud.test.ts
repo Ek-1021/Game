@@ -381,6 +381,19 @@ describe('Hud', () => {
       expect(img?.getAttribute('alt')).toBe('');
     });
 
+    it('drawn before the models have loaded, trade their icons for pictures when they come', () => {
+      document.body.innerHTML = '';
+      const host = document.createElement('div');
+      document.body.append(host);
+      let loaded = false;
+      const h2 = new Hud(host, { onPause: () => {}, thumbnail: (gun) => (loaded ? `data:${gun}` : null) });
+      h2.update(armed(), feet);
+      expect(host.querySelector('.weapon-btn[data-weapon="rifle"] img')).toBeNull();
+      loaded = true;
+      h2.picturesReady();
+      expect(host.querySelector('.weapon-btn[data-weapon="rifle"] img')?.getAttribute('src')).toBe('data:rifle');
+    });
+
     it('are named in Turkish after a language change', () => {
       let lang: 'en' | 'tr' = 'en';
       document.body.innerHTML = '';

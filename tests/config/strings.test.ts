@@ -219,8 +219,9 @@ describe('player-facing text lives only in the string tables', () => {
     const root = join(import.meta.dirname, '../../src');
     // Lab pages and their model notes are a developer tool, not part of the game. The wiki's own text (wikiEn and
     // wikiTr, beta 1.2: now under src/ for the in-game wiki) is a string table of its own, in both languages.
+    const labNotes = ['render/art/catalog.ts', 'render/art/cast-catalog.ts'];
     const skip = (rel: string) =>
-      rel.startsWith('config/strings/') || rel.startsWith('lab/') || rel === 'render/art/catalog.ts' || rel === 'wiki/wiki-text.ts';
+      rel.startsWith('config/strings/') || rel.startsWith('lab/') || labNotes.includes(rel) || rel === 'wiki/wiki-text.ts';
     const hits: string[] = [];
     for (const file of sourceFiles(root)) {
       const rel = relative(root, file).split('\\').join('/');

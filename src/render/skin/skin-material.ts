@@ -37,10 +37,14 @@ export const SKIN_LOOK = {
   glow: 1.5,
   heatGlow: 2.2,
   /** Lifts the textures' darks: from the game's camera, at night, a body has to read against the street. */
-  lift: 2.6,
+  lift: 3.8,
+  /** … and the soldier's: his cloth is lighter to begin with. */
+  liftCloth: 2.8,
   /** Keeps the lifted colours from paling: the zombies' hides, and the soldier's camouflage. */
   vivid: 1.42,
   vividCloth: 1.05,
+  /** A faint light from where the camera is: the moon stands behind the bodies, so the side that is seen lies in its shade. */
+  fill: 0.34,
   /** A cold edge of moonlight round every body: its strength, and how thin it is. */
   rim: 0.18,
   rimPower: 3.5,
@@ -128,13 +132,13 @@ function normalPatch(): ShaderPatch {
 }
 
 /** Hit flash, shade and glow; the detail texture's blue is glow, so the normal's z is worked out from x and y. */
-function bodyPatch(detail: Texture, flash: Color, vivid: number, full: boolean): ShaderPatch {
+function bodyPatch(detail: Texture, flash: Color, lift: number, vivid: number, full: boolean): ShaderPatch {
   const uniforms: Record<string, IUniform> = {
     uFlashColor: { value: flash },
     uDetail: { value: detail },
     uGlow: { value: new Vector2(SKIN_LOOK.glow, SKIN_LOOK.heatGlow) },
     uShade: { value: SKIN_LOOK.shade },
-    uLift: { value: SKIN_LOOK.lift },
+    uLift: { value: lift },
     uVivid: { value: vivid },
     uRim: { value: new Color(PAL.moon).multiplyScalar(SKIN_LOOK.rim) },
   };
@@ -161,6 +165,8 @@ function bodyPatch(detail: Texture, flash: Color, vivid: number, full: boolean):
         f,
         '#include <map_fragment>',
         [
+          // What shines keeps the colour it was painted with.
+          'vec3 bodyPaint = diffuseColor.rgb;',
           'diffuseColor.rgb *= uLift / ( 1.0 + diffuseColor.rgb * ( uLift - 1.0 ) ) * ( 1.0 + vBody.y * uShade );',
           'diffuseColor.rgb = max( vec3( 0.0 ), mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), diffuseColor.rgb, uVivid ) );',
         ].join('\n'),
@@ -169,10 +175,12 @@ function bodyPatch(detail: Texture, flash: Color, vivid: number, full: boolean):
         f,
         '#include <emissivemap_fragment>',
         [
-          `float bodyRim = pow( 1.0 - saturate( dot( normalize( vViewPosition ), nonPerturbedNormal ) ), ${SKIN_LOOK.rimPower.toFixed(1)} );`,
+          'float bodyFacing = saturate( dot( normalize( vViewPosition ), nonPerturbedNormal ) );',
+          `float bodyRim = pow( 1.0 - bodyFacing, ${SKIN_LOOK.rimPower.toFixed(1)} );`,
+          `totalEmissiveRadiance += diffuseColor.rgb * bodyFacing * ${SKIN_LOOK.fill.toFixed(2)};`,
           'totalEmissiveRadiance += uRim * bodyRim * ( 0.15 + diffuseColor.rgb );',
           'float bodyGlow = texture2D( uDetail, vMapUv ).b;',
-          'totalEmissiveRadiance += diffuseColor.rgb * bodyGlow * mix( uGlow.x, uGlow.x + uGlow.y, vBody.z ) + uFlashColor * vFlash;',
+          'totalEmissiveRadiance += bodyPaint * bodyGlow * mix( uGlow.x, uGlow.x + uGlow.y, vBody.z ) + uFlashColor * vFlash;',
         ].join('\n'),
       );
       shader.fragmentShader = f;
@@ -217,21 +225,38 @@ function surface(o: SurfaceOptions): MeshStandardMaterial | MeshLambertMaterial 
 }
 
 export function createSkinMaterial(o: SkinMaterialOptions): MeshStandardMaterial | MeshLambertMaterial {
+  // Only the soldier has a surface texture.
+  const cloth = o.textures.surface !== undefined;
   const full = o.detail === 'full';
   return patched(surface(o), full ? 'skinFull' : 'skinPlain', [
     skinPatch(o.bones, true),
-    bodyPatch(o.textures.detail, o.flash, o.textures.surface ? SKIN_LOOK.vividCloth : SKIN_LOOK.vivid, full),
+    bodyPatch(o.textures.detail, o.flash, cloth ? SKIN_LOOK.liftCloth : SKIN_LOOK.lift, cloth ? SKIN_LOOK.vividCloth : SKIN_LOOK.vivid, full),
     ...(full ? [normalPatch()] : []),
     ...(o.patches ?? []),
     ...(o.vision === false ? [] : [visionPatch()]),
   ]);
 }
 
+/** Lifts the darks of a surface's colour and leaves its lights: 1 changes nothing. */
+function liftPatch(lift: number): ShaderPatch {
+  return {
+    key: `lift${lift}`,
+    apply(shader) {
+      shader.fragmentShader = insertAfter(
+        shader.fragmentShader,
+        '#include <map_fragment>',
+        `diffuseColor.rgb *= ${lift.toFixed(2)} / ( 1.0 + diffuseColor.rgb * ${(lift - 1).toFixed(2)} );`,
+      );
+    },
+  };
+}
+
 /** The same surface for a rigid thing, such as a gun: no bones, no flash. */
-export function createRigidMaterial(o: SurfaceOptions & Pick<SkinMaterialOptions, 'vision'>): MeshStandardMaterial | MeshLambertMaterial {
+export function createRigidMaterial(o: SurfaceOptions & Pick<SkinMaterialOptions, 'vision'> & { lift?: number }): MeshStandardMaterial | MeshLambertMaterial {
   const full = o.detail === 'full';
   return patched(surface(o), full ? 'rigidFull' : 'rigidPlain', [
     ...(full ? [normalPatch()] : []),
+    ...(o.lift !== undefined ? [liftPatch(o.lift)] : []),
     ...(o.vision === false ? [] : [visionPatch()]),
   ]);
 }

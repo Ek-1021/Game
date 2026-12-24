@@ -517,8 +517,8 @@ export const TANK_FIST = 0.13;
 export const TANK_SLAM_POSE = {
   /** = TANK_SLAM.forward / TANK.scale: the fists land where the simulation's blast is centred. */
   reach: 1.1 / 1.4,
-  bend: 1.05,
-  crouch: -0.2,
+  bend: 1.25,
+  crouch: -0.3,
 } as const;
 const TK_PELVIS_X = 0.04;
 /** Its stride in the simulation is the walker's × its scale. */

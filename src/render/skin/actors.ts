@@ -26,7 +26,7 @@ export function actorMaterials(member: CastMember, o: ActorOptions): (bones: Ski
       flash: o.flash,
       detail: o.quality === 'low' ? 'plain' : 'full',
       cutout: member.cutout,
-      side: member.cutout ? DoubleSide : FrontSide,
+      side: member.twoSided ? DoubleSide : FrontSide,
       ...(o.patches ? { patches: o.patches } : {}),
       ...(o.transparent !== undefined ? { transparent: o.transparent } : {}),
       ...(o.depthWrite !== undefined ? { depthWrite: o.depthWrite } : {}),

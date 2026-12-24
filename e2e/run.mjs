@@ -193,7 +193,7 @@ async function desktop(browser) {
     const r = el?.getBoundingClientRect();
     return { text: el?.textContent, bottomLeft: !!r && r.left < 80 && r.bottom > window.innerHeight - 60 && r.height > 0 };
   });
-  check('desktop: the version label sits small in the bottom-left corner (beta 1.3)', version.text === 'beta 1.3' && version.bottomLeft, `"${version.text}"`);
+  check('desktop: the version label sits small in the bottom-left corner (beta 1.4)', version.text === 'beta 1.4' && version.bottomLeft, `"${version.text}"`);
 
   await page.click('.menus .btn.primary');
   await page.waitForSelector('.menu-characters .character-detail');

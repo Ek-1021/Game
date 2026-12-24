@@ -1,6 +1,6 @@
 # SON NÖBET
 
-Tarayıcıda oynanan, low poly 3B bir hayatta kalma oyunu. Salgının kırk birinci gecesinde
+Tarayıcıda oynanan, yarı gerçekçi 3B bir hayatta kalma oyunu. Salgının kırk birinci gecesinde
 Asker şehirde tek başına nöbet tutuyor: zombiler dalga dalga gelir, silah kendiliğinden
 ateş eder, sen hareket eder, yeşil küreleri toplar, seviye atladıkça bir geliştirme seçersin.
 Şafağa on dakika var; onuncu dakikada Dev gelir ve onu yenince gece biter.
@@ -148,7 +148,7 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   yanına girince ya da vurulunca patlar, diğer zombilere zarar vermez; **Tank** (5. dakikadan) yavaş ama çok
   güçlüdür ve zamanla güçlenir, yumruklarını yere vurup çevresine hasar verir; vuracağı yer kırmızı halkayla
   görünür. Dev her zaman Tank'tan güçlüdür.
-- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an beta 1.3).
+- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an beta 1.4).
 
 **Oyun wikisi**
 
@@ -242,7 +242,8 @@ Diğer adres parametreleri:
 ### Model laboratuvarı
 
 `http://localhost:5173/Game/lab.html` modelleri tek tek gösterir:
-`?model=survivor|survivor-rifle|survivor-pistol-rifle-back|walker|spitter|boss|glock|glock-game|m4a1|m4a1-game|crate|loot|toolkit|props|buildings|chunk`,
+`?model=survivor|survivor-<silah>|survivor-<silah>-back|walkerA|walkerB|spitter|runner|exploder|tank|boss|<silah>|crate|loot|toolkit|props|buildings|chunk`
+(silahlar: `pistol`, `rifle`, `shotgun`, `sniper`, `minigun`, `rocket`, `flamethrower`),
 `&anim=<ad>`, `&light=studio`, `&cam=game`, `&angle=35`, `&zoom=1`, `&pitch=58`, `&still`.
 
 ### Kod düzeni
@@ -250,6 +251,7 @@ Diğer adres parametreleri:
 - `src/sim/`: oyun kuralları; three.js'e dokunmaz, testlerle sürülür.
 - `src/render/`, `src/fx/`, `src/audio/`, `src/ui/`, `src/input/`: çizim, efekt, ses,
   arayüz, girdi.
+- `src/assets/models/`: karakter ve silah modelleri ve kaynakları (`CREDITS.md`); `scripts/models/` yapar.
 - `src/audio/samples/`: CC0 ses kayıtları ve kaynakları (`CREDITS.md`); `scripts/sounds/build_sounds.py` keser, müziği `build_music.py`.
 - `src/config/`: renkler yalnızca `palette.ts`'de, denge sayıları yalnızca `balance.ts`'de,
   oyuncunun gördüğü metinler yalnızca `strings/` klasöründe: `en.ts` (varsayılan, biçimi belirler)

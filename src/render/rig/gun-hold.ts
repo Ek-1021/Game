@@ -28,7 +28,7 @@ export const FRONT_GRIP_IN_HAND: Vec3 = [-GUN_IN_HAND[0], GUN_IN_HAND[1], GUN_IN
 /**
  * The left hand's turn (quaternion x, y, z, w, in the hand's frame) from
  * lying palm up under a handguard, as it is modelled, to closed round a
- * grip standing upright, palm inward (scripts/models/soldier.py prints it).
+ * grip standing upright, palm inward (scripts/models/soldier_7_export.py prints it).
  */
 export const LEFT_GRIP_TURN = [0.08654, 0.05325, 0.51706, 0.8499] as const;
 

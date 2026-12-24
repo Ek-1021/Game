@@ -18,14 +18,23 @@ export interface CastMember {
   textures: SkinTextures;
   /** Its colour texture has holes (torn cloth, hair). */
   cutout: boolean;
+  /** Its torn cloth is a single sheet, seen from both sides. */
+  twoSided: boolean;
 }
 
 export type Cast = Readonly<Record<CastName, CastMember>> & { readonly guns: GunRack };
 
 const FILES = import.meta.glob<string>('../../assets/models/*.{snm,webp,jpg}', { eager: true, query: '?url', import: 'default' });
 
-/** Those whose colour texture has holes. */
-export const CUTOUT: ReadonlySet<CastName> = new Set(['soldier', 'walkerA', 'walkerB', 'spitter', 'boss', 'exploder', 'runner']);
+/** Those whose colour texture has holes. Only they pay for the alpha test. */
+const CUTOUT: ReadonlySet<CastName> = new Set(['soldier', 'walkerA', 'walkerB', 'spitter', 'boss']);
+/** Those whose cloth is torn in the model itself: one sheet, no holes in the texture. */
+const TORN: ReadonlySet<CastName> = new Set(['runner', 'exploder']);
+
+/** How a character's surface is drawn. */
+export function surfaceOf(name: CastName): Pick<CastMember, 'cutout' | 'twoSided'> {
+  return { cutout: CUTOUT.has(name), twoSided: CUTOUT.has(name) || TORN.has(name) };
+}
 
 const urlOf = (file: string): string | undefined => FILES[`../../assets/models/${file}`];
 
@@ -107,7 +116,7 @@ export async function loadCast(o: LoadCastOptions = {}): Promise<Cast> {
         file(`${name}.snm`, async (b) => parseSkinModel(await b.arrayBuffer())),
         texturesOf(name),
       ]);
-      return [name, { model, textures, cutout: CUTOUT.has(name) }];
+      return [name, { model, textures, ...surfaceOf(name) }];
     }),
   );
   const cast = { ...Object.fromEntries(members), guns: await guns } as unknown as Cast;

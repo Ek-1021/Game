@@ -50,29 +50,29 @@ app.addSystem(new SoundSystem(audio));
 // Each gun's card picture is drawn once, the first time it is needed.
 const gunPictures = new Map<WeaponId, string | null>();
 const portraits = new Map<CharacterId, string | null>();
-app.addSystem(
-  new UiSystem(root, app, {
-    sfx: audio,
-    thumbnail: (gun) => {
-      if (!cast) return null;
-      if (!gunPictures.has(gun)) gunPictures.set(gun, gunPicture(cast, gun, 256) || null);
-      return gunPictures.get(gun) ?? null;
-    },
-    portrait: (id) => {
-      if (!cast) return null;
-      if (!portraits.has(id)) portraits.set(id, characterPicture(cast, CHARACTERS[id].startingGun, 640) || null);
-      return portraits.get(id) ?? null;
-    },
-    loading: () => (!cast ? { characters: castShare } : cityView.loading ? 'city' : null),
-    debug,
-    canvas: app.renderer.renderer.domElement,
-  }),
-);
+const ui = new UiSystem(root, app, {
+  sfx: audio,
+  thumbnail: (gun) => {
+    if (!cast) return null;
+    if (!gunPictures.has(gun)) gunPictures.set(gun, gunPicture(cast, gun, 256) || null);
+    return gunPictures.get(gun) ?? null;
+  },
+  portrait: (id) => {
+    if (!cast) return null;
+    if (!portraits.has(id)) portraits.set(id, characterPicture(cast, CHARACTERS[id].startingGun, 640) || null);
+    return portraits.get(id) ?? null;
+  },
+  loading: () => (!cast ? { characters: castShare } : cityView.loading ? 'city' : null),
+  debug,
+  canvas: app.renderer.renderer.domElement,
+});
+app.addSystem(ui);
 app.start();
 void loadCast({ onProgress: (share) => (castShare = share) }).then((loaded) => {
   cast = loaded;
   gameView.equip(loaded);
   fxView.equip(loaded.guns);
+  ui.picturesReady();
   root.dataset.cast = '1';
 });
 if (params.has('autostart')) app.newRun(seedParam ? Number(seedParam) >>> 0 : undefined);

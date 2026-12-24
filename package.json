@@ -1,8 +1,8 @@
 {
   "name": "son-nobet",
   "private": true,
-  "version": "1.3.0-beta",
-  "description": "SON NÖBET — low poly 3D survivors-like (browser, desktop + mobile)",
+  "version": "1.4.0-beta",
+  "description": "SON NÖBET — 3D survivors-like (browser, desktop + mobile)",
   "type": "module",
   "scripts": {
     "dev": "vite",

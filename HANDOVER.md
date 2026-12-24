@@ -5,22 +5,20 @@
 
 ## Durum
 
-- Yayındaki sürüm: **beta 1.3** (`src/config/version.ts`), 2026-12-23: yeni sesler ve müzik (`docs/handover/sesler.md`),
-  karakter seçimi (şimdilik yalnız Asker), hilelerde nadirlik, roketin menzille hasar kaybetmemesi
-  (`docs/handover/tasks-2026-12-23.md`, C3).
-- 2026-12-24: beta 1.3'ün dört ses kusuru düzeltildi ve yayınlandı (sürüm adı aynı).
-- **Yeni tarz: yarı gerçekçi** (Eren'in kararı, 2026-12-24). Oyun hâlâ low poly; geçiş başlamadı. İlk deneme bir asker
-  modeli, Eren'in değerlendirmesini bekliyor: `docs/handover/yari-gercekci.md`.
-- 1311 birim testi geçiyor.
+- Yayındaki sürüm: **beta 1.4** (`src/config/version.ts`), 2026-12-24: Asker, bütün zombiler ve silahlar **yarı gerçekçi**
+  modellerle değişti, eski kodla kurulan modeller silindi. Nasıl çalıştığı ve kararlar: `docs/handover/yari-gercekci.md`.
+- Yarı gerçekçi tarza geçiş sürüyor (Eren'in kararı, 2026-12-24). **Hâlâ low poly olanlar:** şehir (binalar, araçlar,
+  eşyalar), ikmal sandığı ve ganimetler, alev ve patlama parçaları, arayüz simgeleri.
 - `claude/hizlandirma-yarim` (yalnız `src/render/art/ao.ts`): yarım, denenmemiş hızlandırma işinin yedeği. Eren durdurdu;
   o istemeden sürdürülmez, `main`'e alınmaz, silinmez.
-- Gereken model ve görsellerin listesi `docs/handover/model-listesi.md` (low poly döneminden, tarz satırı geçersiz). Eren
-  ilk modelleri gönderdi; hangisinin kullanılabileceği `docs/handover/yari-gercekci.md`'de. Onayı olmadan oyuna girmez.
+- Gereken model ve görsellerin listesi `docs/handover/model-listesi.md`. Gelen modelin önce iznine bakılır: başka oyundan
+  çıkarılmış model (Valve, Activision …) kullanılmaz. Kaynaklar `src/assets/models/CREDITS.md`'de.
 
 ## Bilinen sorunlar
 
 - Şehir ilk açılışta ~2–3 sn boş görünür; bu sırada yükleme işareti çıkar.
-- İlk uzun silah kartı geldiğinde silahı tutan iskelet o ekranda bir kez kurulur (kapsayıcıda ~1 sn, telefonda ölçülmedi).
+- Yeni modellerin gerçek telefondaki hızı ve ısınması ölçülmedi (kapsayıcıda ekran kartı yok). Takılırsa ilk bakılacak yer
+  `CHARACTER_VIEW.fullDetailBodies` ve grafik ayarları.
 - Grafik ayarı yeniden Otomatik yapılınca başlangıç düzeyi sayfa yenilenene kadar yeniden hesaplanmaz.
 - `npm run e2e` Windows'ta başlamaz (npm/npx kabuksuz çalıştırılıyor).
 - Gerçek telefonda ve Safari'de ses denenmedi.
@@ -29,7 +27,7 @@
 ## Eren'in kararını bekleyenler
 
 - Asker'e hangi başka başlangıç tabancaları gelsin, yüksek kalibreli olan var mı? (C3)
-- Kamera uzaklığı ve karakter boyutu telefonda yeterli mi?
+- Yeni modeller ve ışıkları telefonda nasıl görünüyor? Kamera uzaklığı ve karakter boyutu yeterli mi?
 - "SON NÖBET" ve "Dev" adları kalıcı mı?
 - İlk dakikaların zorluğu nasıl?
 - Yeni sesler ve müzik gerçek telefonda nasıl: boss müziği fazla mı az mı, hasar sesi duyuluyor mu? (Örnekleri onayladı.)

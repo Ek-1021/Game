@@ -3,12 +3,14 @@
 Eren'in isteği (2026-12-23): modelleri o bulup gönderir, Claude oyuna ekler. Liste oyunun kodundan çıkarıldı. Eren seçip
 göndermeden hiçbir model değişmez. İngilizce adlar oyunun kendi İngilizce metinleridir (`strings/en.ts`, wiki), çeviri değildir.
 
+**Durum (beta 1.4):** 1, 2 ve 3. bölümler tamam: asker, zombiler ve silahlar yenilendi. Sıra 4. bölümden sonrasında.
+
 ## Gönderirken
 
 - Dosya türü: tercihen GLB. glTF, FBX ve OBJ de olur.
 - Modelin sayfa bağlantısını da gönder; ücretsiz kullanım iznine (lisans) oradan bakarım.
 - Asker ve zombilerde “rigged” ve “animated” yazanları seç. Gerisi hareketsiz olabilir.
-- Hepsini benzer tarzda seç: ya hepsi yıpranmış ve dokulu low poly ya da hepsi düz renkli, sade low poly.
+- Tarz yarı gerçekçi (2026-12-24): dokulu, gerçek oranlı modeller seç. Low poly ve başka oyunlardan çıkarılmış model olmaz.
 - Boyut ve rengi dert etme, onları ben ayarlarım. Hepsini birden bulman da gerekmez; geldikçe eklerim.
 
 ## 1. Asker

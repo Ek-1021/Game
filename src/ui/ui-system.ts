@@ -287,6 +287,12 @@ export class UiSystem implements AppSystem {
     for (const hit of struck.values()) this.damage.spawn(hit.x, hit.z, hit.damage, hit.killed, ctx.run.time, hit.crit);
   }
 
+  /** The models have loaded and pictures can be drawn: every open screen gets the ones it is missing. */
+  picturesReady(): void {
+    this.menus.picturesReady();
+    this.hud.picturesReady();
+  }
+
   frame(ctx: FrameContext): void {
     const extra = this.host.settings.get().extraInfo;
     this.hud.showHealth(extra);

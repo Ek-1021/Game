@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, PerspectiveCamera, Vector3 } from 'three';
+import { Box3, BoxGeometry, Mesh, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { renderModelThumbnail, thumbnailFraming } from '../../src/render/thumbnail';
 
@@ -28,6 +28,6 @@ describe('thumbnailFraming', () => {
 
 describe('renderModelThumbnail', () => {
   it('returns an empty string where WebGL is not available instead of throwing', () => {
-    expect(renderModelThumbnail(new BoxGeometry(), 64)).toBe('');
+    expect(renderModelThumbnail(new Mesh(new BoxGeometry()), new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1)), 64)).toBe('');
   });
 });

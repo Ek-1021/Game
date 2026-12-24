@@ -607,6 +607,11 @@ export class Hud {
     b.art.replaceChildren(h('img', { src, alt: '', draggable: 'false' }));
   }
 
+  /** The models have loaded: the buttons drawn with icons until now get their pictures. */
+  picturesReady(): void {
+    for (const [id, b] of this.weaponBtns) if (b.pictured && !b.art.querySelector('img')) this.picture(id, b);
+  }
+
   private updateBuild(levels: UpgradeLevels, gun: WeaponId): void {
     const key = `${gun}:${UPGRADE_IDS.map((id) => levels[id]).join(',')}`;
     if (key === this.shown.buildKey) return;

@@ -339,11 +339,6 @@ export function transform(geo: BufferGeometry, m: Matrix4): BufferGeometry {
   return geo;
 }
 
-/** A mirrored copy across the YZ plane (x → -x). The input is not changed. */
-export function mirrorX(geo: BufferGeometry): BufferGeometry {
-  return place(geo.clone(), { scale: [-1, 1, 1] });
-}
-
 /**
  * Random displacement per distinct corner position, so neighbouring faces
  * move together and the surface never cracks. Breaks up machine-perfect

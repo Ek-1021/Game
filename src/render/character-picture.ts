@@ -3,7 +3,7 @@
  * the character screen, standing with the gun held low, and each gun for its
  * card. Drawn once each, with the same small renderer.
  */
-import { Box3, Color, Group, Matrix4, Mesh, Vector3 } from 'three';
+import { Box3, Color, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import type { WeaponId } from '../config/balance';
 import { PAL } from '../config/palette';
 import { poseSurvivor } from './rig/poses';
@@ -21,11 +21,14 @@ export const PORTRAIT_ASPECT = 0.48;
 const FRONT = new Vector3(-0.42, 0.16, 0.9).normalize();
 /** Black guns on a dark card: they need this much light from the front. */
 const GUN_FILL = 9;
+/** … and their darks are lifted this much, and their metal dulled, to be told apart at a thumbnail's size. */
+const GUN_LIFT = 9;
+const GUN_METAL = 0.35;
 /** The room he takes standing at ease (m). */
 const FIGURE = new Box3(new Vector3(-0.34, 0, -0.2), new Vector3(0.34, 1.86, 0.2));
 
-const gunMaterial = (cast: Cast): ReturnType<typeof createRigidMaterial> =>
-  createRigidMaterial({ textures: cast.guns.textures, detail: 'full', reflections: nightReflections(), vision: false });
+const gunMaterial = (cast: Cast, lift = 1): ReturnType<typeof createRigidMaterial> =>
+  createRigidMaterial({ textures: cast.guns.textures, detail: 'full', reflections: nightReflections(), vision: false, lift });
 
 /** The soldier with `gun` in his hands as a data URL, `height` pixels tall; '' where WebGL is unavailable. */
 export function characterPicture(cast: Cast, gun: WeaponId, height: number): string {
@@ -41,7 +44,8 @@ export function characterPicture(cast: Cast, gun: WeaponId, height: number): str
 
 /** A gun as a data URL, `size` pixels a side; the flamethrower with its pack behind it. */
 export function gunPicture(cast: Cast, gun: WeaponId, size: number): string {
-  const material = gunMaterial(cast);
+  const material = gunMaterial(cast, GUN_LIFT);
+  if (material instanceof MeshStandardMaterial) material.metalness = GUN_METAL;
   const model = new Group();
   model.add(new Mesh(cast.guns.gun(gun), material));
   if (gun === 'flamethrower') {

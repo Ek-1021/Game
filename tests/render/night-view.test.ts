@@ -16,6 +16,7 @@ import { QUALITY } from '../../src/render/quality';
 import { SceneSetup } from '../../src/render/scene-setup';
 import { inSight } from '../../src/sim/night';
 import { Run } from '../../src/sim/run';
+import { castFromDisk } from './support/cast';
 
 function shaderOf(lib: 'lambert' | 'physical' | 'basic') {
   return {
@@ -135,6 +136,9 @@ describe('NightView', () => {
 describe('GameView at night', () => {
   it('draws the zombies the soldier sees, and neither the body nor the shadow of the rest', () => {
     const view = new GameView(new Scene(), QUALITY.high);
+    view.equip(castFromDisk());
+    const walkers = () => view.actors!.walkerA.crowd.count + view.actors!.walkerB.crowd.count;
+    const spitters = () => view.actors!.spitters.crowd.count;
     const run = nightRun();
     view.onRunStart(run);
     const f = run.player.facing;
@@ -144,15 +148,15 @@ describe('GameView at night', () => {
     run.spawnEnemy('walker', behind.x, behind.z);
     run.spawnEnemy('spitter', behind.x + 1, behind.z);
     view.frame(ctx(run));
-    expect(view.walkers.count).toBe(1);
-    expect(view.spitters.count).toBe(0);
+    expect(walkers()).toBe(1);
+    expect(spitters()).toBe(0);
     // the survivor's and the one walker in sight
     expect(view.blobs.mesh.count).toBe(2);
     expect(view.trackedEnemies()).toBe(3);
     // on the main menu nothing is hidden
     view.frame(ctx(run, 'menu'));
-    expect(view.walkers.count).toBe(2);
-    expect(view.spitters.count).toBe(1);
+    expect(walkers()).toBe(2);
+    expect(spitters()).toBe(1);
   });
 });
 
