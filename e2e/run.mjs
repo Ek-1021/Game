@@ -936,15 +936,29 @@ async function language(browser) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await ctx.newPage();
   watchErrors(page, errors);
+  // The city's signs, road words and graffiti are pictures, one set for each language.
+  const signs = { en: 0, tr: 0 };
+  page.on('request', (r) => {
+    const m = /\/(?:fronts|marks|stains)-(en|tr)_/.exec(r.url());
+    if (m) signs[m[1]]++;
+  });
+  const allSigns = async (lang) => {
+    for (let k = 0; k < 100 && signs[lang] < 6; k++) await page.waitForTimeout(100);
+    return `${signs.en} English, ${signs.tr} Turkish pictures`;
+  };
   await page.goto(`${BASE}?debug&seed=3`);
   await page.waitForSelector('#app[data-ready="1"]', { timeout: 60000 });
   const primary = () => page.textContent('.menus .btn.primary');
   const htmlLang = () => page.evaluate(() => document.documentElement.lang);
   const first = await primary();
   check('language: opens in English by default', first === 'PLAY' && (await htmlLang()) === 'en', `"${first}"`);
+  const english = await allSigns('en');
+  check('language: only the English signs of the city are fetched', signs.en === 6 && signs.tr === 0, english);
   await page.click('.lang-switch [data-key="lang:tr"]');
   const switched = await primary();
   check('language: the main-menu switch turns the menu Turkish', switched === 'OYNA' && (await htmlLang()) === 'tr', `"${switched}"`);
+  const turkish = await allSigns('tr');
+  check('language: the signs of the city turn Turkish with it', signs.en === 6 && signs.tr === 6, turkish);
   await page.reload();
   await page.waitForSelector('#app[data-ready="1"]', { timeout: 60000 });
   const kept = await primary();
