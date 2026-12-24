@@ -11,6 +11,8 @@ import { PAL } from '../../../config/palette';
 import type { Rng } from '../../../core/rng';
 import { type Kit, pieceOf } from '../../city/kit';
 import type { MeshBuilder, Tint } from '../../city/mesh-builder';
+import { LAYER } from '../../city/pictures';
+import { heapOf, ruinedWall, trashBagSpots } from '../../../sim/prop-shapes';
 
 export type PropModel = (b: MeshBuilder, kit: Kit, variant: number, rng: Rng, size: number) => void;
 
@@ -58,6 +60,44 @@ export function lightLamp(b: MeshBuilder, kit: Kit, variant: number): void {
   b.piece(pieceOf(kit, `lit_${(((variant % n) + n) % n) + 1}`), { ...ORIGIN, tint: tintOf(PAL.lampWarm), glow: 1 });
 }
 
+/** Plaster of a ruined wall's variants; the last is rendered in concrete. */
+const RUIN_COATS: readonly { cloth: Tint; clothLayer?: number }[] = [
+  { cloth: tintOf(0xc9c2b4) },
+  { cloth: tintOf(0xc6ab84) },
+  { cloth: tintOf(0xb9b6ae), clothLayer: LAYER.concrete },
+];
+
+function wallRuin(b: MeshBuilder, kit: Kit, variant: number, rng: Rng, len: number): void {
+  const wall = ruinedWall(rng, len);
+  const coat = RUIN_COATS[variant % RUIN_COATS.length]!;
+  const tint = tintOf(0xffffff, rng.range(0.86, 1));
+  for (const g of wall) {
+    // Turned round, not mirrored: both faces are built alike.
+    b.piece(pieceOf(kit, `ruin_${g.name}`), { x: g.x, y: 0, z: 0, yaw: g.flip ? Math.PI : 0, scale: [g.scale, 1, 1], tint, ...coat });
+  }
+}
+
+function rubblePile(b: MeshBuilder, kit: Kit, variant: number, rng: Rng, side: number): void {
+  const { name, scale } = heapOf(side);
+  b.piece(pieceOf(kit, `pile_${name}${variant + 1}`), { ...ORIGIN, scale, tint: tintOf(0xffffff, rng.range(0.86, 1)) });
+}
+
+/** What `bag_1`…`bag_3` measure from their middle: across and up (m). */
+const BAG = { rx: 0.295, ry: 0.25, kinds: 3 } as const;
+
+function trashBags(b: MeshBuilder, kit: Kit, variant: number, rng: Rng): void {
+  // Where the bags lie comes from the simulation, which gives each bag a collision circle.
+  for (const { x, z, rx, ry, y } of trashBagSpots(rng, variant)) {
+    b.piece(pieceOf(kit, `bag_${rng.int(1, BAG.kinds)}`), { x, y, z, yaw: rng.range(0, 6.28), scale: [rx / BAG.rx, ry / BAG.ry, rx / BAG.rx] });
+  }
+  b.piece(pieceOf(kit, 'litter'), ORIGIN);
+}
+
+function fireBarrel(b: MeshBuilder, kit: Kit): void {
+  b.piece(pieceOf(kit, 'barrel'), { ...ORIGIN, cloth: tintOf(PAL.barrel) });
+  b.piece(pieceOf(kit, 'embers'), { ...ORIGIN, tint: tintOf(PAL.ember), glow: 1 });
+}
+
 export const MODELS = {
   car,
   van,
@@ -69,4 +109,10 @@ export const MODELS = {
   bench: plain(['bench']),
   booth: plain(['booth'], PAL.boothPaint),
   hydrant: plain(['hydrant'], PAL.hydrant),
+  trashBags,
+  dumpster: plain(['dumpster_1', 'dumpster_2'], PAL.dumpster),
+  fireBarrel,
+  debris: plain(['debris_1', 'debris_2', 'debris_3', 'debris_4']),
+  rubblePile,
+  wallRuin,
 } satisfies Record<string, PropModel>;

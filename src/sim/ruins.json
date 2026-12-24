@@ -1,0 +1,19 @@
+{
+  "note": "Ruined walls: segments 1.25 m long of five columns, heights in brick courses. A segment joins its neighbours at a level (joint heights, courses). Read by src/sim/prop-shapes.ts (what one bumps into) and scripts/city/props.py (the models).",
+  "length": 1.25,
+  "half": 0.2,
+  "course": 0.0714286,
+  "joints": [10, 22, 36],
+  "segments": {
+    "low_1": { "from": 0, "to": 0, "courses": [10, 8, 6, 7, 10] },
+    "low_2": { "from": 0, "to": 0, "courses": [11, 13, 12, 8, 9] },
+    "step_1": { "from": 0, "to": 1, "courses": [10, 13, 16, 18, 22] },
+    "step_2": { "from": 0, "to": 1, "courses": [9, 11, 17, 19, 21] },
+    "mid_1": { "from": 1, "to": 1, "courses": [22, 21, 17, 19, 22] },
+    "mid_2": { "from": 1, "to": 1, "courses": [22, 24, 26, 23, 21] },
+    "rise_1": { "from": 1, "to": 2, "courses": [22, 24, 29, 33, 36] },
+    "rise_2": { "from": 1, "to": 2, "courses": [21, 27, 28, 34, 37] },
+    "high_1": { "from": 2, "to": 2, "courses": [36, 39, 40, 37, 35] },
+    "high_2": { "from": 2, "to": 2, "courses": [36, 37, 38, 41, 38], "window": [0.28, 0.97, 13, 28] }
+  }
+}

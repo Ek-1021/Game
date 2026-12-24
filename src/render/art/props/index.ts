@@ -10,7 +10,6 @@ import type { PropType } from '../../../sim/city-layout';
 import { PROP_TYPE_ORDER } from '../../../sim/prop-shapes';
 import type { Kit } from '../../city/kit';
 import { MeshBuilder } from '../../city/mesh-builder';
-import { debris, dumpster, fireBarrel, rubblePile, trashBags, wallRuin } from './junk';
 import { bush, deadTree, fountain, planter, tree } from './nature';
 import type { PropBuilder } from './shared';
 import { LAMP_HEADS, lightLamp, MODELS, type PropModel } from './models';
@@ -34,12 +33,6 @@ const PLAIN = {
   bush,
   fountain,
   planter,
-  trashBags,
-  dumpster,
-  fireBarrel,
-  debris,
-  rubblePile,
-  wallRuin,
 } satisfies Partial<Record<SolidProp, PropBuilder>>;
 export type PlainProp = keyof typeof PLAIN;
 export type ModelledProp = Exclude<SolidProp, PlainProp>;

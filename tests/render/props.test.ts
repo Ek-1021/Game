@@ -13,7 +13,7 @@ function bounds(g: BufferGeometry): Box3 {
 const size = (b: Box3) => b.getSize(new Vector3());
 
 /** Triangles a type may have where that is more than usual. */
-const MOST: Partial<Record<PropType, number>> = { car: 1500, van: 1500, carBurnt: 1750, bench: 900, fountain: 1400 };
+const MOST: Partial<Record<PropType, number>> = { car: 1500, van: 1500, carBurnt: 1750, bench: 900, fountain: 1400, dumpster: 1400, rubblePile: 1200, wallRuin: 1700 };
 
 describe('prop contract', () => {
   for (const type of PROP_TYPES) {
@@ -69,7 +69,8 @@ describe('prop footprints match the collision cells', () => {
     for (const len of [5, 8.3, 11]) {
       const s = size(bounds(propAlone(kit, 'wallRuin', 1, new Rng(2), len)));
       expect(Math.abs(s.x - len)).toBeLessThan(0.3);
-      expect(s.z).toBeLessThanOrEqual(0.75);
+      // (0.4 m thick, with a bank of dirt along its foot)
+      expect(s.z).toBeLessThanOrEqual(0.95);
     }
     for (const side of [1.4, 2.5, 3.4]) {
       const s = size(bounds(propAlone(kit, 'rubblePile', 0, new Rng(2), side)));

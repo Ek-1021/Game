@@ -159,6 +159,20 @@ export const FX = {
     street: { intensity: 22, distance: 13, decay: 1.4, pool: 6.5, poolStrength: 0.22 },
     fire: { intensity: 14, distance: 9, decay: 1.5, pool: 4, poolStrength: 0.3, height: 1.3, flicker: 0.28 },
   },
+  /**
+   * The fires in the city's barrels: a flame's card (m) with its foot `mouth`
+   * above the ground, sparks and a little smoke over it, for the barrels
+   * within `reach` of the survivor.
+   */
+  barrel: {
+    max: 6,
+    reach: 32,
+    mouth: 0.7,
+    width: 0.78,
+    height: 1.25,
+    sparks: { perSec: 5, speed: [0.9, 2.1], life: [0.5, 1.1], size: [0.012, 0.026] },
+    smoke: { perSec: 1.6, out: [0, 0.12], up: [0.7, 1.1], life: [1.2, 2], size: [0.12, 0.5], opacity: 0.16 },
+  },
   shake: { hurt: 0.32, bossSwing: 0.55, bossStep: 0.28, bossStepRange: 22, blastHurt: 0.7 },
   /**
    * The Tank's slam (X5): a faint ring shows where the fists will land while

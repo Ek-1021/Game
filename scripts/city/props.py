@@ -3,16 +3,19 @@
 File space is the game's: x right, y up, z forward (a car's nose). Collision shapes: src/sim/prop-shapes.ts."""
 import json
 import math
+import os
+import re
 import sys
 
 import bpy  # noqa: F401  (first: it brings bmesh)
 import bmesh
 import numpy as np
 
-from mathutils import Matrix
+from mathutils import Matrix, noise
 
 from bl_mesh import Piece, V, check, place, write
-from tex import WORK
+from kit import CON, CORE, RUST, WOOD, brick, lump, outline, rebar, wander  # noqa: F401
+from tex import ROOT, WORK
 from things import PAGE, PPM
 from vehicles import HATCH, SEDAN, VAN
 
@@ -623,6 +626,426 @@ def booth(s):
         s.bar((x, 2.37, .50), (x, 2.60, .69), .025, tint=STEEL)
 
 
+# ruins and junk ---------------------------------------------------------------
+RUINS = json.load(open(os.path.join(ROOT, 'src', 'sim', 'ruins.json')))
+PLASTER_AT = (5, 13, 24)                     # how high (courses) plaster still clings where segments of a level meet
+FOOT = (.15, .13)                            # the bank of dirt along a wall's foot, where segments meet: out from the wall, high
+
+
+def ruin(s, seg):
+    """A piece of broken wall, .4 m thick: brick stepping up and down, plaster in places, dirt along its foot."""
+    L, T, C = RUINS['length'], RUINS['half'], RUINS['course']
+    cols, hole = seg['courses'], seg.get('window')
+    # steps: every column is one or two bricks wide, and gives or takes a course
+    xs, hs = [-L / 2], []
+    for k, h in enumerate(cols):
+        a = -L / 2 + k * .25
+        if s.r.random() < .55:
+            xs += [a + .125, a + .25]
+            hs += [h, h - int(s.r.integers(0, 2))]
+        else:
+            xs.append(a + .25)
+            hs.append(h)
+    # the faces, bricks lying level from one segment to the next
+    y0, y1 = (hole[2] * C, hole[3] * C) if hole else (0, 0)
+    lay = lambda c, n: [((1 if n.z > 0 else -1) * p.x if abs(n.z) > .7 else -p.z if n.x > 0 else p.z, -p.y) for p in c]
+    e = s.r.uniform(-.014, .004, (len(hs) * 2, 2))
+    faces, tops = bmesh.new(), bmesh.new()
+    quad = lambda bm, *q: bm.faces.new([bm.verts.new(p) for p in q])
+    for g in (0, 1):
+        z = lambda i: (T - .016 + e[i][g]) * (1 if g == 0 else -1)
+        for i, (a, b, h) in enumerate(zip(xs, xs[1:], hs)):
+            spans = [(0, h * C)]
+            cuts = [(a, b)]
+            if hole and b > hole[0] - L / 2 + .01 and a < hole[1] - L / 2 - .01:
+                spans = [(0, y0), (y1, h * C)]
+            for lo, hi in spans:
+                for u, w in cuts:
+                    q = ((u, lo, z(2 * i)), (w, lo, z(2 * i + 1)), (w, hi, z(2 * i + 1)), (u, hi, z(2 * i)))
+                    quad(faces, *(q if g == 0 else q[::-1]))
+    n = len(hs)
+    for i, (a, b, h) in enumerate(zip(xs, xs[1:], hs)):
+        y = h * C
+        tilt = s.r.uniform(-.018, .018, 3)
+        f, k = [(T - .016 + e[2 * i + q][0]) for q in (0, 1)], [-(T - .016 + e[2 * i + q][1]) for q in (0, 1)]
+        ridge = s.r.uniform(-.05, .05)
+        quad(tops, (a, y, f[0]), (b, y, f[1]), (b, y + tilt[1], ridge), (a, y + tilt[0], ridge))
+        quad(tops, (a, y + tilt[0], ridge), (b, y + tilt[1], ridge), (b, y, k[1]), (a, y, k[0]))
+        # the end of a step, where the next one is lower
+        for x, other, q, way in ((b, hs[i + 1] if i + 1 < n else 0, 1, 1), (a, hs[i - 1] if i else 0, 0, -1)):
+            if other < h:
+                c = ((x, other * C, f[q]), (x, other * C, k[q]), (x, y, k[q]), (x, y, f[q]))
+                quad(faces, *(c if way > 0 else c[::-1]))
+    s.add(faces, 'brick', '#e2d6ca', close=False, soft=22, look=lay)
+    s.add(tops, 'rubble', CORE, close=False, soft=22)
+    if hole:
+        a, b = hole[0] - L / 2, hole[1] - L / 2
+        a, b = min(xs, key=lambda q: abs(q - a)), min(xs, key=lambda q: abs(q - b))
+        bm = bmesh.new()
+        t = T - .02
+        quad(bm, (a, y0, t), (b, y0, t), (b, y0, -t), (a, y0, -t))
+        quad(bm, (a, y1, -t), (b, y1, -t), (b, y1, t), (a, y1, t))
+        quad(bm, (a, y0, t), (a, y0, -t), (a, y1, -t), (a, y1, t))
+        quad(bm, (b, y0, -t), (b, y0, t), (b, y1, t), (b, y1, -t))
+        s.add(bm, 'rubble', CORE, close=False, soft=22)
+        s.box((b - a + .22, .11, T * 2 + .02), ((a + b) / 2, y1 + .055, 0), layer='concrete', tint=CON, bevel=.008, drop=lambda c, m: abs(m.x) > .9)
+        s.box((b - a + .10, .05, T * 2 + .09), ((a + b) / 2, y0 + .02, 0), layer='concrete', tint=CON, bevel=.008, jag=.004)
+        for x, z in ((a + .03, .10), (b - .03, .10)):                         # what is left of the frame
+            s.box((.055, y1 - y0 - (.3 if x < 0 else 0), .07), (x, (y0 + y1) / 2 - (.15 if x < 0 else 0), z), (0, 0, .03 if x < 0 else 0), 'wood', WOOD)
+    # plaster: both faces, up to a line of its own that meets the next segment's
+    at0, at1 = PLASTER_AT[seg['from']], PLASTER_AT[seg['to']]
+    for g in (1, -1):
+        m = 13
+        x = np.linspace(-L / 2, L / 2, m)
+        lim = np.array([min(hs[i] for i in range(n) if xs[i] - 1e-6 <= q <= xs[i + 1] + 1e-6) for q in x]) * C - .03
+        y = np.interp(x, (-L / 2, L / 2), (at0, at1)) * C + np.r_[0, (wander(s.r, m - 2, -.26, .24, .30)), 0]
+        y = np.clip(y, .10, lim)
+        if hole:
+            y = np.where((x > hole[0] - L / 2 - .1) & (x < hole[1] - L / 2 + .1), np.minimum(y, y0 - .04), y)
+        s.loft([[(a, 0, g * (T - .03)), (a, b, g * (T - .03)), (a, b - .008, g * T), (a, 0, g * T)] for a, b in zip(x, y)], 'plaster', '#fbf6ec', end='plaster', soft=25,
+               drop=lambda q, w: w.y < -.9 or abs(w.x) > .95 or abs(q.z) < T - .029, tag='tint')
+    # bricks lying loose on top
+    for i in s.r.choice(np.arange(n), 2, replace=False):
+        across = math.pi / 2 if xs[i + 1] - xs[i] < .2 else 0                 # (none hangs over the next step)
+        s.box((.215, .062, .108), ((xs[i] + xs[i + 1]) / 2, hs[i] * C + .036, s.r.uniform(-.07, .07)), (s.r.uniform(-.08, .08), across + s.r.uniform(-.2, .2) * (.2 if across else 1), s.r.uniform(-.08, .08)), 'brick', '#ded2c6', jag=.006, soft=20, drop=lambda c, m: m.y < -.9)
+    if seg['to'] == 2 and not hole:
+        i = int(np.argmax(hs))
+        x = (xs[i] + xs[i + 1]) / 2
+        for d in ((.15, 1, .1), (-.1, 1, -.12)):
+            rebar(s, (x + d[0] * .3, hs[i] * C - .03, d[2]), d, s.r.uniform(.28, .42), .5, .011, 4, drop=1.4)
+    for g in (1, -1):
+        m = 6
+        x = np.linspace(-L / 2, L / 2, m)
+        out = np.r_[FOOT[0], s.r.uniform(.08, .26, m - 2), FOOT[0]]
+        up = np.r_[FOOT[1], s.r.uniform(.06, .175, m - 2), FOOT[1]]
+        bm = bmesh.new()
+        R = [[bm.verts.new(p) for p in ((a, u, g * (T - .02)), (a, u * .55, g * (T + o * .42)), (a, 0, g * (T + o)))] for a, o, u in zip(x, out, up)]
+        for p, q in zip(R, R[1:]):
+            for k in range(2):
+                c = (p[k], p[k + 1], q[k + 1], q[k])
+                bm.faces.new(c if g > 0 else c[::-1])
+        s.add(bm, 'rubble', '#cfc6ba', close=False, soft=50)
+        for k in range(3):
+            a = s.r.uniform(-L / 2 + .12, L / 2 - .12)
+            s.box((.22, .062, .10), (a, .045, g * (T + s.r.uniform(.04, .13))), (s.r.uniform(-.3, .3), s.r.uniform(0, 3), s.r.uniform(-.2, .2)), 'brick', '#ded2c6', jag=.006, soft=20, drop=lambda c, m: m.y < -.9)
+
+
+for _n, _q in RUINS['segments'].items():
+    PIECES['ruin_' + _n] = (dict(span=.6), lambda s, q=_q: ruin(s, q))
+
+
+def level(s):
+    """Nothing reaches below the ground."""
+    s.pos = [[(x, max(0, y), z) for x, y, z in t] for t in s.pos]
+
+
+def pile(s, R, H, kind):
+    """What a building turns into, R metres round. Whatever stands higher than a step stays inside its circle."""
+    n, rings, ph = 18, 5, s.r.random(3) * 9
+    edge = lambda a: R * (.96 + .02 * math.sin(a * 5 + ph[0]) + .02 * math.sin(a * 11 + ph[1]))
+    def hill(x, z):
+        q = math.hypot(x, z) / edge(math.atan2(z, x))
+        return max(0, H * max(0, 1 - q ** 1.45) ** 1.05 * (1 + .55 * noise.noise((x * 2.3 + ph[1], z * 2.3, 1)) * min(1, 2.0 * (1 - q)) ** 2))
+    bm, rows = bmesh.new(), []
+    for j in range(1, rings + 1):
+        row = []
+        for i in range(n):
+            a = (i + .5 * (j % 2)) / n * 2 * math.pi
+            q = edge(a) * j / rings * (1 + s.r.uniform(-.05, .05) * (j < rings - 1))
+            x, z = math.cos(a) * q, math.sin(a) * q
+            row.append(bm.verts.new((x, 0 if j == rings else hill(x, z) + s.r.uniform(-.03, .04) * (j < rings - 1), z)))
+        rows.append(row)
+    c = bm.verts.new((0, hill(0, 0), 0))
+    for i in range(n):
+        bm.faces.new((c, rows[0][(i + 1) % n], rows[0][i]))
+    for a, b in zip(rows, rows[1:]):
+        for i in range(n):
+            bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bm.normal_update()
+    if c.normal.y < 0:
+        for f in bm.faces:
+            f.normal_flip()
+    s.add(bm, 'rubble', '#e6dcd0' if kind != 2 else '#d8b9a8', soft=34, close=False)
+    def spot(lo, hi):
+        a, q = s.r.uniform(0, 2 * math.pi), R * math.sqrt(s.r.uniform(lo, hi))
+        return math.cos(a) * q, math.sin(a) * q
+    lie = lambda x, z: (z / R * .8 + s.r.normal(0, .25), s.r.uniform(0, 6), -x / R * .8 + s.r.normal(0, .25))
+    k = R / 1.2
+    for i in range(round((15, 7, 12)[kind - 1] * k ** 1.3)):                  # lumps of wall and floor
+        x, z = spot(.01, .50)
+        w = s.r.uniform(.30, .74) * min(1, k + .1) * (1.15 - .7 * math.hypot(x, z) / R)
+        far = math.hypot(x, z) + w * .55                                      # (never past the circle one bumps into)
+        most = R * (.74 if R > 1 else .69)
+        if far > most:
+            x, z = x * most / far, z * most / far
+        lump(s, (w, s.r.uniform(.09, .17), w * s.r.uniform(.6, .95)), (x, hill(x, z) + .055, z), 6, ['concrete', 'concrete', 'plaster', 'tiles'][s.r.integers(4)], lie(x, z))
+    for i in range(round((12, 34, 14)[kind - 1] * k ** 1.3)):
+        x, z = spot(.01, .84)
+        q = math.hypot(x, z) / R
+        if q > .58:                                                           # these rolled off it
+            x, z = x * s.r.uniform(.96, 1.05) / q, z * s.r.uniform(.96, 1.05) / q
+            brick(s, (x, .037, z), (s.r.normal(0, .06), s.r.uniform(0, 6), s.r.normal(0, .06)), 1.12)
+        else:
+            brick(s, (x, hill(x, z) + .026, z), lie(x, z), 1.12)
+    if kind != 2:                                                             # one floor plate lying across it
+        w, d = 1.05 * k, .74 * k
+        s.plate(outline(s.r, w, d, 9, .14), .13, (R * .16, hill(R * .16, -R * .10) + .10, -R * .10), (-.16, .8, -.28), 'parquet' if kind == 1 else 'tiles', 'rubble', {'concrete': CON, 'rubble': CORE, 'tiles': '#d9d3c8', 'parquet': '#c4b8a8'}, rough=.05, under='concrete')
+    for i in range((3, 1, 5)[kind - 1]):
+        x, z = spot(.02, .12)
+        rebar(s, (x, hill(x, z), z), (x / R + s.r.normal(0, .3), .9, z / R + s.r.normal(0, .3)), s.r.uniform(.35, .6) * k, .7, .011, 4, drop=1.2)
+    if kind == 2:
+        s.box((1.2 * k, .035, .11), (R * .08, H * .84, R * .20), (.25, .7, -.34), 'wood', WOOD, cuts=2, jag=.008)
+        s.box((.9 * k, .03, .12), (-R * .25, H * .72, -R * .10), (-.1, 2.2, .36), 'wood', WOOD, cuts=1, jag=.008)
+    if kind == 3:                                                             # a length of drain
+        s.tube([(-R * .52, H * .52, R * .30), (0, H * .92, R * .22), (R * .44, H * .62, R * .10)], .075 * k, 8, tint='#8d8f8a', caps=False, two=True)
+    crumbs(s, round(9 * k), R * 1.02, (.05, .13), .84)
+    level(s)
+
+
+# name: (foot's radius, height, the sides in metres of the squares it fills: src/sim/city-layout.ts asks for them in steps of .2)
+HEAPS = {'s': (.80, .50, (1.4, 1.6, 1.8, 2.0, 2.2)), 'l': (1.25, .74, (2.4, 2.6, 2.8, 3.0, 3.2, 3.4))}
+PILE_FOOT = .44                              # a pile's foot reaches this share of its square's side from the middle
+STEP_OVER = .2                               # (as in src/sim/prop-shapes.ts)
+for _k in (1, 2, 3):
+    for _n, (_r, _h, _s) in HEAPS.items():
+        PIECES[f'pile_{_n}{_k}'] = (dict(span=.6 if _r < 1 else .8), lambda s, k=_k, r=_r, h=_h: pile(s, r, h, k))
+
+
+def girth(s, h):
+    """How far from its middle a piece reaches where it stands taller than h. Bars do not count: one slips past them."""
+    r, top = 0, 0
+    for t in s.pos:
+        p = np.array(t, float)
+        if min(np.linalg.norm(p[i] - p[i - 1]) for i in range(3)) < .025:
+            continue
+        top = max(top, p[:, 1].max())
+        for i in range(3):
+            a, b = p[i], p[i - 1]
+            if a[1] >= h:
+                r = max(r, math.hypot(a[0], a[2]))
+            if (a[1] - h) * (b[1] - h) < 0:
+                q = a + (b - a) * (h - a[1]) / (b[1] - a[1])
+                r = max(r, math.hypot(q[0], q[2]))
+    return r, top
+
+
+def write_heaps(pieces):
+    """What one bumps into at a pile of rubble, for the simulation: measured on the models."""
+    out = {'note': 'Written by scripts/city/props.py: do not edit. For each heap the sides (m) of the squares it fills, and per variant the radius it blocks at each side and its height (m), scaled.', 'heaps': []}
+    by = {p.name: p for p in pieces}
+    for n, (foot, _, sides) in HEAPS.items():
+        k = [side * PILE_FOOT / foot for side in sides]
+        rows = [[girth(by[f'pile_{n}{v}'], STEP_OVER / q) for q in k] for v in (1, 2, 3)]
+        out['heaps'].append(dict(name=n, foot=foot, sides=sides, radius=[[round(r * q, 3) for (r, _), q in zip(row, k)] for row in rows], top=[[round((t - .06) * q, 3) for (_, t), q in zip(row, k)] for row in rows]))
+    text = json.dumps(out, indent=2)
+    text = re.sub(r'\[[^\[\]]*\]', lambda m: re.sub(r'\s+', ' ', m[0]).replace('[ ', '[').replace(' ]', ']'), text)
+    open(os.path.join(ROOT, 'src', 'sim', 'heaps.json'), 'w').write(text + '\n')
+
+
+def bag(s, k):
+    """A full rubbish bag, .30 round and .25 high from its middle, tied at the top."""
+    n, ph = 11, s.r.random(3) * 9
+    pleat = s.r.random(n)
+    rows = []
+    for t, r in ((-.96, .55), (-.86, .86), (-.45, 1.0), (.05, .97), (.45, .78), (.75, .46), (.93, .17), (1.0, .085)):
+        row = []
+        for i in range(n):
+            a = i / n * 2 * math.pi
+            v = V((math.cos(a), t, math.sin(a)))
+            q = r * (1 + .26 * noise.noise(v * 1.9 + V((ph[0], ph[1], 0))) * (t < .9) - .09 * pleat[i] * (t > .2))
+            row.append((math.cos(a) * q * .295, t * .25 + .012 * noise.noise(v * 4 + V((0, ph[2], 0))), math.sin(a) * q * .295))
+        rows.append(row)
+    x0, z0 = s.r.uniform(-.01, .01, 2)
+    rows.append([(x0 + math.cos(i / n * 2 * math.pi) * (.055 + .02 * (i % 2)), .285 + .02 * math.sin(i * 2.4 + k), z0 + math.sin(i / n * 2 * math.pi) * (.055 + .02 * (i % 2))) for i in range(n)])
+    turn = s.r.uniform(0, 6)
+    c, q = math.cos(turn), math.sin(turn)
+    def look(cs, n):
+        out = []
+        for p in cs:                                                         # as if the bag were pressed flat from above
+            r = math.hypot(p.x, p.z)
+            w = (.30 - p.y * .62) * (.95 if p.y < .27 else 1.0)
+            u, v = (p.x / r * w, p.z / r * w) if r > 1e-5 else (0, 0)
+            out.append(on('bag', .48 + u * c - v * q, .48 + u * q + v * c))
+        return out
+    s.loft(rows, 'things', look=look, soft=62, end='things')
+
+
+for _k in (1, 2, 3):
+    PIECES[f'bag_{_k}'] = (dict(ground=False), lambda s, k=_k: bag(s, k))
+
+
+def paper(s, view_x, at, turn, w=.40, h=.50, curl=.05):
+    """One sheet on the ground, its corners up."""
+    c, q = math.cos(turn), math.sin(turn)
+    ph = s.r.random(2) * 9
+    where = {}
+    def fn(u, v):
+        x, z = (u - .5) * w, (.5 - v) * h
+        y = .008 + curl * max(0, abs(u - .5) + abs(v - .5) - .5) + .012 * abs(noise.noise((u * 3 + ph[0], v * 3 + ph[1], 0)))
+        p = (at[0] + x * c - z * q, y, at[1] + x * q + z * c)
+        where[tuple(round(a, 4) for a in p)] = (u, v)
+        return p
+    def look(cs, n):
+        return [on('papers', view_x + (.02 + .38 * u), .50 - .48 * v) for u, v in (where[tuple(round(a, 4) for a in p)] for p in cs)]
+    s.sheet(fn, 3, 3, 'things', look=look, two=False)
+
+
+@piece()
+def litter(s):
+    """What spilled out of the bags."""
+    paper(s, 0, (-.62, .34), .5)
+    paper(s, .42, (.60, -.30), 2.2)
+    paper(s, .84, (.42, .44), 1.1, .42, .36, .03)
+    s.lathe([(.032, 0), (.032, .115), (0, .115)], 7, (-.30, .034, .50), (0, .7, 1.57), tint='#c9c9c2')
+    s.lathe([(.032, 0), (.032, .20), (.013, .25), (.013, .29), (0, .29)], 7, (.10, .034, .52), (1.5, .4, 0), 'inner', '#3f5a48')
+
+
+def bricks(s, n, spread, tidy=0):
+    for i in range(n):
+        if i < tidy:
+            at, rot = ((-.12 + .25 * (i % 2), .037 + .075 * (i // 2), .02 * (i // 2)), (0, .06 * i, 0))
+        else:
+            at, rot = ((s.r.uniform(-spread, spread), .036, s.r.uniform(-spread * .8, spread * .8)), (s.r.uniform(-.10, .10), s.r.uniform(0, 6.3), s.r.uniform(-.06, .06)))
+        s.box((.235 * (.55 if s.r.random() < .3 else 1), .068, .112), at, rot, 'brick', '#ded2c6', jag=.006, bevel=.006, soft=20, drop=lambda c, m: m.y < -.9)
+
+
+def crumbs(s, n, spread, size=(.04, .12), inner=0.0):
+    for i in range(n):
+        w = s.r.uniform(*size)
+        a, q = s.r.uniform(0, 6.3), spread * math.sqrt(s.r.uniform(inner ** 2, 1))
+        lump(s, (w, w * .5, w * .8), (math.cos(a) * q, w * .32, math.sin(a) * q), 5, 'concrete', (s.r.normal(0, .3), 0, s.r.normal(0, .3)))
+
+
+@piece()
+def debris_1(s):
+    bricks(s, 9, .42, 3)
+    crumbs(s, 6, .5)
+    level(s)
+
+
+@piece()
+def debris_2(s):
+    """Boards somebody tore off a window."""
+    for k, (at, turn, lift, cut) in enumerate((((-.05, .018, .02), .45, .0, 1.0), ((.08, .054, -.03), -.38, .02, .86), ((.02, .088, .10), 1.35, -.035, .62))):
+        L = 1.30 * cut
+        def look(c, n, k=k):
+            v = (lambda p: p.z) if abs(n.y) > .7 or abs(n.x) > .7 else (lambda p: p.y)
+            return [on('planks', .93 + (p.x if abs(n.x) < .7 else p.y), .72 - (.144 * (k + 1) + .072 + v(p))) for p in c]
+        s.box((L, .026, .130), at, (0, turn, lift), 'things', cuts=1, jag=.004, look=look, bend=lambda p: (p.x, p.y + .010 * math.cos(p.x * 2), p.z))
+        for x in (-L * .44, L * .44):
+            q = Matrix.Rotation(turn, 3, 'Y') @ V((x, 0, .03))
+            s.bar((at[0] + q.x, at[1], at[2] + q.z), (at[0] + q.x + .008, at[1] + .055, at[2] + q.z), .006, tint='#8a5a40')
+    bricks(s, 1, .4)
+
+
+@piece()
+def debris_3(s):
+    paper(s, 0, (-.36, .10), .3)
+    paper(s, .42, (.22, .26), 1.9)
+    paper(s, .84, (.20, -.24), 2.7, .42, .36, .03)
+    paper(s, 0, (-.12, -.40), 4.1, .30, .38, .09)
+    s.lathe([(.032, 0), (.032, .115), (0, .115)], 7, (.46, .034, .02), (0, .7, 1.57), tint='#c9c9c2')
+    s.lathe([(.032, 0), (.032, .20), (.013, .25), (.013, .29), (0, .29)], 7, (-.52, .034, -.22), (1.5, .4, 0), 'inner', '#3f5a48')
+
+
+@piece()
+def debris_4(s):
+    for at, w in (((-.24, .06, .10), .34), ((.26, .055, -.16), .30), ((.10, .045, .30), .22)):
+        lump(s, (w, .10, w * .8), at, 7, 'concrete', (s.r.normal(0, .12), s.r.uniform(0, 6), s.r.normal(0, .12)))
+    crumbs(s, 11, .52)
+    bricks(s, 2, .4)
+    level(s)
+
+
+def dumpster(s, open_):
+    """A steel waste container on wheels, faded green."""
+    W, D, y0, y1 = .84, .47, .18, 1.10
+    bm = bmesh.new()
+    R = [[bm.verts.new((x * a, y, z * b)) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, a, b in ((y0, W - .05, D - .07), (y0 + .06, W - .03, D - .05), (y1, W, D))]
+    for a, b in zip(R, R[1:]):
+        for i in range(4):
+            bm.faces.new((a[i], b[i], b[(i + 1) % 4], a[(i + 1) % 4]))
+    bm.faces.new(R[0])
+    outward(bm)
+    def look(c, n):
+        if abs(n.x) > abs(n.z):
+            return [on('dump_end', .55 + p.z * (-1 if n.x > 0 else 1), 1.10 - p.y) for p in c]
+        return [on('dump_side', .90 + p.x * (1 if n.z > 0 else -1), 1.10 - p.y) for p in c]
+    s.add(bm, 'things', close=False, look=look, tag='paint', drop=lambda c, n: n.y < -.9)
+    for x in np.arange(-.60, .61, .30):                                       # ribs
+        for q in (1, -1):
+            s.box((.05, .80, .035), (x, .66, q * (D - .012)), (q * .05, 0, 0), 'things', look=lambda c, n, x=x: [on('dump_side', .90 + x + p.x, .44 - p.y) for p in c], tag='paint', drop=lambda c, n, q=q: n.z * q < -.9 or abs(n.y) > .9)
+    s.box((1.74, .05, .05), (0, 1.10, D - .005), layer='metal', tint='#4f5a55', bevel=.01)
+    s.box((1.74, .05, .05), (0, 1.10, -D + .005), layer='metal', tint='#4f5a55', bevel=.01)
+    for q in (1, -1):
+        s.box((.05, .05, .94), (q * .845, 1.10, 0), layer='metal', tint='#4f5a55', bevel=.01)
+        s.tube([(q * .85, .92, -.12), (q * .875, .92, -.10), (q * .875, .92, .10), (q * .85, .92, .12)], .013, 5, tint=STEEL, caps=False)
+    for x in (-.68, .68):
+        for z in (-.33, .33):
+            s.lathe([(0, -.03), (.075, -.03), (.082, 0), (.075, .03), (0, .03)], 10, (x, .082, z), (0, s.r.uniform(-.8, .8), math.pi / 2), layer='inner', tint='#1d1c1b')
+            s.box((.09, .10, .09), (x, .15, z), layer='metal', tint=STEEL, drop=lambda c, n: n.y > .9)
+    def lid(x, flip=0.0):
+        """Half of the cover, hinged at the back."""
+        view = lambda c, n: [on('dump_lid', .90 + x + p.x, .55 + p.z) for p in c]
+        old = s.T
+        s.T = place((0, 1.15, -D), (flip, 0, 0))
+        s.box((.86, .045, 1.00), (x, .012, .485), (.03 if not flip else 0, 0, 0), 'things', bevel=.014, cuts=2, look=view, bend=lambda p: (p.x, p.y + .035 * math.cos(p.z * 2.8), p.z))
+        s.T = old
+    lid(-.435)
+    if not open_:
+        lid(.435)
+        return
+    lid(.435, -1.67)
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new(p) for p in ((0, .86, D - .03), (.80, .86, D - .03), (.80, .86, -D + .03), (0, .86, -D + .03))])
+    s.add(bm, 'rubble', '#6b655c', close=False)
+    bm = bmesh.new()                                                          # the inside of the walls one can look into
+    for q in (((.815, .86, D - .02), (.815, 1.11, D - .02), (.815, 1.11, -D + .02), (.815, .86, -D + .02)), ((0, .86, -D + .025), (.82, .86, -D + .025), (.82, 1.11, -D + .025), (0, 1.11, -D + .025)), ((.82, .86, D - .025), (0, .86, D - .025), (0, 1.11, D - .025), (.82, 1.11, D - .025))):
+        bm.faces.new([bm.verts.new(p) for p in q])
+    s.add(bm, 'metal', '#5b625c', close=False, two=True)
+    for at, turn, k in (((.24, 1.02, .08), .4, .92), ((.60, .98, -.12), 2.0, .85), ((.58, 1.0, .22), 3.7, .70)):
+        s.T = place(at, (.15, turn, -.1)) @ Matrix.Scale(k, 4)
+        bag(s, 1)
+        s.T = Matrix.Identity(4)
+    s.box((.40, .30, .26), (.30, 1.05, -.24), (.3, .5, .2), 'things', look=lambda c, n: [on('papers', 1.05 + (p.x if abs(n.x) < .7 else p.z) * .9, .26 - (p.y if abs(n.y) < .7 else p.z) * .9) for p in c])
+
+
+@piece()
+def dumpster_1(s):
+    dumpster(s, False)
+
+
+@piece()
+def dumpster_2(s):
+    dumpster(s, True)
+
+
+@piece()
+def barrel(s):
+    """An oil drum somebody burns things in: its top cut out, holes round its foot."""
+    skin = dict(layer='things', tint='#ffffff', look=round_('barrel', .96, .90), tag='paint')
+    s.lathe([(.284, 0), (.292, .012), (.286, .028), (.286, .285), (.300, .300), (.286, .315), (.286, .585), (.300, .600), (.286, .615), (.286, .872), (.297, .885), (.286, .900)], 16, **skin)
+    s.lathe([(.286, .900), (.272, .885), (.268, .66)], 16, layer='inner', tint='#2a201a')
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new((.27 * math.cos(-a), .70, .27 * math.sin(-a))) for a in np.linspace(0, 2 * math.pi, 12, False)])
+    s.add(bm, 'rubble', '#241d19', close=False)
+    for k in range(4):                                                        # what is burning
+        a = k * 1.7 + .3
+        s.box((.05, .05, .44), (.06 * math.cos(a), .76 + .035 * k, .06 * math.sin(a)), (.5 * math.sin(a * 2), a, 0), 'wood', '#3a2c24', cuts=1, jag=.006)
+
+
+@piece(ground=False)
+def embers(s):
+    """What glows at the bottom of the fire."""
+    n = 9
+    bm = bmesh.new()
+    rim = [bm.verts.new((.235 * math.cos(a) * s.r.uniform(.8, 1), .712, .235 * math.sin(a) * s.r.uniform(.8, 1))) for a in np.linspace(0, 2 * math.pi, n, False)]
+    c = bm.verts.new((0, .775, 0))
+    for i in range(n):
+        bm.faces.new((c, rim[(i + 1) % n], rim[i]))
+    s.add(bm, 'rubble', '#ffffff', close=False, soft=10)
+
+
 def build(names=None):
     out = []
     for n, (flags, f) in PIECES.items():
@@ -638,7 +1061,10 @@ def build(names=None):
 if __name__ == '__main__':
     names = sys.argv[1:] or None
     path = f'{WORK}/part.bin' if names else f'{WORK}/props.bin'
-    write(build(names), path, scale=1 / 5000)               # (street lamps are six metres tall)
+    pieces = build(names)
+    write(pieces, path, scale=1 / 5000)                     # (street lamps are six metres tall)
+    if not names:
+        write_heaps(pieces)
     count, bad, head = check(path)
     print(path, len(count), 'pieces', sum(count.values()), 'triangles', head['vertices'], 'vertices')
     print('BAD' if bad else 'check: fine', *bad, sep='\n  ' if bad else ' ')

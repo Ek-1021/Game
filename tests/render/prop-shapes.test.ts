@@ -14,6 +14,7 @@ import { PAL } from '../../src/config/palette';
 import { linear } from '../../src/render/art/geo';
 import { isSolid, PROP_TYPES, PROP_VARIANTS, propAlone } from '../../src/render/art/props';
 import { PROP_AO } from '../../src/render/city-chunk';
+import { LAYER } from '../../src/render/city/pictures';
 import type { PropType } from '../../src/sim/city-layout';
 import { kit } from './city-stuff';
 import {
@@ -45,6 +46,10 @@ const LAYOUT_SIZES: Partial<Record<PropType, [number, number]>> = {
   rubblePile: [1.4, 3.4],
 };
 
+/** A metal strip narrower than this is a bar or a wire (m). */
+const WIRE = 0.025;
+const apart = (p: number[], q: number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!);
+
 interface Tri {
   a: number[];
   b: number[];
@@ -69,6 +74,7 @@ function triangles(g: BufferGeometry): Tri[] {
     // Rebar is wire a finger thick: shots and bodies slip past it (see the T1 rulings).
     if (ids.every(isRebar)) continue;
     const [a, b, c] = ids.map((i) => [pos.getX(i), pos.getY(i), pos.getZ(i)]) as [number[], number[], number[]];
+    if (surf && ids.every((i) => surf.getX(i) === LAYER.metal) && Math.min(apart(a, b), apart(b, c), apart(c, a)) < WIRE) continue;
     out.push({ a, b, c });
   }
   return out;
@@ -238,9 +244,9 @@ describe('prop shapes follow the art', () => {
               for (let i = 0; i < cols.nx; i++) {
                 const [x, z] = cols.point(i, j);
                 if (distance(s, x, z) <= GRID + 1e-9) maxNear = Math.max(maxNear, cols.at(i, j));
-                // Each grid point belongs to the shape it lies deepest in (to both, on a shared edge).
+                // Each grid point belongs to the shape it lies deepest in; on a shared edge to the taller, which stops what comes there.
                 const d = distance(s, x, z);
-                if (d > 1e-9 || shapes.some((o) => distance(o, x, z) < d - 1e-9)) continue;
+                if (d > 1e-9 || shapes.some((o) => distance(o, x, z) < d - (o.top > s.top ? -1e-3 : 1e-9))) continue;
                 maxCol = Math.max(maxCol, cols.at(i, j));
                 // Nearest grid point where the model stands at least STEP_OVER tall.
                 let near = Infinity;

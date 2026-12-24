@@ -33,6 +33,7 @@ import { puffRadius } from '../sim/weapon-sim';
 import { OrbView } from './fx/orbs';
 import { ParticleSystem } from './fx/particles';
 import { SpitView } from './fx/spit';
+import { Flames } from './fx/flames';
 import { type LitSpot, StreetLights } from './fx/streetlights';
 import { Tracers } from './fx/tracers';
 import { CAMERA } from './camera-rig';
@@ -103,6 +104,8 @@ export class FxView implements AppSystem {
   /** The flash of an Exploder's blast (X6). */
   readonly blastLight: PointLight;
   readonly lights: StreetLights;
+  /** The fires in the barrels. */
+  readonly flames = new Flames(FX.barrel.max);
   readonly vignette = new DamageVignette();
   readonly crates = new CrateView();
   /** Soft air: cold vapour, breath, powder smoke. */
@@ -118,6 +121,7 @@ export class FxView implements AppSystem {
   private lastVignette = -1;
   private readonly rng = new Rng(0xf00d);
   private readonly spots: LitSpot[] = [];
+  private readonly barrels: LitSpot[] = [];
   /** Warning ring slot of each Tank whose fists are up. */
   private readonly warningOf = new Map<number, number>();
   private blastAge = Infinity;
@@ -169,6 +173,7 @@ export class FxView implements AppSystem {
       this.spit.shadows,
       this.spit.globs,
       this.solid.mesh,
+      this.flames.mesh,
       this.tracers.mesh,
       this.rockets.mesh,
       this.glow.mesh,
@@ -251,7 +256,7 @@ export class FxView implements AppSystem {
     this.rockets.sync(run.bullets, a);
     if (dt > 0) {
       this.rocketTrails(dt);
-      this.flames(run, a, dt);
+      this.flameStream(run, a, dt);
       this.burning(run, dt);
       this.napalmFires(run, dt);
     }
@@ -269,7 +274,7 @@ export class FxView implements AppSystem {
     this.pulses.update(dt);
     if (this.cool && this.cold.value === 0) {
       this.cool = false;
-      for (const fx of [this.screenFrost, this.groundFrost, this.mist, this.pulses]) fx.warm();
+      for (const fx of [this.screenFrost, this.groundFrost, this.mist, this.pulses, this.flames]) fx.warm();
     }
     this.glow.update(dt);
     this.solid.update(dt);
@@ -283,6 +288,8 @@ export class FxView implements AppSystem {
     const k = clamp(1 - this.blastAge / this.flash.sec, 0, 1);
     this.blastLight.intensity = BL.intensity * this.flash.share * k * k;
     this.lights.update(this.collectSpots(run, px, pz), px, pz, run.time);
+    this.flames.update(this.barrels, px, pz, run.time);
+    if (dt > 0) this.barrelSparks(px, pz, dt);
 
     this.vignette.update(dt, p.maxHp > 0 ? p.hp / p.maxHp : 1, run.time);
     const v = Math.round(this.vignette.value * 1000) / 1000;
@@ -298,7 +305,9 @@ export class FxView implements AppSystem {
     const cx = Math.floor(px / CHUNK_SIZE);
     const cz = Math.floor(pz / CHUNK_SIZE);
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) out.push(...litSpotsOf(run.map.chunk(cx + dx, cz + dz)));
-    // A napalm fire burns like any fire in the city (B3).
+    this.barrels.length = 0;
+    for (const s of out) if (s.kind === 'fire') this.barrels.push(s);
+    // A napalm fire lights the street like any fire in the city (B3).
     for (const f of run.fires) if (f.alive) out.push({ x: f.x, z: f.z, y: FX.lamps.fire.height, kind: 'fire' });
     return out;
   }
@@ -770,7 +779,7 @@ export class FxView implements AppSystem {
   }
 
   /** Each puff of flame in flight sheds flames the size of its ball (B4): the stream widens as it goes. */
-  private flames(run: Run, alpha: number, dt: number): void {
+  private flameStream(run: Run, alpha: number, dt: number): void {
     const F = FX.flame;
     const gy = this.tracers.baseY;
     for (const b of run.bullets) {
@@ -840,6 +849,19 @@ export class FxView implements AppSystem {
           colorEnd: PAL.blastFire,
         });
       }
+    }
+  }
+
+  /** Sparks and a little smoke over the barrels that burn nearby. */
+  private barrelSparks(px: number, pz: number, dt: number): void {
+    const B = FX.barrel;
+    for (const s of this.barrels) {
+      if (Math.hypot(s.x - px, s.z - pz) > B.reach) continue;
+      const y = groundHeightAt(s.x, s.z) + B.mouth;
+      const [x, z] = [s.x + this.fxRng.range(-0.15, 0.15), s.z + this.fxRng.range(-0.15, 0.15)];
+      const count = this.due(B.sparks.perSec, dt);
+      if (count > 0) this.glow.emit({ ...B.sparks, count, x, y: y + 0.3, z, dir: [0, 1, 0], spread: 0.35, stretch: 0.03, gravity: -0.6, color: PAL.spark, colorEnd: PAL.ember });
+      if (this.due(B.smoke.perSec * this.mist.scale, dt) > 0) this.mist.puff({ ...B.smoke, count: 1 / this.mist.scale, x, y: y + 0.85, z, color: PAL.smoke });
     }
   }
 

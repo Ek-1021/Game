@@ -6,13 +6,15 @@ import { CUTAWAY } from '../../../src/render/city/cutaway';
 import { kit, kitBytes } from '../city-stuff';
 
 /** Pieces that may have more triangles than usual: whole cars. */
-const BIG: Record<string, number> = { sedan: 1500, hatch: 1500, van_1: 1500, van_2: 1500, burnt: 1750, signal_2: 800, bench: 900, hydrant: 750 };
+const BIG: Record<string, number> = { sedan: 1500, hatch: 1500, van_1: 1500, van_2: 1500, burnt: 1750, signal_2: 800, bench: 900, hydrant: 750, dumpster_1: 800, dumpster_2: 1400 };
+/** A heap of rubble is a mound with its lumps, bricks and bars. */
+const most = (name: string): number => BIG[name] ?? (name.startsWith('pile_') ? 1300 : 560);
 
 describe('the kit file', () => {
   it('holds whole pieces: indices inside their piece, surfaces that exist, true bounds', () => {
     for (const [name, p] of Object.entries(kit.pieces)) {
       expect(p.indices % 3, name).toBe(0);
-      expect(p.indices / 3, `${name} triangles`).toBeLessThanOrEqual(BIG[name] ?? 560);
+      expect(p.indices / 3, `${name} triangles`).toBeLessThanOrEqual(most(name));
       let top = 0;
       for (let k = 0; k < p.indices; k++) top = Math.max(top, p.data.index[p.firstIndex + k]!);
       expect(top, name).toBe(p.count - 1);

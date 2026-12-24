@@ -111,14 +111,12 @@ describe('buildChunkGeometry', () => {
 });
 
 describe('PropTemplates', () => {
-  it('reuses one template per type, variant and size bucket', () => {
+  it('reuses one template per type and variant', () => {
     const t = new PropTemplates({ aoSamples: 2 });
     const a = t.get('tree', 1, 1);
     expect(t.get('tree', 1, 1)).toBe(a);
     expect(t.get('tree', 2, 1)).not.toBe(a);
-    expect(t.get('wallRuin', 0, 3.05)).toBe(t.get('wallRuin', 0, 3.1));
-    expect(t.get('wallRuin', 0, 3.05)).not.toBe(t.get('wallRuin', 0, 4));
-    expect(t.size).toBe(4);
+    expect(t.size).toBe(2);
   });
 
   it('bakes ambient occlusion into solid prop templates', () => {
@@ -130,6 +128,6 @@ describe('PropTemplates', () => {
       for (let i = 0; i < c.count * 3; i++) s += c.array[i] as number;
       return s;
     };
-    expect(sum(baked.get('dumpster', 0, 1))).toBeLessThan(sum(plain.get('dumpster', 0, 1)) * 0.99);
+    expect(sum(baked.get('planter', 0, 1))).toBeLessThan(sum(plain.get('planter', 0, 1)) * 0.99);
   });
 });

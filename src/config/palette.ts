@@ -34,9 +34,10 @@ export const PAL = {
   carPaints: [0x7a3b34, 0x3e5465, 0xb2a88f, 0x5c6a51, 0x878a8d, 0x30353a] as readonly number[],
   trashBag: 0x1d2023,
   trashBagHi: 0x2b3035,
-  dumpster: 0x34503f,
+  dumpster: 0x40596a,
   hydrant: 0x7a3a2f,
   boothPaint: 0x46606a,
+  barrel: 0x4a5a50,
   rubble: 0x6b665d,
   rubbleDark: 0x4e4a43,
   paper: 0x9d978a,
@@ -226,6 +227,7 @@ export const PAL = {
   hurt: 0xe5484d,
   lampWarm: 0xffb25e,
   fire: 0xff8a3d,
+  flameEdge: 0xc43a10,
   /** Warm light carried around the survivor (night readability). */
   playerLight: 0xffc58a,
   /** Emissive colour a zombie blinks when hit. */

@@ -22,6 +22,8 @@ function setup() {
   const scene = new Scene();
   const view = new FxView(scene, QUALITY.high, { onVignette: (v) => vignette.push(v), onCold: (c) => colds.push(c) });
   const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+  // No barrel burns nearby: its sparks would be counted with the effects under test.
+  for (let cx = -2; cx <= 2; cx++) for (let cz = -2; cz <= 2; cz++) for (const l of run.map.chunk(cx, cz).lights) if (l.kind === 'fire') l.on = false;
   view.onRunStart(run);
   const ctx = (alpha = 1) =>
     ({ run, alpha, dt: 1 / 60, time: run.time, screen: 'playing', quality: QUALITY.high, camera: { shake: (a: number) => shakes.push(a) } }) as unknown as FrameContext;
@@ -352,6 +354,23 @@ describe('FxView and the guns of beta 1.2', () => {
     expect(view.blood.mesh.count).toBe(before + 1);
     for (let i = 0; i < 20; i++) step(1 / 60);
     expect(view.glow.alive).toBeGreaterThan(0);
+  });
+
+  it('burns in a barrel that is lit, with sparks over it; a napalm fire has flames of its own', () => {
+    const { view, run, step } = setup();
+    startFire(run, run.player.x + 4, run.player.z, 2, { sec: 4, tickSec: 0.5, tickDamage: 5 });
+    step();
+    expect(view.flames.count).toBe(0);
+    const lit = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const layout = lit.map.chunk(0, 0);
+    layout.lights.push({ x: lit.player.x + 3, z: lit.player.z, on: true, kind: 'fire' });
+    const other = new FxView(new Scene(), QUALITY.high, {});
+    for (let i = 0; i < 90; i++) {
+      lit.time += 1 / 60;
+      other.frame({ run: lit, alpha: 1, dt: 1 / 60, time: lit.time, screen: 'playing', quality: QUALITY.high, camera: { shake: () => {} } } as unknown as FrameContext);
+    }
+    expect(other.flames.count).toBeGreaterThan(0);
+    expect(other.glow.alive).toBeGreaterThan(0);
   });
 
   it('licks flames up a burning zombie, and none once it stops burning', () => {

@@ -47,9 +47,10 @@ class Piece:
         s.T = Matrix.Identity(4)
 
     # parts --------------------------------------------------------------
-    def add(s, bm, layer=None, tint='#ffffff', M=None, soft=48, drop=None, tag=None, two=False, close=True, shade=None, uv=None, grain=None, thin=.10, look=None):
+    def add(s, bm, layer=None, tint='#ffffff', M=None, soft=48, drop=None, tag=None, two=False, close=True, shade=None, uv=None, grain=None, thin=.10, look=None, off=None):
         """`tint`: a colour, or one per layer; `drop(centre, normal)`: faces not wanted; `two`: both sides of a sheet;
-        `look(corners, normal)`: the corners' places on a page of pictures (things.py), in metres of the page."""
+        `look(corners, normal)`: the corners' places on a page of pictures (things.py), in metres of the page;
+        `off`: where on its surface the part begins (else anywhere, so that no two look alike)."""
         if layer is not None:
             for f in bm.faces:
                 f.material_index = LI['concrete' if layer in ('wood', 'cloth') else layer]
@@ -61,7 +62,8 @@ class Piece:
             bmesh.ops.delete(bm, geom=gone, context='FACES')
         bmesh.ops.triangulate(bm, faces=bm.faces, quad_method='BEAUTY', ngon_method='EAR_CLIP')
         M = s.T @ (M or Matrix.Identity(4))
-        off = s.r.uniform(0, 2, 2)
+        start = s.r.uniform(0, 2, 2)
+        off = start if off is None else off
         if grain is None and layer == 'wood':
             size = [max(v.co[i] for v in bm.verts) - min(v.co[i] for v in bm.verts) for i in range(3)]
             grain = int(np.argmax(size))
