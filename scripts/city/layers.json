@@ -1,0 +1,25 @@
+{
+  "note": "Every surface of the city, in the order of the game's texture array. size: metres one picture covers. kind tiled: blue of _nrm is height (0 low, 1 high); atlas: blue is gloss (1 = glass); decal: blue is coverage (0 = see-through).",
+  "layers": [
+    { "name": "asphalt", "kind": "tiled", "size": 8 },
+    { "name": "pavement", "kind": "tiled", "size": 4 },
+    { "name": "plaza", "kind": "tiled", "size": 4 },
+    { "name": "dirt", "kind": "tiled", "size": 5 },
+    { "name": "grass", "kind": "tiled", "size": 5 },
+    { "name": "rubble", "kind": "tiled", "size": 5 },
+    { "name": "concrete", "kind": "tiled", "size": 4 },
+    { "name": "brick", "kind": "tiled", "size": 4 },
+    { "name": "plaster", "kind": "tiled", "size": 6 },
+    { "name": "panels", "kind": "tiled", "size": 6 },
+    { "name": "roof", "kind": "tiled", "size": 6 },
+    { "name": "tiles", "kind": "tiled", "size": 3 },
+    { "name": "parquet", "kind": "tiled", "size": 3 },
+    { "name": "inner", "kind": "tiled", "size": 4 },
+    { "name": "metal", "kind": "tiled", "size": 2 },
+    { "name": "sheet", "kind": "tiled", "size": 2 },
+    { "name": "windows", "kind": "atlas", "size": 8 },
+    { "name": "fronts", "kind": "atlas", "size": 9 },
+    { "name": "marks", "kind": "decal", "size": 8 },
+    { "name": "stains", "kind": "decal", "size": 8 }
+  ]
+}
