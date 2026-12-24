@@ -23,8 +23,10 @@ import {
   type WeaponId,
 } from '../config/balance';
 import { formatTime, LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
+import { ACHIEVEMENT_GROUPS, ACHIEVEMENTS } from '../achievements/definitions';
 import { UI } from '../config/palette';
 import { gunMaxLevel } from '../sim/stats';
+import { achievementHow } from '../ui/achievement-text';
 import { challengeTerms } from '../ui/challenge-terms';
 import { cardModel } from '../ui/levelup';
 import { keyRarity, PASSIVE_IDS, SNIPER_PIERCE_CARD_LEVELS, wikiData, type CardKey, type WikiData } from './wiki-data';
@@ -868,8 +870,38 @@ export function wikiDocument(lang: Lang, meta: WikiMeta | null, data: WikiData =
       crates(data, t, w),
       modes(data, t, w),
       challenges(t, w),
+      achievements(t, w),
       map(data, t, w),
       cheats(data, t, w),
+    ],
+  };
+}
+
+/** Every achievement by its group, with what it asks for; of the secret ones only how many there are. */
+function achievements(t: Strings, w: WikiText): Section {
+  const A = t.achievements;
+  const open = ACHIEVEMENTS.filter((a) => !a.hidden);
+  return {
+    id: 'achievements',
+    title: w.achievements.title,
+    blocks: [
+      { type: 'p', text: w.achievements.intro(ACHIEVEMENTS.length, ACHIEVEMENTS.length - open.length) },
+      ...ACHIEVEMENT_GROUPS.flatMap((group): Block[] => {
+        const list = open.filter((a) => a.group === group);
+        if (list.length === 0) return [];
+        return [
+          { type: 'h3', text: A.groups[group] },
+          {
+            type: 'table',
+            head: w.achievements.head,
+            rows: list.map((a) => [{ text: A.names[a.id], bold: true }, achievementHow(t, a.id)]),
+            widths: [2, 4],
+            align: ['l', 'l'],
+          },
+        ];
+      }),
+      { type: 'p', text: A.winsNote },
+      { type: 'note', text: w.achievements.offNote },
     ],
   };
 }

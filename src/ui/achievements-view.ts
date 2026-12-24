@@ -4,24 +4,14 @@
  * the quiet line that says why a run earns nothing. What they are and how they
  * are earned is src/achievements/; the pictures are ./badges.ts.
  */
-import { ACHIEVEMENT_GROUPS, ACHIEVEMENTS, achievement, type AchievementDef, type AchievementId } from '../achievements/definitions';
+import { ACHIEVEMENT_GROUPS, ACHIEVEMENTS, type AchievementDef, type AchievementId } from '../achievements/definitions';
 import { progressOf } from '../achievements/store';
 import type { AchievementSource } from '../app/achievement-system';
 import type { Strings } from '../config/strings';
+import { achievementHow } from './achievement-text';
 import { badge, lockedBadge } from './badges';
 import { clear, h } from './dom';
 import './achievements.css';
-
-/** What an achievement asks for, in the language in use. */
-export function achievementHow(t: Strings, id: AchievementId): string {
-  const { challenge, difficulty, kind, values = [] } = achievement(id);
-  const A = t.achievements;
-  if (challenge) return A.winChallenge(t.challenges.names[challenge]);
-  const how = A.how[id as keyof typeof A.how] as string | ((...v: (number | string)[]) => string);
-  if (typeof how === 'string') return how;
-  if (difficulty) return how(t.maps.difficulties[difficulty]);
-  return kind ? how(t.cheats.zombieNames[kind]) : how(...values);
-}
 
 /** A thin bar, filled to `share` (0..1). */
 function bar(share: number, cls = ''): HTMLElement {

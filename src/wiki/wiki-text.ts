@@ -370,6 +370,14 @@ export const wikiEn = {
     danger: (v: number, of: number): string => `${n(v, 0)}/${n(of, 0)}`,
   },
 
+  achievements: {
+    title: 'Achievements',
+    intro: (all: number, secret: number): string =>
+      `${n(all, 0)} achievements, listed under ACHIEVEMENTS in the main menu; ${n(secret, 0)} of them are secret until they are earned. They are kept on this device, and RESET ACHIEVEMENTS at the end of the list clears them. Where the game shows what share of all players has one, it counts each player once, by a random number and nothing else.`,
+    head: ['Achievement', 'How it is earned'],
+    offNote: 'A run with Cheats on, or with crates of your own, earns none. What it had earned before Cheats came on stays.',
+  },
+
   map: {
     title: 'The map',
     intro:
@@ -769,6 +777,14 @@ export const wikiTr: WikiText = {
       'OYNA iki yola ayrılır: standart oyun ve meydan okumalar. Meydan okuma, aynı oyunun kendine özgü kurallarla oynanan halidir. Karakter, harita, zorluk, zaman ve sandıklar onunla hazır gelir; ayarlanacak bir şey yoktur: kurallarını oku ve başla. TEKRAR aynı meydan okumayı baştan başlatır.',
     head: ['Başlangıç silahı', 'Zorluk', 'Zaman', 'Tehlike', 'Kazanmak için'],
     danger: (v: number, of: number): string => `${nTr(v, 0)}/${nTr(of, 0)}`,
+  },
+
+  achievements: {
+    title: 'Başarımlar',
+    intro: (all: number, secret: number): string =>
+      `Ana menüdeki BAŞARIMLAR ekranında ${nTr(all, 0)} başarım var; ${nTr(secret, 0)} tanesi kazanılana kadar sırdır. Bu cihazda saklanırlar, listenin sonundaki BAŞARIMLARI SIFIRLA hepsini siler. Oyun, bir başarımı oyuncuların yüzde kaçının kazandığını gösterdiğinde her oyuncuyu bir kez, yalnızca rastgele bir numarayla sayar.`,
+    head: ['Başarım', 'Nasıl kazanılır'],
+    offNote: 'Hileler açıkken ya da kendi sandık ayarlarınla oynanan oyunda başarım kazanılmaz. Hileler açılmadan önce kazanılanlar kalır.',
   },
 
   map: {
