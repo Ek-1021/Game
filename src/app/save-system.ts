@@ -14,14 +14,11 @@ import { Run } from '../sim/run';
 import type { AimMode } from '../sim/input';
 import { RunLog } from '../save/run-log';
 import { infoOf, RunStore, RUN_KEY, type RunInfo } from '../save/run-store';
-import { readSlot, SlotFile, SLOTS, writeSlot, type SlotId } from '../save/slots';
+import { AUTOSAVE_SEC, readSlot, SlotFile, SLOTS, writeSlot, type SlotId } from '../save/slots';
 import { StatsStore, STATS_KEY, type Totals } from '../save/stats';
 import type { KeyValueStorage } from '../settings/settings';
 import type { AchievementSystem } from './achievement-system';
 import type { App, AppSystem, FrameContext, Screen } from './app';
-
-/** Real seconds of play between two saves of the run. */
-export const AUTOSAVE_SEC = 30;
 
 /** One of the three saves, as the menus show it. */
 export interface SlotInfo {

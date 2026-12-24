@@ -30,6 +30,11 @@ export class CameraRig {
   distance = 30;
   /** Visible ground relative to the followed point (yaw 0 frame). */
   view: ViewBox = { minX: -15, maxX: 15, minZ: -14, maxZ: 10 };
+  /**
+   * The ground the run plays on: what is visible, and never less than at zoom 1,
+   * so zombies do not come from closer by for who only looks from closer by.
+   */
+  playView: ViewBox = this.view;
 
   private readonly focus = new Vector3();
   private trauma = 0;
@@ -43,14 +48,17 @@ export class CameraRig {
     this.camera = new PerspectiveCamera(CAMERA.fovDeg, 1, 0.5, 220);
   }
 
-  /** Re-frames for a new aspect ratio (resize, rotation). */
-  resize(aspect: number): void {
+  /** Re-frames for a new aspect ratio (resize, rotation) or zoom. */
+  resize(aspect: number, zoom = 1): void {
     this.camera.aspect = aspect;
-    this.distance = cameraDistanceForRadius(CAMERA.viewRadius, CAMERA.fovDeg, aspect, CAMERA.pitchDeg);
+    const usual = cameraDistanceForRadius(CAMERA.viewRadius, CAMERA.fovDeg, aspect, CAMERA.pitchDeg);
+    this.distance = usual / zoom;
     this.camera.near = Math.max(0.5, this.distance * 0.25);
     this.camera.far = this.distance * 4.5;
     this.camera.updateProjectionMatrix();
-    this.view = boundingBox(visibleGround(this.distance, CAMERA.fovDeg, aspect, CAMERA.pitchDeg));
+    const ground = (distance: number): ViewBox => boundingBox(visibleGround(distance, CAMERA.fovDeg, aspect, CAMERA.pitchDeg));
+    this.view = ground(this.distance);
+    this.playView = zoom > 1 ? ground(usual) : this.view;
   }
 
   /** Jumps to a point without easing (new run, teleport). */

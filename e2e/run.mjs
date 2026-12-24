@@ -1090,7 +1090,7 @@ const endReport = (page, sel) =>
     const sc = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0 && !e.closest('[hidden]'));
     const sr = sc.getBoundingClientRect();
     const sticky = [...sc.querySelectorAll('nav.actions')].find((n) => getComputedStyle(n).position === 'sticky');
-    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .stats > div, .card, .gun-tile, .character-tile, .character-info p, .wiki-p, .wiki-note, .ach-row, .challenge-tile, .mode-card, .map-card, .map-options-open')].filter(
+    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .stats > div, .card, .gun-tile, .character-tile, .character-info p, .wiki-p, .wiki-note, .ach-row, .challenge-tile, .slot-card, .run-tally > div, .mode-card, .map-card, .map-options-open')].filter(
       (e) => e.getClientRects().length > 0 && !(sticky && sticky.contains(e)),
     );
     const last = content.at(-1);
@@ -1163,13 +1163,13 @@ const MENU_SCREEN = '.menus .screen';
 /** A screen's own way back, in its strip of actions: another button may hold the word too. */
 const BACK = '.menus nav.actions button:has-text("BACK")';
 /** How many screens the layout flow looks at: one that is skipped is a failure too. */
-const LAYOUT_SCREENS = 23;
+const LAYOUT_SCREENS = 30;
 
 /**
  * Every screen on every device shape (V1): the main menu, the way to a run
  * (its two kinds, the challenges, the characters, the maps and their options),
- * the achievements, the settings (from the menu and from the pause), the pause menu, the stats, the
- * cheats, the level-up cards and the result. Each must start inside its
+ * the saves, the career, the settings (from the menu and from the pause), the pause menu, the stats, the
+ * cheats, the level-up cards, the result, and the menu with a run to go on with. Each must start inside its
  * scroll area, overflow no side, take taps where it shows, and scroll to its
  * end.
  */
@@ -1221,7 +1221,13 @@ async function layouts(browser, engine, only = null) {
       await page.waitForSelector('#app[data-ready="1"]', { timeout: 30000 });
       await settled(page, `layout (${engine}, ${label})`);
       await examine('main');
-      await press('ACHIEVEMENTS');
+      await page.click('.slot-button');
+      await examine('saves');
+      await page.click('.slot-erase');
+      await examine('save-erase');
+      await press('KEEP IT');
+      await press('BACK');
+      await press('CAREER');
       await page.waitForSelector('.menu-achievements');
       await examine('achievements');
       await press('RESET ACHIEVEMENTS');
@@ -1333,6 +1339,31 @@ async function layouts(browser, engine, only = null) {
       });
       await page.waitForFunction(() => window.__app.screen === 'result', null, { timeout: 5000 });
       await examine('result');
+      // A run left unfinished: the menu's way back into it, the career's numbers, and the question before a new run.
+      await page.evaluate(() => {
+        window.__app.newRun(6);
+        window.__app.pause();
+        window.__app.toMenu();
+      });
+      await page.waitForSelector('.menu-main .continue');
+      await examine('main-continue');
+      await press('CAREER');
+      await page.click('[data-key="career:stats"]');
+      await page.waitForSelector('.menu-totals');
+      await examine('statistics');
+      await press('RESET STATISTICS');
+      await examine('statistics-reset');
+      await press('KEEP THEM');
+      await press('BACK');
+      await page.click('.slot-button');
+      await examine('saves-run');
+      await press('BACK');
+      await press('PLAY');
+      await page.click('[data-mode="main"]');
+      await page.click('.menu-characters .btn.primary');
+      await page.click('.map-card');
+      await page.waitForSelector('.menu-replace');
+      await examine('replace');
     } catch (e) {
       // Where it stopped, what the click waited for, and how fast the page draws: one line alone never told why.
       const pace = await Promise.race([frameInterval(page, 3).then((ms) => `${Math.round(ms)} ms a frame`), new Promise((r) => setTimeout(() => r('no 3 frames in 15 s'), 15000))]).catch(() => 'page gone');
@@ -1382,7 +1413,7 @@ async function cheats(browser) {
   const onButtons = await pauseButtons();
   check(
     'cheats: the settings end with Cheats Yes/No; Yes brings the Cheats button to the pause menu',
-    lastRow === 'Cheats' && onButtons.join('|') === 'RESUME|STATS|SETTINGS|CHEATS|WIKI|MAIN MENU',
+    lastRow === 'Cheats' && onButtons.join('|') === 'RESUME|STATS|SETTINGS|CHEATS|WIKI|SAVE AND QUIT',
     `last row "${lastRow}"; ${onButtons.join(' | ')}`,
   );
 
@@ -2328,7 +2359,7 @@ async function achievements(browser) {
   const errors = [];
   const { ctx, page } = await openGame(browser, PHONE, errors);
   const earned = () => page.evaluate(() => [...document.querySelectorAll('.ach-row.earned')].map((e) => e.dataset.achievement));
-  const openList = () => page.tap('.menu-main button:has-text("ACHIEVEMENTS")');
+  const openList = () => page.tap('.menu-main button:has-text("CAREER")');
   const start = async (seed) => {
     await page.evaluate((s) => window.__app.newRun(s), seed);
     await until(page, () => window.__app.screen === 'playing' && window.__app.run.time > 0.1, null, 15000);
@@ -2381,6 +2412,107 @@ async function achievements(browser) {
   const cleared = await earned();
   check('achievements: the reset asks first, then clears the list', keptOn.length === 1 && cleared.length === 0, `${keptOn.length} → ${cleared.length}`);
   check('achievements: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+/**
+ * The three saves: a run left with SAVE AND QUIT, or by a page that is closed,
+ * goes on where it was, also after a reload; a new one asks before it takes its
+ * place; another save knows nothing of it; the statistics add up and reset
+ * alone; and the camera zoom moves the camera and is kept.
+ */
+async function saves(browser) {
+  const errors = [];
+  const { ctx, page } = await openGame(browser, PHONE, errors);
+  const state = () =>
+    page.evaluate(() => {
+      const { run, screen } = window.__app;
+      return { screen, seed: run.map.seed, kills: run.kills, time: Math.round(run.time), hp: Math.round(run.player.hp) };
+    });
+  const reload = async () => {
+    await page.reload();
+    await page.waitForSelector('#app[data-cast="1"]', { timeout: 60000 });
+  };
+  await page.evaluate(() => window.__app.newRun(11));
+  await until(page, () => window.__app.screen === 'playing' && window.__app.run.time > 0.1, null, 15000);
+  await page.evaluate(() => {
+    const { run } = window.__app;
+    run.spawning = false;
+    for (let i = 0; i < 3; i++) run.killEnemy(run.spawnEnemy('walker', run.player.x + 30, run.player.z), 1, 0);
+    run.player.hp = 61;
+  });
+  await page.waitForTimeout(400);
+  await page.tap('.pause-btn');
+  const left = await state();
+  await page.tap('.menu-pause button:has-text("SAVE AND QUIT")');
+  await reload();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/saves-continue.png` });
+  await page.tap('.menu-main .continue');
+  const back = await state();
+  check('saves: CONTINUE opens the run paused, just as it was left, after a reload', JSON.stringify(back) === JSON.stringify(left) && back.screen === 'paused', JSON.stringify([left, back]));
+
+  // Closed in the middle of play: nothing pressed, the page just goes away.
+  await page.tap('.menu-pause .btn.primary');
+  await page.evaluate(() => {
+    const { run } = window.__app;
+    run.killEnemy(run.spawnEnemy('walker', run.player.x + 30, run.player.z), 1, 0);
+  });
+  await page.waitForTimeout(300);
+  await reload();
+  await page.tap('.menu-main .continue');
+  const closed = await state();
+  check('saves: a page closed in the middle of play loses nothing', closed.kills === 4 && closed.seed === left.seed, JSON.stringify(closed));
+  await page.tap('.menu-pause button:has-text("SAVE AND QUIT")');
+
+  // A new run asks first.
+  await page.tap('.menu-main button:has-text("PLAY")');
+  await page.tap('[data-mode="main"]');
+  await page.tap('.menu-characters .btn.primary');
+  await page.tap('.map-card');
+  const asked = await page.locator('.menu-replace').count();
+  await page.tap('.menu-replace .btn.primary');
+  const onMaps = await page.locator('.menu-maps').count();
+  check('saves: a new run asks before it takes the unfinished one’s place', asked === 1 && onMaps === 1, `${asked} ${onMaps}`);
+  for (let i = 0; i < 3; i++) await page.click(BACK);
+
+  // The numbers of all runs, and another save without them.
+  const total = async (key) => page.textContent(`[data-total="${key}"] dd`);
+  await page.tap('.menu-main button:has-text("CAREER")');
+  await page.tap('[data-key="career:stats"]');
+  const mine = [await total('runs'), await total('kills')];
+  await page.click(BACK);
+  await page.tap('.slot-button');
+  await page.tap('[data-key="slot:2"]');
+  const other = await page.evaluate(() => [document.querySelector('.slot-button').textContent, document.querySelectorAll('.continue').length]);
+  await page.tap('.menu-main button:has-text("CAREER")');
+  const none = await page.locator('.ach-row.earned').count();
+  await page.click(BACK);
+  check('saves: the statistics count the run once; a second save starts empty', mine.join() === '1,4' && other.join() === 'Save 2,0' && none === 0, JSON.stringify([mine, other, none]));
+
+  await page.tap('.slot-button');
+  await page.tap('[data-key="slot:1"]');
+  await page.tap('.menu-main button:has-text("CAREER")');
+  await page.tap('[data-key="career:stats"]');
+  await page.tap('button:has-text("RESET STATISTICS")');
+  await page.tap('button:has-text("RESET THEM")');
+  await page.waitForTimeout(100);
+  const reset = await page.locator('[data-total]').count();
+  await page.tap('[data-key="career:achievements"]');
+  const kept = await page.locator('.ach-row.earned').count();
+  await page.click(BACK);
+  check('saves: the statistics reset alone; achievements and the run stay', reset === 0 && kept > 0 && (await page.locator('.continue').count()) === 1, `${reset} ${kept}`);
+
+  // The camera: the city shows while the slider moves, and the choice is kept.
+  await page.tap('.menu-main button:has-text("SETTINGS")');
+  const distance = () => page.evaluate(() => window.__app.cameraRig.distance);
+  const usual = await distance();
+  await page.locator('[data-key="settings-zoom"]').fill('150');
+  const seen = await page.evaluate(() => getComputedStyle(document.querySelector('.menus')).backgroundImage);
+  const near = await distance();
+  await reload();
+  const still = await distance();
+  check('zoom: 150% brings the camera closer, shows the city meanwhile, and is kept', seen === 'none' && Math.abs(usual / near - 1.5) < 0.01 && still === near, `${usual} ${near} ${still} ${seen.slice(0, 40)}`);
+  check('saves: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 }
 
@@ -2557,6 +2689,8 @@ function runFlow(flow, browser) {
       return supplies(browser);
     case 'achievements':
       return achievements(browser);
+    case 'saves':
+      return saves(browser);
     case 'loading':
       return loading(browser);
     case 'lab':

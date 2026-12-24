@@ -49,9 +49,13 @@ export interface AppSystem {
   onResize?(ctx: FrameContext): void;
   /** True while play has to wait for it (the characters are still loading). */
   holds?(): boolean;
+  /** True while it hides the city behind something opaque. */
+  covers?(): boolean;
 }
 
 const MENU_DRIFT_RADIUS = 3.5;
+/** Seconds between two pictures of a city nobody sees. */
+const COVERED_DRAW_SEC = 1;
 
 /**
  * Owns the main loop and the screen state machine:
@@ -73,6 +77,10 @@ export class App {
   private readonly screenListeners = new Set<(s: Screen) => void>();
   private last = 0;
   private clock = 0;
+  /** Seconds since the city was last drawn behind a menu that hides it. */
+  private unseen = 0;
+  /** The camera zoom in force. */
+  private zoom = 1;
   private raf = 0;
   private seedCounter: number;
   private ctx: FrameContext;
@@ -100,6 +108,7 @@ export class App {
     this.ctx = this.makeContext(0);
 
     this.settings.subscribe((s) => {
+      if (s.zoom !== this.zoom) this.resize();
       this.run.setAimMode(s.aimMode);
       this.input.reset();
       const level: QualityLevel = s.quality === 'auto' ? this.quality.level : s.quality;
@@ -177,7 +186,7 @@ export class App {
   /** Puts a run on the screen: a new one to be played, a saved one paused where it was left. */
   play(run: Run, screen: 'playing' | 'paused'): void {
     this.run = run;
-    this.run.setView(this.cameraRig.view);
+    this.run.setView(this.cameraRig.playView);
     this.loop.reset();
     this.input.reset();
     this.setup.setDawn(0);
@@ -304,6 +313,10 @@ export class App {
     this.setup.follow(fx, fz);
 
     for (const s of this.systems) s.frame?.(ctx);
+    // A menu that fills the screen hides the city: drawn now and then only, which keeps it ready and the phone cool.
+    this.unseen = this.systems.some((s) => s.covers?.()) ? this.unseen + dt : COVERED_DRAW_SEC;
+    if (this.unseen < COVERED_DRAW_SEC) return;
+    this.unseen = 0;
     this.renderer.render(this.setup.scene, this.cameraRig.camera);
   }
 
@@ -334,9 +347,10 @@ export class App {
 
   private resize(): void {
     const aspect = this.renderer.resize();
-    this.cameraRig.resize(aspect);
+    this.zoom = this.settings.get().zoom;
+    this.cameraRig.resize(aspect, this.zoom);
     this.setup.frame(this.cameraRig.view, this.cameraRig.distance);
-    this.run.setView(this.cameraRig.view);
+    this.run.setView(this.cameraRig.playView);
     this.input.resize();
     const ctx = this.makeContext(0);
     for (const s of this.systems) s.onResize?.(ctx);

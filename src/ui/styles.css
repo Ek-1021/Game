@@ -1233,11 +1233,15 @@
 }
 
 /* The main menu's language switch: the same control, smaller, in the top corner. */
-.lang-switch {
+/* The main menu's corner: the save in use and the language. */
+.menu-corner {
   position: absolute;
   top: calc(var(--safe-t) + 18px);
   right: calc(var(--safe-r) + 18px);
   z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .lang-switch .seg-option {
@@ -1845,6 +1849,7 @@
 
 /* Over a picture the strip runs the width of the page, not of the panel. Drawn as a border image: what lies outside
    the box that way takes no part in scrolling, so the page grows no wider. */
+.menu-settings .actions,
 .menu-challenges .actions,
 .menu-challenge .actions,
 .menu-map-options .actions {
@@ -1855,7 +1860,8 @@
 /* The whole screen is in view: nothing passes under the buttons, so there is nothing to cover (Menus.fits). */
 .menus .screen[data-fits] .actions {
   background: none;
-  border-image: none;
+  /* The source alone: the build drops the shorthand's `none` as a default it need not write. */
+  border-image-source: none;
 }
 
 .menu-characters .actions .btn,

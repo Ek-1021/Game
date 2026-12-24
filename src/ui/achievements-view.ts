@@ -97,9 +97,8 @@ export function resetQuestion(t: Strings, source: AchievementSource): HTMLElemen
   const A = t.achievements;
   const earned = Object.keys(source.store.get().unlocked).length;
   return [
-    h('h2', { class: 'heading' }, A.resetTitle),
-    h('p', { class: 'ach-reset-text' }, A.resetQuestion(earned)),
-    ...(source.world?.active ? [h('p', { class: 'ach-reset-text' }, A.resetWorld)] : []),
+    h('p', { class: 'question' }, A.resetQuestion(earned)),
+    ...(source.world?.active ? [h('p', { class: 'question' }, A.resetWorld)] : []),
   ];
 }
 

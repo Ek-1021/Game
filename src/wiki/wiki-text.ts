@@ -369,10 +369,21 @@ export const wikiEn = {
     danger: (v: number, of: number): string => `${n(v, 0)}/${n(of, 0)}`,
   },
 
+  saves: {
+    title: 'Saves, statistics and the camera',
+    slots: (slots: number): string =>
+      `There are ${n(slots, 0)} saves on this device. Each has its own achievements, its own statistics and one unfinished run; the settings are shared. The button in the corner of the main menu names the save in use and opens the others, where a save can also be erased.`,
+    auto: (sec: number): string =>
+      `The game saves by itself: at every pause, at every choice of a card, when the page is left, and every ${n(sec, 0)} seconds in between. SAVE AND QUIT in the pause menu leads to the main menu, where CONTINUE opens the run paused, just as it was. A run that is won or lost cannot be continued, and a new run takes the place of the unfinished one, after a question.`,
+    stats: 'CAREER in the main menu holds the achievements and the statistics: playtime, runs, wins, the best of a single run, kills of every zombie and more, over all runs of the save. Each of the two pages is reset on its own. With Cheats on, a run adds only its playtime.',
+    zoom: (min: number, max: number): string =>
+      `Camera zoom, in the settings, goes from ${n(min * 100, 0)}% to ${n(max * 100, 0)}%. Closer in, zombies still come from as far away as usual; farther out, they come from beyond the wider view.`,
+  },
+
   achievements: {
     title: 'Achievements',
     intro: (all: number, secret: number): string =>
-      `${n(all, 0)} achievements, listed under ACHIEVEMENTS in the main menu; ${n(secret, 0)} of them are secret until they are earned. They are kept on this device, and RESET ACHIEVEMENTS at the end of the list clears them. Where the game shows what share of all players has one, it counts each player once, by a random number and nothing else.`,
+      `${n(all, 0)} achievements, listed under CAREER in the main menu; ${n(secret, 0)} of them are secret until they are earned. They are kept in the save in use, and RESET ACHIEVEMENTS at the end of the list clears them. Where the game shows what share of all players has one, it counts each player once, by a random number and nothing else.`,
     head: ['Achievement', 'How it is earned'],
     offNote: 'A run with Cheats on, or with crates of your own, earns none. What it had earned before Cheats came on stays.',
   },
@@ -777,10 +788,21 @@ export const wikiTr: WikiText = {
     danger: (v: number, of: number): string => `${nTr(v, 0)}/${nTr(of, 0)}`,
   },
 
+  saves: {
+    title: 'Kayıtlar, istatistikler ve kamera',
+    slots: (slots: number): string =>
+      `Bu cihazda ${nTr(slots, 0)} kayıt vardır. Her birinin başarımları, istatistikleri ve yarım kalan bir oyunu ayrıdır; ayarlar ortaktır. Ana menünün köşesindeki düğme kullanılan kaydı gösterir ve ötekileri açar; bir kayıt oradan silinebilir de.`,
+    auto: (sec: number): string =>
+      `Oyun kendiliğinden kaydedilir: her duraklatmada, her kart seçiminde, sayfadan çıkınca ve arada her ${nTr(sec, 0)} saniyede bir. Duraklatma menüsündeki KAYDET VE ÇIK ana menüye döner; oradaki DEVAM ET oyunu bıraktığın gibi, duraklatılmış açar. Kazanılan ya da kaybedilen oyuna dönülemez. Yeni bir oyun, sana sorduktan sonra yarım kalanın yerine geçer.`,
+    stats: 'Ana menüdeki KARİYER başarımları ve istatistikleri tutar: oynama süresi, oyun sayısı, kazanılanlar, tek oyundaki en iyiler, her zombi türünden öldürülenler ve daha fazlası, o kayıttaki bütün oyunların toplamıyla. İki sayfa ayrı ayrı sıfırlanır. Hileler açıkken yalnızca oynama süresi sayılır.',
+    zoom: (min: number, max: number): string =>
+      `Ayarlardaki Kamera yakınlığı ${pctTr(min)} ile ${pctTr(max)} arasındadır. Yaklaşınca zombiler yine her zamanki uzaklıktan gelir; uzaklaşınca geniş görüntünün dışından gelirler.`,
+  },
+
   achievements: {
     title: 'Başarımlar',
     intro: (all: number, secret: number): string =>
-      `Ana menüdeki BAŞARIMLAR ekranında ${nTr(all, 0)} başarım var; ${nTr(secret, 0)} tanesi kazanılana kadar sırdır. Bu cihazda saklanırlar, listenin sonundaki BAŞARIMLARI SIFIRLA hepsini siler. Oyun, bir başarımı oyuncuların yüzde kaçının kazandığını gösterdiğinde her oyuncuyu bir kez, yalnızca rastgele bir numarayla sayar.`,
+      `Ana menüdeki KARİYER ekranında ${nTr(all, 0)} başarım var; ${nTr(secret, 0)} tanesi kazanılana kadar sırdır. Kullanılan kayıtta saklanırlar, listenin sonundaki BAŞARIMLARI SIFIRLA hepsini siler. Oyun, bir başarımı oyuncuların yüzde kaçının kazandığını gösterdiğinde her oyuncuyu bir kez, yalnızca rastgele bir numarayla sayar.`,
     head: ['Başarım', 'Nasıl kazanılır'],
     offNote: 'Hileler açıkken ya da kendi sandık ayarlarınla oynanan oyunda başarım kazanılmaz. Hileler açılmadan önce kazanılanlar kalır.',
   },

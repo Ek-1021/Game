@@ -1,0 +1,282 @@
+/*
+ * The menu's picture, the three saves, the career's statistics and the camera
+ * zoom's look at the city. Colours are the palette's (src/ui/dom.ts).
+ */
+
+/* ── the soldier on watch, behind the menus ──────────────────
+   The city itself is not seen from the menu (UiSystem.covers), so the picture is opaque. The glow is the
+   same picture's firelight alone, laid over it and flickering; both are placed alike, so they never part. */
+.ui[data-screen='menu'] .menus {
+  --watch-place: 72% 60% / cover no-repeat;
+  --watch: url('../assets/menu/watch.webp');
+  --watch-glow: url('../assets/menu/watch-glow.webp');
+  background: var(--watch) var(--watch-place), var(--c-bg);
+}
+
+.ui[data-screen='menu'] .menus::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--watch-glow) var(--watch-place);
+  mix-blend-mode: plus-lighter;
+  opacity: 0.12;
+  pointer-events: none;
+  animation: firelight 5.3s linear infinite;
+}
+
+@keyframes firelight {
+  0%, 100% { opacity: 0.12; }
+  7% { opacity: 0.3; }
+  13% { opacity: 0.18; }
+  22% { opacity: 0.36; }
+  31% { opacity: 0.14; }
+  40% { opacity: 0.26; }
+  46% { opacity: 0.2; }
+  58% { opacity: 0.4; }
+  66% { opacity: 0.16; }
+  77% { opacity: 0.32; }
+  88% { opacity: 0.22; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui[data-screen='menu'] .menus::before {
+    animation: none;
+  }
+}
+
+/* Upright: the soldier stands above the title, the street below them fades into the dark under the buttons. */
+@media (orientation: portrait) and (max-width: 760px) {
+  .ui[data-screen='menu'] .menus {
+    /* As high as 58% of the screen, and never narrower than it. */
+    --watch-place: 50% 0 / max(100%, 53.5vh) auto no-repeat;
+    --watch: linear-gradient(0deg, var(--c-bg) 42%, transparent 62%) 0 0 / 100% 100%, url('../assets/menu/watch-tall.webp');
+    --watch-glow: url('../assets/menu/watch-tall-glow.webp');
+  }
+
+  .menus .menu-main.screen {
+    background: none;
+  }
+
+  /* One line, low: the soldier keeps his place above it. */
+  .menu-main .title {
+    font-size: min(21vw, 92px);
+    white-space: nowrap;
+  }
+
+  /* One in each corner, over the houses. */
+  .menu-corner {
+    left: calc(var(--safe-l) + 18px);
+    justify-content: space-between;
+  }
+
+  .menus .menu-saves.screen {
+    background: var(--c-scrim);
+  }
+}
+
+@media (orientation: portrait) and (max-width: 760px) and (max-height: 860px) {
+  .menu-main .story {
+    display: none;
+  }
+}
+
+/* ── the main menu ── */
+
+.actions-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn.continue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  align-content: center;
+  gap: 0 14px;
+}
+
+.btn-note {
+  font-family: var(--font-text);
+  font-weight: 500;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+.slot-button.cut {
+  --cut: 8px;
+  --edge: var(--c-line-strong);
+  --fill: var(--c-panel-raised);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 11px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.slot-button svg {
+  width: 18px;
+  height: 18px;
+  fill: var(--c-text-dim);
+}
+
+.slot-button:hover,
+.slot-button:focus-visible {
+  --edge: var(--c-warm);
+}
+
+/* ── the three saves ── */
+
+.menus .menu-saves .menu-panel {
+  width: min(100%, 36rem);
+}
+
+.slot-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slot-card {
+  --cut: 12px;
+  --edge: var(--c-line-strong);
+  --fill: var(--c-panel-raised);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+}
+
+.slot-card.current {
+  --edge: var(--c-warm);
+}
+
+.slot-pick {
+  display: grid;
+  gap: 3px;
+  align-content: center;
+  min-height: 84px;
+  padding: 14px 18px;
+  text-align: left;
+  color: var(--c-text);
+}
+
+.slot-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 25px;
+  line-height: 1.1;
+}
+
+.slot-current {
+  font-family: var(--font-text);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--c-warm);
+}
+
+.slot-line {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--c-text-dim);
+}
+
+.slot-line.waiting {
+  color: var(--c-text);
+}
+
+.slot-erase {
+  min-width: 64px;
+  padding: 0 16px;
+  border-left: 1px solid var(--c-line);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  color: var(--c-text-dim);
+}
+
+.slot-pick:focus-visible,
+.slot-erase:focus-visible {
+  outline: 2px solid var(--c-warm);
+  outline-offset: -5px;
+}
+
+.slot-erase:hover {
+  color: var(--c-text);
+}
+
+/* ── the career ── */
+
+.menu-career .seg {
+  align-self: flex-start;
+}
+
+.career-playtime {
+  margin: 0;
+}
+
+.career-playtime dt {
+  font-size: 15px;
+  color: var(--c-text-dim);
+}
+
+.career-playtime dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(46px, 8vw, 68px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.menu-totals .run-tally,
+.menu-totals .stats-section {
+  max-width: 40rem;
+}
+
+/* A gun's name is longer than a number: a line of its own. */
+.menu-totals [data-total='gun'] {
+  grid-column: 1 / -1;
+}
+
+.menu-totals .hint {
+  margin: 0;
+}
+
+/* ── the camera zoom: the city in sight while the slider moves ── */
+
+.menus .screen .menu-panel > *,
+.menus .settings > * {
+  transition: opacity 0.12s linear;
+}
+
+.ui .menus.peek,
+.ui .menus.peek::before {
+  background: none;
+  animation: none;
+}
+
+.ui .menus.peek .screen {
+  background: none;
+}
+
+.menus.peek .menu-panel > :not(.settings),
+.menus.peek .settings > :not(.zoom-row) {
+  opacity: 0;
+}
+
+.menus.peek .zoom-row {
+  padding-inline: 14px;
+  border-color: transparent;
+  background: var(--c-scrim);
+}

@@ -9,6 +9,8 @@
   eşyaları, ağaçlar), arkasına geçilince açılan binalar ve aydınlık gündüz modu. Her şey `docs/handover/sehir-devri.md`'de;
   Eren beğenmezse eskiye dönüş `docs/handover/eski-modeller.md`'de. Meydan okumalar, başarımlar ve zengin sandıklar beta 1.5'te,
   yarı gerçekçi karakter ve silahlar beta 1.4'te geldi (`docs/handover/yari-gercekci.md`).
+- Dalda hazır, yayın onayı ve sürüm adı bekliyor (2026-12-24): menünün arkasında ateş başındaki asker, markasız silah adları,
+  üç kayıt ve DEVAM ET, bütün oyunların istatistikleri (KARİYER), kamera yakınlığı. Kararlar `docs/handover/tasks-2026-12-24.md`'de.
 - Yarı gerçekçi tarza geçiş sürüyor (Eren'in kararı, 2026-12-24).
   **Hâlâ low poly olanlar:** alev ve patlama parçaları, XP küreleri, arayüz simgeleri.
 - `claude/hizlandirma-yarim` (yalnız `src/render/art/ao.ts`): yarım, denenmemiş hızlandırma işinin yedeği. Eren durdurdu;
@@ -25,6 +27,8 @@
   `CHARACTER_VIEW.detailBodies` ve grafik ayarları.
 - Grafik ayarı yeniden Otomatik yapılınca başlangıç düzeyi sayfa yenilenene kadar yeniden hesaplanmaz.
 - `npm run e2e` Windows'ta başlamaz (npm/npx kabuksuz çalıştırılıyor).
+- iPhone ve iPad'de Safari, 7 gün Safari kullanılıp oyuna hiç girilmezse kayıtları silebilir; ana ekrana eklenen oyunda bu olmaz
+  ama onun kayıtları Safari'dekilerden ayrıdır. Kayıtlar yalnızca cihazda durur.
 - Gerçek telefonda ve Safari'de ses denenmedi.
 - Telefonda ana ekrana ekleme ve oradan açılış gerçek cihazda denenmedi.
 
@@ -48,7 +52,7 @@
   Çalışmıyorsa Eren'den güvenli formla yenisi istenir, sohbete yazılmaz.
 - "Yapılacaklar" sayfası (claude.ai artifact) Eren'in listesidir. Açık onayı olmadan madde
   silinmez. Steam şimdilik öncelik değil.
-- Müzikler Gemini'yle yapıldı. Google'ın koşullarında ticari kullanıma açık izin cümlesi bulunamadı; Steam'den önce
+- Müzikler ve ana menünün resmi Gemini'yle yapıldı. Google'ın koşullarında ticari kullanıma açık izin cümlesi bulunamadı; Steam'den önce
   yeniden bakılacak.
 
 ## Geçmiş

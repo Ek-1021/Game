@@ -25,12 +25,12 @@
 /* ── the screen ──────────────────────────────────────────── */
 
 /* A list this long is read on its own: the scrim reaches the far edge, and the buttons stay under the thumb. */
-.menus .menu-achievements.screen {
+.menus .menu-career.screen {
   padding-bottom: 0;
   background: linear-gradient(90deg, var(--c-scrim) 0%, var(--c-scrim) 74%, var(--c-scrim-soft) 100%);
 }
 
-.menu-achievements .menu-panel {
+.menu-career .menu-panel {
   width: min(100%, 62rem);
   gap: 20px;
 }
@@ -165,7 +165,7 @@
   color: var(--c-text-dim);
 }
 
-.menu-achievements .actions {
+.menu-career .actions {
   position: sticky;
   bottom: 0;
   z-index: 1;
@@ -176,11 +176,11 @@
   border-image: linear-gradient(to bottom, transparent 0, var(--c-bg) 18px) fill 0 / 0 / 0 100vw;
 }
 
-.menu-achievements .actions .btn {
+.menu-career .actions .btn {
   width: min(100%, 20rem);
 }
 
-.ach-reset-text {
+.question {
   margin: 0;
   max-width: 44ch;
   font-size: 16px;
@@ -282,7 +282,7 @@
 }
 
 @media (orientation: portrait) and (max-width: 760px) {
-  .menus .menu-achievements.screen {
+  .menus .menu-career.screen {
     background: var(--c-scrim);
   }
 
@@ -296,7 +296,7 @@
     height: 56px;
   }
 
-  .menu-achievements .actions .btn {
+  .menu-career .actions .btn {
     width: 100%;
   }
 
@@ -310,11 +310,11 @@
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
-  .menu-achievements .menu-panel {
+  .menu-career .menu-panel {
     gap: 14px;
   }
 
-  .menu-achievements .actions {
+  .menu-career .actions {
     padding-bottom: calc(var(--safe-b) + 14px);
   }
 

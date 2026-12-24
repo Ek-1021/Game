@@ -99,6 +99,20 @@ describe('CityView', () => {
     expect(view.hasChunk(-1, 0)).toBe(false);
   });
 
+  it('draws the chunks a zoomed-out camera sees beyond the 3×3, and lets them go again', () => {
+    const f = fakeBuilder();
+    const view = new CityView(new Scene(), QUALITY.high, { builder: f.build });
+    view.onRunStart(newRun());
+    // In the middle of chunk (0, 0), 50 m to the north on screen: a row more is needed.
+    const wide = { minX: -15, maxX: 15, minZ: -66, maxZ: 30 };
+    for (let i = 0; i < 12; i++) view.update(20, 20, wide);
+    expect(view.hasChunk(0, -2)).toBe(true);
+    expect(view.hasChunk(0, 2)).toBe(false);
+    expect(view.chunkCount).toBe(10);
+    view.update(20, 20);
+    expect(view.chunkCount).toBe(9);
+  });
+
   it('replaces the whole city when a new run starts', () => {
     const f = fakeBuilder();
     const view = new CityView(new Scene(), QUALITY.high, { builder: f.build });

@@ -26,6 +26,7 @@ describe('SettingsStore', () => {
       quality: 'auto',
       showFps: false,
       extraInfo: true,
+      zoom: 1,
       lang: 'en',
       cheats: false,
       character: 'soldier',

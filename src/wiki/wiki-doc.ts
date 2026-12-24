@@ -25,6 +25,8 @@ import {
 import { formatTime, LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
 import { ACHIEVEMENT_GROUPS, ACHIEVEMENTS } from '../achievements/definitions';
 import { UI } from '../config/palette';
+import { AUTOSAVE_SEC, SLOTS } from '../save/slots';
+import { ZOOM } from '../settings/settings';
 import { gunMaxLevel } from '../sim/stats';
 import { achievementHow } from '../ui/achievement-text';
 import { challengeTerms } from '../ui/challenge-terms';
@@ -870,10 +872,21 @@ export function wikiDocument(lang: Lang, meta: WikiMeta | null, data: WikiData =
       crates(data, t, w),
       modes(data, t, w),
       challenges(t, w),
+      saves(w),
       achievements(t, w),
       map(data, t, w),
       cheats(data, t, w),
     ],
+  };
+}
+
+/** What is kept between visits, and how the player looks at the city. */
+function saves(w: WikiText): Section {
+  const S = w.saves;
+  return {
+    id: 'saves',
+    title: S.title,
+    blocks: [S.slots(SLOTS.length), S.auto(AUTOSAVE_SEC), S.stats, S.zoom(ZOOM.min, ZOOM.max)].map((text): Block => ({ type: 'p', text })),
   };
 }
 

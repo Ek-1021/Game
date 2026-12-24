@@ -3,6 +3,7 @@ import { counterFor, WorldStats } from './achievements/world-stats';
 import { AchievementSystem } from './app/achievement-system';
 import { App } from './app/app';
 import { bindDebugKeys, parseAt, spawnDebugCrowd, teleportDebug } from './app/debug';
+import { SaveSystem } from './app/save-system';
 import { keepOffline, registerOffline } from './app/offline';
 import { AudioEngine } from './audio/audio-engine';
 import { connectAudio } from './audio/connect';
@@ -70,9 +71,18 @@ const worldStats = new WorldStats(achievementStore, {
 });
 const achievements = new AchievementSystem(achievementStore, () => app.settings.get().cheats, worldStats);
 app.addSystem(achievements);
-const saveAchievements = (): void => achievements.save();
-window.addEventListener('pagehide', saveAchievements);
-document.addEventListener('visibilitychange', saveAchievements);
+const saves = new SaveSystem(app, {
+  storage: browserStorage(),
+  achievements,
+  cheatsOn: () => app.settings.get().cheats,
+  aimMode: () => app.settings.get().aimMode,
+});
+app.addSystem(saves);
+const save = (): void => saves.save();
+window.addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', save);
+// Installed on the home screen, the game may ask the device to keep its saves when space runs short.
+if (matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) void navigator.storage?.persist?.().catch(() => false);
 window.addEventListener('online', () => worldStats.reconnected());
 window.addEventListener('load', () => worldStats.refresh(), { once: true });
 // Each gun's card picture is drawn once, the first time it is needed.
@@ -81,6 +91,7 @@ const portraits = new Map<CharacterId, string | null>();
 const ui = new UiSystem(root, app, {
   sfx: audio,
   achievements,
+  saves,
   thumbnail: (gun) => {
     if (!cast) return null;
     if (!gunPictures.has(gun)) gunPictures.set(gun, gunPicture(cast, gun, 256) || null);

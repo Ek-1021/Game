@@ -173,11 +173,22 @@ duraklatma menüsünden yine açılır. Tamamlanan işaretlenir ve kendi başar�
 | Devler Gecesi | Gece, yalnızca roketatar; yalnızca Azmanlar ve belli aralıklarla Dev |
 | Cam Adam | Can 1, hasar üç kat |
 
-**Başarımlar**
+**Kayıtlar**
 
-Ana menüdeki **BAŞARIMLAR** ekranında 50 başarım var; dördü kazanılana kadar sırdır. Kazanılmayanlar soluktur ve
+Cihazda 3 kayıt vardır; her birinin başarımları, istatistikleri ve yarım kalan oyunu ayrıdır, ayarlar ortaktır. Oyun
+kendiliğinden kaydedilir (duraklatınca, kart seçince, sayfadan çıkınca, oynarken 30 saniyede bir). Duraklatma menüsündeki
+**KAYDET VE ÇIK** ana menüye döner, oradaki **DEVAM ET** oyunu duraklatılmış açar. Biten oyunun kaydı silinir; yarım oyun
+varken yenisini başlatmak önce sorar. Kayıt ana menünün köşesinden değiştirilir ya da silinir.
+
+**Kariyer**
+
+Ana menüdeki **KARİYER** iki sayfadır: başarımlar ve o kayıttaki bütün oyunların istatistikleri (oynama süresi, oyun sayısı,
+kazanılanlar, en iyiler, türüne göre öldürülen zombiler …). İkisi ayrı ayrı sıfırlanır. Hileler açıkken istatistiklere
+yalnızca oynama süresi eklenir.
+
+50 başarım var; dördü kazanılana kadar sırdır. Kazanılmayanlar soluktur ve
 resimleri yerine kilit görünür. Oyun sırasında kazanılan, köşede bir bildirimle söylenir ve sonuç ekranında listelenir.
-Cihazda saklanır; listenin sonundaki **BAŞARIMLARI SIFIRLA** önce sorar, sonra hepsini siler. Oyuncuların yüzde kaçının
+Kayıtta saklanır; listenin sonundaki **BAŞARIMLARI SIFIRLA** önce sorar, sonra hepsini siler. Oyuncuların yüzde kaçının
 kazandığı, kişisel bilgi tutmayan küçük bir sayaçtan gelir (`server/achievements/`): sayaca ulaşılamazsa ya da henüz 10
 oyuncu yoksa yüzde görünmez, oyun aynı çalışır. Sıfırlamak bu yüzdeleri değiştirmez.
 
@@ -203,6 +214,7 @@ rehberi açar (internetsiz de açılır).
 - Sekme değişir ya da ekran kilitlenirse oyun kendiliğinden duraklar.
 - Oyun İngilizce açılır. Ana menünün sağ üst köşesindeki **EN | TR** düğmesiyle ya da
   **Ayarlar → Dil** satırından Türkçe seçilebilir; seçim saklanır.
+- **Ayarlar → Kamera yakınlığı** kamerayı %70 ile %200 arasında uzaklaştırır ya da yaklaştırır; kaydırırken şehir görünür.
 - Ana ekrana eklenebilir: iPhone/iPad'de Safari'de **Paylaş → Ana Ekrana Ekle**; Android'de
   Chrome'un ⋮ menüsündeki ana ekrana ekleme / uygulamayı yükleme seçeneği. Simgeden açılınca
   adres çubuğu olmadan açılır; Android'de tam ekran, iOS'ta durum çubuğu görünür kalır.
@@ -241,7 +253,7 @@ simgeler), internetsiz açılışı, hileleri (artı ve eksi düğmelerine gerç
 ve kaydırılabilir olmasını, model laboratuvarını, beta 1.0 silahlarını (tambur, değiştirme sorusu, oyunda pompalı) ve beta 1.1'i
 (istatistik satırının açılması, silah seçince kaydırmanın yerinde kalması, Eklentiler hilesi, Hızlı Doldurucu, Diriliş), oyun içi
 rehberi, beta 1.2'nin dört silahını (Silahlar hilesiyle alınıp yürüyenlere ateş edilir; Napalm dahil), meydan okumaları,
-özel sandıkları ve başarımları (kazanma, saklama, hileyle kapanma, sıfırlama) dener; her sayfada konsol hatası sıfır
+özel sandıkları, başarımları (kazanma, saklama, hileyle kapanma, sıfırlama) ve kayıtları (devam etme, üç kayıt, istatistikler, kamera yakınlığı) dener; her sayfada konsol hatası sıfır
 olmalıdır. Hepsi geçerse çıkış kodu 0'dır. `--webkit` aynı ekran denetimini, gece ve silah denetimlerini Safari'nin motoru
 WebKit'te iPhone ve iPad biçimleriyle de yapar (`npx playwright install webkit` ister);
 `--shots <klasör>` her ekranın görüntüsünü kaydeder. Akışlar `e2e/shards.mjs`'teki parçalara bölünmüştür
@@ -288,6 +300,8 @@ Diğer adres parametreleri:
 - `src/assets/models/`: karakter ve silah modelleri ve kaynakları (`CREDITS.md`); `scripts/models/` yapar.
 - `src/achievements/`: başarımların listesi, kaydı, oyundan takibi ve dünya yüzdeleri; `server/achievements/` sayacın kendisi
   (Cloudflare Worker, kendi README'si var).
+- `src/save/`: üç kayıt, yarım kalan oyun ve bütün oyunların istatistikleri; `src/sim/run-save.ts` bir oyunu yazar ve okur.
+- `src/assets/menu/`: ana menünün resmi (Eren Gemini ile yaptı) ve üstünde titreyen ateş ışığı.
 - `src/assets/badges/`: başarım rozetleri; `scripts/badges/cut_badges.py` tek bir resimden keser.
 - `src/audio/samples/`: CC0 ses kayıtları ve kaynakları (`CREDITS.md`); `scripts/sounds/build_sounds.py` keser, müziği `build_music.py`.
 - `src/config/`: renkler yalnızca `palette.ts`'de, denge sayıları yalnızca `balance.ts`'de,

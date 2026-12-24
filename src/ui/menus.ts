@@ -8,7 +8,7 @@
  * focus on the same control.
  */
 import { formatTime, LANG_CODES, LANG_NAMES, LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
-import { customCrates, type Quality, type Settings } from '../settings/settings';
+import { customCrates, ZOOM, type Quality, type Settings } from '../settings/settings';
 import type { AimMode } from '../sim/input';
 import {
   ATTACHMENT_IDS,
@@ -72,10 +72,18 @@ import { swapPreview } from '../sim/upgrades';
 import { swapContent } from './swap-confirm';
 import { attachmentDesc } from './levelup';
 import { wikiContent } from './wiki-view';
+import { careerStats } from './career-stats';
+import { runLine, slotButton, slotCard } from './saves-view';
+import type { SaveSource } from '../app/save-system';
+import type { RunInfo } from '../save/run-store';
+import type { SlotId } from '../save/slots';
 import { achievementsList, earnedInRun, resetQuestion, voidNote, writeShares } from './achievements-view';
 import type { AchievementSource } from '../app/achievement-system';
 import { magazineText } from './ammo-text';
 import type { WikiDoc } from '../wiki/wiki-doc';
+
+/** How long (ms) the city stays in sight after the zoom slider is let go. */
+const PEEK_MS = 700;
 
 const isAttachmentId = (id: string): id is AttachmentId => id in ATTACHMENTS;
 import { clear, h } from './dom';
@@ -179,6 +187,8 @@ export interface MenusDeps {
   portrait?: (character: CharacterId) => string | null;
   /** The achievements; without them the main menu has no way to their screen. */
   achievements?: AchievementSource;
+  /** The three saves; without them there is nothing to go on with, and no statistics of all runs. */
+  saves?: SaveSource;
 }
 
 /** Live controls of the open settings screen. */
@@ -206,6 +216,7 @@ export class Menus {
   private readonly statsOpen = new WeakMap<object, Set<StatKey>>();
   /** Whether the loot rarities are open on the map's options. */
   private raritiesOpen = false;
+  private peekTimer: ReturnType<typeof setTimeout> | null = null;
 
   /**
    * Marks the open screen while all of it is in view (`data-fits`): the dark
@@ -267,8 +278,12 @@ export class Menus {
     if (this.el.querySelector('span.character-art, .gun-tile-art svg')) this.redraw();
   }
 
+  /** The first screen: at most five ways on, the unfinished run first of them. */
   showMain(): void {
     const t = this.t;
+    const main = () => this.showMain();
+    const { saves } = this.deps;
+    const waiting = saves?.unfinished() ?? null;
     const langs = radioGroup<Lang>(
       t.settings.language,
       LANGS.map((id) => [id, LANG_CODES[id]] as const),
@@ -278,21 +293,41 @@ export class Menus {
     langs.el.classList.add('lang-switch');
     langs.set(this.deps.settings.get().lang);
     this.open('menu-main', [
-      // A compact switch in the corner, so a player who cannot read English finds it at once.
-      langs.el,
+      h('div', { class: 'menu-corner' }, [
+        ...(saves
+          ? [
+              slotButton(t, saves.slot, () => {
+                this.deps.actions.sound?.();
+                this.showSaves(main);
+              }),
+            ]
+          : []),
+        // A compact switch, so a player who cannot read English finds it at once.
+        langs.el,
+      ]),
       h('div', { class: 'menu-panel' }, [
         h('h1', { class: 'title' }, t.gameTitle),
         h('p', { class: 'tagline' }, t.tagline),
         h('p', { class: 'story' }, t.story),
         h('nav', { class: 'actions' }, [
-          this.button(t.menu.play, () => this.showModes(() => this.showMain()), 'primary'),
-          ...(this.deps.achievements ? [this.button(t.achievements.title, () => this.showAchievements(() => this.showMain()))] : []),
-          this.button(t.menu.settings, () => this.showSettings(() => this.showMain())),
-          this.wikiButton(() => this.showMain()),
+          ...(waiting ? [this.continueButton(waiting)] : []),
+          this.button(t.menu.play, () => this.showModes(main), waiting ? '' : 'primary'),
+          ...(saves && this.deps.achievements ? [this.button(t.career.title, () => this.showCareer(main))] : []),
+          h('div', { class: 'actions-pair' }, [this.button(t.menu.settings, () => this.showSettings(main)), this.wikiButton(main)]),
         ]),
       ]),
     ]);
-    this.redrawOpen = () => this.showMain();
+    this.redrawOpen = main;
+  }
+
+  /** Goes on with the run left unfinished, and says where it stands. */
+  private continueButton(run: RunInfo): HTMLButtonElement {
+    const b = this.button(this.t.menu.continueRun, () => {
+      // It cannot be read any more: the menu without it.
+      if (!this.deps.saves?.resume()) this.showMain();
+    }, 'primary continue');
+    b.append(h('span', { class: 'btn-note' }, runLine(this.t, run)));
+    return b;
   }
 
   /**
@@ -424,7 +459,6 @@ export class Menus {
    * the run; the button under it opens the map's options.
    */
   showMaps(back: () => void): void {
-    const a = this.deps.actions;
     const t = this.t;
     const M = t.maps;
     const s = this.deps.settings.get();
@@ -443,7 +477,7 @@ export class Menus {
       card.addEventListener('click', () => {
         this.deps.actions.sound?.();
         this.deps.settings.update({ map: id });
-        a.play();
+        this.play(() => this.showMaps(back));
       });
       const options = this.button(M.options, () => this.showMapOptions(id, () => this.showMaps(back)));
       options.classList.add('map-options-open');
@@ -502,7 +536,7 @@ export class Menus {
       h('div', { class: 'menu-panel' }, [
         challengeSheet(t, id, this.challengesWon().includes(id)),
         h('nav', { class: 'actions' }, [
-          ...(reading ? [] : [this.button(t.challenges.play, () => this.deps.actions.play(id), 'primary')]),
+          ...(reading ? [] : [this.button(t.challenges.play, () => this.play(() => this.showChallenge(id, back, reading), id), 'primary')]),
           this.button(t.menu.back, back, reading ? 'primary' : ''),
         ]),
       ]),
@@ -667,27 +701,52 @@ export class Menus {
     return doc;
   }
 
-  /** The pause menu; the Cheats button is there only while the Cheats setting is on (V3). */
-  /** Every achievement, earned or not, and the way to start over. */
-  showAchievements(back: () => void): void {
-    const source = this.deps.achievements;
-    if (!source) return;
-    const A = this.t.achievements;
-    const reset = this.button(A.reset, () => this.showAchievementsReset(() => this.showAchievements(back)));
+  /**
+   * The career: the achievements and the statistics of all runs, two pages of
+   * one screen. `tab` is the page it opens on, and the one it comes back to.
+   */
+  showCareer(back: () => void, tab: 'achievements' | 'stats' = 'achievements'): void {
+    const { achievements: source, saves } = this.deps;
+    if (!source || !saves) return;
+    const t = this.t;
+    const K = t.career;
+    const again = () => this.showCareer(back, tab);
+    const tabs = radioGroup<'achievements' | 'stats'>(
+      K.title,
+      [
+        ['achievements', K.achievements],
+        ['stats', K.stats],
+      ],
+      (v) => {
+        this.deps.actions.sound?.();
+        this.showCareer(back, v);
+        this.el.querySelector<HTMLElement>(`[data-key="career:${v}"]`)?.focus({ preventScroll: true });
+      },
+      'career',
+    );
+    tabs.set(tab);
+    const onStats = tab === 'stats';
+    const totals = saves.totals();
+    const reset = onStats
+      ? this.button(K.reset, () => this.showCareerReset(again))
+      : this.button(t.achievements.reset, () => this.showAchievementsReset(again));
     reset.classList.add('ach-reset');
-    reset.disabled = Object.keys(source.store.get().unlocked).length === 0;
-    this.open('menu-achievements', [
+    reset.disabled = onStats ? totals.sums.runs === 0 && totals.sums.playSec === 0 : Object.keys(source.store.get().unlocked).length === 0;
+    this.open(`menu-career menu-${onStats ? 'totals' : 'achievements'}`, [
       h('div', { class: 'menu-panel' }, [
-        h('h2', { class: 'heading' }, A.title),
-        ...achievementsList(this.t, source),
+        h('h2', { class: 'heading' }, K.title),
+        tabs.el,
+        ...(onStats ? careerStats(t, totals) : achievementsList(t, source)),
         reset,
-        h('nav', { class: 'actions' }, [this.button(this.t.menu.back, back, 'primary')]),
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
       ]),
     ]);
-    this.writeShares();
-    source.world?.refresh();
+    if (!onStats) {
+      this.writeShares();
+      source.world?.refresh();
+    }
     this.back = back;
-    this.redrawOpen = () => this.showAchievements(back);
+    this.redrawOpen = again;
   }
 
   /** The world's shares in the open list of achievements, as far as they are known now. */
@@ -695,25 +754,100 @@ export class Menus {
     if (this.deps.achievements) writeShares(this.el, this.t, this.deps.achievements);
   }
 
-  /** Asks before the achievements are erased; keeping them is the answer in reach. */
+  /** A question before something is lost for good; keeping it is the answer in reach. */
+  private ask(kind: string, title: string, text: Node[], no: string, yes: string, back: () => void, onYes: () => void): void {
+    this.open(`menu-question ${kind}`, [
+      h('div', { class: 'menu-panel', role: 'alertdialog', 'aria-label': title }, [
+        h('h2', { class: 'heading' }, title),
+        ...text,
+        h('nav', { class: 'actions' }, [this.button(no, back, 'primary'), this.button(yes, onYes)]),
+      ]),
+    ]);
+    this.back = back;
+  }
+
+  /** Asks before the achievements are erased. */
   private showAchievementsReset(back: () => void): void {
     const source = this.deps.achievements;
     if (!source) return;
     const A = this.t.achievements;
-    const erase = () => {
+    this.ask('menu-achievements-reset', A.resetTitle, resetQuestion(this.t, source), A.resetNo, A.resetYes, back, () => {
       source.store.reset();
       back();
-    };
-    this.open('menu-achievements-reset', [
-      h('div', { class: 'menu-panel', role: 'alertdialog', 'aria-label': A.resetTitle }, [
-        ...resetQuestion(this.t, source),
-        h('nav', { class: 'actions' }, [this.button(A.resetNo, back, 'primary'), this.button(A.resetYes, erase)]),
-      ]),
-    ]);
-    this.back = back;
+    });
     this.redrawOpen = () => this.showAchievementsReset(back);
   }
 
+  private showCareerReset(back: () => void): void {
+    const { saves } = this.deps;
+    if (!saves) return;
+    const K = this.t.career;
+    this.ask('menu-totals-reset', K.resetTitle, [h('p', { class: 'question' }, K.resetQuestion)], K.resetNo, K.resetYes, back, () => {
+      saves.resetTotals();
+      back();
+    });
+    this.redrawOpen = () => this.showCareerReset(back);
+  }
+
+  /** The three saves: a tap on one goes on with it, back in the main menu. */
+  showSaves(back: () => void): void {
+    const { saves } = this.deps;
+    if (!saves) return;
+    const t = this.t;
+    const S = t.saves;
+    const again = () => this.showSaves(back);
+    const cards = saves.slots().map((info) =>
+      slotCard(
+        t,
+        info,
+        info.slot === saves.slot,
+        () => {
+          this.deps.actions.sound?.();
+          saves.select(info.slot);
+          back();
+        },
+        () => {
+          this.deps.actions.sound?.();
+          this.showEraseSave(info.slot, again);
+        },
+      ),
+    );
+    this.open('menu-saves', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, S.title),
+        h('p', { class: 'hint' }, S.hint),
+        h('ul', { class: 'slot-list' }, cards),
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back)]),
+      ]),
+    ]);
+    this.el.querySelector<HTMLElement>(`[data-key="slot:${saves.slot}"]`)?.focus({ preventScroll: true });
+    this.back = back;
+    this.redrawOpen = again;
+  }
+
+  private showEraseSave(slot: SlotId, back: () => void): void {
+    const S = this.t.saves;
+    this.ask('menu-save-erase', S.eraseTitle(slot), [h('p', { class: 'question' }, S.eraseQuestion)], S.eraseNo, S.eraseYes, back, () => {
+      this.deps.saves?.erase(slot);
+      back();
+    });
+    this.redrawOpen = () => this.showEraseSave(slot, back);
+  }
+
+  /** Starts a run; one left unfinished would be lost to it, so that is asked first. */
+  private play(back: () => void, challenge?: ChallengeId): void {
+    const waiting = this.deps.saves?.unfinished() ?? null;
+    if (!waiting) {
+      this.deps.actions.play(challenge);
+      return;
+    }
+    const S = this.t.saves;
+    const text = h('p', { class: 'question' }, S.replaceQuestion(runLine(this.t, waiting)));
+    this.ask('menu-replace', S.replaceTitle, [text], S.replaceNo, S.replaceYes, back, () => this.deps.actions.play(challenge));
+    this.redrawOpen = () => this.play(back, challenge);
+  }
+
+  /** The pause menu; the Cheats button is there only while the Cheats setting is on (V3). */
   showPause(run: CheatSource): void {
     const a = this.deps.actions;
     const t = this.t;
@@ -731,7 +865,7 @@ export class Menus {
           this.button(t.menu.settings, () => this.showSettings(() => this.showPause(run))),
           ...(cheats ? [this.button(t.menu.cheats, () => this.showCheats(run, () => this.showPause(run)), 'cheat')] : []),
           this.wikiButton(() => this.showPause(run)),
-          this.button(t.menu.mainMenu, () => a.mainMenu()),
+          this.button(this.deps.saves ? t.menu.saveQuit : t.menu.mainMenu, () => a.mainMenu()),
         ]),
       ]),
     ]);
@@ -1005,6 +1139,25 @@ export class Menus {
     ], (v) => set({ quality: v }));
     const fps = toggle(t, S.showFps, () => set({ showFps: !store.get().showFps }));
     const extra = toggle(t, S.extraInfo, () => set({ extraInfo: !store.get().extraInfo }));
+    const zoom = h('input', {
+      type: 'range',
+      min: ZOOM.min * 100,
+      max: ZOOM.max * 100,
+      step: ZOOM.step * 100,
+      'aria-label': S.zoom,
+      class: 'slider',
+      'data-key': 'settings-zoom',
+    });
+    const zoomText = h('output', { class: 'slider-value', 'aria-hidden': 'true' });
+    // The city shows through while the camera moves, so the choice is made by eye.
+    zoom.addEventListener('input', () => {
+      this.peek(true);
+      store.update({ zoom: Number(zoom.value) / 100 });
+    });
+    zoom.addEventListener('change', () => {
+      this.deps.actions.sound?.();
+      this.peek(false);
+    });
     // Yes or No, as Eren asked; the last row, under everything else.
     const cheats = radioGroup<'yes' | 'no'>(S.cheats, [
       ['yes', S.yes],
@@ -1014,6 +1167,8 @@ export class Menus {
     const row = (label: string, ...controls: (Node | string)[]) =>
       h('div', { class: 'row' }, [h('span', { class: 'row-label' }, label), h('div', { class: 'row-controls' }, controls)]);
 
+    const zoomRow = row(S.zoom, zoom, zoomText);
+    zoomRow.classList.add('zoom-row');
     this.open('menu-settings', [
       h('div', { class: 'menu-panel' }, [
         h('h2', { class: 'heading' }, S.title),
@@ -1023,6 +1178,8 @@ export class Menus {
           hint,
           row(S.volume, volume, readout, mute.el),
           row(S.quality, quality.el),
+          zoomRow,
+          h('p', { class: 'hint' }, S.zoomHint),
           row(S.extraInfo, extra.el),
           h('p', { class: 'hint' }, S.extraInfoHint),
           row(S.showFps, fps.el),
@@ -1044,6 +1201,10 @@ export class Menus {
         if (volume.value !== v) volume.value = v;
         readout.textContent = v;
         mute.set(s.muted);
+        const z = String(Math.round(s.zoom * 100));
+        if (zoom.value !== z) zoom.value = z;
+        zoomText.textContent = S.zoomValue(s.zoom);
+        zoom.setAttribute('aria-valuetext', S.zoomValue(s.zoom));
         quality.set(s.quality);
         fps.set(s.showFps);
         extra.set(s.extraInfo);
@@ -1505,7 +1666,27 @@ export class Menus {
     return true;
   }
 
+  /** True while the city can be seen through the open menu. */
+  get peeking(): boolean {
+    return this.peekTimer !== null || this.el.classList.contains('peek');
+  }
+
+  /** Shows the city through the menu; let go, the menu comes back a moment later. */
+  private peek(on: boolean): void {
+    if (this.peekTimer !== null) clearTimeout(this.peekTimer);
+    this.peekTimer = null;
+    if (on) this.el.classList.add('peek');
+    else this.peekTimer = setTimeout(() => this.endPeek(), PEEK_MS);
+  }
+
+  private endPeek(): void {
+    if (this.peekTimer !== null) clearTimeout(this.peekTimer);
+    this.peekTimer = null;
+    this.el.classList.remove('peek');
+  }
+
   hide(): void {
+    this.endPeek();
     this.el.hidden = true;
     this.settingsView = null;
     this.back = null;
@@ -1515,6 +1696,7 @@ export class Menus {
 
   /** Replaces the open screen with `content` and focuses its first button. */
   private open(kind: string, content: (Node | string)[]): void {
+    this.endPeek();
     this.settingsView = null;
     this.back = null;
     this.redrawOpen = null;

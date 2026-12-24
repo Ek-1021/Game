@@ -11,6 +11,9 @@ import type { KeyValueStorage } from '../settings/settings';
 export const SLOTS = [1, 2, 3] as const;
 export type SlotId = (typeof SLOTS)[number];
 
+/** Real seconds of play between two saves of the run. */
+export const AUTOSAVE_SEC = 30;
+
 export const SLOT_KEY = 'son-nobet.slot.v1';
 
 /** Where a save keeps what `key` names. */

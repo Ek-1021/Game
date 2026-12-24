@@ -162,7 +162,7 @@ export class Run {
   offer: GunOffer | null = null;
   readonly spawner: SpawnDirector;
   readonly crates: CrateDirector;
-  readonly flow = new FlowField(SIM.flowRadiusCells);
+  flow = new FlowField(SIM.flowRadiusCells);
   readonly hash = new SpatialHash(SIM.hashCell);
 
   time = 0;
@@ -676,8 +676,15 @@ export class Run {
     if (mode === 'manual') this.target = null;
   }
 
+  /** The ground on screen. A camera zoomed far out sees past the path field, which then grows to where zombies come from. */
   setView(view: ViewBox): void {
     this.view = { ...view };
+    const reach = Math.max(-view.minX, view.maxX, -view.minZ, view.maxZ) + 2 * SPAWN.margin;
+    const cells = Math.max(SIM.flowRadiusCells, Math.ceil(reach));
+    if (cells === this.flow.radiusCells) return;
+    const { x, z } = this.flow.target;
+    this.flow = new FlowField(cells);
+    if (!Number.isNaN(this.flowCellX)) this.flow.update(x, z, this.map);
   }
 
   emit(e: RunEvent): void {

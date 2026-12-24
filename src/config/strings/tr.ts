@@ -11,6 +11,11 @@ const signed = (v: number): string => `${v < 0 ? '\u2212' : '+'}${pct(Math.abs(v
 const num = (v: number, digits: number): string => v.toLocaleString('tr-TR', { maximumFractionDigits: digits });
 /** A time in play, as the clock shows it (2:30, 10:00). */
 const clock = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+/** Time played: 45 dk, 3 sa 20 dk. */
+const playtime = (sec: number): string => {
+  const min = Math.floor(sec / 60);
+  return min < 1 ? (sec > 0 ? '1 dk’dan az' : '0 dk') : min < 60 ? `${min} dk` : `${num(Math.floor(min / 60), 0)} sa ${min % 60} dk`;
+};
 /** A day, from its time in ms. */
 const day = (at: number): string => new Date(at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -27,6 +32,8 @@ export const tr = {
     settings: 'AYARLAR',
     resume: 'DEVAM',
     mainMenu: 'ANA MENÜ',
+    continueRun: 'DEVAM ET',
+    saveQuit: 'KAYDET VE ÇIK',
     retry: 'TEKRAR',
     back: 'GERİ',
     paused: 'DURAKLATILDI',
@@ -291,6 +298,9 @@ export const tr = {
     qualityHigh: 'Yüksek',
     qualityLow: 'Düşük',
     showFps: 'Kare hızını göster',
+    zoom: 'Kamera yakınlığı',
+    zoomValue: (v: number): string => pct(v),
+    zoomHint: '%100 her zamanki görünüm. Uzaklaşınca şehrin daha çoğunu görürsün, yaklaşınca zombileri daha geç fark edersin.',
     extraInfo: 'Ek bilgiler',
     extraInfoHint: 'Can çubuğu, hasar sayıları ve kaçınmalar',
     on: 'Açık',
@@ -617,6 +627,58 @@ export const tr = {
     time: 'Süre',
     kills: 'Öldürülen',
     level: 'Seviye',
+  },
+
+  saves: {
+    title: 'KAYITLAR',
+    hint: 'Her kaydın başarımları, istatistikleri ve yarım kalan oyunu ayrıdır. Oyun kendiliğinden ve yalnızca bu cihaza kaydedilir.',
+    name: (n: number): string => `Kayıt ${n}`,
+    open: (n: number): string => `Kayıt ${n} kullanılıyor. Kaydı değiştir`,
+    current: 'Kullanılan',
+    empty: 'Boş',
+    playtime: (sec: number): string => `${playtime(sec)} oynandı`,
+    achievements: (have: number, all: number): string => `Başarım: ${num(have, 0)}/${num(all, 0)}`,
+    run: (time: string, level: number): string => `${time} · Seviye ${num(level, 0)}`,
+    waiting: (run: string): string => `Yarım kalan oyun: ${run}`,
+    erase: 'SİL',
+    eraseName: (n: number): string => `Kayıt ${n}: sil`,
+    eraseTitle: (n: number): string => `KAYIT ${n} SİLİNSİN Mİ?`,
+    eraseQuestion: 'Başarımları, istatistikleri ve yarım kalan oyunu geri gelmemek üzere silinir. Ayarların kalır.',
+    eraseYes: 'SİL',
+    eraseNo: 'VAZGEÇ',
+    replaceTitle: 'YENİ OYUN BAŞLASIN MI?',
+    replaceQuestion: (run: string): string =>
+      `Yarım kalan bir oyunun var (${run}). Bir kayıt tek oyun tutar, yenisi başlayınca o biter. O oyunda yaptıkların istatistiklerinde kalır.`,
+    replaceYes: 'YENİSİNİ BAŞLAT',
+    replaceNo: 'GERİ DÖN',
+  },
+
+  career: {
+    title: 'KARİYER',
+    achievements: 'Başarımlar',
+    stats: 'İstatistikler',
+    hint: 'Bu kayıttaki bütün oyunların toplamı. Hile açıkken yalnızca oynama süresi sayılır.',
+    none: 'Henüz bir şey yok: ilk oyunun bu sayfayı doldurur.',
+    playtime: 'Oynama süresi',
+    time: playtime,
+    runs: 'Oynanan oyun',
+    wins: 'Kazanılan',
+    deaths: 'Ölüm',
+    best: 'Tek oyunda en iyi',
+    bestTime: 'En uzun oyun',
+    bestKills: 'En çok öldürme',
+    bestLevel: 'En yüksek seviye',
+    fight: 'Çatışma',
+    favourite: 'En çok kullanılan silah',
+    zombies: 'Öldürülen zombiler',
+    rest: 'Sokaklarda',
+    walked: 'Yürünen yol',
+    km: (m: number): string => `${num(m / 1000, 1)} km`,
+    reset: 'İSTATİSTİKLERİ SIFIRLA',
+    resetTitle: 'İSTATİSTİKLER SIFIRLANSIN MI?',
+    resetQuestion: 'Oynama süresi, öldürmeler, en iyiler ve bu sayfadaki bütün sayılar sıfırlanır. Başarımların ve yarım kalan oyunun kalır.',
+    resetYes: 'SIFIRLA',
+    resetNo: 'VAZGEÇ',
   },
 
   achievements: {

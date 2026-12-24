@@ -32,6 +32,11 @@ const signed = (v: number): string => `${v < 0 ? '\u2212' : '+'}${pct(Math.abs(v
 const num = (v: number, digits: number): string => v.toLocaleString('en-US', { maximumFractionDigits: digits });
 /** A time in play, as the clock shows it (2:30, 10:00). */
 const clock = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+/** Time played: 45 min, 3 h 20 min. */
+const playtime = (sec: number): string => {
+  const min = Math.floor(sec / 60);
+  return min < 1 ? (sec > 0 ? 'under 1 min' : '0 min') : min < 60 ? `${min} min` : `${num(Math.floor(min / 60), 0)} h ${min % 60} min`;
+};
 /** A day, from its time in ms. */
 const day = (at: number): string => new Date(at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -65,6 +70,10 @@ export const en = {
     settings: 'SETTINGS',
     resume: 'RESUME',
     mainMenu: 'MAIN MENU',
+    /** Goes on with the run left unfinished. */
+    continueRun: 'CONTINUE',
+    /** The pause menu's way out: the run waits in the main menu. */
+    saveQuit: 'SAVE AND QUIT',
     retry: 'TRY AGAIN',
     back: 'BACK',
     paused: 'PAUSED',
@@ -363,6 +372,10 @@ export const en = {
     qualityHigh: 'High',
     qualityLow: 'Low',
     showFps: 'Show frame rate',
+    /** How close the camera is. */
+    zoom: 'Camera zoom',
+    zoomValue: (v: number): string => pct(v),
+    zoomHint: '100% is the usual view. Farther out you see more of the city; closer in, zombies show up later.',
     extraInfo: 'Extra info',
     extraInfoHint: 'Health bar, damage numbers and dodges',
     on: 'On',
@@ -751,6 +764,63 @@ export const en = {
    * The achievements (src/achievements/definitions.ts). A name never says what is asked for; `how` does,
    * with its numbers from the definitions, in the order of `values` there.
    */
+  /** The three saves on this device (src/save/). */
+  saves: {
+    title: 'SAVES',
+    hint: 'Each save has achievements, statistics and an unfinished run of its own. The game saves by itself, on this device only.',
+    name: (n: number): string => `Save ${n}`,
+    /** The corner button of the main menu, read out. */
+    open: (n: number): string => `Save ${n} in use. Change save`,
+    current: 'In use',
+    empty: 'Empty',
+    playtime: (sec: number): string => `${playtime(sec)} played`,
+    achievements: (have: number, all: number): string => `${num(have, 0)} of ${num(all, 0)} achievements`,
+    /** An unfinished run, in one line. */
+    run: (time: string, level: number): string => `${time} · Level ${num(level, 0)}`,
+    waiting: (run: string): string => `Unfinished run: ${run}`,
+    erase: 'ERASE',
+    eraseName: (n: number): string => `Erase save ${n}`,
+    eraseTitle: (n: number): string => `ERASE SAVE ${n}?`,
+    eraseQuestion: 'Its achievements, its statistics and its unfinished run are gone for good. Your settings stay.',
+    eraseYes: 'ERASE IT',
+    eraseNo: 'KEEP IT',
+    /** Asked before a new run takes the unfinished one's place. */
+    replaceTitle: 'START A NEW RUN?',
+    replaceQuestion: (run: string): string =>
+      `You have an unfinished run (${run}). A save keeps one run, so starting a new one ends it. What it did stays in your statistics.`,
+    replaceYes: 'START A NEW ONE',
+    replaceNo: 'GO BACK',
+  },
+
+  /** Achievements and the statistics of all runs, side by side. */
+  career: {
+    title: 'CAREER',
+    achievements: 'Achievements',
+    stats: 'Statistics',
+    hint: 'All runs of this save together. With cheats on, a run adds only its playtime.',
+    none: 'Nothing here yet: your first run fills this page.',
+    playtime: 'Playtime',
+    time: playtime,
+    runs: 'Runs',
+    wins: 'Wins',
+    deaths: 'Deaths',
+    best: 'Best in one run',
+    bestTime: 'Longest run',
+    bestKills: 'Most kills',
+    bestLevel: 'Highest level',
+    fight: 'Combat',
+    favourite: 'Favorite gun',
+    zombies: 'Zombies killed',
+    rest: 'On the streets',
+    walked: 'Distance walked',
+    km: (m: number): string => `${num(m / 1000, 1)} km`,
+    reset: 'RESET STATISTICS',
+    resetTitle: 'RESET STATISTICS?',
+    resetQuestion: 'Playtime, kills, bests and every other number on this page go back to zero. Your achievements and your unfinished run stay.',
+    resetYes: 'RESET THEM',
+    resetNo: 'KEEP THEM',
+  },
+
   achievements: {
     title: 'ACHIEVEMENTS',
     /** How many are earned, under the title. */

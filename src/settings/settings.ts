@@ -20,6 +20,9 @@ import {
 import { DEFAULT_LANG, isLang, type Lang } from '../config/strings';
 import type { AimMode } from '../sim/input';
 
+/** The camera zoom on offer: 1 frames the survivor as the game is balanced for, more comes closer. */
+export const ZOOM = { min: 0.7, max: 2, step: 0.05 } as const;
+
 export type Quality = 'auto' | 'high' | 'low';
 
 export interface Settings {
@@ -31,6 +34,8 @@ export interface Settings {
   showFps: boolean;
   /** Extra info: the health bar under the survivor (with its number) and damage numbers over hit zombies. */
   extraInfo: boolean;
+  /** Camera zoom: 1 as the game is framed, more is closer. */
+  zoom: number;
   /** Interface language; English unless the player picks another. */
   lang: Lang;
   /**
@@ -55,6 +60,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   quality: 'auto',
   showFps: false,
   extraInfo: true,
+  zoom: 1,
   lang: DEFAULT_LANG,
   cheats: false,
   character: DEFAULT_CHARACTER,
@@ -107,6 +113,7 @@ function sanitize(raw: unknown): Settings {
     quality: r.quality === 'auto' || r.quality === 'high' || r.quality === 'low' ? r.quality : DEFAULT_SETTINGS.quality,
     showFps: typeof r.showFps === 'boolean' ? r.showFps : DEFAULT_SETTINGS.showFps,
     extraInfo: typeof r.extraInfo === 'boolean' ? r.extraInfo : DEFAULT_SETTINGS.extraInfo,
+    zoom: typeof r.zoom === 'number' && Number.isFinite(r.zoom) ? Math.min(ZOOM.max, Math.max(ZOOM.min, r.zoom)) : DEFAULT_SETTINGS.zoom,
     // A save from before languages existed has no `lang`: it opens in the default (English).
     lang: isLang(r.lang) ? r.lang : DEFAULT_LANG,
     // Off unless switched on in this visit: the constructor drops what was saved.

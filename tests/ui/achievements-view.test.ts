@@ -12,6 +12,7 @@ import { noCheats } from '../../src/sim/cheats';
 import { achievementHow } from '../../src/ui/achievement-text';
 import { AchievementNotice } from '../../src/ui/achievements-view';
 import { badge, challengeEmblem, lockedBadge } from '../../src/ui/badges';
+import { fakeSaves } from './fake-saves';
 import { Menus, type CheatSource, type ResultSource } from '../../src/ui/menus';
 
 const EN = stringsFor('en');
@@ -58,7 +59,7 @@ function menusWith(achievements: AchievementSource | undefined, patch: Partial<S
     subscribe: (fn: (s: Readonly<Settings>) => void) => (listeners.add(fn), () => listeners.delete(fn)),
   };
   const actions = { play() {}, resume() {}, retry() {}, mainMenu() {} };
-  const menus = new Menus(parent, { actions, settings, isTouch: () => false, ...(achievements ? { achievements } : {}) });
+  const menus = new Menus(parent, { actions, settings, isTouch: () => false, ...(achievements ? { achievements, saves: fakeSaves() } : {}) });
   const press = (label: string): void => {
     const b = [...menus.el.querySelectorAll('button')].find((x) => x.textContent === label);
     if (!b) throw new Error(`no button "${label}"`);
@@ -115,15 +116,15 @@ describe('the achievements screen', () => {
   it('is a way from the main menu only where there are achievements; Back and Escape return', () => {
     const none = menusWith(undefined);
     none.menus.showMain();
-    expect(none.menus.el.textContent).not.toContain(EN.achievements.title);
+    expect(none.menus.el.textContent).not.toContain(EN.career.title);
     const m = menusWith(source());
     m.menus.showMain();
-    m.press(EN.achievements.title);
-    expect(m.title()).toBe(EN.achievements.title);
+    m.press(EN.career.title);
+    expect(m.title()).toBe(EN.career.title);
     expect(document.activeElement?.textContent).toBe(EN.menu.back);
     m.press(EN.menu.back);
     expect(m.title()).toBe(EN.gameTitle);
-    m.press(EN.achievements.title);
+    m.press(EN.career.title);
     expect(m.menus.escape()).toBe(true);
     expect(m.title()).toBe(EN.gameTitle);
   });
@@ -132,7 +133,7 @@ describe('the achievements screen', () => {
     const s = source();
     s.earn('firstKill', 'groupHug');
     const m = menusWith(s);
-    m.menus.showAchievements(() => {});
+    m.menus.showCareer(() => {});
     expect(m.menus.el.querySelectorAll('.ach-row')).toHaveLength(ACHIEVEMENTS.length);
     expect([...m.menus.el.querySelectorAll<HTMLElement>('.ach-group')].map((g) => g.dataset.group)).toEqual([...ACHIEVEMENT_GROUPS]);
     expect(m.menus.el.querySelector('.ach-total')?.textContent).toContain(EN.achievements.total(2, ACHIEVEMENTS.length));
@@ -158,7 +159,7 @@ describe('the achievements screen', () => {
     const s = source();
     (s.store as AchievementStore).add({ unlocked: {}, lifetime: { ...noLifetime(), crates: 12, walked: 15_340 } });
     const m = menusWith(s);
-    m.menus.showAchievements(() => {});
+    m.menus.showCareer(() => {});
     expect(m.row('crates').querySelector('.ach-progress')?.textContent).toBe('12 of 50');
     expect(m.row('longWalk').querySelector('.ach-progress')?.textContent).toBe('15.3 of 42 km');
     expect(m.row('crates').querySelector<HTMLElement>('.ach-bar-fill')!.style.transform).toBe('scaleX(0.2400)');
@@ -167,12 +168,12 @@ describe('the achievements screen', () => {
 
   it('says what share of the players has each only when that is known, and catches up when it comes', () => {
     const without = menusWith(source());
-    without.menus.showAchievements(() => {});
+    without.menus.showCareer(() => {});
     expect([...without.menus.el.querySelectorAll<HTMLElement>('[data-share], [data-share-source]')].every((e) => e.hidden && !e.textContent)).toBe(true);
 
     const world = fakeWorld(null);
     const m = menusWith(source(world));
-    m.menus.showAchievements(() => {});
+    m.menus.showCareer(() => {});
     expect(world.asked).toBe(1);
     const share = (id: AchievementId) => m.row(id).querySelector<HTMLElement>('[data-share]')!;
     expect(share('firstKill').hidden).toBe(true);
@@ -188,9 +189,9 @@ describe('the achievements screen', () => {
 
   it('is redrawn in the language chosen', () => {
     const m = menusWith(source());
-    m.menus.showAchievements(() => {});
+    m.menus.showCareer(() => {});
     m.settings.update({ lang: 'tr' });
-    expect(m.title()).toBe(TR.achievements.title);
+    expect(m.title()).toBe(TR.career.title);
     expect(m.row('killTank').textContent).toContain(TR.achievements.names.killTank);
   });
 });
@@ -200,7 +201,7 @@ describe('starting over', () => {
     const s = source(fakeWorld(null));
     s.earn('firstKill', 'crate');
     const m = menusWith(s);
-    m.menus.showAchievements(() => {});
+    m.menus.showCareer(() => {});
     m.press(EN.achievements.reset);
     expect(m.menus.el.textContent).toContain(EN.achievements.resetQuestion(2));
     expect(m.menus.el.textContent).toContain(EN.achievements.resetWorld);
@@ -213,18 +214,18 @@ describe('starting over', () => {
     m.press(EN.achievements.reset);
     m.press(EN.achievements.resetYes);
     expect(s.store.get().unlocked).toEqual({});
-    expect(m.title()).toBe(EN.achievements.title);
+    expect(m.title()).toBe(EN.career.title);
     expect(m.menus.el.querySelectorAll('.ach-row.earned')).toHaveLength(0);
   });
 
   it('is not offered with nothing to lose, and does not speak of percentages nobody sees', () => {
     const s = source();
     const m = menusWith(s);
-    m.menus.showAchievements(() => {});
+    m.menus.showCareer(() => {});
     const reset = [...m.menus.el.querySelectorAll('button')].find((b) => b.textContent === EN.achievements.reset)!;
     expect(reset.disabled).toBe(true);
     s.earn('crate');
-    m.menus.showAchievements(() => {});
+    m.menus.showCareer(() => {});
     m.press(EN.achievements.reset);
     expect(m.menus.el.textContent).not.toContain(EN.achievements.resetWorld);
   });

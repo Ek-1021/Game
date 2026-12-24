@@ -42,6 +42,21 @@ describe('CameraRig', () => {
     expect(dir.y).toBeLessThan(0);
   });
 
+  it('a zoom brings it closer or takes it away, and the run never plays on less ground than at the usual view', async () => {
+    const { CameraRig } = await import('../../src/render/camera-rig');
+    const usual = new CameraRig();
+    usual.resize(16 / 9);
+    const close = new CameraRig();
+    close.resize(16 / 9, 2);
+    expect(close.distance).toBeCloseTo(usual.distance / 2, 6);
+    expect(close.view.maxX).toBeCloseTo(usual.view.maxX / 2, 6);
+    expect(close.playView).toEqual(usual.view);
+    const far = new CameraRig();
+    far.resize(16 / 9, 0.7);
+    expect(far.view.maxX).toBeGreaterThan(usual.view.maxX);
+    expect(far.playView).toEqual(far.view);
+  });
+
   it('shake fades out completely', async () => {
     const { CameraRig } = await import('../../src/render/camera-rig');
     const rig = new CameraRig();

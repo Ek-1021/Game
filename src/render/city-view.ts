@@ -13,6 +13,7 @@
  */
 import { Group, type Material, Mesh, type Scene } from 'three';
 import type { AppSystem, FrameContext } from '../app/app';
+import type { ViewBox } from '../config/balance';
 import { CHUNK_SIZE } from '../sim/city-layout';
 import type { Run } from '../sim/run';
 import { createCityMaterial } from './city/material';
@@ -26,6 +27,8 @@ import type { QualityProfile } from './quality';
 export const CITY_VIEW = {
   /** Chunks stay until the survivor is this far (m) past the 3×3 neighbourhood. */
   keepMargin: 8,
+  /** With the camera far out, chunks beyond the 3×3 are drawn as well, up to this far (m) past the edge of the picture. */
+  viewMargin: 4,
   /** Streaming requests allowed in flight at once (the run-start 3×3 is requested in one go). */
   maxInFlight: 2,
 } as const;
@@ -41,6 +44,12 @@ interface ChunkView {
 function axisDistance(p: number, c: number): number {
   const lo = c * CHUNK_SIZE;
   return Math.max(0, lo - p, p - (lo + CHUNK_SIZE));
+}
+
+/** Metres from the chunk to the ground on screen along one axis (0 = on screen); `min` and `max` are the screen's edges from p. */
+function offScreen(p: number, min: number, max: number, c: number): number {
+  const lo = c * CHUNK_SIZE;
+  return Math.max(0, lo - (p + max), p + min - (lo + CHUNK_SIZE));
 }
 
 interface Pending {
@@ -62,6 +71,8 @@ const keyOf = (cx: number, cz: number) => `${cx},${cz}`;
 function disposeChunk(geo: ChunkGeometry): void {
   for (const layer of CHUNK_LAYERS) geo[layer].dispose();
 }
+
+const NO_VIEW: ViewBox = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
 
 export class CityView implements AppSystem {
   readonly group = new Group();
@@ -146,9 +157,11 @@ export class CityView implements AppSystem {
    * Drops chunks left behind, requests at most one missing neighbour (nearest
    * first, while few requests are in flight) and adds at most one arrived chunk.
    */
-  update(px: number, pz: number): void {
+  update(px: number, pz: number, view: ViewBox = NO_VIEW): void {
     const keep = CHUNK_SIZE + CITY_VIEW.keepMargin;
-    const far = (cx: number, cz: number) => axisDistance(px, cx) > keep || axisDistance(pz, cz) > keep;
+    const past = (cx: number, cz: number) => Math.max(offScreen(px, view.minX, view.maxX, cx), offScreen(pz, view.minZ, view.maxZ, cz));
+    const far = (cx: number, cz: number) =>
+      (axisDistance(px, cx) > keep || axisDistance(pz, cz) > keep) && past(cx, cz) > CITY_VIEW.viewMargin + CITY_VIEW.keepMargin;
     for (const c of [...this.chunks.values()]) if (far(c.cx, c.cz)) this.drop(c);
     for (const [key, token] of [...this.pending]) if (far(token.cx, token.cz)) this.abandon(key);
 
@@ -157,10 +170,12 @@ export class CityView implements AppSystem {
       const pcz = Math.floor(pz / CHUNK_SIZE);
       let best: [number, number] | null = null;
       let bestD = Infinity;
-      for (let dz = -1; dz <= 1; dz++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const cx = pcx + dx;
-          const cz = pcz + dz;
+      const m = CITY_VIEW.viewMargin;
+      const chunkOf = (v: number) => Math.floor(v / CHUNK_SIZE);
+      for (let cz = Math.min(pcz - 1, chunkOf(pz + view.minZ - m)); cz <= Math.max(pcz + 1, chunkOf(pz + view.maxZ + m)); cz++) {
+        for (let cx = Math.min(pcx - 1, chunkOf(px + view.minX - m)); cx <= Math.max(pcx + 1, chunkOf(px + view.maxX + m)); cx++) {
+          const near = Math.abs(cx - pcx) <= 1 && Math.abs(cz - pcz) <= 1;
+          if (!near && past(cx, cz) > m) continue;
           const key = keyOf(cx, cz);
           if (this.chunks.has(key) || this.pending.has(key)) continue;
           const d = Math.hypot((cx + 0.5) * CHUNK_SIZE - px, (cz + 0.5) * CHUNK_SIZE - pz);
@@ -179,7 +194,7 @@ export class CityView implements AppSystem {
     const p = ctx.run.player;
     const x = p.prevX + (p.x - p.prevX) * ctx.alpha;
     const z = p.prevZ + (p.z - p.prevZ) * ctx.alpha;
-    this.update(x, z);
+    this.update(x, z, ctx.camera.view);
     this.textures.upload(ctx.renderer.renderer);
     const camera = ctx.camera.camera;
     camera.updateMatrixWorld();

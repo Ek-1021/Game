@@ -15,6 +15,7 @@ const SAME_IN_BOTH: Readonly<Record<string, string>> = {
   '.gameTitle': 'the game’s title, the same on purpose',
   '.debug.fps': 'FPS: an abbreviation',
   '.hud.litres': 'a number and its unit (L)',
+  '.career.km': 'a number and its unit (km)',
   '.supply.distance': 'a number and its unit (m)',
   '.levelUp.keyHint': 'the number of a key',
   '.levelUp.rerollKey': 'the letter of a key (R)',

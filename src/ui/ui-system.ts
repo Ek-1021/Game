@@ -10,6 +10,7 @@
 import { Vector3 } from 'three';
 import type { AchievementSource } from '../app/achievement-system';
 import type { AppSystem, FrameContext, Screen } from '../app/app';
+import type { SaveSource } from '../app/save-system';
 import { stringsFor, type Lang, type Strings } from '../config/strings';
 import type { InputDevice } from '../input/input-manager';
 import type { StickTracker } from '../input/stick-tracker';
@@ -75,6 +76,8 @@ export interface UiDeps {
   sfx?: SfxPlayer;
   /** The achievements: their screen, the notice in play and what a run earned. */
   achievements?: AchievementSource;
+  /** The three saves and what is in them. */
+  saves?: SaveSource;
   /** Picture of a gun for its card (data URL), or null. */
   thumbnail?: (gun: WeaponId) => string | null;
   /** Picture of a character for the character screen (data URL), or null. */
@@ -173,6 +176,7 @@ export class UiSystem implements AppSystem {
       ...(deps.thumbnail ? { thumbnail: deps.thumbnail } : {}),
       ...(deps.portrait ? { portrait: deps.portrait } : {}),
       ...(deps.achievements ? { achievements: deps.achievements } : {}),
+      ...(deps.saves ? { saves: deps.saves } : {}),
     });
     this.loadingText = h('span', {});
     this.loadingEl = h('div', { class: 'loading', role: 'status' }, [
@@ -219,6 +223,11 @@ export class UiSystem implements AppSystem {
     const t = this.t;
     document.documentElement.lang = this.host.settings.get().lang;
     this.deps.canvas?.setAttribute('aria-label', t.a11y.gameCanvas);
+  }
+
+  /** The menu's own picture hides the city, but for a look at the camera zoom. */
+  covers(): boolean {
+    return this.host.screen === 'menu' && !this.menus.peeking;
   }
 
   onScreen(screen: Screen): void {
