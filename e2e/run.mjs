@@ -1227,7 +1227,9 @@ async function layouts(browser, engine, only = null) {
       await page.waitForFunction(() => window.__app.screen === 'result', null, { timeout: 5000 });
       await examine('result');
     } catch (e) {
-      problems.push(`flow stopped: ${String(e.message ?? e).split('\n')[0]}`);
+      // Where it stopped, what the click waited for, and how fast the page draws: one line alone never told why.
+      const pace = await Promise.race([frameInterval(page, 3).then((ms) => `${Math.round(ms)} ms a frame`), new Promise((r) => setTimeout(() => r('no 3 frames in 15 s'), 15000))]).catch(() => 'page gone');
+      problems.push(`flow stopped after ${seen.at(-1)} (${pace}): ${String(e.message ?? e).replace(/\s+/g, ' ').slice(0, 900)}`);
     }
     check(
       `layout (${engine}, ${label}): every screen starts in reach, fits, takes taps and scrolls to its end`,

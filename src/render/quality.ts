@@ -76,6 +76,11 @@ export const AUTO_QUALITY = {
    * rescued; a lone hitch cannot trigger a drop because the next smooth window clears the slow time.
    */
   maxFrameSec: 1,
+  /**
+   * Pauses come alone. After this many such frames in a row the next ones are how fast the device really
+   * draws, and they are measured: without that, one stuck under 1 FPS was never rescued.
+   */
+  maxPauses: 3,
 } as const;
 
 export type AutoQualityConfig = typeof AUTO_QUALITY;
@@ -88,12 +93,15 @@ export class FpsMeter {
   span = 0;
   private acc = 0;
   private frames = 0;
+  /** Frames too long for a frame rate, in a row. */
+  private pauses = 0;
 
-  constructor(private readonly cfg: Pick<AutoQualityConfig, 'bucketSec' | 'maxFrameSec'> = AUTO_QUALITY) {}
+  constructor(private readonly cfg: Pick<AutoQualityConfig, 'bucketSec' | 'maxFrameSec' | 'maxPauses'> = AUTO_QUALITY) {}
 
   /** Adds one frame of `dt` seconds; returns the window's rate when a window closes, else null. */
   sample(dt: number): number | null {
-    if (dt > this.cfg.maxFrameSec) {
+    this.pauses = dt > this.cfg.maxFrameSec ? this.pauses + 1 : 0;
+    if (this.pauses > 0 && this.pauses <= this.cfg.maxPauses) {
       this.acc = 0;
       this.frames = 0;
       return null;

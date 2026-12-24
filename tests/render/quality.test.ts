@@ -76,9 +76,26 @@ describe('FpsMeter', () => {
     expect(reports.length).toBeGreaterThan(0);
     expect(reports[0]).toBeCloseTo(3, 0);
   });
+
+  it('takes long frames for the frame rate once they keep coming', () => {
+    const m = new FpsMeter();
+    const reports = Array.from({ length: 6 }, () => m.sample(2));
+    expect(reports.slice(0, AUTO_QUALITY.maxPauses).every((r) => r === null)).toBe(true);
+    expect(reports[AUTO_QUALITY.maxPauses]).toBeCloseTo(0.5, 5);
+    // One quick frame between them makes them pauses again.
+    m.sample(1 / 60);
+    expect(m.sample(2)).toBeNull();
+  });
 });
 
 describe('QualityGovernor', () => {
+  it('rescues a device stuck under 1 FPS, all the way down', () => {
+    const g = new QualityGovernor('high');
+    const acts = Array.from({ length: 40 }, () => g.sample(1.6)).filter((a) => a !== null);
+    expect(acts[0]).toEqual({ kind: 'scale', scale: AUTO_QUALITY.scaleStep });
+    expect(g.level).toBe('low');
+  });
+
   it('leaves a smooth game alone', () => {
     expect(run(new QualityGovernor('high'), 58, 30)).toEqual([]);
   });
