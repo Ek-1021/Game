@@ -1513,6 +1513,18 @@ export const CHALLENGE_IDS: readonly ChallengeId[] = [
   'glassCannon',
 ];
 
+/** How hard each challenge is, in skulls on its card, by how long the test bots last in it beside the main game. */
+export const MAX_DANGER = 3;
+export const CHALLENGE_DANGER: Readonly<Record<ChallengeId, number>> = {
+  oldFaithful: 1,
+  gunRace: 2,
+  marathon: 3,
+  powderKeg: 2,
+  bloodDebt: 2,
+  giantsNight: 1,
+  glassCannon: 3,
+};
+
 /** One coming of the Giant: when, and with what share of its health. */
 export interface GiantVisit {
   atSec: number;
@@ -1544,10 +1556,21 @@ export interface RunRules {
   powder: PowderDef | null;
   /** Health that runs out by itself, and what a kill gives back. */
   debt: DebtDef | null;
-  /** The only kind that comes, `count` times as many as the curve asks for; `surges` whether the minute's ring comes too. */
-  horde: { kind: EnemyKind; count: number; surges: boolean } | null;
+  /** The only kind that comes, on a curve of its own. */
+  horde: HordeDef | null;
   /** The Giant's comings; beating the last one wins. */
   giants: readonly GiantVisit[];
+}
+
+/** A horde of one kind: each pair is the value at 0:00 and at 10:00, moving evenly between them. */
+export interface HordeDef {
+  kind: EnemyKind;
+  /** How many are kept alive at once. */
+  alive: readonly [number, number];
+  /** Arrivals a second while fewer are alive. */
+  perSec: readonly [number, number];
+  /** The ring at second 30 of every minute; none when both are 0. */
+  surge: readonly [number, number];
 }
 
 export interface PowderDef {
@@ -1607,10 +1630,14 @@ export const CHALLENGES: Readonly<Record<ChallengeId, RunRules>> = {
     race: { guns: WEAPON_IDS, kills: [25, 35, 45, 60, 75, 90] },
   }),
   /** "Yürüyen zombi yok: gelenlerin hepsi Koşucu. Sayıları normalden az ama hiçbirinden yürüyerek kaçamazsın." */
-  marathon: challenge({ horde: { kind: 'runner', count: 0.5, surges: true } }),
-  /** "Ölen her zombi patlar. Patlama hem yanındaki zombilere hem sana zarar verir. Zincirleme patlamalar kurarsın." */
+  marathon: challenge({ horde: { kind: 'runner', alive: [1.5, 16], perSec: [0.15, 0.9], surge: [1, 8] } }),
+  /**
+   * "Ölen her zombi patlar. Patlama hem yanındaki zombilere hem sana zarar verir.
+   * Zincirleme patlamalar kurarsın." A dead walker takes the fresh one right
+   * beside it along, so a tight crowd goes up whole.
+   */
   powderKeg: challenge({
-    powder: { blast: { radius: 2.2, edgeShare: 0.5, knockback: 0.8 }, share: 0.7, playerDamage: 9, fuseSec: 0.14 },
+    powder: { blast: { radius: 2.2, edgeShare: 0.5, knockback: 0.8 }, share: 1.3, playerDamage: 10, fuseSec: 0.14 },
   }),
   /**
    * "Canın durmadan azalır. Can yalnızca zombi öldürünce geri gelir. İlk yardım,
@@ -1620,21 +1647,24 @@ export const CHALLENGES: Readonly<Record<ChallengeId, RunRules>> = {
     noCards: ['regen'],
     noLoot: ['heal'],
     firstAid: false,
-    debt: { perSec: 1.5, perSecPerMin: 0.4, heal: { walker: 3, spitter: 4, runner: 3, exploder: 4, tank: 25, boss: 0 } },
+    debt: { perSec: 1, perSecPerMin: 0.3, heal: { walker: 3, spitter: 4, runner: 3, exploder: 4, tank: 25, boss: 0 } },
   }),
   /**
    * "Roketatarla başlarsın ve yalnızca onu kullanırsın. Normal zombi gelmez;
-   * sadece Tanklar ve belli aralıklarla Dev gelir."
+   * sadece Tanklar ve belli aralıklarla Dev gelir." Both are slow enough to
+   * walk away from, so it is played on Hard and by night, where they are seen late.
    */
   giantsNight: challenge({
+    difficulty: 'hard',
     timeOfDay: 'night',
     startingGun: 'rocket',
     newGuns: false,
     noLoot: ['gun'],
-    horde: { kind: 'tank', count: 0.08, surges: false },
+    horde: { kind: 'tank', alive: [3, 26], perSec: [0.3, 1], surge: [0, 0] },
     giants: [
-      { atSec: 200, hp: 0.4 },
-      { atSec: 400, hp: 0.7 },
+      { atSec: 150, hp: 0.3 },
+      { atSec: 300, hp: 0.5 },
+      { atSec: 450, hp: 0.75 },
       { atSec: RUN.bossTimeSec, hp: 1 },
     ],
   }),

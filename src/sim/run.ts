@@ -187,6 +187,10 @@ export class Run {
   /** The gun race: which gun of the order is in the hands, and the kills made with it. */
   raceStep = 0;
   raceKills = 0;
+  /** Giants that have come so far (RunRules.giants). */
+  get giantsCome(): number {
+    return this.spawner.giantsCome;
+  }
   /** The run's difficulty (Y6): picked before the run, the same to its end. */
   readonly difficulty: DifficultyId;
   /** Day or night (Y6/Y7). */
@@ -380,12 +384,10 @@ export class Run {
     this.applyUpgrade(choice);
     this.picks.push({ before, after: this.player.levels, attachment: choice.kind === 'attachment' ? choice.id : null });
     this.pendingLevels = Math.max(0, this.pendingLevels - 1);
-    if (this.pendingLevels > 0) {
-      this.choices = this.rollCards();
-    } else {
-      this.choices = [];
-      this.state = 'playing';
-    }
+    this.choices = [];
+    this.state = 'playing';
+    // The next level's cards, if one is waiting and there is anything left to deal.
+    this.openLevelUp();
   }
 
   /**

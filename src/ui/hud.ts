@@ -19,6 +19,7 @@ import {
   WEAPON_IDS,
   WEAPONS,
   type AttachmentId,
+  type RunRules,
   type SupplyBoost,
   type UpgradeId,
   type WeaponId,
@@ -62,6 +63,12 @@ export interface HudSource {
   boosts?: Readonly<Record<SupplyBoost, number>>;
   /** How much longer than usual a boost lasts in this run (the player's crate settings). */
   crateSettings?: { readonly duration: number };
+  /** A challenge's rules, as far as the HUD shows them: the gun race's step, and which of its Giants stands. */
+  rules?: RunRules;
+  raceStep?: number;
+  raceKills?: number;
+  /** Giants that have come so far. */
+  giantsCome?: number;
 }
 
 /** A world point (m) on the page (px). */
@@ -104,7 +111,7 @@ export interface HudOptions {
 }
 
 /** The banner's colour: danger red, supply yellow, or the XP green of a Revive (beta 1.1, A5). */
-export type BannerTone = 'danger' | 'supply' | 'revive';
+export type BannerTone = 'danger' | 'supply' | 'revive' | 'challenge';
 
 export class Hud {
   readonly el: HTMLElement;
@@ -122,6 +129,11 @@ export class Hud {
   private readonly ammoRow: HTMLElement;
   private readonly ammo: AmmoCounter;
   private readonly ammoLeft: AmmoCounter;
+  /** The gun race's step and the kills to the next gun, under the clock. */
+  private readonly raceEl: HTMLElement;
+  private readonly raceStep = document.createTextNode('');
+  private readonly raceLeft = document.createTextNode('');
+  private readonly raceFill: HTMLElement;
   private readonly bossBar: HTMLElement;
   private readonly bossFill: HTMLElement;
   private readonly banner: HTMLElement;
@@ -162,6 +174,8 @@ export class Hud {
     x: NaN,
     y: NaN,
     boss: -1,
+    bossName: '',
+    race: '',
     buildKey: '',
     dual: false,
     marker: false,
@@ -188,6 +202,13 @@ export class Hud {
     this.levelEl = h('span', { class: 'hud-level' });
     this.timeEl = h('span', { class: 'time' });
     this.killsEl = h('b');
+    this.raceFill = h('i');
+    this.raceEl = h('div', { class: 'race' }, [
+      h('span', { class: 'race-step' }, this.raceStep),
+      h('span', { class: 'race-bar', 'aria-hidden': 'true' }, this.raceFill),
+      h('span', { class: 'race-left' }, this.raceLeft),
+    ]);
+    this.raceEl.hidden = true;
     this.build = h('ul', { class: 'build' });
     this.hpFill = h('i');
     this.hpBar = h('div', { class: 'hpbar', role: 'meter', 'aria-valuemin': '0' }, [
@@ -256,7 +277,7 @@ export class Hud {
       h('div', { class: 'xpbar', 'aria-hidden': 'true' }, this.xpFill),
       h('div', { class: 'hud-top' }, [
         h('div', { class: 'hud-left' }, [this.build, boostList]),
-        h('div', { class: 'clock' }, [this.levelEl, this.timeEl]),
+        h('div', { class: 'clock' }, [this.levelEl, this.timeEl, this.raceEl]),
         h('div', { class: 'hud-right' }, [
           this.killsWrap,
           pause,
@@ -290,7 +311,6 @@ export class Hud {
   /** Rewrites every fixed text in the language in use. */
   relabel(): void {
     const t = this.text();
-    this.bossName.textContent = t.boss.name;
     this.pauseBtn.setAttribute('aria-label', t.hud.pause);
     this.pauseBtn.setAttribute('title', t.hud.pause);
     this.killsWrap.setAttribute('aria-label', t.hud.kills);
@@ -313,6 +333,8 @@ export class Hud {
     this.shown.markerLabel = '';
     this.shown.markerMetres = -1;
     this.shown.boostKey = '';
+    this.shown.bossName = '';
+    this.shown.race = '';
   }
 
   /** Extra info setting: shows or hides the health bar and its number. */
@@ -412,11 +434,35 @@ export class Hud {
       this.bossBar.hidden = boss < 0;
       if (boss >= 0) this.bossFill.style.transform = `scaleX(${boss.toFixed(4)})`;
     }
+    const giants = run.rules?.giants.length ?? 1;
+    const bossName = giants > 1 ? this.text().boss.visit(Math.max(1, run.giantsCome ?? 1), giants) : this.text().boss.name;
+    if (bossName !== s.bossName) this.bossName.textContent = s.bossName = bossName;
+    this.updateRace(run);
 
     if (!this.banner.hidden && this.lastTime >= this.warnUntil) this.banner.hidden = true;
     this.updateBoosts(run.boosts, run.crateSettings?.duration ?? 1);
     this.updateMarker(run, feet, world);
     this.updateToast(run, feet, world);
+  }
+
+  /** The gun race: which gun this is, and how many kills are left to the next one. */
+  private updateRace(run: HudSource): void {
+    const race = run.rules?.race;
+    if (!race) {
+      if (!this.raceEl.hidden) this.raceEl.hidden = true;
+      return;
+    }
+    if (this.raceEl.hidden) this.raceEl.hidden = false;
+    const step = run.raceStep ?? 0;
+    const goal = race.kills[step] ?? 0;
+    const kills = Math.min(goal, run.raceKills ?? 0);
+    const key = `${step}:${kills}`;
+    if (key === this.shown.race) return;
+    this.shown.race = key;
+    const C = this.text().challenges;
+    this.raceStep.data = C.raceStep(step + 1, race.guns.length);
+    this.raceLeft.data = goal > 0 ? C.raceLeft(goal - kills) : '';
+    this.raceFill.style.transform = `scaleX(${goal > 0 ? (kills / goal).toFixed(3) : 1})`;
   }
 
   private updateBoosts(boosts: HudSource['boosts'], stretch: number): void {

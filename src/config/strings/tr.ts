@@ -9,6 +9,8 @@ const pct = (v: number): string => `%${Math.round(v * 100)}`;
 const signed = (v: number): string => `${v < 0 ? '\u2212' : '+'}${pct(Math.abs(v))}`;
 /** A number with at most `digits` decimals, grouped the Turkish way (1.234,5). */
 const num = (v: number, digits: number): string => v.toLocaleString('tr-TR', { maximumFractionDigits: digits });
+/** A time in play, as the clock shows it (2:30, 10:00). */
+const clock = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 
 export const tr = {
   gameTitle: 'SON NÖBET',
@@ -64,8 +66,9 @@ export const tr = {
     descs: { demirkent: 'Yıkık bir şehir: caddeler, parklar, çeşmeli meydanlar, otoparklar.' },
     playOn: (name: string): string => `${name} haritasında oyna`,
     picture: (name: string): string => `${name}, yukarıdan`,
-    options: 'ZORLUK',
-    picked: (time: string, difficulty: string): string => `${time} · ${difficulty}`,
+    options: 'ÖZELLEŞTİR',
+    picked: (time: string, difficulty: string, customCrates: boolean): string =>
+      `${time} · ${difficulty}${customCrates ? ' · Özel sandıklar' : ''}`,
     time: 'Zaman',
     times: { day: 'Gündüz', night: 'Gece' },
     dayHint: 'Şehir bildiğin gibi.',
@@ -77,6 +80,106 @@ export const tr = {
     effect: (hp: number, damage: number, attackSpeed: number, speed: number, count: number): string =>
       `Zombi canı ${signed(hp)}, hasarı ${signed(damage)}, saldırı hızı ${signed(attackSpeed)}, hareket hızı ${signed(speed)}, sayısı ${signed(count)}.`,
     hint2: 'Bir kez seçilir, sen değiştirene kadar her oyunda kalır. Oyun boyunca zaman değişmez.',
+  },
+
+  crates: {
+    title: 'İkmal sandıkları',
+    hint: 'Sandığın ne sıklıkta düştüğü ve verdiklerinin ne kadar sürdüğü.',
+    none: 'Bu oyunda hiç sandık düşmez.',
+    rate: 'Sıklık',
+    duration: 'Güçlendirme ve donma süresi',
+    times: (v: number): string => (v === 0 ? 'Yok' : `×${num(v, 1)}`),
+    rarities: 'İçinden çıkanlar',
+    raritiesHint: 'Her ganimetin nadirliği ve sandıktan çıkma şansı.',
+    never: 'Hiç',
+    chance: (p: number): string => `%${num(p * 100, 1)}`,
+    customHint: 'Bunlar her zamanki sandıklar değil: bu ayarla oynarken başarım kazanılmaz.',
+    reset: 'HER ZAMANKİ SANDIKLARA DÖN',
+  },
+
+  challenges: {
+    title: 'MEYDAN OKUMALAR',
+    hint: 'Aynı nöbet, kendine özgü kurallarla. Kurallarını okumak için birine dokun.',
+    cardLine: 'Özel kurallar, tek hedef: şafağa kadar dayan.',
+    count: (won: number, of: number): string => `${of} taneden ${won} tamamlandı`,
+    won: 'Tamamlandı',
+    danger: (n: number, of: number): string => `Tehlike: ${of} üzerinden ${n}`,
+    rulesTitle: 'Kurallar',
+    termsTitle: 'Şartlar',
+    startsWith: 'Başlangıç silahı',
+    win: 'Kazanmak için',
+    ownTerms: 'Harita için seçtiğin zorluk, zaman ve sandık ayarları burada geçmez.',
+    play: 'BAŞLA',
+    names: {
+      oldFaithful: 'Emektar',
+      gunRace: 'Silah Yarışı',
+      marathon: 'Maraton',
+      powderKeg: 'Barut Fıçısı',
+      bloodDebt: 'Kan Borcu',
+      giantsNight: 'Devler Gecesi',
+      glassCannon: 'Cam Adam',
+    },
+    lines: {
+      oldFaithful: 'Bir tabanca. On dakika. Yedek plan yok.',
+      gunRace: 'Yedi silah var, her öldürdüğün seni sıradakine yaklaştırır.',
+      marathon: 'Burada kimse yürümüyor.',
+      powderKeg: 'Ölen patlar.',
+      bloodDebt: 'Kanıyorsun ve borcunu yalnızca onlar öder.',
+      giantsNight: 'Bu gece ufaklıklar izinli.',
+      glassCannon: 'Fırtına gibi vur, cam gibi kırıl.',
+    },
+    rules: {
+      oldFaithful: (_r, gun) => [
+        `İlk saniyeden son saniyeye kadar tek silahın ${gun('pistol')}.`,
+        'Ne karttan ne sandıktan başka silah çıkar.',
+        'Çift tabanca hiç gelmez.',
+      ],
+      gunRace: (r, gun) => [
+        'Yeterince zombi öldürünce elindeki silah kendiliğinden sıradakine dönüşür.',
+        `Sıra: ${r.race!.guns.map(gun).join(', ')}.`,
+        `Geçmek için gereken öldürme: ${r.race!.kills.join(', ')}.`,
+        'Her silah bir öncekinin seviyesini devralır.',
+        'Silah kartı ve sandıktan silah yok; eklentilerden yalnızca Diriliş çıkar.',
+        'Son silahı eline almadan Dev gelmez.',
+      ],
+      marathon: (_r, _gun) => [
+        'Yürüyen zombi yok: Dev gelene kadar gelenlerin hepsi Koşucu.',
+        'Sayıları her zamankinden az ama hiçbirinden yürüyerek kaçamazsın.',
+      ],
+      powderKeg: (r, _gun) => [
+        'Ölen her zombi patlar.',
+        'Patlama çevresindeki zombilere zarar verir, onun öldürdükleri de patlar.',
+        `${num(r.powder!.blast.radius, 1)} m içindeysen senden de ${num(r.powder!.playerDamage, 0)} can götürür.`,
+      ],
+      bloodDebt: (r, _gun) => [
+        `Canın kendiliğinden azalır: başta saniyede ${num(r.debt!.perSec, 1)}, her dakika ${num(r.debt!.perSecPerMin, 1)} daha hızlı.`,
+        `Yalnızca öldürünce geri gelir: Yürüyen ve Koşucu ${num(r.debt!.heal.walker, 0)}, Tükürgen ve Patlayan ${num(r.debt!.heal.spitter, 0)}, Azman ${num(r.debt!.heal.tank, 0)} can verir.`,
+        'İlk yardım, yenilenme ve sandıktan sağlık çantası yok.',
+      ],
+      giantsNight: (r, gun) => [
+        `Tek silahın ${gun('rocket')}.`,
+        'Sıradan zombi yok: yalnızca Azmanlar gelir, her dakika daha çok.',
+        `Dev ${r.giants.length} kez gelir, her seferinde daha güçlü: ${r.giants.map((g) => clock(g.atSec)).join(', ')}.`,
+      ],
+      glassCannon: (r, _gun) => [
+        `${num(r.maxHp, 0)} canın var: isabet eden ilk darbe öldürür.`,
+        `Bütün silahlar ${num(r.damage, 1)} kat hasar verir.`,
+        'Can kartı, sağlık çantası ve Diriliş yok.',
+      ],
+    },
+    wins: {
+      oldFaithful: (at) => `Dev'i yen (gelişi ${at})`,
+      gunRace: (at) => `Dev'i son silahla yen (gelişi en erken ${at})`,
+      marathon: (at) => `Dev'i yen (gelişi ${at})`,
+      powderKeg: (at) => `Dev'i yen (gelişi ${at})`,
+      bloodDebt: (at) => `Dev'i yen (gelişi ${at})`,
+      giantsNight: (at) => `Son Dev'i yen (gelişi ${at})`,
+      glassCannon: (at) => `Dev'i yen (gelişi ${at})`,
+    },
+    raceStep: (step: number, of: number): string => `SİLAH ${step}/${of}`,
+    raceLeft: (kills: number): string => `${num(kills, 0)} kaldı`,
+    raceGun: (gun: string, step: number, of: number): string => `${gun} (${step}/${of})`,
+    showRules: 'KURALLAR',
   },
 
   stats: {
@@ -166,7 +269,7 @@ export const tr = {
   howTo: {
     title: 'NASIL OYNANIR',
     desktop: [
-      'Önce karakterini, sonra haritayı seç: haritaya dokununca oyun başlar.',
+      'Önce karakterini, sonra haritayı ya da bir meydan okumayı seç: haritaya dokununca oyun başlar.',
       'WASD ya da ok tuşlarıyla hareket et.',
       'Otomatik nişanda silah en yakın zombiye kendisi ateş eder.',
       'Manuel nişanda fareyle nişan al, sol tıkı basılı tutarak ateş et.',
@@ -175,7 +278,7 @@ export const tr = {
       'Esc ile duraklat. 10. dakikada Dev gelir: onu yen.',
     ],
     touch: [
-      'Önce karakterini, sonra haritayı seç: haritaya dokununca oyun başlar.',
+      'Önce karakterini, sonra haritayı ya da bir meydan okumayı seç: haritaya dokununca oyun başlar.',
       'Ekrana dokunup sürükleyerek hareket et.',
       'Otomatik nişanda silah en yakın zombiye kendisi ateş eder.',
       'Manuel nişanda sol joystick hareket, sağ joystick nişan; sağa basılı tuttukça ateş eder.',
@@ -473,6 +576,7 @@ export const tr = {
   boss: {
     name: 'DEV',
     incoming: 'DEV GELİYOR',
+    visit: (n: number, of: number): string => `DEV ${n}/${of}`,
   },
 
   supply: {

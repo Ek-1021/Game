@@ -17,6 +17,14 @@ import type { Run } from './run';
 /** Number of minutes with a surge before the boss (surges at m:30 for m < this). */
 const SURGE_MINUTES = Math.floor(RUN.bossTimeSec / 60);
 
+/** Every one of a challenge's horde is of its own kind, so the shares of the others are none. */
+const NO_SHARES = { spitterShare: 0, runnerShare: 0, exploderShare: 0, tankShare: 0 } as const;
+
+/** A horde's value at `time`, between its start and its end at 10:00 (HordeDef). */
+function hordeAt([from, to]: readonly [number, number], time: number): number {
+  return from + (to - from) * Math.min(1, time / RUN.bossTimeSec);
+}
+
 /**
  * Decides when, where and what zombies appear: a steady trickle that tracks
  * the difficulty curve (DIFFICULTY, smooth through each minute, Runners,
@@ -30,7 +38,7 @@ export class SpawnDirector {
   private nextSurgeMinute = 0;
   private relocateTimer = SIM.relocateIntervalSec;
   /** Giants that have come so far (RunRules.giants). */
-  private giantsCome = 0;
+  giantsCome = 0;
   /** True once the run's last Giant has come: beating it wins. */
   bossSpawned = false;
 
@@ -57,16 +65,24 @@ export class SpawnDirector {
    * run's difficulty asks (Y6).
    */
   row(run: Run): SpawnRow {
-    const horde = run.rules.horde;
-    const count = run.mode.count * (horde?.count ?? 1);
-    // A thin horde of one kind still has someone in it.
-    const least = horde ? 1 : 0;
-    if (run.boss && run.boss.alive) {
-      return { ...BOSS_PHASE_SPAWN, targetAlive: Math.max(least, Math.round(BOSS_PHASE_SPAWN.targetAlive * count)), perSec: BOSS_PHASE_SPAWN.perSec * count };
+    const { count } = run.mode;
+    const { horde } = run.rules;
+    const boss = run.boss?.alive === true;
+    if (horde) {
+      // A challenge's horde thins as much as the main game's does while the Giant lives.
+      const thin = boss ? BOSS_PHASE_SPAWN.targetAlive / difficultyAt(RUN.bossTimeSec / 60).targetAlive : 1;
+      return {
+        targetAlive: Math.max(1, Math.round(hordeAt(horde.alive, run.time) * count * thin)),
+        perSec: hordeAt(horde.perSec, run.time) * count,
+        ...NO_SHARES,
+      };
+    }
+    if (boss) {
+      return { ...BOSS_PHASE_SPAWN, targetAlive: Math.round(BOSS_PHASE_SPAWN.targetAlive * count), perSec: BOSS_PHASE_SPAWN.perSec * count };
     }
     const d = difficultyAt(run.minutes());
     return {
-      targetAlive: Math.max(least, Math.round(d.targetAlive * count)),
+      targetAlive: Math.round(d.targetAlive * count),
       perSec: d.perSec * count,
       spitterShare: d.spitterShare,
       runnerShare: d.runnerShare,
@@ -135,9 +151,9 @@ export class SpawnDirector {
 
   private surge(run: Run, minute: number): void {
     const d = difficultyAt(minute + SURGE.atSecond / 60);
-    const horde = run.rules.horde;
-    if (horde && !horde.surges) return;
-    const wanted = Math.min(Math.round(d.surge * run.mode.count * (horde?.count ?? 1)), SPAWN.maxAlive - run.aliveCount());
+    const { horde } = run.rules;
+    const ring = horde ? hordeAt(horde.surge, run.time) : d.surge;
+    const wanted = Math.min(Math.round(ring * run.mode.count), SPAWN.maxAlive - run.aliveCount());
     const p = run.player;
     const offset = this.rng.range(0, Math.PI * 2);
     let spawned = 0;

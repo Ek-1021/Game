@@ -2,7 +2,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { stringsFor } from '../../src/config/strings';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings/settings';
-import { CHARACTERS, CHEATS, NEW_WEAPON_RARITY, PLAYER, RIFLE, SHOTGUN, WEAPON_IDS } from '../../src/config/balance';
+import {
+  CHALLENGE_DANGER,
+  CHALLENGE_IDS,
+  CHALLENGES,
+  CHARACTERS,
+  CHEATS,
+  DEFAULT_CRATE_SETTINGS,
+  LOOT_KINDS,
+  NEW_WEAPON_RARITY,
+  PLAYER,
+  RIFLE,
+  SHOTGUN,
+  WEAPON_IDS,
+  type ChallengeId,
+} from '../../src/config/balance';
 import { noCheats } from '../../src/sim/cheats';
 import { Run } from '../../src/sim/run';
 import { chunksWith } from '../sim/prop-scene';
@@ -104,7 +118,7 @@ describe('Menus', () => {
     settings = fakeSettings();
     touch = false;
     const actions: MenuActions = {
-      play: () => calls.push('play'),
+      play: (challenge) => calls.push(challenge ? `play ${challenge}` : 'play'),
       resume: () => calls.push('resume'),
       retry: () => calls.push('retry'),
       mainMenu: () => calls.push('mainMenu'),
@@ -128,6 +142,105 @@ describe('Menus', () => {
     byText(menus.el, STR.characters.choose).click();
     expect(calls).toEqual(['sound', 'sound']);
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.maps.title);
+  });
+
+  describe('challenges and custom crates (inside PLAY)', () => {
+    const text = (sel: string) => menus.el.querySelector(sel)?.textContent ?? '';
+    const click = (sel: string) => menus.el.querySelector<HTMLButtonElement>(sel)!.click();
+
+    it('the maps screen leads to the seven challenges, each with its name, its line and how hard it is', () => {
+      menus.showMaps(() => {});
+      expect(text('.challenges-card')).toContain(STR.challenges.count(0, 7));
+      click('.challenges-card');
+      const tiles = [...menus.el.querySelectorAll<HTMLElement>('.challenge-tile')];
+      expect(tiles.map((t) => t.dataset.challenge)).toEqual([...CHALLENGE_IDS]);
+      for (const t of tiles) {
+        const id = t.dataset.challenge as ChallengeId;
+        expect(t.textContent).toContain(STR.challenges.names[id]);
+        expect(t.textContent).toContain(STR.challenges.lines[id]);
+        expect(t.querySelectorAll('.danger i.on')).toHaveLength(CHALLENGE_DANGER[id]);
+        expect(t.querySelector('.challenge-won')).toBeNull();
+      }
+    });
+
+    it('a challenge shows its rules and terms before it starts, and BACK goes the way it came', () => {
+      menus.showMaps(() => {});
+      click('.challenges-card');
+      click('[data-challenge="giantsNight"]');
+      expect(calls.filter((c) => c.startsWith('play'))).toEqual([]);
+      const rules = [...menus.el.querySelectorAll('.challenge-rules li')].map((li) => li.textContent);
+      expect(rules).toEqual(STR.challenges.rules.giantsNight(CHALLENGES.giantsNight, (g) => STR.upgrades[g].name));
+      expect(text('.challenge-terms')).toContain(STR.upgrades.rocket.name);
+      expect(text('.challenge-terms')).toContain(STR.maps.times.night);
+      expect(text('.challenge-terms')).toContain(STR.maps.difficulties.hard);
+      expect(menus.escape()).toBe(true);
+      expect(menus.el.querySelector('.menu-challenges')).not.toBeNull();
+      expect(menus.escape()).toBe(true);
+      expect(menus.el.querySelector('.menu-maps')).not.toBeNull();
+    });
+
+    it('START plays that challenge', () => {
+      menus.showChallenge('powderKeg', () => {});
+      click('nav.actions .primary');
+      expect(calls).toContain('play powderKeg');
+    });
+
+    it('a completed challenge says so', () => {
+      const won = new Menus(parent, { actions: { play() {}, resume() {}, retry() {}, mainMenu() {} }, settings, isTouch: () => false, challengesWon: () => ['marathon'] });
+      won.showChallenges(() => {});
+      const marked = [...won.el.querySelectorAll('.challenge-tile')].filter((t) => t.querySelector('.challenge-won'));
+      expect(marked.map((t) => (t as HTMLElement).dataset.challenge)).toEqual(['marathon']);
+      won.showChallenge('marathon', () => {});
+      expect(won.el.querySelector('.challenge-won')?.textContent).toBe(STR.challenges.won);
+      won.el.remove();
+    });
+
+    it('the options set how often crates drop and how long boosts last, and say that achievements are off', () => {
+      menus.showMapOptions('demirkent', () => {});
+      const custom = () => menus.el.querySelector<HTMLElement>('.crates-custom')!;
+      expect(custom().hidden).toBe(true);
+      expect(text('[data-option="crate-rate"] .step-value')).toBe('×1');
+      click('[data-key="crates:rate:up"]');
+      expect(settings.get().crates.rate).toBe(1.5);
+      expect(text('[data-option="crate-rate"] .step-value')).toBe('×1.5');
+      expect(custom().hidden).toBe(false);
+      expect(custom().textContent).toContain(STR.crates.customHint);
+      for (let i = 0; i < 10; i++) click('[data-key="crates:rate:down"]');
+      expect(settings.get().crates.rate).toBe(0);
+      expect(menus.el.querySelector<HTMLButtonElement>('[data-key="crates:rate:down"]')!.disabled).toBe(true);
+      expect(text('[data-hint="crates"]')).toBe(STR.crates.none);
+      click('[data-key="crates:reset"]');
+      expect(settings.get().crates).toEqual(DEFAULT_CRATE_SETTINGS);
+      expect(custom().hidden).toBe(true);
+    });
+
+    it('the rarities stay behind a toggle; each step shows the new chance of every loot', () => {
+      menus.showMapOptions('demirkent', () => {});
+      const head = menus.el.querySelector<HTMLButtonElement>('[data-key="crates:rarities"]')!;
+      const body = menus.el.querySelector<HTMLElement>('#crates-rarities')!;
+      expect(body.hidden).toBe(true);
+      head.click();
+      expect(body.hidden).toBe(false);
+      expect(body.querySelectorAll('.loot-row')).toHaveLength(LOOT_KINDS.length);
+      const chances = () => [...body.querySelectorAll('.loot-chance')].map((c) => parseFloat(c.textContent!));
+      const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+      expect(sum(chances())).toBeCloseTo(100, 0);
+      const gun = LOOT_KINDS.indexOf('gun');
+      const before = chances()[gun]!;
+      click('[data-key="crates:gun:up"]');
+      expect(settings.get().crates.rarity.gun).toBe('veryRare');
+      expect(text('[data-option="loot-gun"] .step-value')).toBe(STR.rarity.veryRare);
+      expect(chances()[gun]!).toBeGreaterThan(before);
+      expect(sum(chances())).toBeCloseTo(100, 0);
+      for (let i = 0; i < 6; i++) click('[data-key="crates:heal:down"]');
+      expect(settings.get().crates.rarity.heal).toBe('never');
+      expect(chances()[LOOT_KINDS.indexOf('heal')]).toBe(0);
+      // Reopened, the toggle is as it was left, and the map's card says the crates are custom.
+      menus.showMaps(() => {});
+      expect(text('.map-card-picked')).toBe(STR.maps.picked('Day', 'Normal', true));
+      menus.showMapOptions('demirkent', () => {});
+      expect(menus.el.querySelector<HTMLElement>('#crates-rarities')!.hidden).toBe(false);
+    });
   });
 
   describe('the in-game wiki (beta 1.2, B5)', () => {
@@ -265,7 +378,7 @@ describe('Menus', () => {
   });
 
   describe('maps (Y6)', () => {
-    it('CHOOSE MAP opens the maps: one card with its picture, name and the options picked, and DIFFICULTY under it', () => {
+    it('CHOOSE MAP opens the maps: one card with its picture, name and the options picked, and the options button under it', () => {
       menus.showMain();
       byText(menus.el, STR.menu.play).click();
       byText(menus.el, STR.characters.choose).click();
@@ -276,7 +389,7 @@ describe('Menus', () => {
       expect(art?.getAttribute('src')).toBe(MAP_ART.demirkent.picture);
       expect(art?.alt).toBe(STR.maps.picture('Demirkent'));
       expect(card.querySelector('.map-card-name')?.textContent).toBe('Demirkent');
-      expect(card.querySelector('.map-card-picked')?.textContent).toBe(STR.maps.picked(STR.maps.times.day, STR.maps.difficulties.normal));
+      expect(card.querySelector('.map-card-picked')?.textContent).toBe(STR.maps.picked(STR.maps.times.day, STR.maps.difficulties.normal, false));
       expect(card.getAttribute('aria-label')).toBe(STR.maps.playOn('Demirkent'));
       expect(menus.el.querySelector('.map-options-open')?.textContent).toBe(STR.maps.options);
       expect(document.activeElement).toBe(card);
@@ -321,7 +434,7 @@ describe('Menus', () => {
       expect(menus.el.querySelector('h1')?.textContent).toBe(STR.gameTitle);
     });
 
-    it('DIFFICULTY opens the map’s options: day or night and four difficulties, each saying what it changes', () => {
+    it('the button under the map opens the map’s options: day or night and four difficulties, each saying what it changes', () => {
       menus.showMaps(() => {});
       menus.el.querySelector<HTMLButtonElement>('.map-options-open')!.click();
       expect(menus.el.querySelector('h2')?.textContent).toBe('Demirkent');
@@ -342,7 +455,7 @@ describe('Menus', () => {
       expect(options('difficulty')[0]!.getAttribute('aria-checked')).toBe('true');
       // Back on the maps, the card shows what was picked.
       byText(menus.el, STR.menu.back).click();
-      expect(menus.el.querySelector('.map-card-picked')?.textContent).toBe(STR.maps.picked('Night', 'Easy'));
+      expect(menus.el.querySelector('.map-card-picked')?.textContent).toBe(STR.maps.picked('Night', 'Easy', false));
     });
 
     it('says it all in Turkish too', () => {
@@ -1608,4 +1721,3 @@ describe('Menus', () => {
     });
   });
 });
-

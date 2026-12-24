@@ -154,7 +154,7 @@ export class UiSystem implements AppSystem {
     this.offer = new OfferView(this.el, { text, swapStats });
     this.menus = new Menus(this.el, {
       actions: {
-        play: () => host.newRun(),
+        play: (challenge) => host.newRun(undefined, challenge ?? null),
         resume: () => host.resume(),
         retry: () => host.retry(),
         mainMenu: () => host.toMenu(),
@@ -223,9 +223,13 @@ export class UiSystem implements AppSystem {
       case 'menu':
         this.menus.showMain();
         break;
-      case 'playing':
+      case 'playing': {
         this.menus.hide();
+        // A challenge opens with its name.
+        const { challenge } = run;
+        if (challenge && run.time === 0) this.hud.warn(() => this.t.challenges.names[challenge], 0, 'challenge');
         break;
+      }
       case 'paused':
         this.menus.showPause(run);
         break;
@@ -300,7 +304,10 @@ export class UiSystem implements AppSystem {
       }
       // The Revive (A5) is news whatever the setting: a banner, as the Giant's coming is.
       else if (ev.type === 'revived') this.hud.warn(() => this.t.hud.revived, ctx.run.time, 'revive');
-      else if (ev.type === 'crateDropped') this.hud.warn(() => this.t.supply.dropped, ctx.run.time, 'supply');
+      else if (ev.type === 'raceGun') {
+        const { weapon, step, of } = ev;
+        this.hud.toast(() => this.t.challenges.raceGun(this.t.upgrades[weapon].name, step, of), ctx.run.time);
+      } else if (ev.type === 'crateDropped') this.hud.warn(() => this.t.supply.dropped, ctx.run.time, 'supply');
       else if (ev.type === 'lootCollected') {
         const { kind, amount, gun } = ev;
         this.hud.toast(

@@ -7,13 +7,27 @@
  * every other language, nowhere else.
  */
 import type { StatKey } from '../../sim/stat-breakdown';
-import type { AttachmentId, CharacterId, DifficultyId, LootKind, MapId, SupplyBoost, TimeOfDay, UpgradeId } from '../balance';
+import type {
+  AttachmentId,
+  ChallengeId,
+  CharacterId,
+  DifficultyId,
+  LootKind,
+  MapId,
+  RunRules,
+  SupplyBoost,
+  TimeOfDay,
+  UpgradeId,
+  WeaponId,
+} from '../balance';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
 /** A share with its sign: +25%, −10%. */
 const signed = (v: number): string => `${v < 0 ? '\u2212' : '+'}${pct(Math.abs(v))}`;
 /** A number with at most `digits` decimals, grouped the English way (1,234.5). */
 const num = (v: number, digits: number): string => v.toLocaleString('en-US', { maximumFractionDigits: digits });
+/** A time in play, as the clock shows it (2:30, 10:00). */
+const clock = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 
 /** The numbers an attachment's card text names, read from balance.ts by the caller (attachmentDesc). */
 export interface AttachmentValues {
@@ -95,9 +109,10 @@ export const en = {
     playOn: (name: string): string => `Play on ${name}`,
     /** Spoken name of a map's picture. */
     picture: (name: string): string => `${name} from above`,
-    options: 'DIFFICULTY',
+    options: 'CUSTOMIZE',
     /** The options picked, under the map's name. */
-    picked: (time: string, difficulty: string): string => `${time} · ${difficulty}`,
+    picked: (time: string, difficulty: string, customCrates: boolean): string =>
+      `${time} · ${difficulty}${customCrates ? ' · Custom crates' : ''}`,
     time: 'Time',
     times: { day: 'Day', night: 'Night' } satisfies Record<TimeOfDay, string>,
     dayHint: 'The city as you know it.',
@@ -110,6 +125,113 @@ export const en = {
     effect: (hp: number, damage: number, attackSpeed: number, speed: number, count: number): string =>
       `Zombie health ${signed(hp)}, damage ${signed(damage)}, attack speed ${signed(attackSpeed)}, move speed ${signed(speed)}, numbers ${signed(count)}.`,
     hint2: 'Picked once, kept for every run until you change it. The time over a run stays the same.',
+  },
+
+  /** The crates of a custom run, on the map's options. */
+  crates: {
+    title: 'Supply crates',
+    hint: 'How often a crate drops, and how long what it gives lasts.',
+    none: 'No crates drop in this run.',
+    rate: 'Frequency',
+    duration: 'Boost and freeze length',
+    /** How many times the usual. */
+    times: (v: number): string => (v === 0 ? 'None' : `×${num(v, 1)}`),
+    rarities: 'What is inside',
+    raritiesHint: 'The rarity of each loot, and its chance in a crate.',
+    never: 'Never',
+    chance: (p: number): string => `${num(p * 100, 1)}%`,
+    customHint: 'These are not the usual crates: a run with them earns no achievements.',
+    reset: 'BACK TO THE USUAL CRATES',
+  },
+
+  /** Challenge runs, inside PLAY: the list, and each one's rules and terms. */
+  challenges: {
+    title: 'CHALLENGES',
+    hint: 'The same watch under rules of its own. Tap one to read its rules.',
+    /** On the maps screen's card. */
+    cardLine: 'Special rules, one goal: hold out until dawn.',
+    count: (won: number, of: number): string => `${won} of ${of} completed`,
+    won: 'Completed',
+    danger: (n: number, of: number): string => `Danger ${n} of ${of}`,
+    rulesTitle: 'Rules',
+    termsTitle: 'Terms',
+    startsWith: 'Starts with',
+    win: 'To win',
+    ownTerms: 'The difficulty, time and crate settings you picked for the map do not count here.',
+    play: 'START',
+    names: {
+      oldFaithful: 'Old Faithful',
+      gunRace: 'Arms Race',
+      marathon: 'Dead Sprint',
+      powderKeg: 'Powder Keg',
+      bloodDebt: 'Blood Debt',
+      giantsNight: 'Night of the Giants',
+      glassCannon: 'Glass Cannon',
+    } satisfies Record<ChallengeId, string>,
+    lines: {
+      oldFaithful: 'One pistol. Ten minutes. No plan B.',
+      gunRace: 'Seven guns, and every kill pulls the next one closer.',
+      marathon: 'Nothing out here walks.',
+      powderKeg: 'Whatever dies goes off.',
+      bloodDebt: 'You are bleeding, and only they can pay.',
+      giantsNight: 'No small ones tonight.',
+      glassCannon: 'Hit like a storm. Break like a window.',
+    } satisfies Record<ChallengeId, string>,
+    rules: {
+      oldFaithful: (_r: RunRules, gun: (id: WeaponId) => string): string[] => [
+        `The ${gun('pistol')} is your only gun from the first second to the last.`,
+        'No card and no crate brings another gun.',
+        'The dual pistols never come.',
+      ],
+      gunRace: (r: RunRules, gun: (id: WeaponId) => string): string[] => [
+        'With enough kills the gun in your hands turns into the next one by itself.',
+        `The order: ${r.race!.guns.map(gun).join(', ')}.`,
+        `Kills to move on: ${r.race!.kills.join(', ')}.`,
+        'Each gun takes over the level of the one before it.',
+        'No gun cards, no guns in crates; the only attachment is the Revive.',
+        'The Giant does not come before you hold the last gun.',
+      ],
+      marathon: (_r: RunRules, _gun: (id: WeaponId) => string): string[] => [
+        'There are no Walkers: until the Giant, everything that comes is a Runner.',
+        'Fewer come than usual, but you cannot walk away from any of them.',
+      ],
+      powderKeg: (r: RunRules, _gun: (id: WeaponId) => string): string[] => [
+        'Every zombie that dies explodes.',
+        'The blast hurts the zombies around it, and the ones it kills explode too.',
+        `Within ${num(r.powder!.blast.radius, 1)} m it takes ${num(r.powder!.playerDamage, 0)} health from you as well.`,
+      ],
+      bloodDebt: (r: RunRules, _gun: (id: WeaponId) => string): string[] => [
+        `Your health runs out by itself: ${num(r.debt!.perSec, 1)} a second at first, ${num(r.debt!.perSecPerMin, 1)} more with every minute.`,
+        `Only kills give it back: ${num(r.debt!.heal.walker, 0)} for a Walker or a Runner, ${num(r.debt!.heal.spitter, 0)} for a Spitter or an Exploder, ${num(r.debt!.heal.tank, 0)} for a Tank.`,
+        'No first aid, no regeneration, no medkits in crates.',
+      ],
+      giantsNight: (r: RunRules, gun: (id: WeaponId) => string): string[] => [
+        `The ${gun('rocket').toLowerCase()} is your only gun.`,
+        'No ordinary zombies: only Tanks, more of them every minute.',
+        `The Giant comes ${r.giants.length} times, stronger each time: ${r.giants.map((g) => clock(g.atSec)).join(', ')}.`,
+      ],
+      glassCannon: (r: RunRules, _gun: (id: WeaponId) => string): string[] => [
+        `You have ${num(r.maxHp, 0)} health: the first blow that lands kills you.`,
+        `Every gun does ${num(r.damage, 1)} times its damage.`,
+        'No health cards, no medkits, no Revive.',
+      ],
+    } satisfies Record<ChallengeId, (r: RunRules, gun: (id: WeaponId) => string) => string[]>,
+    /** What wins it (`at`: when the last Giant comes, "10:00"). */
+    wins: {
+      oldFaithful: (at: string): string => `Beat the Giant that comes at ${at}`,
+      gunRace: (at: string): string => `Beat the Giant with the last gun, from ${at} on`,
+      marathon: (at: string): string => `Beat the Giant that comes at ${at}`,
+      powderKeg: (at: string): string => `Beat the Giant that comes at ${at}`,
+      bloodDebt: (at: string): string => `Beat the Giant that comes at ${at}`,
+      giantsNight: (at: string): string => `Beat the last Giant, at ${at}`,
+      glassCannon: (at: string): string => `Beat the Giant that comes at ${at}`,
+    } satisfies Record<ChallengeId, (at: string) => string>,
+    /** In play: the gun race's step, and the note when the next gun comes. */
+    raceStep: (step: number, of: number): string => `GUN ${step}/${of}`,
+    raceLeft: (kills: number): string => `${num(kills, 0)} to go`,
+    raceGun: (gun: string, step: number, of: number): string => `${gun} (${step}/${of})`,
+    /** The pause menu's way to the rules. */
+    showRules: 'RULES',
   },
 
   stats: {
@@ -214,7 +336,7 @@ export const en = {
   howTo: {
     title: 'HOW TO PLAY',
     desktop: [
-      'Pick a character, then a map: tap the map to begin.',
+      'Pick a character, then a map or a challenge: tap the map to begin.',
       'Move with WASD or the arrow keys.',
       'With auto aim the gun fires at the nearest zombie by itself.',
       'With manual aim, aim with the mouse and hold the left button to fire.',
@@ -223,7 +345,7 @@ export const en = {
       'Press Esc to pause. At minute 10 the Giant comes: defeat it.',
     ],
     touch: [
-      'Pick a character, then a map: tap the map to begin.',
+      'Pick a character, then a map or a challenge: tap the map to begin.',
       'Touch the screen and drag to move.',
       'With auto aim the gun fires at the nearest zombie by itself.',
       'With manual aim the left stick moves and the right stick aims; holding the right side fires.',
@@ -567,6 +689,8 @@ export const en = {
   boss: {
     name: 'GIANT',
     incoming: 'THE GIANT IS COMING',
+    /** Its bar in a run where it comes more than once. */
+    visit: (n: number, of: number): string => `GIANT ${n}/${of}`,
   },
 
   /** Military supply crates and what they give. */

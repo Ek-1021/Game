@@ -8,11 +8,12 @@
  * focus on the same control.
  */
 import { formatTime, LANG_CODES, LANG_NAMES, LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
-import type { Quality, Settings } from '../settings/settings';
+import { customCrates, type Quality, type Settings } from '../settings/settings';
 import type { AimMode } from '../sim/input';
 import {
   ATTACHMENT_IDS,
   ATTACHMENTS,
+  CHALLENGE_IDS,
   CHARACTER_IDS,
   CHARACTERS,
   CHEATS,
@@ -26,6 +27,7 @@ import {
   TIMES_OF_DAY,
   WEAPON_IDS,
   WEAPONS,
+  type ChallengeId,
   type CharacterId,
   type DifficultyId,
   type MapId,
@@ -72,12 +74,16 @@ import type { WikiDoc } from '../wiki/wiki-doc';
 
 const isAttachmentId = (id: string): id is AttachmentId => id in ATTACHMENTS;
 import { clear, h } from './dom';
-import { holdRepeat, type StepFn } from './hold-repeat';
+import { challengeEmblem } from './challenge-emblem';
+import { challengeSheet, challengeTile } from './challenge-view';
+import { foldGroup, radioGroup, stepper, toggle } from './controls';
+import { crateOptions } from './crate-options';
 import { icon } from './icons';
 import { MAP_ART, mapPicture } from './map-art';
 
 export interface MenuActions {
-  play(): void;
+  /** Starts a run: a challenge's, or the main game's. */
+  play(challenge?: ChallengeId): void;
   resume(): void;
   retry(): void;
   mainMenu(): void;
@@ -113,6 +119,8 @@ export interface StatsSource {
   timeOfDay?: TimeOfDay;
   /** The rules in force (a challenge's change the base values). Absent counts as the main game's. */
   rules?: RunRules;
+  /** The challenge being played; absent or null for the main game. */
+  challenge?: ChallengeId | null;
 }
 
 /**
@@ -162,6 +170,8 @@ export interface MenusDeps {
   thumbnail?: (gun: WeaponId) => string | null;
   /** Picture of a character (data URL), or null. */
   portrait?: (character: CharacterId) => string | null;
+  /** The challenges completed so far. */
+  challengesWon?: () => readonly ChallengeId[];
 }
 
 /** Live controls of the open settings screen. */
@@ -187,6 +197,8 @@ export class Menus {
   private readonly cheatGroupsOpen = new WeakMap<object, Set<CheatGroup>>();
   /** Which stats rows are opened to their details, for each run (A6): kept while the run lasts. */
   private readonly statsOpen = new WeakMap<object, Set<StatKey>>();
+  /** Whether the loot rarities are open on the map's options. */
+  private raritiesOpen = false;
 
   constructor(
     parent: HTMLElement,
@@ -341,7 +353,8 @@ export class Menus {
   /**
    * The maps screen (Y6), after the character: each map a card with its picture and
    * name, the options picked for it under the name. A tap on the card starts
-   * the run; the DIFFICULTY button under it opens the map's options.
+   * the run; the button under it opens the map's options. Under the maps is the
+   * way to the challenges (Eren: "play butonunun içinde bir seçenek").
    */
   showMaps(back: () => void): void {
     const a = this.deps.actions;
@@ -357,7 +370,7 @@ export class Menus {
           h('span', { class: 'map-card-art' }, mapPicture(id, M.picture(name))),
           h('span', { class: 'map-card-name' }, name),
           h('span', { class: 'map-card-desc' }, M.descs[id]),
-          h('span', { class: 'map-card-picked' }, M.picked(M.times[s.timeOfDay], M.difficulties[s.difficulty])),
+          h('span', { class: 'map-card-picked' }, M.picked(M.times[s.timeOfDay], M.difficulties[s.difficulty], customCrates(s.crates))),
         ],
       );
       card.addEventListener('click', () => {
@@ -375,6 +388,7 @@ export class Menus {
         h('h2', { class: 'heading' }, M.title),
         h('p', { class: 'hint' }, M.hint),
         h('div', { class: 'map-list' }, cards),
+        this.challengesCard(() => this.showMaps(back)),
         h('nav', { class: 'actions' }, [this.button(t.menu.back, back)]),
       ]),
     ]);
@@ -385,9 +399,80 @@ export class Menus {
     this.redrawOpen = () => this.showMaps(back);
   }
 
+  /** The card on the maps screen that leads to the challenges, with how many are completed. */
+  private challengesCard(back: () => void): HTMLButtonElement {
+    const C = this.t.challenges;
+    const won = this.challengesWon();
+    const card = h('button', { type: 'button', class: 'challenges-card cut', 'data-key': 'challenges' }, [
+      h(
+        'span',
+        { class: 'challenges-card-art', 'aria-hidden': 'true' },
+        (['giantsNight', 'powderKeg', 'glassCannon'] as const).map((id) => h('span', { class: 'challenge-emblem' }, challengeEmblem(id))),
+      ),
+      h('span', { class: 'challenge-text' }, [
+        h('span', { class: 'challenge-name' }, C.title),
+        h('span', { class: 'challenge-line' }, C.cardLine),
+        h('span', { class: 'map-card-picked' }, C.count(won.length, CHALLENGE_IDS.length)),
+      ]),
+    ]);
+    card.addEventListener('click', () => {
+      this.deps.actions.sound?.();
+      this.showChallenges(back);
+    });
+    return card;
+  }
+
+  private challengesWon(): readonly ChallengeId[] {
+    return this.deps.challengesWon?.() ?? [];
+  }
+
+  /** Every challenge, each with its emblem, its line, how hard it is and whether it is completed. */
+  showChallenges(back: () => void): void {
+    const t = this.t;
+    const won = this.challengesWon();
+    this.open('menu-challenges', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, t.challenges.title),
+        h('p', { class: 'hint' }, t.challenges.hint),
+        h(
+          'div',
+          { class: 'challenge-list' },
+          CHALLENGE_IDS.map((id) =>
+            challengeTile(t, id, won.includes(id), () => {
+              this.deps.actions.sound?.();
+              this.showChallenge(id, () => this.showChallenges(back));
+            }),
+          ),
+        ),
+        h('nav', { class: 'actions' }, [this.button(t.menu.back, back)]),
+      ]),
+    ]);
+    this.standMapBehind(this.deps.settings.get().map);
+    this.back = back;
+    this.redrawOpen = () => this.showChallenges(back);
+  }
+
+  /** One challenge's rules and terms, and START; `reading` leaves START out (from the pause menu). */
+  showChallenge(id: ChallengeId, back: () => void, reading = false): void {
+    const t = this.t;
+    const { character, map } = this.deps.settings.get();
+    this.open('menu-challenge', [
+      h('div', { class: 'menu-panel' }, [
+        challengeSheet(t, id, this.challengesWon().includes(id), CHARACTERS[character].startingGun),
+        h('nav', { class: 'actions' }, [
+          ...(reading ? [] : [this.button(t.challenges.play, () => this.deps.actions.play(id), 'primary')]),
+          this.button(t.menu.back, back, reading ? 'primary' : ''),
+        ]),
+      ]),
+    ]);
+    this.standMapBehind(map);
+    this.back = back;
+    this.redrawOpen = () => this.showChallenge(id, back, reading);
+  }
+
   /**
-   * A map's options (Y6): day or night, and the difficulty, each with what it
-   * changes. Picked once and kept for every run until changed.
+   * A map's options (Y6): day or night, the difficulty, and the supply crates,
+   * each with what it changes. Picked once and kept for every run until changed.
    */
   showMapOptions(map: MapId, back: () => void): void {
     const t = this.t;
@@ -411,6 +496,14 @@ export class Menus {
       'map-difficulty',
     );
     const difficultyHint = h('p', { class: 'hint', 'data-hint': 'difficulty' });
+    const crates = crateOptions({
+      t,
+      get: () => this.deps.settings.get().crates,
+      update: (c) => this.deps.settings.update({ crates: c }),
+      sound: () => this.deps.actions.sound?.(),
+      open: this.raritiesOpen,
+      onFold: (open) => (this.raritiesOpen = open),
+    });
     const row = (label: string, key: string, control: Node) =>
       h('div', { class: 'row', 'data-option': key }, [h('span', { class: 'row-label' }, label), h('div', { class: 'row-controls' }, [control])]);
     this.open('menu-map-options', [
@@ -422,6 +515,7 @@ export class Menus {
           timeHint,
           row(M.difficulty, 'difficulty', difficulty.el),
           difficultyHint,
+          ...crates.rows,
         ]),
         h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
       ]),
@@ -546,11 +640,14 @@ export class Menus {
     const a = this.deps.actions;
     const t = this.t;
     const cheats = this.deps.settings.get().cheats;
+    const challenge = run.challenge;
     this.open('menu-pause', [
       h('div', { class: 'menu-panel' }, [
         h('h2', { class: 'heading' }, t.menu.paused),
+        ...(run.challenge ? [h('p', { class: 'tagline' }, t.challenges.names[run.challenge])] : []),
         h('nav', { class: 'actions' }, [
           this.button(t.menu.resume, () => a.resume(), 'primary'),
+          ...(challenge ? [this.button(t.challenges.showRules, () => this.showChallenge(challenge, () => this.showPause(run), true))] : []),
           this.button(t.menu.stats, () => this.showStats(run, () => this.showPause(run))),
           this.button(t.menu.settings, () => this.showSettings(() => this.showPause(run))),
           ...(cheats ? [this.button(t.menu.cheats, () => this.showCheats(run, () => this.showPause(run)), 'cheat')] : []),
@@ -914,7 +1011,7 @@ export class Menus {
     const readouts: (() => void)[] = [];
 
     // ── Character ─────────────────────────────────────────
-    const level = stepper(C.level, C, step(() => run.cheatLevel(-1)), step(() => run.cheatLevel(1)), 'level');
+    const level = stepper(C.level, C, step(() => run.cheatLevel(-1)), step(() => run.cheatLevel(1)), 'cheat:level');
     const pending = h('span', { class: 'cheat-pending' });
     const statNames: Record<CheatStat, string> = {
       damage: C.damage,
@@ -930,7 +1027,7 @@ export class Menus {
       regen: C.regen,
     };
     const steppers = CHEAT_STATS.map(
-      (stat) => [stat, stepper(statNames[stat], C, step(() => run.cheatStep(stat, -1)), step(() => run.cheatStep(stat, 1)), stat)] as const,
+      (stat) => [stat, stepper(statNames[stat], C, step(() => run.cheatStep(stat, -1)), step(() => run.cheatStep(stat, 1)), `cheat:${stat}`)] as const,
     );
     readouts.push(() => {
       const lv = run.player.xp.level;
@@ -973,7 +1070,7 @@ export class Menus {
     readouts.push(() => gameSpeed.set(String(run.cheats.gameSpeed)));
     /** A − value + row for a step cheat of the Game group or a zombie's special one. */
     const special = (cheat: SpecialCheat, name: string) => {
-      const st = stepper(name, C, step(() => run.cheatSpecialStep(cheat, -1)), step(() => run.cheatSpecialStep(cheat, 1)), cheat);
+      const st = stepper(name, C, step(() => run.cheatSpecialStep(cheat, -1)), step(() => run.cheatSpecialStep(cheat, 1)), `cheat:${cheat}`);
       const [min, max] = specialRange();
       readouts.push(() => {
         const v = specialAmount(run.cheats, cheat);
@@ -992,7 +1089,7 @@ export class Menus {
           C,
           step(() => run.cheatEnemyStep(kind, stat, -1)),
           step(() => run.cheatEnemyStep(kind, stat, 1)),
-          `${kind}:${stat}`,
+          `cheat:${kind}:${stat}`,
         );
         const [min, max] = enemyCheatRange(stat);
         readouts.push(() => {
@@ -1064,26 +1161,20 @@ export class Menus {
       this.cheatGroupsOpen.set(run, open);
     }
     const openSet = open;
-    const bodyId = `cheat-group-${id.replace(':', '-')}`;
-    const content = h('div', { class: 'cheat-group-body', id: bodyId }, body);
-    const head = h(
-      'button',
-      { type: 'button', class: 'cheat-group-head', 'aria-controls': bodyId, 'data-key': `cheat-group:${id}` },
-      [h('span', { class: 'cheat-group-arrow', 'aria-hidden': 'true' }), h('span', { class: 'cheat-group-label' }, label)],
+    const group = foldGroup(
+      `cheat-group:${id}`,
+      label,
+      body,
+      openSet.has(id),
+      (isOpen) => {
+        this.deps.actions.sound?.();
+        if (isOpen) openSet.add(id);
+        else openSet.delete(id);
+      },
+      variant,
     );
-    const set = (isOpen: boolean) => {
-      head.setAttribute('aria-expanded', String(isOpen));
-      content.hidden = !isOpen;
-    };
-    set(openSet.has(id));
-    head.addEventListener('click', () => {
-      this.deps.actions.sound?.();
-      const isOpen = !openSet.has(id);
-      if (isOpen) openSet.add(id);
-      else openSet.delete(id);
-      set(isOpen);
-    });
-    return h('section', { class: `cheat-group${variant ? ` ${variant}` : ''}`, 'data-group': id }, [head, content]);
+    group.dataset.group = id;
+    return group;
   }
 
   /**
@@ -1248,6 +1339,7 @@ export class Menus {
     const R = t.result;
     this.open(`menu-result ${won ? 'victory' : 'defeat'}`, [
       h('div', { class: 'menu-panel' }, [
+        ...(run.challenge ? [h('p', { class: 'result-challenge' }, t.challenges.names[run.challenge])] : []),
         h('h2', { class: 'heading result-title' }, won ? R.victory : R.defeat),
         h('p', { class: 'tagline' }, won ? R.victorySub : R.defeatSub),
         h('dl', { class: 'stats' }, [
@@ -1258,6 +1350,7 @@ export class Menus {
         h('nav', { class: 'actions' }, [
           this.button(t.menu.retry, () => a.retry(), 'primary'),
           this.button(t.menu.stats, () => this.showStats(run, () => this.showResult(run))),
+          ...(run.challenge ? [this.button(t.challenges.title, () => this.showChallenges(() => this.showResult(run)))] : []),
           this.button(t.menu.mainMenu, () => a.mainMenu()),
         ]),
       ]),
@@ -1311,79 +1404,6 @@ function difficultyEffect(M: Strings['maps'], id: DifficultyId): string {
   const m = DIFFICULTY_MODES[id];
   if (id === 'normal') return M.normalHint;
   return M.effect(m.hp - 1, m.damage - 1, m.attackSpeed - 1, m.speed - 1, m.count - 1);
-}
-
-/**
- * A row of mutually exclusive buttons (ARIA radio group). `key` names the
- * group so a redraw can put the focus back on the same option.
- */
-function radioGroup<T extends string>(
-  label: string,
-  options: readonly (readonly [T, string])[],
-  onPick: (v: T) => void,
-  key = '',
-): { el: HTMLElement; set(v: T): void } {
-  const buttons = options.map(([value, text]) => {
-    const attrs: Record<string, string> = { type: 'button', role: 'radio', 'aria-checked': 'false', class: 'seg-option' };
-    if (key) attrs['data-key'] = `${key}:${value}`;
-    const b = h('button', attrs, text);
-    b.addEventListener('click', () => onPick(value));
-    return [value, b] as const;
-  });
-  const el = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': label }, buttons.map(([, b]) => b));
-  return {
-    el,
-    set(v: T) {
-      for (const [value, b] of buttons) b.setAttribute('aria-checked', String(value === v));
-    },
-  };
-}
-
-/**
- * A − value + control for one numeric cheat (V3). `set` writes the value and
- * turns off a button that would change nothing (a floor or a limit); `changed`
- * marks a cheat that is not at zero.
- */
-function stepper(
-  name: string,
-  C: Strings['cheats'],
-  onDown: StepFn,
-  onUp: StepFn,
-  key: string,
-): { el: HTMLElement; set(value: string, canDown: boolean, canUp: boolean, changed?: boolean): void } {
-  const down = h('button', { type: 'button', class: 'step-btn down', 'aria-label': C.lower(name), 'data-key': `cheat:${key}:down` }, '\u2212');
-  const up = h('button', { type: 'button', class: 'step-btn up', 'aria-label': C.raise(name), 'data-key': `cheat:${key}:up` }, '+');
-  const value = h('output', { class: 'step-value', 'aria-live': 'polite' });
-  // Held down, a button steps again and again, faster the longer it is held (Y3).
-  holdRepeat(down, onDown);
-  holdRepeat(up, onUp);
-  const el = h('div', { class: 'stepper', role: 'group', 'aria-label': name }, [down, value, up]);
-  return {
-    el,
-    set(text, canDown, canUp, changed = false) {
-      value.textContent = text;
-      down.disabled = !canDown;
-      up.disabled = !canUp;
-      el.classList.toggle('changed', changed);
-    },
-  };
-}
-
-/** An on/off switch showing On/Off in the language in use, or its own name when `named`. */
-function toggle(t: Strings, label: string, onFlip: () => void, named = false): { el: HTMLElement; set(on: boolean): void } {
-  const text = h('span', { class: 'switch-text' }, named ? label : '');
-  const el = h('button', { type: 'button', role: 'switch', 'aria-checked': 'false', 'aria-label': label, class: 'switch' }, [
-    h('i', { class: 'switch-knob', 'aria-hidden': 'true' }),
-    text,
-  ]);
-  el.addEventListener('click', () => onFlip());
-  return {
-    el,
-    set(on: boolean) {
-      el.setAttribute('aria-checked', String(on));
-      if (!named) text.textContent = on ? t.settings.on : t.settings.off;
-    },
-  };
 }
 
 /**
