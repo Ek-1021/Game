@@ -8,7 +8,11 @@
 - Yayındaki sürüm: **beta 1.3** (`src/config/version.ts`), 2026-12-23: yeni sesler ve müzik (`docs/handover/sesler.md`),
   karakter seçimi (şimdilik yalnız Asker), hilelerde nadirlik, roketin menzille hasar kaybetmemesi
   (`docs/handover/tasks-2026-12-23.md`, C3).
-- 1299 birim testi geçiyor.
+- `claude/gelistirme`: beta 1.3'ün dört ses kusuru düzeltildi (sürüden önceki sessizlik, yüklenemeyen kayıtlar, döngülerin
+  başlangıcı, yavaşlatılmış alev silahı). Yayın için Eren'in onayı bekleniyor.
+- 1311 birim testi geçiyor.
+- `claude/hizlandirma-yarim` (yalnız `src/render/art/ao.ts`): yarım, denenmemiş hızlandırma işinin yedeği. Eren durdurdu;
+  o istemeden sürdürülmez, `main`'e alınmaz, silinmez.
 - Gereken model ve görsellerin listesi Eren'e gönderildi (`docs/handover/model-listesi.md`). Modelleri Eren bulup gönderecek;
   o göndermeden hiçbir model değişmez, model önerilmez.
 
@@ -18,6 +22,7 @@
 - İlk uzun silah kartı geldiğinde silahı tutan iskelet o ekranda bir kez kurulur (kapsayıcıda ~1 sn, telefonda ölçülmedi).
 - Grafik ayarı yeniden Otomatik yapılınca başlangıç düzeyi sayfa yenilenene kadar yeniden hesaplanmaz.
 - `npm run e2e` Windows'ta başlamaz (npm/npx kabuksuz çalıştırılıyor).
+- Gerçek telefonda ve Safari'de ses denenmedi.
 - Telefonda ana ekrana ekleme ve oradan açılış gerçek cihazda denenmedi.
 
 ## Eren'in kararını bekleyenler
@@ -26,8 +31,19 @@
 - Kamera uzaklığı ve karakter boyutu telefonda yeterli mi?
 - "SON NÖBET" ve "Dev" adları kalıcı mı?
 - İlk dakikaların zorluğu nasıl?
-- Yeni sesler ve müzik oyunun içinde, gerçek telefonda nasıl? (Örnek dosyaları dinleyip onayladı.)
+- Yeni sesler ve müzik gerçek telefonda nasıl: boss müziği fazla mı az mı, hasar sesi duyuluyor mu? (Örnekleri onayladı.)
 - Arayüz görünümü beğenildi mi?
+
+## Kalıcı bilgiler
+
+- Yayın sırası: Eren'in onayı → dalda denetimler yeşil → `main`'e ileri sar → `deploy.yml` yeşil → canlı siteyi tarayıcıda
+  açıp değişikliği ve konsolu denetle. Küçük düzeltmede sürüm adı değişmeyebilir.
+- Drive'daki "Game assets" klasöründe "Oyun sesleri - dinle" ve "Fikir rafı" var. Raftan Eren istemeden oyuna bir şey
+  konmaz, kendi dosyalarına dokunulmaz.
+- "Yapılacaklar" sayfası (claude.ai artifact) Eren'in listesidir. Açık onayı olmadan madde
+  silinmez. Steam şimdilik öncelik değil.
+- Müzikler Gemini'yle yapıldı. Google'ın koşullarında ticari kullanıma açık izin cümlesi bulunamadı; Steam'den önce
+  yeniden bakılacak.
 
 ## Geçmiş
 
