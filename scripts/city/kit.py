@@ -1163,7 +1163,7 @@ def build(names=None):
 
 if __name__ == '__main__':
     names = sys.argv[1:] or None
-    path = '/tmp/kit/part.bin' if names else f'{WORK}/kit.bin'
+    path = f'{WORK}/part.bin' if names else f'{WORK}/kit.bin'
     write(build(names), path)
     count, bad, head = check(path)
     print(path, len(count), 'pieces', sum(count.values()), 'triangles', head['vertices'], 'vertices')

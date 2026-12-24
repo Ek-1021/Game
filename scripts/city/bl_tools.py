@@ -384,7 +384,7 @@ def shoot(name, w, h, pw, ph, ss=2, spp=int(os.environ.get('SPP', 24))):
     for mode in ('col', 'nrm'):
         for m in MATS.values():
             m.t.links.new(m.out[mode], m.end.inputs[0])
-        r.filepath = f'/tmp/kit/_{name}_{mode}.exr'
+        r.filepath = f'{WORK}/_{name}_{mode}.exr'
         bpy.ops.render.render(write_still=True)
         im = bpy.data.images.load(r.filepath)
         im.colorspace_settings.name = 'Non-Color'

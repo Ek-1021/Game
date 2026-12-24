@@ -1,0 +1,4 @@
+[
+  {"out": "out/crates.png", "at": [45, 45], "crowd": 14, "crate": [3.2, -2.8, 0.5], "loot": [["heal", -3.4, -1.0], ["damage", -2.2, 1.6], ["attackSpeed", -4.4, 1.4], ["xpGain", -5.2, -1.2], ["magnet", -1.8, -2.6], ["freeze", 2.6, -0.6], ["levelUp", -4.2, -3.4], ["gun", 0.6, -3.2, "shotgun"]], "w": 1600, "h": 900, "seed": 7},
+  {"out": "out/freeze.png", "at": [45, 45], "crowd": 14, "cheat": ["freeze"], "live": 110, "w": 1600, "h": 900, "seed": 7}
+]

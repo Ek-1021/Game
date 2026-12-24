@@ -1,0 +1,9 @@
+{
+  "name": "son-nobet-preview",
+  "private": true,
+  "description": "Draws the game's real scene without a browser (README.md). Apart from the game's own packages.",
+  "type": "module",
+  "dependencies": {
+    "gl": "10.0.0-rc.3"
+  }
+}

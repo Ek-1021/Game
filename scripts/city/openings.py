@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from bl_tools import (WORK, MATS, L, srgb, reset, shoot, box, frame, poly, sheet, rod, disc, V, noise,
                       painted, wood, metal, cloth, glass, dark, flat, char, picture)
 
-RAW = '/tmp/kit/raw'
+RAW = f'{WORK}/raw'
 os.makedirs(RAW, exist_ok=True)
 ITEMS = {}
 
@@ -1102,9 +1102,8 @@ def page(name):
 
 
 if __name__ == '__main__':
-    which = sys.argv[1]
-    names = sys.argv[2:] or [n for n, i in ITEMS.items() if i[0] == which]
-    for n in names:
-        render(n)
-        print(n, flush=True)
-    page(which)
+    for which in sys.argv[1:2] or ('windows', 'fronts'):
+        for n in sys.argv[2:] or [n for n, i in ITEMS.items() if i[0] == which]:
+            render(n)
+            print(n, flush=True)
+        page(which)

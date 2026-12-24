@@ -1,0 +1,5 @@
+[
+  {"out": "out/crossing.png", "at": [45, 45], "crowd": 14, "w": 1600, "h": 900, "seed": 7},
+  {"out": "out/park.png", "at": [-20, 20], "crowd": 14, "w": 1600, "h": 900, "seed": 7},
+  {"out": "out/night.png", "at": [5, 45], "crowd": 14, "time": "night", "w": 1600, "h": 900, "seed": 7}
+]

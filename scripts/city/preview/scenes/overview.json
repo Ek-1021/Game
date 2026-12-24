@@ -1,0 +1,7 @@
+[
+  {"out": "out/city.png", "at": [45, 45], "cam": {"abs": true, "pos": [30, 40, 96], "look": [52, 4, 48], "fov": 42, "uncut": true, "shadow": 45}, "w": 1600, "h": 900, "seed": 7},
+  {"out": "out/shops.png", "at": [2, 82], "cam": {"abs": true, "pos": [12, 15, 136], "look": [20, 3, 104], "fov": 42, "uncut": true, "shadow": 45}, "w": 1600, "h": 900, "seed": 7},
+  {"out": "out/apartments.png", "at": [-78, 2], "cam": {"abs": true, "pos": [-78, 26, 62], "look": [-60, 6, 18], "fov": 42, "uncut": true, "shadow": 45}, "w": 1600, "h": 900, "seed": 7},
+  {"out": "out/towers.png", "at": [122, -118], "cam": {"abs": true, "pos": [122, 34, -48], "look": [140, 10, -98], "fov": 42, "uncut": true, "shadow": 45}, "w": 1600, "h": 900, "seed": 7},
+  {"out": "out/above.png", "at": [45, 45], "w": 1200, "h": 1200, "seed": 7, "cam": {"abs": true, "pos": [40, 75, 41], "look": [40, 0, 40], "fov": 45, "uncut": true, "shadow": 45}}
+]

@@ -1,0 +1,6 @@
+[
+  {"out": "out/b-high.png", "at": [45, 45], "w": 834, "h": 1194, "seed": 7, "bench": 9},
+  {"out": "out/b-start.png", "w": 834, "h": 1194, "seed": 7, "bench": 9},
+  {"out": "out/b-medium.png", "at": [45, 45], "quality": "medium", "w": 834, "h": 1194, "seed": 7, "bench": 9},
+  {"out": "out/b-low.png", "at": [45, 45], "quality": "low", "w": 834, "h": 1194, "seed": 7, "bench": 9}
+]

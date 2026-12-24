@@ -1,0 +1,4 @@
+[
+  {"out": "out/car-near.png", "at": [45, 45], "cam": {"abs": true, "pos": [33.5, 3.4, 32.5], "look": [28.6, 0.6, 38], "fov": 35, "uncut": true, "shadow": 20}, "w": 1600, "h": 900, "seed": 7},
+  {"out": "out/lights-near.png", "at": [45, 45], "cam": {"abs": true, "pos": [44, 6, 56], "look": [37, 2.4, 44], "fov": 40, "uncut": true, "shadow": 20}, "w": 1600, "h": 900, "seed": 7}
+]
