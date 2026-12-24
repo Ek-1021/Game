@@ -8,6 +8,8 @@ konmaz: Mixamo dosyaları olduğu gibi dağıtılamaz.
 | `soldier` | Sıfırdan. Gövde ve yüz [MakeHuman](https://static.makehumancommunity.org/) ile (CC0); kask, gece görüşü, kulaklık, yelek, çanta, kılıf ve dizlikler kodla modellendi |
 | `runner`, `exploder` | Sıfırdan. Gövde MakeHuman ile (CC0), üstüne yontuldu; doku yontudan pişirildi |
 | `gun_*` | Sıfırdan, gerçek ölçülerle kodla modellendi |
+| `crate`, `loot_*` | Sıfırdan, kodla modellendi; dokular da kodla boyandı |
+| `frost.webp` | Sıfırdan, `frost_texture.py` çizer |
 | `walkerA`, `walkerB`, `spitter`, `tank`, `boss` | [Mixamo](https://www.mixamo.com/) karakterleri; Eren gönderdi (2026-12-24). Dosyalardaki adları: ZombieGirl, Yaku_zombie, parasiteZombie, PumpkinHulk, skeletonZombie. Sadeleştirildi, renkleri oyunun paletine çevrildi |
 
 Hareketlerin hepsi oyunun kendi kodundadır (`src/render/rig/`); Mixamo animasyonu kullanılmadı.

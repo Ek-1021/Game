@@ -20,9 +20,23 @@ Aynı mesajdaki "3B tarzında bir oyun olmayacak" sözü low poly'yi bırakmak o
   grafik ayarına göre `CHARACTER_VIEW.detailBodies`. Tank ve Dev, yüksek ve orta ayarda bir düzey daha ayrıntılı kalır.
 - Işık: oyun kamerası karanlık şehre yukarıdan bakar; gerçek renkler orada siyaha döner. `SKIN_LOOK` koyu tonları açar ve
   kamera tarafından hafif bir dolgu ışığı verir. Değerler oyunun içinde gece ve gündüz bakılarak seçildi.
-- Modeller dosyadan yüklenir (toplam ≈ 9 MB, ilk ziyarette bir kez; sonra çevrimdışı da var). Menü hemen açılır, oyun
+- Modeller dosyadan yüklenir (toplam ≈ 10 MB, ilk ziyarette bir kez; sonra çevrimdışı da var). Menü hemen açılır, oyun
   karakterler gelene kadar bekler ve yüzdeyi yazar. İnmeyen dosya yeniden istenir (`src/core/persist.ts`, seslerle ortak).
 - Modeller nasıl yapılır: `scripts/models/README.md`.
+
+## Sandık, ganimet ve efektleri (2026-12-24)
+
+- Sandık ve yedi ganimet modeli tek doku takımını paylaşır; silah ganimeti silahın kendi modelidir (`supply-rack.ts`).
+- Donma: zombilerin saati durur (`GameView.stoodStill`), son pozlarında kalırlar. Kırağı gövdelerin kendi gölgelendiricisindedir
+  (`skin/rime.ts`): ek çizim yok, her ayrıntı düzeyinde aynı. Ekran ve yer buzu, ışığın mavileşmesi ve kırağı aynı değeri
+  izler (`fx/cold.ts`); oyun durunca o da durur. Ekran buzu oyunun kendi tuvalindedir, arayüzü örtmez, dokunuş almaz.
+- Mıknatıs: çekilen kürelerin izleri tek çizimdir. Barut zinciri: patlama sıklaştıkça her biri daha az parça atar, kamera
+  sarsıntısı bir patlamanınkini geçmez, parlama saniyede en çok birkaç kez yanar.
+- Yeni efektlerin gölgelendiricileri modeller yüklenince bir kez görünmeden çizilerek hazırlanır (`warm`); ganimet alınırken
+  derleme olmaz.
+- Bilinen eski hata: `skin-material.ts` içindeki `normalPatch`, three 0.187'de kullanılmayan dalı değiştiriyor; mavisi 0 olan
+  normal dokularında (karakterler ve silahlar) yüzey normali içeri bakıyor. Işık ayarı bu hâle göre yapıldığı için
+  düzeltilmedi: düzeltilirse `SKIN_LOOK` ile birlikte ele alınmalı.
 
 ## Bakarken bilinmesi gerekenler
 
@@ -33,7 +47,7 @@ Aynı mesajdaki "3B tarzında bir oyun olmayacak" sözü low poly'yi bırakmak o
 
 ## Hâlâ low poly olanlar
 
-Sırayla değişecek: şehir (binalar, araçlar, eşyalar, zemin), ikmal sandığı ve ganimetler, alev ve patlama parçaları,
+Sırayla değişecek: şehir (binalar, araçlar, eşyalar, zemin), alev ve patlama parçaları (barut fıçısının patlaması dışında), XP küreleri,
 arayüz simgeleri.
 
 ## Denenmeyenler

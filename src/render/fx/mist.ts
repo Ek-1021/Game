@@ -94,6 +94,8 @@ const VERTEX = /* glsl */ `
     float c = cos( turn.x ), s = sin( turn.x );
     vec4 mv = viewMatrix * vec4( at.xyz, 1.0 );
     mv.xy += vec2( c * p.x - s * p.y, s * p.x + c * p.y );
+    // A ball, not a card: its near side lies its own radius closer, in front of what stands in its middle.
+    mv.z += at.w;
     gl_Position = projectionMatrix * mv;
   }
 `;
