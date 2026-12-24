@@ -142,7 +142,7 @@ export class UiSystem implements AppSystem {
       ...(deps.thumbnail ? { thumbnail: deps.thumbnail } : {}),
     });
     this.hud.el.hidden = true;
-    this.notice = new AchievementNotice(this.el, text, () => deps.sfx?.play('loot'));
+    this.notice = new AchievementNotice(this.el, text, () => deps.sfx?.play('badge'));
     this.forgetNotice = deps.achievements?.onUnlock((id) => this.notice.push(id));
     // The swap question compares the two guns as they would be in the hands now (Z3).
     const swapStats = (take: WeaponId, drop: WeaponId) => {

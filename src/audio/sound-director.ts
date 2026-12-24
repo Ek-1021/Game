@@ -64,6 +64,8 @@ export const SOUND = {
   powderGap: 0.035,
   /** The chime of each loot, in semitones from the one as written: what heals is low and round, what drives is high. */
   lootPitch: { heal: -5, damage: -3, attackSpeed: 2, xpGain: 4 },
+  /** The gun race's bell goes up a tone with every gun won (semitones). */
+  raceStep: 2,
   /** A gun taken from a crate also changes guns (`equip`); its own sound comes after that (s). */
   lootGunDelay: 0.3,
 } as const;
@@ -131,6 +133,10 @@ export class SoundDirector {
       case 'weaponChange':
       case 'attachmentGained':
         this.emit('equip', { pitch: this.vary(0.03) });
+        break;
+      case 'raceGun':
+        // The first gun is there from the start: the second is the first one won.
+        this.emit('raceGun', { pitch: 2 ** (((ev.step - 2) * SOUND.raceStep) / 12) });
         break;
       case 'reloadStart':
         // A magazine drops out; a gun loaded shell by shell has no magazine: its shells make the sound;

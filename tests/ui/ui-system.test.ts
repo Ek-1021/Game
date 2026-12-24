@@ -193,7 +193,7 @@ describe('UiSystem', () => {
     expect(own.querySelector('.ach-notice.show')).toBeNull();
     u.frame(ctx('playing'));
     expect(own.querySelector('.ach-notice.show')?.textContent).toContain(STR.achievements.names.firstKill);
-    expect(told).toEqual(['loot']);
+    expect(told).toEqual(['badge']);
     u.onScreen('result');
     expect(own.querySelector('.ach-notice.show')).toBeNull();
     u.dispose();

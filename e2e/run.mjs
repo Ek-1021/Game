@@ -1097,6 +1097,8 @@ const LAYOUT_DEVICES = {
 };
 
 const MENU_SCREEN = '.menus .screen';
+/** How many screens the layout flow looks at: one that is skipped is a failure too. */
+const LAYOUT_SCREENS = 22;
 
 /**
  * Every screen on every device shape (V1): the main menu, how to play, the
@@ -1261,7 +1263,7 @@ async function layouts(browser, engine, only = null) {
     }
     check(
       `layout (${engine}, ${label}): every screen starts in reach, fits, takes taps and scrolls to its end`,
-      problems.length === 0 && seen.length === 16,
+      problems.length === 0 && seen.length === LAYOUT_SCREENS,
       problems.length ? problems.slice(0, 4).join(' | ') : `${seen.length} screens`,
     );
     check(`layout (${engine}, ${label}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));

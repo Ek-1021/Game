@@ -48,6 +48,8 @@ export const SFX_NAMES = [
   'woodHit',
   'woodBreak',
   'loot',
+  'raceGun',
+  'badge',
   'lootGun',
   'lootRank',
   'magnet',
@@ -114,6 +116,8 @@ export const MIX: Readonly<Record<SfxName, number>> = {
   woodHit: 0.34,
   woodBreak: 0.5,
   loot: 0.38,
+  raceGun: 0.4,
+  badge: 0.42,
   lootGun: 0.46,
   lootRank: 0.62,
   magnet: 0.5,
@@ -168,6 +172,8 @@ export const MAX_VOICES: Readonly<Record<SfxName, number>> = {
   woodHit: 3,
   woodBreak: 1,
   loot: 2,
+  raceGun: 1,
+  badge: 1,
   lootGun: 1,
   lootRank: 1,
   magnet: 1,
@@ -229,6 +235,8 @@ export const PRIORITY: Readonly<Record<SfxName, number>> = {
   woodHit: CROWD,
   woodBreak: GUNS,
   loot: THREAT,
+  raceGun: THREAT,
+  badge: FRONT,
   lootGun: THREAT,
   lootRank: THREAT,
   magnet: THREAT,
@@ -967,6 +975,30 @@ const loot: Recipe = (v) => {
   return 0.45;
 };
 
+/** The gun race's next gun: two quick strokes of a lap bell. The director plays it higher with every gun. */
+const raceGun: Recipe = (v) => {
+  const { t, rate: r } = v;
+  for (const [i, f] of [587.33, 880].entries()) {
+    const at = t + i * 0.1;
+    burst(v, 'white', 'bandpass', 4200 * r, 3, at, 0.0008, 0.35, 0.02);
+    tone(v, 'triangle', f * r, at, 0.002, 0.6, 0.16 + i * 0.16);
+    // A bell's overtones do not fall on its note.
+    tone(v, 'sine', f * 2.76 * r, at, 0.001, 0.2, 0.12);
+  }
+  return 0.5;
+};
+
+/** An achievement: the badge is struck, one dull blow of the die, and rings as it is held up. */
+const badge: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const blow = tone(v, 'sine', 170 * r, t, 0.001, 0.7, 0.14);
+  blow.frequency.exponentialRampToValueAtTime(70 * r, t + 0.12);
+  burst(v, 'white', 'bandpass', 1900 * r, 1.4, t, 0.0008, 0.5, 0.03);
+  for (const [i, f] of [440, 659.25, 880].entries()) tone(v, 'triangle', f * r, t + 0.1 + i * 0.085, 0.006, 0.42, 0.3 + i * 0.2);
+  tone(v, 'sine', 2637 * r, t + 0.27, 0.004, 0.1, 0.5);
+  return 1;
+};
+
 /** A gun out of the crate: its weight taken off the wood, then the action worked, hard and close. */
 const lootGun: Recipe = (v) => {
   const { t, rate: r } = v;
@@ -1181,6 +1213,8 @@ export const RECIPES: Readonly<Record<SfxName, Recipe>> = {
   woodHit,
   woodBreak,
   loot,
+  raceGun,
+  badge,
   lootGun,
   lootRank,
   magnet,

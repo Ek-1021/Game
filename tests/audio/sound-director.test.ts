@@ -230,6 +230,15 @@ describe('SoundDirector', () => {
     expect(r.calls.map((c) => c.name)).toEqual(['equip']);
   });
 
+  it('rings the gun race’s bell a tone higher with every gun won', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    const steps = [2, 3, 7];
+    for (const step of steps) d.handle([{ type: 'weaponChange', weapon: 'rifle' }, { type: 'raceGun', weapon: 'rifle', step, of: 7 }], step);
+    const bells = r.calls.filter((c) => c.name === 'raceGun');
+    expect(bells.map((c) => Math.round(Math.log2(c.opts.pitch!) * 12))).toEqual([0, 2, 10]);
+  });
+
   it('pans sounds toward their side and fades far boss steps', () => {
     const r = recorder();
     const d = new SoundDirector(r);
