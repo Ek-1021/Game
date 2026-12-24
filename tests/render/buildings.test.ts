@@ -179,6 +179,20 @@ describe('buildBuilding', () => {
     expect(inside).toBeGreaterThan(100);
   });
 
+  it('keeps the wall tops behind the shop fronts the cut goes through, where they would stand out as a ledge', () => {
+    const s = spec({ style: 'shop', ruin: 0 });
+    const { solid } = buildBuilding(s, kit);
+    const [pos, nrm] = [solid.getAttribute('position'), solid.getAttribute('normal')];
+    const depths = new Set<number>();
+    for (let i = 0; i < pos.count; i++) {
+      if (nrm.getY(i) < 0.99 || Math.abs(pos.getY(i) - BUILDING_ART.roomH) > 1e-5) continue;
+      const back = s.d / 2 - pos.getZ(i);
+      if (s.front === 2 && back < BUILDING_ART.wall - 0.01) depths.add(Math.round(back * 100));
+    }
+    // At the face of the wall between the shops, set back with the glass in them.
+    expect([...depths].sort((a, b) => a - b)).toEqual([0, Math.round(BUILDING_ART.frontRecess * 100)]);
+  });
+
   it('covers the ground floor from above with floors, so the cut never shows a hole in the world', () => {
     for (const style of ['shop', 'apartment', 'tower'] as const) {
       const one = { x: 0, z: 0, w: 12, d: 16, floors: style === 'shop' ? 2 : 6, style, ruin: 0.5, front: 2 as const, seed: 9 };

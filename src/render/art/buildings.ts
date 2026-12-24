@@ -154,6 +154,8 @@ class BuildingBuilder {
   readonly trim: Tint;
   readonly cloth: Tint;
   readonly rail: string;
+  /** The openings of the street level, by facade. */
+  private readonly street: Partial<Record<Facade['side'], readonly Opening[]>> = {};
   /** Where on the pictures this building's walls and roofs start, so no two show the same stains. */
   readonly shift: readonly [number, number];
   private left: Record<keyof typeof BUILDING_ART.most, number> = { ...BUILDING_ART.most };
@@ -324,6 +326,7 @@ class BuildingBuilder {
 
     // The street level runs along the whole facade: every column has one.
     const street = bare ? [] : isFront ? this.front(f) : this.sideStreet(f);
+    this.street[f.side] = street;
     this.wall(f, 0, f.L, 0, groundH, street);
     if (!bare) this.streetDirt(f, street);
 
@@ -748,13 +751,24 @@ class BuildingBuilder {
     const T = BUILDING_ART.wall;
     const H = BUILDING_ART.roomH;
     const s = this.solid;
-    // The walls' tops at the height of the cut.
-    for (const [x0, z0, x1, z1] of [
-      [-hw, -hd, hw, -hd + T],
-      [-hw, hd - T, hw, hd],
-      [-hw, -hd + T, -hw + T, hd - T],
-      [hw - T, -hd + T, hw, hd - T],
-    ] as const) s.floor(x0, z0, x1, z1, H, SECTION);
+    // The walls' tops at the height of the cut; where it goes through an opening, only behind what is set back in it.
+    for (const side of [0, 1, 2, 3] as const) {
+      const f = this.facadeOf(side);
+      // The corners belong to the long pair.
+      const end = side % 2 === 0 ? 0 : T;
+      const top = (u0: number, u1: number, back: number): void => {
+        const [a, b] = [this.at(f, Math.max(u0, end), H, -back), this.at(f, Math.min(u1, f.L - end), H, -T)];
+        s.floor(Math.min(a[0], b[0]), Math.min(a[2], b[2]), Math.max(a[0], b[0]), Math.max(a[2], b[2]), H, SECTION);
+      };
+      let u = 0;
+      for (const o of this.street[side] ?? []) {
+        if (o.y0 >= H || o.y1 <= H) continue;
+        top(u, o.u0, 0);
+        top(o.u0, o.u1, o.recess ?? BUILDING_ART.recess);
+        u = o.u1;
+      }
+      top(u, f.L, 0);
+    }
     // Above it the inside of the shell, floor by floor, and the first floor.
     const { nx, nz, cw, cd, groundH } = this.grid;
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) s.floor(-hw + i * cw, -hd + j * cd, -hw + (i + 1) * cw, -hd + (j + 1) * cd, groundH - 0.1, SECTION);
