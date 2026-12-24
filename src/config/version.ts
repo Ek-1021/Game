@@ -3,7 +3,7 @@
  * and on the wiki's cover. Eren set the form and the starting number
  * (2026-12-19: "Şu anki uğraşacağımız son versiyonunun kodu 0.8v olsun"); it
  * goes up with later work. package.json's version follows it (0.9v = 0.9.0,
- * beta 1.0 = 1.0.0-beta, beta 1.1 = 1.1.0-beta, beta 1.2 = 1.2.0-beta … beta 1.5 = 1.5.0-beta).
+ * beta 1.0 = 1.0.0-beta, beta 1.1 = 1.1.0-beta, beta 1.2 = 1.2.0-beta … beta 1.6 = 1.6.0-beta).
  * 0.9v (2026-12-19): Eren, "birkaç düzenlemeler falan yapacağız ve 0.9v'u
  * çıkarıcaz".
  * beta 1.0 (2026-12-20): Eren, "Yeni versiyon adımız beta 1.0".
@@ -15,5 +15,7 @@
  * çıkmış olsun".
  * beta 1.5 (2026-12-24): challenges, achievements, richer supply crates; Eren,
  * "Evet, beta 1.5 adıyla yayınla".
+ * beta 1.6 (2026-12-24): the semi-realistic city, see-through buildings and real
+ * daylight; the name was proposed to Eren, who approved the release.
  */
-export const GAME_VERSION = 'beta 1.5';
+export const GAME_VERSION = 'beta 1.6';

@@ -5,13 +5,11 @@
 
 ## Durum
 
-- Yayındaki sürüm: **beta 1.5** (`src/config/version.ts`), 2026-12-24: yedi meydan okuma, 50 başarım ve dünya yüzdesi sayacı,
-  sekiz ganimetli sandıklar, özel sandık ayarları, yeni harita adı (Kül Mahallesi / Cinderfall) ve Türkçe adlar (Azman,
-  Standart, REHBER). "Nasıl oynanır" ekranı Eren'in isteğiyle kaldırıldı. Karakter, zombi ve silahların yarı gerçekçi
-  modelleri beta 1.4'te geldi: `docs/handover/yari-gercekci.md`.
-- Yarı gerçekçi tarza geçiş sürüyor (Eren'in kararı, 2026-12-24). Yeni şehir (zemin, binalar, araçlar, sokak eşyaları, ağaçlar)
-  ve aydınlık gündüz modu `claude/gelistirme` dalında bitti, **yayın için Eren'in onayını ve sürüm adını bekliyor**. Her şey `docs/handover/sehir-devri.md`'de;
-  Eren beğenmezse eskiye dönüş `docs/handover/eski-modeller.md`'de.
+- Yayındaki sürüm: **beta 1.6** (`src/config/version.ts`), 2026-12-24: yarı gerçekçi şehir (zemin, binalar, araçlar, sokak
+  eşyaları, ağaçlar), arkasına geçilince açılan binalar ve aydınlık gündüz modu. Her şey `docs/handover/sehir-devri.md`'de;
+  Eren beğenmezse eskiye dönüş `docs/handover/eski-modeller.md`'de. Meydan okumalar, başarımlar ve zengin sandıklar beta 1.5'te,
+  yarı gerçekçi karakter ve silahlar beta 1.4'te geldi (`docs/handover/yari-gercekci.md`).
+- Yarı gerçekçi tarza geçiş sürüyor (Eren'in kararı, 2026-12-24).
   **Hâlâ low poly olanlar:** alev ve patlama parçaları, XP küreleri, arayüz simgeleri.
 - `claude/hizlandirma-yarim` (yalnız `src/render/art/ao.ts`): yarım, denenmemiş hızlandırma işinin yedeği. Eren durdurdu;
   o istemeden sürdürülmez, `main`'e alınmaz, silinmez.
@@ -33,7 +31,6 @@
 ## Eren'in kararını bekleyenler
 
 - Asker'e hangi başka başlangıç tabancaları gelsin, yüksek kalibreli olan var mı? (C3)
-- Yeni şehir yayınlansın mı, sürümün adı ne olsun?
 - Yeni modeller ve ışıkları telefonda nasıl görünüyor? Kamera uzaklığı ve karakter boyutu yeterli mi?
 - "SON NÖBET" ve "Dev" adları kalıcı mı?
 - İlk dakikaların zorluğu nasıl?

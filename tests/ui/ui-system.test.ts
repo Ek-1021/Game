@@ -172,7 +172,7 @@ describe('UiSystem', () => {
       expect(v?.textContent).toBe(GAME_VERSION);
       expect(v?.hidden).toBe(false);
     }
-    expect(GAME_VERSION).toBe('beta 1.5');
+    expect(GAME_VERSION).toBe('beta 1.6');
   });
 
   it('tells of an achievement in play, once the run is on screen, and lets go of it when taken down', () => {
