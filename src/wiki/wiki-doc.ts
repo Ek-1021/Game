@@ -506,17 +506,17 @@ function xp(d: WikiData, w: WikiText): Section {
   };
 }
 
-function enemies(d: WikiData, w: WikiText): Section {
+function enemies(d: WikiData, t: Strings, w: WikiText): Section {
   const u = w.units;
   const runner = d.enemies.find((e) => e.id === 'runner');
   if (!runner) throw new Error('wiki: the Runner is missing from the enemies');
-  const names = (list: readonly { id: EnemyKind }[]): string => w.list(list.map((e) => w.enemies.name[e.id]));
+  const names = (list: readonly { id: EnemyKind }[]): string => w.list(list.map((e) => t.cheats.zombieNames[e.id]));
   const blocks: Block[] = [
     {
       type: 'table',
       head: w.enemies.head,
       rows: d.enemies.map((e) => [
-        { text: w.enemies.name[e.id], bold: true },
+        { text: t.cheats.zombieNames[e.id], bold: true },
         u.count(e.hp),
         u.metresPerSec(e.speed),
         u.count(e.damage),
@@ -527,12 +527,12 @@ function enemies(d: WikiData, w: WikiText): Section {
       widths: [1.6, 1, 1.4, 1, 1.5, 0.8],
       align: ['l', 'r', 'r', 'r', 'r', 'r'],
     },
-    { type: 'facts', rows: [[w.enemies.name.walker, w.enemies.walker]] },
+    { type: 'facts', rows: [[t.cheats.zombieNames.walker, w.enemies.walker]] },
     {
       type: 'facts',
       rows: [
         [
-          w.enemies.name.spitter,
+          t.cheats.zombieNames.spitter,
           w.enemies.spitter(
             d.spitter.preferredMin,
             d.spitter.preferredMax,
@@ -543,23 +543,23 @@ function enemies(d: WikiData, w: WikiText): Section {
         ],
       ],
     },
-    { type: 'facts', rows: [[w.enemies.name.runner, w.enemies.runner(runner.speed, d.topMoveSpeed)]] },
+    { type: 'facts', rows: [[t.cheats.zombieNames.runner, w.enemies.runner(runner.speed, d.topMoveSpeed)]] },
     {
       type: 'facts',
-      rows: [[w.enemies.name.exploder, w.enemies.exploder(d.exploderBlast.radius, d.exploderBlast.maxShareOfMaxHp)]],
+      rows: [[t.cheats.zombieNames.exploder, w.enemies.exploder(d.exploderBlast.radius, d.exploderBlast.maxShareOfMaxHp)]],
     },
     {
       type: 'facts',
-      rows: [[w.enemies.name.tank, w.enemies.tank(d.tankSlam.radius, d.tankSlam.crackSec, d.tankSlam.maxAlive)]],
+      rows: [[t.cheats.zombieNames.tank, w.enemies.tank(d.tankSlam.radius, d.tankSlam.crackSec, d.tankSlam.maxAlive)]],
     },
-    { type: 'facts', rows: [[w.enemies.name.boss, w.enemies.boss(w.clock(d.run.bossTimeSec))]] },
+    { type: 'facts', rows: [[t.cheats.zombieNames.boss, w.enemies.boss(w.clock(d.run.bossTimeSec))]] },
     { type: 'note', text: w.enemies.scalingNote(names(d.enemies.filter((e) => e.scalesWithTime))) },
     { type: 'note', text: w.enemies.roundsNote(names(d.enemies.filter((e) => e.stopsRounds))) },
   ];
   return { id: 'enemies', title: w.enemies.title, blocks };
 }
 
-function difficulty(d: WikiData, w: WikiText): Section {
+function difficulty(d: WikiData, t: Strings, w: WikiText): Section {
   const u = w.units;
   const minuteCell = (m: number): string => w.clock(m * 60);
   return {
@@ -599,7 +599,7 @@ function difficulty(d: WikiData, w: WikiText): Section {
         widths: [1, 1.3, 1.3, 1.4, 1.3, 1.3],
         align: ['c', 'r', 'r', 'r', 'r', 'r'],
       },
-      { type: 'note', text: w.difficulty.speedNote(d.player.moveSpeed, w.enemies.name.runner) },
+      { type: 'note', text: w.difficulty.speedNote(d.player.moveSpeed, t.cheats.zombieNames.runner) },
       { type: 'h3', text: w.difficulty.newTitle },
       {
         type: 'table',
@@ -634,7 +634,7 @@ function difficulty(d: WikiData, w: WikiText): Section {
 function modes(d: WikiData, t: Strings, w: WikiText): Section {
   const u = w.units;
   const n = d.night;
-  const names = w.list(d.modeSpeedExempt.map((id) => w.enemies.name[id]));
+  const names = w.list(d.modeSpeedExempt.map((id) => t.cheats.zombieNames[id]));
   return {
     id: 'modes',
     title: w.modes.title,
@@ -773,7 +773,7 @@ function map(d: WikiData, t: Strings, w: WikiText): Section {
     title: w.map.title,
     blocks: [
       { type: 'p', text: w.map.intro },
-      { type: 'p', text: w.map.name(t.maps.names[d.maps[0] ?? 'demirkent']) },
+      { type: 'p', text: w.map.name(t.maps.names[d.maps[0] ?? 'cinderfall']) },
       {
         type: 'facts',
         rows: [
@@ -865,8 +865,8 @@ export function wikiDocument(lang: Lang, meta: WikiMeta | null, data: WikiData =
       passives(data, t, w),
       combat(data, w),
       xp(data, w),
-      enemies(data, w),
-      difficulty(data, w),
+      enemies(data, t, w),
+      difficulty(data, t, w),
       crates(data, t, w),
       modes(data, t, w),
       challenges(t, w),

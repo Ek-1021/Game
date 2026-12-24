@@ -6,8 +6,8 @@
  */
 import type { MapId } from '../config/balance';
 import { h } from './dom';
-import demirkent from '../assets/maps/demirkent.webp';
-import demirkentBackdrop from '../assets/maps/demirkent-backdrop.webp';
+import cinderfall from '../assets/maps/cinderfall.webp';
+import cinderfallBackdrop from '../assets/maps/cinderfall-backdrop.webp';
 
 export interface MapArt {
   /** 16:9. */
@@ -16,7 +16,7 @@ export interface MapArt {
 }
 
 export const MAP_ART: Readonly<Record<MapId, MapArt>> = {
-  demirkent: { picture: demirkent, backdrop: demirkentBackdrop },
+  cinderfall: { picture: cinderfall, backdrop: cinderfallBackdrop },
 };
 
 /** The map's picture for its card; `label` is read out in place of it. */

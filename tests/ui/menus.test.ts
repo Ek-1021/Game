@@ -195,7 +195,7 @@ describe('Menus', () => {
       const rules = [...menus.el.querySelectorAll('.challenge-rules li')].map((li) => li.textContent);
       expect(rules).toEqual(STR.challenges.rules.giantsNight(CHALLENGES.giantsNight, (g) => STR.upgrades[g].name));
       expect(text('.challenge-terms')).toContain(STR.characters.names.soldier);
-      expect(text('.challenge-terms')).toContain(STR.maps.names.demirkent);
+      expect(text('.challenge-terms')).toContain(STR.maps.names.cinderfall);
       expect(text('.challenge-terms')).toContain(STR.upgrades.rocket.name);
       expect(text('.challenge-terms')).toContain(STR.maps.times.night);
       expect(text('.challenge-terms')).toContain(STR.maps.difficulties.hard);
@@ -225,7 +225,7 @@ describe('Menus', () => {
     });
 
     it('the options set how often crates drop and how long boosts last, and say that achievements are off', () => {
-      menus.showMapOptions('demirkent', () => {});
+      menus.showMapOptions('cinderfall', () => {});
       const custom = () => menus.el.querySelector<HTMLElement>('.crates-custom')!;
       expect(custom().hidden).toBe(true);
       expect(text('[data-option="crate-rate"] .step-value')).toBe('×1');
@@ -244,7 +244,7 @@ describe('Menus', () => {
     });
 
     it('the rarities stay behind a toggle; each step shows the new chance of every loot', () => {
-      menus.showMapOptions('demirkent', () => {});
+      menus.showMapOptions('cinderfall', () => {});
       const head = menus.el.querySelector<HTMLButtonElement>('[data-key="crates:rarities"]')!;
       const body = menus.el.querySelector<HTMLElement>('#crates-rarities')!;
       expect(body.hidden).toBe(true);
@@ -267,7 +267,7 @@ describe('Menus', () => {
       // Reopened, the toggle is as it was left, and the map's card says the crates are custom.
       menus.showMaps(() => {});
       expect(text('.map-card-picked')).toBe(STR.maps.picked('Day', 'Normal', true));
-      menus.showMapOptions('demirkent', () => {});
+      menus.showMapOptions('cinderfall', () => {});
       expect(menus.el.querySelector<HTMLElement>('#crates-rarities')!.hidden).toBe(false);
     });
   });
@@ -414,14 +414,14 @@ describe('Menus', () => {
       standard();
       byText(menus.el, STR.characters.choose).click();
       const cards = [...menus.el.querySelectorAll<HTMLButtonElement>('.map-card')];
-      expect(cards.map((c) => c.dataset.map)).toEqual(['demirkent']);
+      expect(cards.map((c) => c.dataset.map)).toEqual(['cinderfall']);
       const card = cards[0]!;
       const art = card.querySelector<HTMLImageElement>('img.map-art');
-      expect(art?.getAttribute('src')).toBe(MAP_ART.demirkent.picture);
-      expect(art?.alt).toBe(STR.maps.picture('Demirkent'));
-      expect(card.querySelector('.map-card-name')?.textContent).toBe('Demirkent');
+      expect(art?.getAttribute('src')).toBe(MAP_ART.cinderfall.picture);
+      expect(art?.alt).toBe(STR.maps.picture('Cinderfall'));
+      expect(card.querySelector('.map-card-name')?.textContent).toBe('Cinderfall');
       expect(card.querySelector('.map-card-picked')?.textContent).toBe(STR.maps.picked(STR.maps.times.day, STR.maps.difficulties.normal, false));
-      expect(card.getAttribute('aria-label')).toBe(STR.maps.playOn('Demirkent'));
+      expect(card.getAttribute('aria-label')).toBe(STR.maps.playOn('Cinderfall'));
       expect(menus.el.querySelector('.map-options-open')?.textContent).toBe(STR.maps.options);
       expect(document.activeElement).toBe(card);
     });
@@ -429,9 +429,9 @@ describe('Menus', () => {
     it('stands the map’s own blurred picture behind the maps and their options, not the 3D city', () => {
       const backdrop = () => menus.el.querySelector<HTMLElement>('.screen')!.style.getPropertyValue('--map-backdrop');
       menus.showMaps(() => menus.showMain());
-      expect(backdrop()).toContain(MAP_ART.demirkent.backdrop);
+      expect(backdrop()).toContain(MAP_ART.cinderfall.backdrop);
       menus.el.querySelector<HTMLButtonElement>('.map-options-open')!.click();
-      expect(backdrop()).toContain(MAP_ART.demirkent.backdrop);
+      expect(backdrop()).toContain(MAP_ART.cinderfall.backdrop);
       byText(menus.el, STR.menu.back).click();
       byText(menus.el, STR.menu.back).click();
       expect(backdrop()).toBe('');
@@ -452,7 +452,7 @@ describe('Menus', () => {
       menus.showMaps(() => {});
       menus.el.querySelector<HTMLButtonElement>('.map-card')!.click();
       expect(calls).toEqual(['sound', 'play']);
-      expect(settings.get().map).toBe('demirkent');
+      expect(settings.get().map).toBe('cinderfall');
     });
 
     it('BACK goes to the characters, to the two kinds of run, and to the main menu', () => {
@@ -471,7 +471,7 @@ describe('Menus', () => {
     it('the button under the map opens the map’s options: day or night and four difficulties, each saying what it changes', () => {
       menus.showMaps(() => {});
       menus.el.querySelector<HTMLButtonElement>('.map-options-open')!.click();
-      expect(menus.el.querySelector('h2')?.textContent).toBe('Demirkent');
+      expect(menus.el.querySelector('h2')?.textContent).toBe('Cinderfall');
       const options = (key: string) => [...menus.el.querySelectorAll<HTMLButtonElement>(`[data-option="${key}"] [role="radio"]`)];
       expect(options('time').map((b) => b.textContent)).toEqual(['Day', 'Night']);
       expect(options('difficulty').map((b) => b.textContent)).toEqual(['Easy', 'Normal', 'Hard', 'Nightmare']);
@@ -947,7 +947,7 @@ describe('Menus', () => {
           ['value', '4.7 m/s'],
         ]);
         settings.update({ lang: 'tr' });
-        expect(statRows(menus.el, 'moveSpeed')[1]).toEqual(['source', 'Ağırlık M4A1 Carbine', '\u2212%6']);
+        expect(statRows(menus.el, 'moveSpeed')[1]).toEqual(['source', 'Ağırlık M4A1 Karabina', '\u2212%6']);
         // The pistol weighs nothing: no source, the move speed as its base.
         settings.update({ lang: 'en' });
         menus.showStats(RUN, () => {});
@@ -1281,10 +1281,18 @@ describe('Menus', () => {
         up.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
         vi.advanceTimersByTime(1000);
         up.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
-        up.click();
-        // The press, the step at 0.4 s and four more an eighth of a second apart.
+        up.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+        // The step at 0.4 s and four more an eighth of a second apart; the click that ends the hold is none.
+        expect(run.cheats.damagePct).toBeCloseTo(5 * CHEATS.damageStepPct, 10);
+        expect(value('damage')).toBe('+250%');
+        // A light tap is one step.
+        up.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+        vi.advanceTimersByTime(80);
+        up.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
+        vi.advanceTimersByTime(5);
+        up.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+        vi.advanceTimersByTime(1000);
         expect(run.cheats.damagePct).toBeCloseTo(6 * CHEATS.damageStepPct, 10);
-        expect(value('damage')).toBe('+300%');
         // Held long enough, it reaches the limit and the button goes grey.
         up.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
         vi.advanceTimersByTime(10_000);
@@ -1295,7 +1303,7 @@ describe('Menus', () => {
         lvUp.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', button: 0 }));
         vi.advanceTimersByTime(1000);
         lvUp.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse', button: 0 }));
-        expect(run.player.xp.level).toBe(7);
+        expect(run.player.xp.level).toBe(6);
       } finally {
         vi.useRealTimers();
       }

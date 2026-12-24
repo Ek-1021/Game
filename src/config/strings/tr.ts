@@ -33,15 +33,15 @@ export const tr = {
     paused: 'DURAKLATILDI',
     stats: 'İSTATİSTİKLER',
     cheats: 'HİLELER',
-    wiki: 'WIKI',
+    wiki: 'REHBER',
   },
 
   wiki: {
-    warnTitle: 'SPOILER UYARISI',
+    warnTitle: 'SÜRPRİZBOZAN UYARISI',
     warnText:
-      'Wiki oyundaki her şeyi anlatır: bütün kartları ve çıkma olasılıklarını, bütün silahları, eklentileri ve zombileri, sayılarıyla. Bunları kendin keşfetmek de oyunun keyfinin bir parçası.',
-    open: 'WİKİYİ AÇ',
-    loading: 'Wiki açılıyor…',
+      'Rehber oyundaki her şeyi anlatır: bütün kartları ve çıkma olasılıklarını, bütün silahları, eklentileri ve zombileri, sayılarıyla. Bunları kendin keşfetmek de oyunun keyfinin bir parçası.',
+    open: 'REHBERİ AÇ',
+    loading: 'Rehber açılıyor…',
     contents: 'İçindekiler',
     toTop: 'İçindekilere dön',
   },
@@ -64,8 +64,8 @@ export const tr = {
   maps: {
     title: 'HARİTALAR',
     hint: 'Başlamak için bir haritaya dokun.',
-    names: { demirkent: 'Demirkent' },
-    descs: { demirkent: 'Yıkık bir şehir: caddeler, parklar, çeşmeli meydanlar, otoparklar.' },
+    names: { cinderfall: 'Kül Mahallesi' },
+    descs: { cinderfall: 'Şehrin yıkık bir mahallesi: caddeler, parklar, çeşmeli meydanlar, otoparklar.' },
     playOn: (name: string): string => `${name} haritasında oyna`,
     picture: (name: string): string => `${name}, yukarıdan`,
     options: 'ÖZELLEŞTİR',
@@ -77,7 +77,7 @@ export const tr = {
     nightHint: (xpPct: number): string =>
       `Küreler ${pct(xpPct)} daha çok XP verir ama yalnızca önündeki bir koniyi görürsün: yanların ve arkan karanlıktır.`,
     difficulty: 'Zorluk',
-    difficulties: { easy: 'Kolay', normal: 'Normal', hard: 'Zor', nightmare: 'Kâbus' },
+    difficulties: { easy: 'Kolay', normal: 'Standart', hard: 'Zor', nightmare: 'Kâbus' },
     normalHint: 'Zombiler oldukları gibi.',
     effect: (hp: number, damage: number, attackSpeed: number, speed: number, count: number): string =>
       `Zombi canı ${signed(hp)}, hasarı ${signed(damage)}, saldırı hızı ${signed(attackSpeed)}, hareket hızı ${signed(speed)}, sayısı ${signed(count)}.`,
@@ -292,7 +292,7 @@ export const tr = {
       'OYNA bölümünde karakterini seçip bir haritaya dokun ya da kuralları hazır bir meydan okumaya gir.',
       'Ekrana dokunup sürükleyerek hareket et.',
       'Otomatik nişanda silah en yakın zombiye kendisi ateş eder.',
-      'Manuel nişanda sol joystick hareket, sağ joystick nişan; sağa basılı tuttukça ateş eder.',
+      'Manuel nişanda sol çubuk yürütür, sağ çubuk nişan alır; sağa basılı tuttukça ateş eder.',
       'Yeşil küreleri topla, seviye atla, bir geliştirme seç.',
       'Arada bir düşen ikmal sandığını vurarak aç, çıkanı üstünden geçerek al.',
       'En fazla iki silah taşırsın: bir hafif, bir ağır. Silah düğmeleriyle değiştir.',
@@ -308,7 +308,7 @@ export const tr = {
     aimManual: 'Manuel',
     aimAutoHint: 'Silah görüş hattındaki en yakın zombiye kendisi nişan alıp ateş eder.',
     aimManualHintDesktop: 'Fareyle nişan al, sol tıkı basılı tutarak ateş et.',
-    aimManualHintTouch: 'Sol joystick hareket, sağ joystick nişan. Sağa basılı tuttukça ateş eder.',
+    aimManualHintTouch: 'Sol çubuk yürütür, sağ çubuk nişan alır. Sağa basılı tuttukça ateş eder.',
     volume: 'Ses düzeyi',
     mute: 'Sessiz',
     quality: 'Grafik',
@@ -316,7 +316,7 @@ export const tr = {
     qualityHigh: 'Yüksek',
     qualityLow: 'Düşük',
     showFps: 'Kare hızını göster',
-    extraInfo: 'Ekstra bilgiler',
+    extraInfo: 'Ek bilgiler',
     extraInfoHint: 'Can çubuğu, hasar sayıları ve kaçınmalar',
     on: 'Açık',
     off: 'Kapalı',
@@ -376,7 +376,7 @@ export const tr = {
     lootDrop: (name: string): string => `Bırak: ${name}`,
     lootDropped: (n: number): string => `Bırakıldı: ${num(n, 0)}`,
     lootNoGun: 'Hepsi sende',
-    zombieNames: { walker: 'Yürüyen', spitter: 'Tükürgen', runner: 'Koşucu', exploder: 'Patlayan', tank: 'Tank', boss: 'Dev' },
+    zombieNames: { walker: 'Yürüyen', spitter: 'Tükürgen', runner: 'Koşucu', exploder: 'Patlayan', tank: 'Azman', boss: 'Dev' },
     enemyStats: { hp: 'Can', damage: 'Hasar', speed: 'Hareket hızı', attackSpeed: 'Saldırı hızı' },
     stealth: 'Gizlilik',
     stealthHint: 'Koşarken, saldırana kadar neredeyse görünmez.',
@@ -454,26 +454,26 @@ export const tr = {
         `Hasar +${pct(damagePct)}, atış hızı +${pct(attackSpeedPct)}.`,
     },
     rifle: {
-      name: 'M4A1 Carbine',
+      name: 'M4A1 Karabina',
       kind: 'Tüfek',
       desc: (damagePct: number, attackSpeedPct: number): string =>
         `Hasar +${pct(damagePct)}, atış hızı +${pct(attackSpeedPct)}.`,
       flavor: 'Efsanevi Navy SEAL deniz piyadesi Abdullah bu silahı avucunun içi gibi bilirdi.',
     },
     shotgun: {
-      name: 'Combat Shotgun',
+      name: 'Taktik Pompalı',
       kind: 'Pompalı',
       desc: (damagePct: number, pellets: number, rangePct: number): string =>
         `Hasar +${pct(damagePct)}${pellets > 0 ? `, +${num(pellets, 0)} saçma` : ''}, menzil +${pct(rangePct)}.`,
     },
     sniper: {
-      name: 'Sniper Rifle',
+      name: 'Nişancı Tüfeği',
       kind: 'Keskin nişancı',
       desc: (damagePct: number, pierce: number, attackSpeedPct: number, rangePct: number): string =>
         `Hasar +${pct(damagePct)}, ${num(pierce, 0)} zombinin daha içinden geçer, atış hızı +${pct(attackSpeedPct)}, menzil +${pct(rangePct)}.`,
     },
     minigun: {
-      name: 'Minigun',
+      name: 'Altı Namlulu',
       kind: 'Makineli',
       desc: (damagePct: number, attackSpeedPct: number): string =>
         `Hasar +${pct(damagePct)}, atış hızı +${pct(attackSpeedPct)}.`,
@@ -514,7 +514,7 @@ export const tr = {
       name: 'Delme',
       kind: 'Pasif',
       desc: (n: number): string =>
-        `Mermiler ${n} zombinin içinden geçer, pompalı saçmaları da; sniper kendi delmesini ekler. Tabancada, roketatarda ve alev makinesinde işlemez.`,
+        `Mermiler ${n} zombinin içinden geçer, pompalı saçmaları da; nişancı tüfeği kendi delmesini ekler. Tabancada, roketatarda ve alev makinesinde işlemez.`,
     },
     pickup: {
       name: 'Toplama Menzili',
@@ -546,7 +546,7 @@ export const tr = {
       name: 'Kaçınma',
       kind: 'Pasif',
       desc: (p: number): string =>
-        `Kaçınma şansı +${pct(p)}. Kaçınılan vuruş hasar vermez. Tank'ın yumruğu ve patlamalar kaçınılmaz.`,
+        `Kaçınma şansı +${pct(p)}. Kaçınılan vuruş hasar vermez. Azman'ın yumruğundan ve patlamalardan kaçınılamaz.`,
     },
   },
 
@@ -564,7 +564,7 @@ export const tr = {
     speedloader: {
       name: 'Hızlı Doldurucu',
       kind: 'Pompalı eklentisi',
-      desc: (v: AttachmentValues): string => `Combat Shotgun'a her fişeği doldurmak ${pct(v.reloadCut)} daha kısa sürer.`,
+      desc: (v: AttachmentValues): string => `Taktik Pompalı'nın her fişeği ${pct(v.reloadCut)} daha kısa sürede dolar.`,
     },
     revive: {
       name: 'Diriliş',
@@ -574,9 +574,9 @@ export const tr = {
     },
     explosiveBullets: {
       name: 'Patlayıcı Mermiler',
-      kind: 'Sniper eklentisi',
+      kind: 'Nişancı tüfeği eklentisi',
       desc: (v: AttachmentValues): string =>
-        `Sniper mermisinin öldürdüğü her zombi patlar; ${num(v.explosiveRadius, 1)} m içindeki zombilere öldüren darbenin ${pct(v.explosiveShare)} kadarına varan hasar verir.`,
+        `Nişancı tüfeği mermisinin öldürdüğü her zombi patlar; ${num(v.explosiveRadius, 1)} m içindeki zombilere öldüren darbenin ${pct(v.explosiveShare)} kadarına varan hasar verir.`,
     },
     napalm: {
       name: 'Napalm Roketi',

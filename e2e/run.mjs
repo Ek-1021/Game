@@ -14,7 +14,8 @@
 // Chrome DevTools Protocol → the survivor moves; swipe the stats screen down to its end), home-screen install (Chrome's
 // manifest parser finds the install fields and the icons load), offline play (visit,
 // network off, reload, start a run from the service worker's cache), language (English by
-// default, the main-menu switch and the settings change it, the choice survives a reload)
+// default, the main-menu switch and the settings change it, the choice survives a reload),
+// cheats (the panel by mouse, then light taps with real touch events: one step each),
 // a slow connection (the menus open, play waits for the characters) and the model lab page.
 // Every page must log zero console errors. Exit code 0 only when all pass.
 //
@@ -212,7 +213,7 @@ async function desktop(browser) {
     const box = art?.getBoundingClientRect();
     return { cards: document.querySelectorAll('.map-card').length, art: !!art?.complete && art.naturalWidth > 0 && box.width > 100 && box.height > 80, name: card?.querySelector('.map-card-name')?.textContent };
   });
-  check('desktop: CHOOSE MAP opens the maps, the city card with its picture (0.9v)', maps.cards === 1 && maps.art && maps.name === 'Demirkent', JSON.stringify(maps));
+  check('desktop: CHOOSE MAP opens the maps, the city card with its picture (0.9v)', maps.cards === 1 && maps.art && maps.name === 'Cinderfall', JSON.stringify(maps));
   await page.click('.menus .map-card');
   await page.waitForFunction(() => window.__app.screen === 'playing');
   check('desktop: the map card begins a run', (await screen(page)) === 'playing');
@@ -1306,14 +1307,15 @@ async function cheats(browser) {
     `+2: ${up.pct} ("${upText}"), damage ${base} → ${up.dmg}; −3: ${down} ("${downText}")`,
   );
 
-  // Holding a + keeps adding (Y3): one step at the press, the next after HOLD_REPEAT.delaySec (0.4 s), then 8 a
-  // second, and none after the release. Each step's time is taken in the page as the value changes, so the check
+  // Holding a + keeps adding (Y3): the first step comes HOLD_REPEAT.delaySec (0.4 s) after the press, then 8 a
+  // second, and none after the release. The press's and each step's time is taken in the page, so the check
   // reads the pacing itself: on the CI machine, which draws the game in software, a long frame can hold a timer back,
   // and a fixed wall-clock window would count the machine's speed instead of the button's behaviour.
   const held0 = await run(() => window.__app.run.cheats.damagePct);
   await run(() => {
     const out = document.querySelector('[data-cheat="damage"] .step-value');
     window.__holdTimes = [];
+    window.addEventListener('pointerdown', () => (window.__holdFrom = performance.now()), { capture: true, once: true });
     window.__holdObserver = new MutationObserver(() => window.__holdTimes.push(performance.now()));
     window.__holdObserver.observe(out, { childList: true, characterData: true, subtree: true });
   });
@@ -1326,16 +1328,17 @@ async function cheats(browser) {
   const hold = await run(() => {
     window.__holdObserver.disconnect();
     const t = window.__holdTimes;
-    return { count: t.length, gaps: t.slice(1).map((v, i) => Math.round(v - t[i])) };
+    return { count: t.length, gaps: t.map((v, i) => Math.round(v - (t[i - 1] ?? window.__holdFrom))) };
   });
   const held = await run(() => window.__app.run.cheats.damagePct);
   const steps = Math.round((held - held0) / 0.5);
   // Back to where it was, so the play below is the same as before (a bigger damage kills, and levels, faster).
   for (let i = 0; i < steps; i++) await page.click('[data-cheat="damage"] .step-btn.down');
   const restored = await run(() => window.__app.run.cheats.damagePct);
-  // Timers fire no sooner than asked (a few ms of rounding aside). The schedule is the game's own (HOLD_REPEAT in
-  // balance.ts, nextDelayMs in hold-repeat.ts): 0.4 s before the first repeat, then 8 a second, then 16 a second once
-  // 1.5 s of steps have gone by.
+  // A step comes with the first frame at or after its time, so one gap may fall short of the schedule by the frame the
+  // step before it came late; from the press on, no step comes early. The schedule is the game's own (HOLD_REPEAT in
+  // balance.ts, nextDelayMs in hold-repeat.ts): 0.4 s before the first step, then 8 a second, then 16 a second once
+  // 1.5 s have gone by.
   const HOLD = { delaySec: 0.4, rate: 8, fastAfterSec: 1.5, fastRate: 16 };
   let scheduled = 0;
   const expected = hold.gaps.map(() => {
@@ -1343,7 +1346,8 @@ async function cheats(browser) {
     scheduled += d;
     return d;
   });
-  const paced = hold.gaps.length > 0 && hold.gaps.every((g, i) => g >= expected[i] - 10);
+  const sum = (list, n) => list.slice(0, n + 1).reduce((a, b) => a + b, 0);
+  const paced = hold.gaps.length > 0 && hold.gaps.every((_, i) => sum(hold.gaps, i) >= sum(expected, i) - 10);
   check(
     'cheats: holding + keeps adding, a step at a time (0.9v)',
     repeated && paced && hold.count === releasedAt && steps === hold.count && Math.abs(restored - held0) < 1e-9,
@@ -1481,6 +1485,117 @@ async function cheats(browser) {
   });
   check('cheats: the setting is kept in storage', kept === false, `stored ${kept}`);
   check('cheats: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+/**
+ * Light taps on the cheat panel's + and − with real touch events, on a phone:
+ * each is exactly one step. Eren: "çok hafif başlangıç dokunuşunu yaptığında
+ * bile 2, 3 veya dört adımlık ilerleme veya gerileme yapıyor". Tried with the
+ * game drawing behind the panel and with it stopped, each on a slowed processor
+ * too: only a page with little to do, as a fast phone has it, runs a timer
+ * between a tap's release and its click, which used to make two steps of a tap.
+ * Then a finger held still repeats, one that slides off the button stops it,
+ * and one that starts a scroll on the button changes nothing.
+ */
+async function cheatTaps(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await page.goto(`${BASE}?debug&seed=9`);
+  await page.waitForSelector('#app[data-ready="1"]');
+  await page.evaluate(() => {
+    window.__app.settings.update({ cheats: true });
+    window.__app.newRun(9);
+  });
+  await page.waitForFunction(() => window.__app.screen === 'playing' && window.__app.run.time > 0);
+  await page.tap('.pause-btn');
+  await page.tap('.menus button:has-text("CHEATS")');
+  await page.waitForSelector('.menu-cheats');
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at.x, y: at.y, id: 1 }] : [] });
+  const centre = (dir) =>
+    page.$eval(`[data-cheat="damage"] .step-btn.${dir}`, (b) => {
+      const r = b.getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+    });
+  /** The damage cheat in steps of 50%. */
+  const value = () => page.evaluate(() => Math.round(window.__app.run.cheats.damagePct / 0.5));
+  /**
+   * The same once the page has answered what was sent to it (a timer waits behind input). No frame is asked for:
+   * with the game stopped the page must draw nothing, or the browser keeps timers back until the click has gone by.
+   */
+  const settled = async () => {
+    await page.waitForTimeout(200);
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 50)));
+    return value();
+  };
+
+  await page.$eval('[data-cheat="damage"]', (row) => row.scrollIntoView({ block: 'center' }));
+  const at = { up: await centre('up'), down: await centre('down') };
+  const wrong = [];
+  let taps = 0;
+  for (const drawing of [true, false]) {
+    if (!drawing) await page.evaluate(() => window.__app.stop());
+    for (const rate of [1, 6]) {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+      let before = await settled();
+      for (const dir of ['up', 'down']) {
+        for (const ms of [30, 60, 120, 200]) {
+          // The release is sent on time, not when the page has answered the press: a finger does not wait for it.
+          const press = touch('touchStart', at[dir]);
+          await page.waitForTimeout(ms);
+          await Promise.all([press, touch('touchEnd')]);
+          const after = await settled();
+          taps++;
+          if (after - before !== (dir === 'up' ? 1 : -1)) wrong.push(`${dir}, ${ms} ms, cpu ${rate}x, ${drawing ? 'drawing' : 'free'}: ${after - before}`);
+          before = after;
+        }
+      }
+    }
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  }
+  await page.evaluate(() => window.__app.start());
+  check('cheat taps: a light tap is exactly one step, on a slowed page and on a free one', wrong.length === 0, `${wrong.length} of ${taps} taps wrong${wrong.map((w) => ` | ${w}`).join('')}`);
+
+  /** Holds + until it has stepped three times. */
+  const holdUp = async () => {
+    const from = await value();
+    await touch('touchStart', at.up);
+    return until(page, (v) => Math.round(window.__app.run.cheats.damagePct / 0.5) >= v, from + 3, 15000);
+  };
+  const held = await holdUp();
+  await touch('touchEnd');
+  const letGo = await settled();
+  await page.waitForTimeout(600);
+  const later = await value();
+  check('cheat taps: a finger held still keeps stepping, and nothing comes after it lets go', held && letGo === later, `${letGo} at the release, ${later} after it`);
+
+  const heldAgain = await holdUp();
+  await touch('touchMove', { x: at.up.x - 30, y: at.up.y });
+  await touch('touchMove', { x: at.up.x - 60, y: at.up.y });
+  const off = await settled();
+  await page.waitForTimeout(600);
+  const stillOff = await value();
+  await touch('touchEnd');
+  const afterOff = await settled();
+  check('cheat taps: sliding off the button ends the hold', heldAgain && off === stillOff && stillOff === afterOff, `${off} as it left, ${stillOff} later, ${afterOff} after the release`);
+
+  const beforeScroll = await value();
+  const top = () => page.$eval('.menu-cheats', (m) => m.scrollTop);
+  const top0 = await top();
+  await touch('touchStart', at.up);
+  for (let i = 1; i <= 10; i++) {
+    await touch('touchMove', { x: at.up.x, y: at.up.y - i * 12 });
+    await page.waitForTimeout(16);
+  }
+  await touch('touchEnd');
+  const afterScroll = await settled();
+  const top1 = await top();
+  check('cheat taps: a scroll that starts on a button changes nothing', top1 > top0 && afterScroll === beforeScroll, `scrolled ${Math.round(top1 - top0)} px, value ${beforeScroll} → ${afterScroll}`);
+
+  check('cheat taps: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 }
 
@@ -2257,6 +2372,8 @@ function runFlow(flow, browser) {
       return language(browser);
     case 'cheats':
       return cheats(browser);
+    case 'cheatTaps':
+      return cheatTaps(browser);
     case 'challenges':
       return challenges(browser);
     case 'supplies':

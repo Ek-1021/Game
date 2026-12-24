@@ -1306,8 +1306,8 @@ export const NIGHT = {
 } as const;
 
 /** The maps to play on (Y6). One city for now; each run builds its streets anew from the same rules. */
-export type MapId = 'demirkent';
-export const MAP_IDS: readonly MapId[] = ['demirkent'];
+export type MapId = 'cinderfall';
+export const MAP_IDS: readonly MapId[] = ['cinderfall'];
 
 /**
  * The characters to play as, picked before the map. Eren: "Brotato gibi farklı
@@ -1769,12 +1769,15 @@ export const CHEATS = {
 } as const;
 
 /**
- * Holding a cheat's + or − button (Y3): one step at the press, then after
- * `delaySec` a step every 1/`rate` s, and after `fastAfterSec` from the press
- * every 1/`fastRate` s. Eren: "Ne çok hızlı olsun ne de çok yavaş olsun."
- * From level 1 a held + reaches level 10 in about 1.3 s and level 50 in about 4 s.
+ * Holding a cheat's + or − button (Y3): a tap is one step; held, the first
+ * step comes after `delaySec`, then one every 1/`rate` s, and after
+ * `fastAfterSec` from the press every 1/`fastRate` s. Eren: "Ne çok hızlı
+ * olsun ne de çok yavaş olsun." From level 1 a held + reaches level 10 in
+ * about 1.4 s and level 50 in about 4 s. The time is counted frame by frame,
+ * each frame for no more than `frameCapSec`, so that a page that stands still
+ * during a light tap does not take it for a hold.
  */
-export const HOLD_REPEAT = { delaySec: 0.4, rate: 8, fastAfterSec: 1.5, fastRate: 16 } as const;
+export const HOLD_REPEAT = { delaySec: 0.4, rate: 8, fastAfterSec: 1.5, fastRate: 16, frameCapSec: 0.1 } as const;
 
 /**
  * The playable city (W3): a square of chunks around the start plaza, held by

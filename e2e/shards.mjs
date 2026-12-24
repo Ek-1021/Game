@@ -39,6 +39,7 @@ export const ALL_FLOWS = [
   'language',
   'loading',
   'cheats',
+  'cheatTaps',
   'challenges',
   'supplies',
   ...LAYOUT_LABELS.chromium.map((l) => layout('chromium', l)),
@@ -56,7 +57,7 @@ export const ALL_FLOWS = [
 export const SHARDS = {
   runs: ['challenges', 'supplies'],
   'desktop-phone': ['desktop', 'phone', 'arsenal:chromium'],
-  'chromium-flows': ['install', 'offline', 'language', 'loading', 'cheats', 'lab', 'night:chromium', 'guns:chromium'],
+  'chromium-flows': ['install', 'offline', 'language', 'loading', 'cheats', 'cheatTaps', 'lab', 'night:chromium', 'guns:chromium'],
   'layout-chromium-phones': [layout('chromium', 'Pixel 7'), layout('chromium', 'Pixel 7 landscape')],
   'layout-chromium-iphones': [layout('chromium', 'iPhone SE (Chromium)'), layout('chromium', 'iPhone 13 (Chromium)')],
   'layout-chromium-wide': [layout('chromium', 'iPhone 13 landscape (Chromium)'), layout('chromium', 'iPad Pro 11 (Chromium)')],

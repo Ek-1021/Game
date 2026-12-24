@@ -24,7 +24,7 @@ PC, telefon ve tablette aynı linkten çalışır. Kurulum ya da sunucu gerekmez
 | Esc | Duraklat / devam et; alt ekranlarda geri |
 
 Otomatik nişanda (varsayılan) silah, görüş hattındaki en yakın zombiye kendisi ateş eder.
-Nişan biçimi, ses düzeyi, grafik kalitesi, ekstra bilgiler (can çubuğu ve hasar sayıları) ve
+Nişan biçimi, ses düzeyi, grafik kalitesi, ek bilgiler (can çubuğu ve hasar sayıları) ve
 kare hızı göstergesi **AYARLAR**'dan değişir; seçimler tarayıcıda saklanır.
 Duraklatma menüsündeki ve sonuç ekranındaki **İSTATİSTİKLER** ekranı oyunun özetini, her değerin
 temelini, hangi geliştirmeden ne kadar arttığını ve alınan geliştirmeleri gösterir (alınmamış
@@ -35,8 +35,8 @@ silahın değerleri, geliştirmeleriyle birlikte görülür. Bütün menüler he
 
 **Ayarlar**'ın son satırı **Hileler: Evet | Hayır** (varsayılan Hayır). Evet seçilince duraklatma
 menüsüne **HİLELER** düğmesi gelir; Hayır'dayken hilelere hiçbir yoldan erişilmez ve açık
-hileler kapanır. Panel, başlığına dokununca açılıp kapanan üç gruptur. Her + / − düğmesi basınca
-bir adım atar; basılı tutulunca kısa bir beklemeden sonra hızlanarak adım atmaya devam eder.
+hileler kapanır. Panel, başlığına dokununca açılıp kapanan üç gruptur. Her + / − düğmesi bir
+dokunuşta bir adım atar; basılı tutulunca kısa bir beklemeden sonra hızlanarak adım atmaya devam eder.
 
 - **Karakter**
   - **Seviye** + / −: + bir seviye kazandırır, kartı oyuna dönünce gelir; − en son seviyeyi ve
@@ -53,7 +53,7 @@ bir adım atar; basılı tutulunca kısa bir beklemeden sonra hızlanarak adım 
 - **Oyun**: **Oyun hızı** 1×, 1,5×, 2×, 3×; **Sandık sıklığı** (±%25).
 - **Zombiler**: her zombinin kendi grubu; can, hasar, hareket hızı, saldırı hızı (±%25, değişiklik
   sahadaki zombilere de işler). Koşucu **Gizlilik** (koşarken saldırana kadar neredeyse şeffaf),
-  Patlayan **Tek atış** (patlaması canın ne olursa olsun öldürür), Tank **Yumruk alanı**, Tükürgen
+  Patlayan **Tek atış** (patlaması canın ne olursa olsun öldürür), Azman **Yumruk alanı**, Tükürgen
   **Tükürük hızı**.
 
 Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
@@ -61,27 +61,27 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
 **Silahlar, kartlar ve sandıklar**
 
 - Asker bir Glock 17 ile başlar: 17 mermilik şarjör, boşalınca kendiliğinden değişir.
-- 5. seviyeden sonra kartlarda M4A1 Carbine çıkabilir (efsanevi, seyrek): 30 mermilik şarjör,
+- 5. seviyeden sonra kartlarda M4A1 Karabina çıkabilir (efsanevi, seyrek): 30 mermilik şarjör,
   aynı seviyede tabancadan daha çok hasar, daha hızlı atış ve daha uzun menzil. Her silah kendi
   seviyesiyle ilerler: tüfek 1. seviyeden başlar, tabanca bacaktaki kılıfa geçer ve seviyesini korur.
   Kartında tüfeğin hasarı, atış hızı ve şarjörü kısa satırlarla yazar.
-- 5. seviyeden sonra kartlarda **Combat Shotgun** da çıkabilir (çok nadir): 8 fişek, her atışta 9 saçma bir
+- 5. seviyeden sonra kartlarda **Taktik Pompalı** da çıkabilir (çok nadir): 8 fişek, her atışta 9 saçma bir
   koniye yayılır; kısa menzilli ve yavaş ateş eder, ama yakından çok sert vurur. Fişekleri tek tek doldurur:
   otomatik nişanda tüp dolana kadar doldurur, elle nişanda ateşe basınca dolum durur ve içerideki fişeklerle
   ateş eder. Seviye atladıkça hasarı çok, saçma sayısı biraz, menzili çok az artar. Delme pompalıda da işler:
   her saçma ayrı deler.
 - beta 1.2'nin dört ağır silahı:
-  - **Sniper Rifle** (epik): tek mermide en yüksek hasar ve en uzun menzil, 5 mermi, en yavaş ikinci atış. Kendi
+  - **Nişancı Tüfeği** (epik): tek mermide en yüksek hasar ve en uzun menzil, 5 mermi, en yavaş ikinci atış. Kendi
     delmesi var: 1. seviyede bir zombinin içinden geçer, her seviyede bir fazla. Delme kartı da eklenir; toplam 10'u
     aşan her delme bunun yerine hasarı %10 artırır. Seviyeleri en çok hasarı, biraz da atış hızını ve menzili artırır.
-  - **Minigun** (efsanevi): saniyede 11 mermi ve 500 mermilik şarjör, ama mermi başına küçük hasar, en uzun dolum,
+  - **Altı Namlulu** (efsanevi): saniyede 11 mermi ve 500 mermilik şarjör, ama mermi başına küçük hasar, en uzun dolum,
     en yavaş dönüş. Delme kartı işler.
   - **Roketatar** (efsanevi): tek roket; ilk çarptığı zombide, duvarda ya da menzilin sonunda patlar ve çevresine
     alan hasarı verir. Seviyeleri yalnız hasarı ve patlama alanını büyütür. Delme işlemez.
   - **Alev makinesi** (epik): mermi yerine kısa bir koniye alev püskürtür; alev değdiği her zombiyi yakar (yanma
     birikmez, birkaç saniye tik tik hasar verir). Şarjörü yerine litreli bir yakıt deposu var. Delme işlemez.
-- **İki yuva:** Asker en fazla bir hafif (tabanca) ve bir ağır silah (tüfek, pompalı, sniper, minigun, roketatar
-  ya da alev makinesi) taşır. Yuvası
+- **İki yuva:** Asker en fazla bir hafif (tabanca) ve bir ağır silah (tüfek, pompalı, nişancı tüfeği, altı namlulu,
+  roketatar ya da alev makinesi) taşır. Yuvası
   dolu yeni silahın kartı da gelir ama daha seyrek; seçilince önce iki silahı yan yana kıyaslayan bir soru
   açılır (iyi değerler yeşil, kötüler kırmızı). Evet derse eski silah atılır: kendi seviyesi silinir,
   eklentisi ve ona işleyen geliştirmeler (Delme) saklanır ve silah geri alınınca yine çalışır.
@@ -89,17 +89,17 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   mermisini saklar; şarjör değiştirirken silah değiştirilirse değiştirme, o silah yeniden ele
   alınınca baştan başlar. Tabanca eldeyken ağır silah sırtta görünür.
 - **Dönüş hızı:** silah yeni hedefe dönerken büyüklüğüne ve ağırlığına göre döner: en hızlıdan yavaşa tabanca,
-  pompalı, tüfek, sniper, roketatar, alev makinesi, minigun. İstatistik ekranında "Dönüş hızı" satırı var.
-- **Ağırlık:** eldeki silah askeri aynı sırayla yavaşlatır: tabanca hiç, pompalı %3, tüfek %6, sniper %9, roketatar
-  %12, alev makinesi %15, minigun %18. İstatistik ekranında hareket hızı satırının ayrıntısında görünür.
+  pompalı, tüfek, nişancı tüfeği, roketatar, alev makinesi, altı namlulu. İstatistik ekranında "Dönüş hızı" satırı var.
+- **Ağırlık:** eldeki silah askeri aynı sırayla yavaşlatır: tabanca hiç, pompalı %3, tüfek %6, nişancı tüfeği %9,
+  roketatar %12, alev makinesi %15, altı namlulu %18. İstatistik ekranında hareket hızı satırının ayrıntısında görünür.
 - **Mesafeyle hasar:** her mermi uçtukça biraz hasar kaybeder; menzilin sonunda %15 daha az vurur. Roket bunun
   dışındadır: ne kadar uçarsa uçsun tam hasarıyla patlar.
 - Kartlarda sahip olunan her silahın geliştirmesi çıkar, elde olsun olmasın; kılıftaki silahın kartında silahın nerede olduğu yazar.
 - Beğenmediğin kartları kartların altındaki dairesel oklu düğmeyle (ya da R) yenileyebilirsin: her oyunda 3 hak var,
   aynı kart yine gelebilir.
-- **Delme** (epik): tüfek, pompalı, sniper ya da minigun alındıktan sonra çıkar; her seviye mermiyi (pompalıda her saçmayı) bir zombinin
-  daha içinden geçirir (en fazla 10). Tabancada işlemez; mermi menzilin sonunda biter, Tank ve Dev mermiyi durdurur.
-- **Patlayan Mermi** (efsanevi sniper eklentisi): sniper mermisinin öldürdüğü her zombi küçük bir alanda patlar ve
+- **Delme** (epik): tüfek, pompalı, nişancı tüfeği ya da altı namlulu alındıktan sonra çıkar; her seviye mermiyi (pompalıda her saçmayı) bir zombinin
+  daha içinden geçirir (en fazla 10). Tabancada işlemez; mermi menzilin sonunda biter, Azman ve Dev mermiyi durdurur.
+- **Patlayıcı Mermiler** (efsanevi nişancı tüfeği eklentisi): nişancı tüfeği mermisinin öldürdüğü her zombi küçük bir alanda patlar ve
   çevresindekilere hasar verir. **Napalm Roketi** (efsanevi roketatar eklentisi): roketin patladığı yerde birkaç
   saniye ateş kalır; içinden geçen zombiler tik tik yanar. İkisi de 5. seviyeden sonra, silah sahipken çıkar.
 - **Çift Tabanca** (efsanevi tabanca eklentisi): 5. seviyeden sonra tabanca sahipken çıkar, bir kez alınır. Sol eline
@@ -111,8 +111,8 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
 - **Diriliş** (efsanevi eklenti, silaha bağlı değil): 5. seviyeden sonra çıkar, bir kez alınır. Can sıfıra inince asker
   50 canla ayağa kalkar ve 3 saniye hasar almaz; bir kez işe yarar, sonra kart bir daha gelmez.
 - **Kaçınma:** askere vuran her darbe önce zar atar; tutarsa hiç hasar almaz. Başta %5; **Kaçınma** kartı (çok nadir)
-  seviye başına +%4. Tank'ın yer yumruğu ve Patlayan'ın patlaması kaçınılmazdır.
-- **Kritik vuruş:** her mermi ve her saçma isabette zar atar; tutarsa son hasarın 2 katını verir (bütün bonuslardan
+  seviye başına +%4. Azman'ın yer yumruğu ve Patlayan'ın patlaması kaçınılmazdır.
+- **Kritik vuruş:** her mermi ve her saçma isabette zar atar; tutarsa son hasarın 2 katını verir (bütün artışlardan
   sonra). Başta %5; **Kritik vuruş** kartı (nadir) seviye başına +%5.
 - **Menzil** kartı (nadir): her silahın menzili seviye başına +%3 (10. seviyede +%30).
 - Pasif kartlar: hasar, atış hızı, can, hareket hızı, **Toplama menzili** (sıradan; XP kürelerinin
@@ -133,36 +133,36 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
 - **BAŞLA** önce karakter ekranını açar. Şimdilik tek karakter var: **Asker**. Ekranda resmi, başlangıç
   silahı ve silah seti görünür. Seçilen karakter saklanır.
 - **HARİTA SEÇ** haritalar ekranını açar; harita kartına dokununca oyun başlar. Şimdilik tek harita var:
-  **Demirkent**. Kartın altındaki **ZORLUK** düğmesi haritanın seçeneklerini açar; seçimler saklanır:
+  **Kül Mahallesi** (İngilizcesi **Cinderfall**). Kartın altındaki **ZORLUK** düğmesi haritanın seçeneklerini açar; seçimler saklanır:
   - **Zaman:** Gündüz (oyun her zamanki gibi) ya da Gece. Gece her XP küresi %30 fazla XP verir,
     ama asker yalnızca önündeki ışıklı koniyi görür; yanlar ve arka karanlıktır, oradaki zombiler
     görünmez. Otomatik nişanda asker konide zombi yoksa yavaşça sağa sola bakar, görmediği yerden
     vurulunca o yöne döner ve ateş eder.
-  - **Zorluk:** Kolay, Normal, Zor, Kâbus: oyunun başından sonuna zombilerin canını, hasarını,
+  - **Zorluk:** Kolay, Standart, Zor, Kâbus: oyunun başından sonuna zombilerin canını, hasarını,
     saldırı ve hareket hızını ve sayısını değiştirir.
 - Şehir, görünmez duvarlarla çevrili 360 m × 360 m'lik bir karedir: binalar, sokaklar, parklar,
   otoparklar, çeşmeli meydanlar ve yıkıntılar. Duvarın ötesi görünür ama geçilmez.
 - Gece dakika dakika zorlaşır, hiçbir zaman birden değil: önce zombilerin canı, sonra sayıları,
   sonra hızları, sonra hasarları artar. 10. dakikada en güçlü düşman Dev gelir.
 - Yeni zombiler: **Koşucu** (3. dakikadan) dört ayak üstünde koşar, kaçılamaz; **Patlayan** (4. dakikadan)
-  yanına girince ya da vurulunca patlar, diğer zombilere zarar vermez; **Tank** (5. dakikadan) yavaş ama çok
+  yanına girince ya da vurulunca patlar, diğer zombilere zarar vermez; **Azman** (5. dakikadan) yavaş ama çok
   güçlüdür ve zamanla güçlenir, yumruklarını yere vurup çevresine hasar verir; vuracağı yer kırmızı halkayla
-  görünür. Dev her zaman Tank'tan güçlüdür.
+  görünür. Dev her zaman Azman'dan güçlüdür.
 - Oyunun sürümü ekranın sol alt köşesinde yazar (şu an beta 1.4).
 
-**Oyun wikisi**
+**Oyun rehberi**
 
 Oyunun bütün sayıları (nadirlikler ve kartların çıkma olasılıkları, kartlar, silahlar, düşmanlar,
-zorluk eğrisi, zorluklar ve gece, sandıklar, harita, hileler) bir PDF wikide:
+zorluk eğrisi, zorluklar ve gece, sandıklar, harita, hileler) bir PDF rehberde:
 [Türkçe](https://ek-1021.github.io/Game/wiki/son-nobet-wiki-tr.pdf) ·
 [English](https://ek-1021.github.io/Game/wiki/son-nobet-wiki-en.pdf).
-Wiki elle yazılmaz; oyunun kodundan üretilir ve her yayında yeniden kurulur. Aynı wiki oyunun içinde de var: ana
-menüdeki ve duraklatma menüsündeki **WIKI** düğmesi önce spoiler uyarısını, onaylanınca wikiyi açar (internetsiz de
-açılır).
+Rehber elle yazılmaz; oyunun kodundan üretilir ve her yayında yeniden kurulur. Aynı rehber oyunun içinde de var: ana
+menüdeki ve duraklatma menüsündeki **REHBER** düğmesi (İngilizcede **WIKI**) önce sürprizbozan uyarısını, onaylanınca
+rehberi açar (internetsiz de açılır).
 
 **Telefonda ve tablette**
 
-- Ekranda bir yere dokunup sürükle: başparmağın altında bir joystick açılır, asker o yöne yürür.
+- Ekranda bir yere dokunup sürükle: başparmağın altında bir çubuk açılır, asker o yöne yürür.
 - Manuel nişanda ekran ikiye ayrılır: sol yarı hareket, sağ yarı nişan; sağda basılı
   tuttukça ateş eder.
 - Kartlara dokunarak geliştirme seçilir; sağ üstteki düğme oyunu duraklatır.
@@ -192,22 +192,22 @@ npm run build       # üretim derlemesi → dist/
 npm run preview     # dist/'i yerelde sun
 npm run e2e         # derler, sunar, tarayıcıda uçtan uca dener
 npm run icons       # ana ekran simgelerini paletten yeniden çizer → public/icons/
-npm run wiki        # oyun wikisini üretir → dist/wiki/son-nobet-wiki-<dil>.pdf (build'den sonra)
+npm run wiki        # oyun rehberini üretir → dist/wiki/son-nobet-wiki-<dil>.pdf (build'den sonra)
 ```
 
 `npm run wiki` Python 3 ve `scripts/wiki/requirements.txt`'teki paketleri ister
 (`pip install -r scripts/wiki/requirements.txt`). Sayılar `src/wiki/wiki-data.ts`'te oyunun
-kodundan okunur, wikinin kendi metni `src/wiki/wiki-text.ts`'te iki dilde, belge `src/wiki/wiki-doc.ts`'te (oyun içi wiki
+kodundan okunur, rehberin kendi metni `src/wiki/wiki-text.ts`'te iki dilde, belge `src/wiki/wiki-doc.ts`'te (oyun içi rehber
 de bunu çizer), PDF'in sayfa düzeni `scripts/wiki/build_wiki.py`'de.
 
 `npm run e2e` Playwright ve Chromium ister; ikisi de `package.json`'da değildir.
 Kendi makinende bir kez `npm i -D playwright && npx playwright install chromium` çalıştır.
-Betik masaüstü akışını (başla → hareket → kart → seçim → duraklat → devam, ekstra bilgiler,
-istatistik ekranı, şarjör değiştirme, tüfek ve silah değiştirme, ikmal sandığı, yavaş karede otomatik kalite), telefonda dokunmatik joystick'i, ana ekrana ekleme bilgilerini (manifest,
-simgeler), internetsiz açılışı, hileleri, her ekranın (silah değiştirme sorusu dahil) telefon, tablet ve masaüstünde ulaşılır
+Betik masaüstü akışını (başla → hareket → kart → seçim → duraklat → devam, ek bilgiler,
+istatistik ekranı, şarjör değiştirme, tüfek ve silah değiştirme, ikmal sandığı, yavaş karede otomatik kalite), telefonda dokunmatik çubuğu, ana ekrana ekleme bilgilerini (manifest,
+simgeler), internetsiz açılışı, hileleri (artı ve eksi düğmelerine gerçek hafif dokunuşlarla da), her ekranın (silah değiştirme sorusu dahil) telefon, tablet ve masaüstünde ulaşılır
 ve kaydırılabilir olmasını, model laboratuvarını, beta 1.0 silahlarını (tambur, değiştirme sorusu, oyunda pompalı) ve beta 1.1'i
 (istatistik satırının açılması, silah seçince kaydırmanın yerinde kalması, Eklentiler hilesi, Hızlı Doldurucu, Diriliş), oyun içi
-wikiyi ve beta 1.2'nin dört silahını (Silahlar hilesiyle alınıp yürüyenlere ateş edilir; Napalm dahil) dener; her sayfada konsol hatası sıfır
+rehberi ve beta 1.2'nin dört silahını (Silahlar hilesiyle alınıp yürüyenlere ateş edilir; Napalm dahil) dener; her sayfada konsol hatası sıfır
 olmalıdır. Hepsi geçerse çıkış kodu 0'dır. `--webkit` aynı ekran denetimini, gece ve silah denetimlerini Safari'nin motoru
 WebKit'te iPhone ve iPad biçimleriyle de yapar (`npx playwright install webkit` ister);
 `--shots <klasör>` her ekranın görüntüsünü kaydeder. GitHub'da `E2E` işi (`.github/workflows/e2e.yml`)
