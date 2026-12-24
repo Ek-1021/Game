@@ -1,6 +1,6 @@
 import { PerspectiveCamera, ShaderLib, UniformsUtils, type WebGLProgramParametersWithUniforms } from 'three';
 import { describe, expect, it } from 'vitest';
-import { openable } from '../../../src/render/art/buildings';
+import { openables } from '../../../src/render/city-chunk';
 import { CUT_SLOTS, CUTAWAY, Cutaway, cutawayPatch, cutCode, hides, type Openable } from '../../../src/render/city/cutaway';
 import { CHUNK_SIZE } from '../../../src/sim/city-layout';
 import { WorldMap } from '../../../src/sim/world-map';
@@ -109,13 +109,24 @@ describe('Cutaway', () => {
     expect(heightOf(c, 1)).toBeGreaterThan(1000);
   });
 
+  it('thins a tree over whoever stands under it, by its leaves and not from above', () => {
+    const c = new Cutaway();
+    c.add(0, 0, [block({ x: 0, z: 1, w: 4, d: 4, tops: [4.8], crown: 1.9 })]);
+    stand(c, 20, 20);
+    expect(heightOf(c, 1)).toBeGreaterThan(1000);
+    stand(c, 0, 0.5);
+    expect(c.openAt(0, 1)).toBe(1);
+    // What the shader compares each leaf's turn with: a share of them stays.
+    expect(heightOf(c, 1)).toBeCloseTo(CUTAWAY.leaves, 5);
+  });
+
   it('never leaves the survivor hidden, anywhere in the real city', () => {
     const map = new WorldMap(7);
     const c = new Cutaway();
     const all: { o: Openable; key: string }[] = [];
     for (let cz = -2; cz <= 2; cz++) {
       for (let cx = -2; cx <= 2; cx++) {
-        const list = map.chunk(cx, cz).buildings.map(openable);
+        const list = openables(map.chunk(cx, cz));
         c.add(cx, cz, list);
         for (const o of list) all.push({ o, key: `${cx},${cz}` });
       }
@@ -132,7 +143,7 @@ describe('Cutaway', () => {
           opened += open;
           if (!hides(o, x, z, cam)) continue;
           covered++;
-          expect(open, `building at ${o.x},${o.z} hides a survivor at ${x},${z}`).toBe(1);
+          expect(open, `${o.crown ? 'tree' : 'building'} at ${o.x},${o.z} hides a survivor at ${x},${z}`).toBe(1);
         }
       }
     }
@@ -147,6 +158,8 @@ describe('cutCode', () => {
     expect(cutCode(3, 'shell', 0)).toBe(3);
     expect(cutCode(3, 'shell', CUTAWAY.low + 0.1)).toBe(3 + 64);
     expect(cutCode(3, 'room', 0)).toBe(3 + 128);
+    expect(cutCode(3, 'leaf', 0)).toBe(3 + 192);
+    expect(cutCode(0, 'leaf', 0)).toBe(0);
     expect(() => cutCode(CUT_SLOTS, 'shell', 0)).toThrow();
   });
 });

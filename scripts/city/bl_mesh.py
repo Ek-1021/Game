@@ -44,13 +44,15 @@ class Piece:
         s.name, s.ground, s.wall, s.span, s.floor = name, ground, wall, span, floor
         s.r = np.random.default_rng(sum((i + 3) * ord(c) for i, c in enumerate(name)))
         s.pos, s.uv, s.lay, s.col, s.soft, s.tag = [], [], [], [], [], []     # per triangle (3 corners)
+        s.aim, s.when = [], []
         s.T = Matrix.Identity(4)
 
     # parts --------------------------------------------------------------
-    def add(s, bm, layer=None, tint='#ffffff', M=None, soft=48, drop=None, tag=None, two=False, close=True, shade=None, uv=None, grain=None, thin=.10, look=None, off=None):
+    def add(s, bm, layer=None, tint='#ffffff', M=None, soft=48, drop=None, tag=None, two=False, close=True, shade=None, uv=None, grain=None, thin=.10, look=None, off=None, aim=None, when=0):
         """`tint`: a colour, or one per layer; `drop(centre, normal)`: faces not wanted; `two`: both sides of a sheet;
         `look(corners, normal)`: the corners' places on a page of pictures (things.py), in metres of the page;
-        `off`: where on its surface the part begins (else anywhere, so that no two look alike)."""
+        `aim(point)`: the way a corner looks to the light, in place of its face's own; `when` 0..127: a leaf's turn to go when
+        its tree is thinned out (cutaway.ts; 0 stays); `off`: where on its surface the part begins (else anywhere, so that no two look alike)."""
         if layer is not None:
             for f in bm.faces:
                 f.material_index = LI['concrete' if layer in ('wood', 'cloth') else layer]
@@ -79,6 +81,8 @@ class Piece:
                 t = [uv(p) for p in c]
                 if max(a[0] for a in t) - min(a[0] for a in t) > uv.wrap / 2:
                     t = [(a[0] + (uv.wrap if a[0] < uv.wrap / 2 else 0), a[1]) for a in t]
+                if hasattr(uv, 'skin'):
+                    t, off = [uv.skin(*a) for a in t], (0, 0)
             else:
                 a = max(range(3), key=lambda i: abs(n[i]))
                 g = 1 if n[a] > 0 else -1
@@ -100,6 +104,8 @@ class Piece:
                 s.lay.append(k)
                 s.soft.append(soft)
                 s.tag.append(tag)
+                s.aim.append([tuple(V(aim(w[i])).normalized()) for i in turn] if aim else None)
+                s.when.append(when)
         bm.free()
 
     def box(s, size, at=(0, 0, 0), rot=(0, 0, 0), layer='concrete', tint='#ffffff', bevel=.0, cuts=0, bend=None, drop=None, jag=0, foot=False, **k):
@@ -132,8 +138,8 @@ class Piece:
             v.co = V((v.co.x * w, (v.co.y + .5) * n, v.co.z * d))
         s.add(bm, layer, tint, M @ Matrix.Rotation(turn, 4, 'Y'), drop=None if ends else lambda c, m: abs(m.y) > .9, **k)
 
-    def tube(s, pts, r, seg=6, layer='metal', tint=IRON, soften=0, caps=True, **k):
-        """A round bar along points; r may be a function of 0..1."""
+    def tube(s, pts, r, seg=6, layer='metal', tint=IRON, soften=0, caps=True, skin=None, **k):
+        """A round bar along points; r may be a function of 0..1. `skin(way round 0..1, metres along)`: place on a page."""
         p = [V(q) for q in pts]
         for _ in range(soften):
             q = [p[0]]
@@ -153,7 +159,7 @@ class Piece:
             for a in range(seg):
                 an = 2 * math.pi * a / seg
                 v = bm.verts.new(p[i] + (u * math.cos(an) + w * math.sin(an)) * rr)
-                where[tuple(v.co)] = (a / seg * 2 * math.pi * rr, run)
+                where[tuple(v.co)] = (a / seg if skin else a / seg * 2 * math.pi * rr, run)
                 row.append(v)
             rows.append(row)
         for a, b in zip(rows, rows[1:]):
@@ -164,6 +170,8 @@ class Piece:
             bm.faces.new(rows[-1])
         uv = lambda c: where[tuple(c)]
         uv.wrap = 2 * math.pi * (r(0) if callable(r) else r)
+        if skin:
+            uv.wrap, uv.skin = 1, skin
         s.add(bm, layer, tint, soft=70, uv=uv, **k)
 
     def lathe(s, prof, seg=12, at=(0, 0, 0), rot=(0, 0, 0), layer='metal', tint=IRON, soft=48, bend=None, two=False, **k):
@@ -291,6 +299,8 @@ class Piece:
                 q = near[ids[t, c]]
                 v = sum((n[o] for o in q if unit[o] @ unit[t] > lim), np.zeros(3))
                 N3[t, c] = v / max(np.linalg.norm(v), 1e-12)
+            if s.aim[t]:
+                N3[t] = s.aim[t]
         # Occlusion: rays from every corner, down counts less than up: the sky is the light.
         flat = P.reshape(-1, 3)
         vs = [V(p) for p in flat]
@@ -324,7 +334,7 @@ class Piece:
         # Dirt lies unevenly.
         sd = len(s.name) * 7.3
         col *= np.array([.93 + .22 * noise.noise(V(p) * 1.7 + V((sd, 0, 0))) + .10 * noise.noise(V(p) * 6 + V((0, sd, 0))) for p in flat])[:, None]
-        s.out = dict(pos=flat, nor=N3.reshape(-1, 3), col=np.clip(col, 0, 1), uv=np.array(s.uv).reshape(-1, 2), lay=np.repeat(s.lay, 3), tag=[t for t in s.tag for _ in range(3)])
+        s.out = dict(pos=flat, nor=N3.reshape(-1, 3), col=np.clip(col, 0, 1), uv=np.array(s.uv).reshape(-1, 2), lay=np.repeat(s.lay, 3), when=np.repeat(s.when, 3), tag=[t for t in s.tag for _ in range(3)])
         return s
 
 
@@ -335,12 +345,12 @@ def write(pieces, path, scale=1 / 6000, uv_scale=1 / 3000):
     for s in pieces:
         o = s.out
         p = np.round(o['pos'] / scale).astype(int)
-        n = np.round(o['nor'] * 127).astype(int)
+        n = np.c_[np.round(o['nor'] * 127).astype(int), o['when']]
         c = np.c_[np.round(np.sqrt(o['col']) * 255).astype(int), o['lay']]
         u = np.round(o['uv'] / uv_scale).astype(int)
         # tagged vertices last, in one run
         tag = np.array([1 if t else 0 for t in o['tag']])
-        rows, inv = np.unique(np.c_[tag, p, n, c, u], axis=0, return_inverse=True)
+        rows, inv = np.unique(np.c_[tag, p, n, c, u], axis=0, return_inverse=True)      # columns: 0, 1-3, 4-7, 8-11, 12-13
         tri = inv.reshape(-1, 3)
         q = rows[:, 1:4][tri]
         ok = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]).astype(float), axis=1) * scale ** 2 > 2e-7
@@ -348,11 +358,11 @@ def write(pieces, path, scale=1 / 6000, uv_scale=1 / 3000):
         used = np.unique(tri)
         tri = np.searchsorted(used, tri)
         rows = rows[used]
-        assert abs(rows[:, 1:4]).max() < 32767 and abs(rows[:, 11:13]).max() < 32767 and len(rows) < 65536, s.name
+        assert abs(rows[:, 1:4]).max() < 32767 and abs(rows[:, 12:14]).max() < 32767 and len(rows) < 65536, s.name
         blocks['p'].append(np.c_[rows[:, 1:4], np.zeros(len(rows), int)].astype('<i2'))
-        blocks['n'].append(np.c_[rows[:, 4:7], np.zeros(len(rows), int)].astype('i1'))
-        blocks['c'].append(rows[:, 7:11].astype('u1'))
-        blocks['u'].append(rows[:, 11:13].astype('<i2'))
+        blocks['n'].append(rows[:, 4:8].astype('i1'))
+        blocks['c'].append(rows[:, 8:12].astype('u1'))
+        blocks['u'].append(rows[:, 12:14].astype('<i2'))
         blocks['i'].append(tri.astype('<u2').ravel())
         m = {'v': [nv, len(rows)], 'i': [ni, tri.size], 'min': [round(float(x) * scale, 4) for x in rows[:, 1:4].min(0)], 'max': [round(float(x) * scale, 4) for x in rows[:, 1:4].max(0)]}
         t = int(rows[:, 0].sum())
@@ -407,7 +417,8 @@ def check(path):
         if a.min() < 1e-7:
             bad.append((name, 'degenerate', int((a < 1e-7).sum())))
         w = (g[:, None] / a[:, None, None] * n[v0:v0 + vn][t]).sum(-1)
-        if w.min() < .2:
+        w = w[l[v0 + t[:, 0]] != LI['leaves']]          # (a leaf looks to the light the way its crown does)
+        if len(w) and w.min() < .2:
             bad.append((name, 'winding', int((w.min(1) < .2).sum()), float(w.min())))
         ln = np.linalg.norm(n[v0:v0 + vn], axis=1)
         if abs(ln - 1).max() > .03:

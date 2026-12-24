@@ -8,13 +8,10 @@
  * - each shape's `top` is the model's highest point over that shape, so
  *   bullets and spit are stopped by what is drawn there.
  */
-import type { BufferAttribute, BufferGeometry } from 'three';
+import type { BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { PAL } from '../../src/config/palette';
-import { linear } from '../../src/render/art/geo';
 import { isSolid, PROP_TYPES, PROP_VARIANTS, propAlone } from '../../src/render/art/props';
-import { PROP_AO } from '../../src/render/city-chunk';
-import { LAYER } from '../../src/render/city/pictures';
+import { LAYER, sizeOf } from '../../src/render/city/pictures';
 import type { PropType } from '../../src/sim/city-layout';
 import { kit } from './city-stuff';
 import {
@@ -46,8 +43,10 @@ const LAYOUT_SIZES: Partial<Record<PropType, [number, number]>> = {
   rubblePile: [1.4, 3.4],
 };
 
-/** A metal strip narrower than this is a bar or a wire (m). */
-const WIRE = 0.025;
+/** A metal or wooden strip narrower than this is a bar, a wire or a twig (m). */
+const WIRE = 0.028;
+/** On the page of leaves, bark lies below this (m from its top); above it are leaves, twigs and weeds, which give way. */
+const BARK_FROM = 3.02;
 const apart = (p: number[], q: number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!);
 
 interface Tri {
@@ -58,11 +57,8 @@ interface Tri {
 
 function triangles(g: BufferGeometry): Tri[] {
   const pos = g.getAttribute('position');
-  const glow = g.getAttribute('glow');
   const surf = g.getAttribute('surf');
-  const color = g.getAttribute('color') as BufferAttribute | undefined;
-  const rebar = linear(PAL.rebar);
-  const isRebar = (i: number) => color !== undefined && Math.abs(color.getX(i) - rebar.r) < 1e-6 && Math.abs(color.getY(i) - rebar.g) < 1e-6 && Math.abs(color.getZ(i) - rebar.b) < 1e-6;
+  const uv = g.getAttribute('uv');
   const idx = g.getIndex();
   const n = idx ? idx.count : pos.count;
   const k = (i: number) => (idx ? idx.getX(i) : i);
@@ -70,11 +66,11 @@ function triangles(g: BufferGeometry): Tri[] {
   for (let t = 0; t < n; t += 3) {
     const ids = [k(t), k(t + 1), k(t + 2)];
     // Flames and lamp glow are light, not matter.
-    if (ids.some((i) => (surf ? surf.getW(i) : glow.getX(i)) > 0)) continue;
-    // Rebar is wire a finger thick: shots and bodies slip past it (see the T1 rulings).
-    if (ids.every(isRebar)) continue;
+    if (ids.some((i) => surf.getW(i) > 0)) continue;
+    if (ids.every((i) => surf.getX(i) === LAYER.leaves && uv.getY(i) * sizeOf(LAYER.leaves) < BARK_FROM)) continue;
     const [a, b, c] = ids.map((i) => [pos.getX(i), pos.getY(i), pos.getZ(i)]) as [number[], number[], number[]];
-    if (surf && ids.every((i) => surf.getX(i) === LAYER.metal) && Math.min(apart(a, b), apart(b, c), apart(c, a)) < WIRE) continue;
+    // Rebar, wire and twigs are a finger thick: shots and bodies slip past them (see the T1 rulings).
+    if (ids.every((i) => surf.getX(i) === LAYER.metal || surf.getX(i) === LAYER.leaves) && Math.min(apart(a, b), apart(b, c), apart(c, a)) < WIRE) continue;
     out.push({ a, b, c });
   }
   return out;
@@ -195,8 +191,7 @@ describe('prop shapes follow the art', () => {
     expect(PROP_TYPE_ORDER.slice(PROP_TYPES.length).some(isSolid)).toBe(false);
   });
 
-  it('builds templates at the size the shapes assume', () => {
-    expect(PROP_AO.sizeStep).toBe(PROP_SIZE_STEP);
+  it('builds models at the size the shapes assume', () => {
     expect(builtSize('wallRuin', 7.13)).toBeCloseTo(7.25, 9);
     expect(sizeKeyOf('wallRuin', 7.13)).toBe(29);
     expect(builtSize('tree', 1.2)).toBe(1.2);

@@ -23,7 +23,7 @@ describe('city galleries for the lab', () => {
 
   it('shows every variant of a category side by side without overlap', () => {
     for (const [cat, types] of Object.entries(PROP_CATEGORIES)) {
-      const root = propGallery(cat, stuff, 0);
+      const root = propGallery(cat, stuff);
       root.updateMatrixWorld(true);
       const shown = items(root);
       const expected = types.reduce((n, t) => n + PROP_VARIANTS[t], 0);
@@ -49,7 +49,7 @@ describe('city galleries for the lab', () => {
 
   it('builds a whole city block of the asked kind, centred on the origin', () => {
     for (const kind of ['buildings', 'park', 'plaza', 'parking', 'rubble']) {
-      const root = chunkGallery(kind, stuff, 0);
+      const root = chunkGallery(kind, stuff);
       expect(root.userData.kind).toBe(kind);
       // Chunk-local [0, 40] lands on [-20, 20]; the ground spans the block.
       const block = root.getObjectByName('ground')!.parent!;

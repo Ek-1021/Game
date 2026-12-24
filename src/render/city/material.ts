@@ -53,6 +53,7 @@ const ROUGH: Partial<Record<SurfaceName, readonly [number, number]>> = {
   parquet: [0.62, 0.15],
   metal: [0.55, 0.1],
   sheet: [0.5, 0.15],
+  leaves: [0.8, 0],
 };
 
 /** The last number the shader has of a surface: what the blue of its detail picture means (0: height or cover). */
@@ -87,9 +88,13 @@ vec3 cityMirror( vec3 dir ) {
 /** Brightness (linear) of the paint in the pictures of painted things: a car of this grey looks as it was drawn. */
 const PAINT_GREY = 0.125;
 
-/** Leaves end where their picture does; paint takes the colour, what is not paint (glass, rubber, rust) keeps its own. */
+/**
+ * Leaves end where their picture does, and seen from far off, where the picture's small copies have blurred them into the
+ * gaps, a little beyond, or a tree would lose its leaves with distance; paint takes the colour, what is not paint (glass, rubber, rust) keeps its own.
+ */
 const PAINTED = `
-if ( cityS.w > 2.5 && cityDetail.b < 0.5 ) discard;
+vec2 cityStep = max( abs( dFdx( vCityUv ) ), abs( dFdy( vCityUv ) ) ) * float( textureSize( uCityDetail, 0 ).x );
+if ( cityS.w > 2.5 && cityDetail.b * ( 1.0 + 0.15 * max( 0.0, log2( max( cityStep.x, cityStep.y ) ) ) ) < 0.5 ) discard;
 if ( cityS.w > 1.5 && cityS.w < 2.5 ) cityTint = mix( vec3( 1.0 ), cityTint * ${f(1 / PAINT_GREY)}, smoothstep( 0.2, 0.32, cityDetail.b ) * ( 1.0 - smoothstep( 0.6, 0.74, cityDetail.b ) ) );
 cityTint *= vCityTint.a;
 `;

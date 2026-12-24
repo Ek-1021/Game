@@ -340,3 +340,14 @@ def papers():
     d.put(np.clip(step(.45, .8, d.run) * .5 + step(.55, .8, d.mid) * .4, 0, .7), '#4d3f2d')
     d.height = d.height + .010 * (d.mid - .5)
     return d
+
+
+@view('pool', 1.15, 1.15)
+def pool():
+    """Rain that has stood in a fountain for months: dark, a dull sky in it, a skin of dust and algae in places."""
+    d = bare(Draw(0, 1.15, 1.15, 1.15, 181), '#1b1f1a', .92, .10)
+    d.put(step(.30, .80, d.big) * .6, '#2c2f28', .92)
+    d.put(step(.56, .74, d.mid * .6 + d.big * .4) * .75, '#454430', .78)
+    d.put(step(.70, .84, d.fine * .4 + d.mid * .6) * .5, '#676049', .78)
+    d.height[:] = .0010 * d.mid
+    return d

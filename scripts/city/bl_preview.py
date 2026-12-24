@@ -11,8 +11,8 @@ from bl_mesh import LAYERS, read
 from tex import OUT, WORK, lin
 
 FLAT = dict(asphalt='3d3e41', pavement='625e57', plaza='6a675f', dirt='4d4438', grass='474a33', rubble='5b564d', concrete='77726a', brick='6a4a3e', plaster='8f887b', panels='716d66', roof='3f3f42', tiles='6e6b64',
-            parquet='54402f', inner='77756a', metal='63666a', sheet='66696c', things='5a6470')
-SIZE = dict(asphalt=8, pavement=4, plaza=4, dirt=5, grass=5, rubble=5, concrete=4, brick=4, plaster=6, panels=6, roof=6, tiles=3, parquet=3, inner=4, metal=2, sheet=2, things=12.190476)
+            parquet='54402f', inner='77756a', metal='63666a', sheet='66696c', things='5a6470', leaves='5a5a38')
+SIZE = dict(asphalt=8, pavement=4, plaza=4, dirt=5, grass=5, rubble=5, concrete=4, brick=4, plaster=6, panels=6, roof=6, tiles=3, parquet=3, inner=4, metal=2, sheet=2, things=12.190476, leaves=4)
 
 
 def surface(name):
@@ -76,6 +76,13 @@ def surface(name):
     # the game does not draw backs, so neither does this
     geo, two, out = t.nodes.new('ShaderNodeNewGeometry'), t.nodes.new('ShaderNodeMixShader'), t.nodes['Material Output']
     t.links.new(geo.outputs['Backfacing'], two.inputs[0])
+    if name == 'leaves' and files:              # nothing is there where the page is empty
+        y, q, gone, any_ = (t.nodes.new(k) for k in ('ShaderNodeTexImage', 'ShaderNodeSeparateColor', 'ShaderNodeMath', 'ShaderNodeMath'))
+        y.image = bpy.data.images.load(files['nrm'])
+        y.image.colorspace_settings.name = 'Non-Color'
+        gone.operation, gone.inputs[1].default_value, any_.operation = 'LESS_THAN', .5, 'MAXIMUM'
+        for a, b in ((sc.outputs[0], y.inputs[0]), (y.outputs[0], q.inputs[0]), (q.outputs[2], gone.inputs[0]), (gone.outputs[0], any_.inputs[0]), (geo.outputs['Backfacing'], any_.inputs[1]), (any_.outputs[0], two.inputs[0])):
+            t.links.new(a, b)
     t.links.new(p.outputs[0], two.inputs[1])
     t.links.new(t.nodes.new('ShaderNodeBsdfTransparent').outputs[0], two.inputs[2])
     t.links.new(two.outputs[0], out.inputs[0])

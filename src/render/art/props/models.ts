@@ -98,6 +98,20 @@ function fireBarrel(b: MeshBuilder, kit: Kit): void {
   b.piece(pieceOf(kit, 'embers'), { ...ORIGIN, tint: tintOf(PAL.ember), glow: 1 });
 }
 
+/** Everything on a tree answers to its place among what can open (cutaway.ts): leaves go, wood stays. */
+function tree(b: MeshBuilder, kit: Kit, variant: number, rng: Rng): void {
+  b.part = 'leaf';
+  b.piece(pieceOf(kit, `tree_${variant + 1}`), { ...ORIGIN, tint: tintOf(0xffffff, rng.range(0.86, 1)) });
+  b.part = 'shell';
+}
+
+/** The crown of each kind of tree, about its trunk (m): how far out its leaves reach, from what height, up to where. */
+export const CROWNS: readonly { r: number; from: number; top: number }[] = [
+  { r: 2.1, from: 1.9, top: 4.75 },
+  { r: 2, from: 1, top: 5.1 },
+  { r: 2.45, from: 2.55, top: 5 },
+];
+
 export const MODELS = {
   car,
   van,
@@ -115,4 +129,9 @@ export const MODELS = {
   debris: plain(['debris_1', 'debris_2', 'debris_3', 'debris_4']),
   rubblePile,
   wallRuin,
+  tree,
+  deadTree: plain(['deadtree_1', 'deadtree_2', 'deadtree_3']),
+  bush: plain(['bush_1', 'bush_2', 'bush_3']),
+  planter: plain(['planter_1', 'planter_2']),
+  fountain: plain(['fountain_1', 'fountain_2']),
 } satisfies Record<string, PropModel>;

@@ -1,14 +1,12 @@
 /**
  * Lab galleries for the city art (lab.html?model=props|buildings|chunk):
  * every prop variant by category, each building style in three states of
- * ruin, and a whole city block by kind, built exactly as the game builds
- * them (templates with baked AO, the chunk builder).
+ * ruin, and a whole city block by kind, built exactly as the game builds them.
  */
 import { Box3, Group, type Material, Mesh, type BufferGeometry, type Object3D } from 'three';
 import { type BlockKind, type BuildingStyle, CHUNK_SIZE, generateChunk } from '../../sim/city-layout';
-import { buildChunkGeometry, PropTemplates } from '../city-chunk';
+import { buildChunkGeometry } from '../city-chunk';
 import { buildBuilding } from './buildings';
-import { createFlatMaterial } from './material';
 import kitUrl from '../../assets/city/kit.bin?url';
 import propsUrl from '../../assets/city/props.bin?url';
 import { createCityMaterial } from '../city/material';
@@ -16,7 +14,7 @@ import { MeshBuilder } from '../city/mesh-builder';
 import { type Kit, loadKit } from '../city/kit';
 import { CityTextures } from '../city/textures';
 import { templateRng } from '../../sim/prop-shapes';
-import { isModelled, lightLamp, type PlainProp, PROP_VARIANTS, propAlone, type SolidProp } from './props';
+import { lightLamp, PROP_VARIANTS, propAlone, type SolidProp } from './props';
 
 /** Prop types grouped as the lab shows them (one row per type, one column per variant). */
 export const PROP_CATEGORIES: Record<string, readonly SolidProp[]> = {
@@ -81,11 +79,9 @@ function centre(root: Group): Group {
   return root;
 }
 
-/** Every variant of one prop category, in rows. `aoSamples` 0 skips the AO bake (tests). */
-export function propGallery(category: string, stuff: CityStuff, aoSamples = 24): Group {
+/** Every variant of one prop category, in rows. */
+export function propGallery(category: string, stuff: CityStuff): Group {
   const types = PROP_CATEGORIES[category] ?? PROP_CATEGORIES.vehicles!;
-  const templates = new PropTemplates({ aoSamples });
-  const solid = createFlatMaterial({ roughness: 0.9 });
   const real = materials(stuff.textures).buildings;
   const root = new Group();
   root.name = `props:${category}`;
@@ -94,14 +90,14 @@ export function propGallery(category: string, stuff: CityStuff, aoSamples = 24):
     const row: { geo: BufferGeometry; box: Box3; v: number }[] = [];
     for (let v = 0; v < PROP_VARIANTS[type]; v++) {
       const size = GALLERY.size[type] ?? 1;
-      const geo = isModelled(type) ? propAlone(stuff.kit, type, v, templateRng(type, v, 0), size) : templates.get(type as PlainProp, v, size);
+      const geo = propAlone(stuff.kit, type, v, templateRng(type, v, 0), size);
       geo.computeBoundingBox();
       row.push({ geo, box: geo.boundingBox!.clone(), v });
     }
     const depth = Math.max(...row.map((r) => r.box.max.z - r.box.min.z));
     let x = 0;
     for (const { geo, box, v } of row) {
-      const m = mesh(geo, isModelled(type) ? real : solid, `${type}:${v}`);
+      const m = mesh(geo, real, `${type}:${v}`);
       m.onBeforeRender = (renderer) => stuff.textures.upload(renderer);
       m.position.set(x - box.min.x, 0, z + depth / 2 - (box.min.z + box.max.z) / 2);
       root.add(m);
@@ -160,11 +156,11 @@ function chunkOfKind(kind: BlockKind) {
 }
 
 /** A whole city block of one kind, centred on the origin. */
-export function chunkGallery(kind: string, stuff: CityStuff, aoSamples = 24): Group {
+export function chunkGallery(kind: string, stuff: CityStuff): Group {
   const kinds: readonly BlockKind[] = ['buildings', 'park', 'plaza', 'parking', 'rubble'];
   const k = (kinds as readonly string[]).includes(kind) ? (kind as BlockKind) : 'buildings';
   const layout = chunkOfKind(k);
-  const geo = buildChunkGeometry(layout, new PropTemplates({ aoSamples }), stuff.kit);
+  const geo = buildChunkGeometry(layout, stuff.kit);
   const mat = materials(stuff.textures);
   const root = new Group();
   root.name = `chunk:${k}`;
@@ -175,7 +171,6 @@ export function chunkGallery(kind: string, stuff: CityStuff, aoSamples = 24): Gr
     ['ground', mat.ground],
     ['marks', mat.marks],
     ['buildings', mat.buildings],
-    ['props', createFlatMaterial({ roughness: 0.9 })],
   ];
   for (const [name, m] of layers) {
     const part = mesh(geo[name], m);

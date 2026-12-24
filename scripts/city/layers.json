@@ -1,5 +1,5 @@
 {
-  "note": "Every surface of the city, in the order of the game's texture array. size: metres one picture covers. kind tiled: blue of _nrm is height (0 low, 1 high); atlas: blue is gloss (1 = glass); decal: blue is coverage (0 = see-through).",
+  "note": "Every surface of the city, in the order of the game's texture array. size: metres one picture covers. kind tiled: blue of _nrm is height (0 low, 1 high); atlas: blue is gloss (1 = glass); decal: blue is coverage (0 = see-through); painted: blue is gloss, .45 is paint; cutout: nothing is there where blue is below .5.",
   "layers": [
     { "name": "asphalt", "kind": "tiled", "size": 8 },
     { "name": "pavement", "kind": "tiled", "size": 4 },
@@ -21,6 +21,7 @@
     { "name": "fronts", "kind": "atlas", "size": 9 },
     { "name": "marks", "kind": "decal", "size": 8 },
     { "name": "stains", "kind": "decal", "size": 8 },
-    { "name": "things", "kind": "painted", "size": 12.190476 }
+    { "name": "things", "kind": "painted", "size": 12.190476 },
+    { "name": "leaves", "kind": "cutout", "size": 4 }
   ]
 }

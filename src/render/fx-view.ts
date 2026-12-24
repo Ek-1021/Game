@@ -15,7 +15,7 @@ import type { RunEvent } from '../sim/events';
 import type { Run } from '../sim/run';
 import { groundHeightAt } from './art/ground';
 import { LAMP_HEADS } from './art/props';
-import { PROP_AO } from './city-chunk';
+import { LAMP_MATCH } from './city-chunk';
 import { LOOT_SIGNATURE, type SupplyRack } from './art/models/supply-rack';
 import { CrateView } from './fx/crates';
 import { Cold } from './fx/cold';
@@ -70,7 +70,7 @@ export function litSpotsOf(layout: ChunkLayout): LitSpot[] {
       const head = LAMP_HEADS[((p.variant % LAMP_HEADS.length) + LAMP_HEADS.length) % LAMP_HEADS.length]!;
       const hx = p.x + Math.sin(p.rot) * head.z;
       const hz = p.z + Math.cos(p.rot) * head.z;
-      if (Math.abs(l.x - hx) < PROP_AO.lampMatch && Math.abs(l.z - hz) < PROP_AO.lampMatch) {
+      if (Math.abs(l.x - hx) < LAMP_MATCH && Math.abs(l.z - hz) < LAMP_MATCH) {
         y = head.y;
         break;
       }

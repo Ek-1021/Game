@@ -3,12 +3,10 @@
  *
  * Requests are queued and built one per macrotask, so a cancel message
  * (chunk no longer wanted) can still remove a queued request before it is
- * built. Prop templates (with their baked AO) are cached here for the life
- * of the page. Nothing is built before the modelled parts have come.
+ * built. Nothing is built before the modelled parts have come.
  */
 import { loadKit, type Kit } from './city/kit';
 import { type BuildMessage, type CancelMessage, handleChunkRequest, type KitMessage } from './city-builders';
-import type { PropTemplates } from './city-chunk';
 
 interface WorkerScope {
   onmessage: ((e: MessageEvent<BuildMessage | CancelMessage | KitMessage>) => void) | null;
@@ -16,7 +14,6 @@ interface WorkerScope {
 }
 const scope = self as unknown as WorkerScope;
 
-const cache = new Map<number, PropTemplates>();
 const queue: BuildMessage[] = [];
 let scheduled = false;
 let kit: Kit | null = null;
@@ -32,7 +29,7 @@ function pump(): void {
   const msg = queue.shift();
   if (msg && kit) {
     try {
-      const { response, transfer } = handleChunkRequest(msg, cache, kit);
+      const { response, transfer } = handleChunkRequest(msg, kit);
       scope.postMessage(response, transfer);
     } catch (err) {
       scope.postMessage({ id: msg.id, error: err instanceof Error ? err.message : String(err) });

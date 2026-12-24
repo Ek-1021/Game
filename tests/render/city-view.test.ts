@@ -12,13 +12,11 @@ function tiny(): BufferGeometry {
   const n = 3;
   g.setAttribute('position', new Float32BufferAttribute(new Float32Array(n * 3), 3));
   g.setAttribute('normal', new Float32BufferAttribute(new Float32Array(n * 3), 3));
-  g.setAttribute('color', new Float32BufferAttribute(new Float32Array(n * 3), 3));
-  g.setAttribute('glow', new Float32BufferAttribute(new Float32Array(n), 1));
   return g;
 }
 
 function tinyChunk(key: string, disposed: string[]): ChunkGeometry {
-  const g = { ground: tiny(), props: tiny(), buildings: tiny(), marks: tiny() };
+  const g = { ground: tiny(), buildings: tiny(), marks: tiny() };
   g.ground.addEventListener('dispose', () => disposed.push(key));
   return g;
 }
@@ -111,20 +109,19 @@ describe('CityView', () => {
     expect(view.group.children).toHaveLength(9);
   });
 
-  it('casts building shadows whenever shadows are on and prop shadows only on high quality', () => {
+  it('casts the shadows of all that stands whenever shadows are on', () => {
     const f = fakeBuilder();
     const view = new CityView(new Scene(), QUALITY.high, { builder: f.build });
     view.onRunStart(newRun());
     const meshes = () => view.group.children.flatMap((c) => c.children as Mesh[]);
     const byName = (n: string) => meshes().filter((m) => m.name === n);
-    expect(byName('props').every((m) => m.castShadow)).toBe(true);
     view.onQuality(QUALITY.medium);
-    expect(byName('props').every((m) => !m.castShadow)).toBe(true);
     expect(byName('buildings').every((m) => m.castShadow === QUALITY.medium.shadows)).toBe(true);
     expect(byName('ground').every((m) => m.receiveShadow && !m.castShadow)).toBe(true);
     // Chunks streamed later follow the current quality too.
+    view.onQuality(QUALITY.low);
     view.update(60, 20);
-    expect(byName('props').every((m) => !m.castShadow)).toBe(true);
+    expect(byName('buildings').every((m) => !m.castShadow)).toBe(true);
   });
 
   it('adds chunks only when their geometry arrives, one per frame, centre first', () => {
@@ -137,7 +134,6 @@ describe('CityView', () => {
     const pcz = Math.floor(run.player.z / CHUNK_SIZE);
     expect(m.calls[0]?.key).toBe(`${pcx},${pcz}`);
     expect(m.calls[0]?.req.seed).toBe(run.map.seed);
-    expect(m.calls[0]?.req.aoSamples).toBe(QUALITY.medium.aoSamples);
     expect(view.chunkCount).toBe(0);
     m.finish(0);
     m.finish(1);

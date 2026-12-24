@@ -235,48 +235,6 @@ export function lathe(points: Pt2[], segments: number, color: number, phiStart =
 }
 
 /**
- * Faceted ellipsoid (radii rx, ry, rz) centred on the origin: `segments`
- * around Y, `rings` from pole to pole. Heads, joints, sacs, hands.
- */
-export function ellipsoid(rx: number, ry: number, rz: number, segments: number, rings: number, color: number): BufferGeometry {
-  const pts: Pt2[] = [];
-  for (let i = 0; i <= rings; i++) {
-    const a = (Math.PI * i) / rings;
-    pts.push([Math.sin(a), -Math.cos(a)]);
-  }
-  const g = lathe(pts, segments, color);
-  return place(g, { scale: [rx, ry, rz] });
-}
-
-const _up = new Vector3(0, 1, 0);
-
-/**
- * A limb between two points: a `sides`-faceted frustum, radius rFrom at
- * `from` and rTo at `to`. `squash` < 1 flattens it front-to-back (z/x of
- * the cross-section before orientation), `twist` turns it about its axis.
- */
-export function limb(
-  from: Vec3,
-  to: Vec3,
-  rFrom: number,
-  rTo: number,
-  sides: number,
-  color: number,
-  squash = 1,
-  twist = 0,
-): BufferGeometry {
-  const a = new Vector3(...from);
-  const b = new Vector3(...to);
-  const dir = new Vector3().subVectors(b, a);
-  const len = dir.length();
-  const g = prism(sides, rTo, rFrom, len, color);
-  place(g, { rot: [0, twist, 0], scale: [1, 1, squash] });
-  const q = new Quaternion().setFromUnitVectors(_up, dir.normalize());
-  const m = new Matrix4().compose(a.add(b).multiplyScalar(0.5), q, new Vector3(1, 1, 1));
-  return transform(g, m);
-}
-
-/**
  * 2D outline in the XY plane (any orientation, may be concave) extruded
  * along Z, centred on z = 0. `bevel` chamfers the front and back rims
  * without growing the outline. `holes` are cut-outs (e.g. a trigger guard).
@@ -380,23 +338,6 @@ function eachTriangle(geo: BufferGeometry, fn: (i: number, centre: Vector3, norm
   }
 }
 
-/** Recolour (and optionally make glow) the triangles the predicate selects. */
-export function paint(geo: BufferGeometry, predicate: TrianglePredicate, color: number, glowAmount?: number): BufferGeometry {
-  const col = geo.getAttribute('color');
-  const glw = geo.getAttribute('glow');
-  const lc = linear(color);
-  eachTriangle(geo, (i, centre, normal) => {
-    if (!predicate(centre, normal, i / 3)) return;
-    for (let k = 0; k < 3; k++) {
-      col.setXYZ(i + k, lc.r, lc.g, lc.b);
-      if (glowAmount !== undefined) glw.setX(i + k, glowAmount);
-    }
-  });
-  col.needsUpdate = true;
-  glw.needsUpdate = true;
-  return geo;
-}
-
 /** Set the emissive amount for the whole geometry (or the selected triangles). */
 export function glow(geo: BufferGeometry, amount: number, predicate?: TrianglePredicate): BufferGeometry {
   const glw = geo.getAttribute('glow');
@@ -408,15 +349,6 @@ export function glow(geo: BufferGeometry, amount: number, predicate?: TrianglePr
     });
   }
   glw.needsUpdate = true;
-  return geo;
-}
-
-/** Multiply every colour by `factor` (≥ 0). Quick value variation per part. */
-export function shade(geo: BufferGeometry, factor: number): BufferGeometry {
-  const col = geo.getAttribute('color');
-  const arr = col.array as Float32Array;
-  for (let i = 0; i < arr.length; i++) arr[i] = arr[i]! * factor;
-  col.needsUpdate = true;
   return geo;
 }
 
@@ -444,14 +376,4 @@ export function merge(geos: BufferGeometry[]): BufferGeometry {
     out.setAttribute(name, new Float32BufferAttribute(arr, size));
   }
   return out;
-}
-
-/** Place a piece at (x, y, z), optionally rotated (Euler XYZ). */
-export function at(g: BufferGeometry, x: number, y: number, z: number, rot?: Vec3): BufferGeometry {
-  return place(g, { pos: [x, y, z], ...(rot ? { rot } : {}) });
-}
-
-/** 12-triangle box (no bevel) for small details. */
-export function box(w: number, h: number, d: number, color: number): BufferGeometry {
-  return chamferBox(w, h, d, 0, color);
 }

@@ -212,6 +212,8 @@ export class MeshBuilder {
     const tc = Math.cos(at.tip ?? 0);
     const ts = Math.sin(at.tip ?? 0);
     const tint = at.tint ?? WHITE;
+    // A tree's leaves carry their turn to go (cutaway.ts).
+    const leafy = this.part === 'leaf' && this.slot > 0;
     const first = this.vertices;
     // (a tipped piece reaches down by as much as it is deep)
     const lowest = at.y + piece.min[1] * sy - Math.abs(ts) * Math.max(-piece.min[2], piece.max[2]) * sz;
@@ -240,7 +242,7 @@ export class MeshBuilder {
       const c2 = (o: number) => (kit.colour[i * 4 + o]! / 255) ** 2;
       // On a painted picture the colour goes only where the paint is, so the shade is told apart from it.
       const [look, shade]: [Tint, number] = isPainted(layer) ? [t, c2(1)] : [[c2(0) * t[0], c2(1) * t[1], c2(2) * t[2]], 1];
-      this.vertex(at.x + X * c + Z * q, at.y + Y, at.z + Z * c - X * q, n, kit.uv[i * 2]! * m, kit.uv[i * 2 + 1]! * m, look, shade, layer, this.second(layer, lowest), at.indoors ?? 0, at.glow ?? 0);
+      this.vertex(at.x + X * c + Z * q, at.y + Y, at.z + Z * c - X * q, n, kit.uv[i * 2]! * m, kit.uv[i * 2 + 1]! * m, look, shade, layer, this.second(layer, lowest), at.indoors ?? 0, leafy ? kit.normal[i * 4 + 3]! / 127 : (at.glow ?? 0));
     }
     const { idx } = this;
     idx.room(piece.indices);

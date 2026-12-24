@@ -11,7 +11,7 @@ import {
   type WorkerLike,
 } from '../../src/render/city-builders';
 import type { Kit } from '../../src/render/city/kit';
-import { buildChunkGeometry, type ChunkGeometry, PropTemplates } from '../../src/render/city-chunk';
+import { buildChunkGeometry, type ChunkGeometry } from '../../src/render/city-chunk';
 import { generateChunk } from '../../src/sim/city-layout';
 import { kit } from './city-stuff';
 
@@ -36,11 +36,11 @@ function sameGeometry(a: ChunkGeometry, b: ChunkGeometry): void {
   }
 }
 
-const req: ChunkRequest = { cx: 1, cz: -2, seed: 42, aoSamples: 2 };
+const req: ChunkRequest = { cx: 1, cz: -2, seed: 42 };
 
 describe('chunk transfer', () => {
   it('packs a chunk into transferable arrays and back without loss', () => {
-    const g = buildChunkGeometry(generateChunk(1, -2, 42), new PropTemplates({ aoSamples: 2 }), kit);
+    const g = buildChunkGeometry(generateChunk(1, -2, 42), kit);
     const { arrays, transfer } = packChunk(g);
     // Each buffer once: a buffer handed over twice is an error.
     expect(new Set(transfer).size).toBe(transfer.length);
@@ -48,13 +48,11 @@ describe('chunk transfer', () => {
   });
 
   it('answers a worker request with the same chunk the main thread would build', () => {
-    const cache = new Map<number, PropTemplates>();
-    const { response } = handleChunkRequest({ id: 7, ...req }, cache, kit);
+    const { response } = handleChunkRequest({ id: 7, ...req }, kit);
     expect(response.id).toBe(7);
     if (!('arrays' in response)) throw new Error('expected arrays');
-    const direct = buildChunkGeometry(generateChunk(1, -2, 42), new PropTemplates({ aoSamples: 2 }), kit);
+    const direct = buildChunkGeometry(generateChunk(1, -2, 42), kit);
     sameGeometry(unpackChunk(response.arrays), direct);
-    expect(cache.has(2)).toBe(true);
   });
 });
 
@@ -62,7 +60,6 @@ describe('chunk transfer', () => {
 class FakeWorker implements WorkerLike {
   onmessage: ((e: MessageEvent) => void) | null = null;
   onerror: ((e: ErrorEvent) => void) | null = null;
-  private readonly cache = new Map<number, PropTemplates>();
   constructor(private readonly mode: 'ok' | 'reply-error' | 'crash') {}
   readonly kits: string[] = [];
   postMessage(data: (ChunkRequest & { id: number }) | KitMessage): void {
@@ -76,7 +73,7 @@ class FakeWorker implements WorkerLike {
         return;
       }
       const reply =
-        this.mode === 'ok' ? handleChunkRequest(data, this.cache, kit).response : { id: data.id, error: 'failed' };
+        this.mode === 'ok' ? handleChunkRequest(data, kit).response : { id: data.id, error: 'failed' };
       this.onmessage?.({ data: reply } as MessageEvent);
     });
   }
@@ -96,7 +93,7 @@ describe('WorkerChunkBuilder', () => {
     expect(worker.kits).toEqual(['http://localhost/kit.bin', 'http://localhost/props.bin']);
     await flush();
     expect(got).toHaveLength(1);
-    const direct = buildChunkGeometry(generateChunk(1, -2, 42), new PropTemplates({ aoSamples: 2 }), kit);
+    const direct = buildChunkGeometry(generateChunk(1, -2, 42), kit);
     sameGeometry(got[0] as ChunkGeometry, direct);
   });
 
@@ -138,13 +135,9 @@ describe('SyncChunkBuilder', () => {
     expect(got).toEqual(['a', 'c']);
   });
 
-  it('builds immediately, keeping one template cache per AO quality', () => {
-    const b = new SyncChunkBuilder(kit);
+  it('builds immediately once it has the kit', () => {
     const got: ChunkGeometry[] = [];
-    b.build(req, (g) => got.push(g));
+    new SyncChunkBuilder(kit).build(req, (g) => got.push(g));
     expect(got).toHaveLength(1);
-    expect(b.templateSets).toBe(1);
-    b.build({ ...req, aoSamples: 3 }, (g) => got.push(g));
-    expect(b.templateSets).toBe(2);
   });
 });

@@ -1,40 +1,30 @@
 /**
  * Streams the ruined city around the survivor: the 3×3 chunks around the
- * survivor's chunk are kept as merged meshes (ground, marks, buildings,
- * props per chunk). When the survivor crosses into a new chunk, missing
+ * survivor's chunk are kept as merged meshes (ground, marks and buildings
+ * per chunk). When the survivor crosses into a new chunk, missing
  * neighbours are requested nearest first (a few at a time, from a worker in
  * the game) and added at most one per frame as they arrive; chunks left
  * behind are dropped, with a margin so walking along a border does not
  * rebuild them. Results for chunks that were dropped meanwhile, or that
  * belong to an earlier run, are thrown away.
  *
- * Also owns the occlusion uniforms that keep the survivor and the street
- * around them visible behind props and buildings (see occlusion.ts).
+ * Also opens the buildings and thins the trees that stand between the camera
+ * and the survivor (see city/cutaway.ts).
  */
-import { Group, type Material, Mesh, type Scene, Vector3 } from 'three';
+import { Group, type Material, Mesh, type Scene } from 'three';
 import type { AppSystem, FrameContext } from '../app/app';
 import { CHUNK_SIZE } from '../sim/city-layout';
 import type { Run } from '../sim/run';
-import { openable } from './art/buildings';
-import { groundHeightAt } from './art/ground';
-import { createFlatMaterial } from './art/material';
 import { createCityMaterial } from './city/material';
 import { Cutaway, cutawayPatch } from './city/cutaway';
 import { CityTextures } from './city/textures';
 import { CHUNK_LAYERS, type CancelBuild, type ChunkBuilder, type LayerName } from './city-builders';
-import type { ChunkGeometry } from './city-chunk';
-import {
-  createOcclusionUniforms,
-  occlusionPatch,
-  type OcclusionUniforms,
-  updateOcclusion,
-} from './occlusion';
+import { type ChunkGeometry, openables } from './city-chunk';
 import type { QualityProfile } from './quality';
 
 export const CITY_VIEW = {
   /** Chunks stay until the survivor is this far (m) past the 3×3 neighbourhood. */
   keepMargin: 8,
-  propRoughness: 0.9,
   /** Streaming requests allowed in flight at once (the run-start 3×3 is requested in one go). */
   maxInFlight: 2,
 } as const;
@@ -72,11 +62,8 @@ function disposeChunk(geo: ChunkGeometry): void {
   for (const layer of CHUNK_LAYERS) geo[layer].dispose();
 }
 
-const _player = new Vector3();
-
 export class CityView implements AppSystem {
   readonly group = new Group();
-  readonly occlusion: OcclusionUniforms = createOcclusionUniforms();
   readonly cutaway = new Cutaway();
   readonly textures = new CityTextures();
   materials: Record<LayerName, Material>;
@@ -100,7 +87,6 @@ export class CityView implements AppSystem {
 
   /** Low graphics draw the colours only: no relief, water or reflections. */
   private makeMaterials(): Record<LayerName, Material> {
-    const u = this.occlusion;
     const full = this.quality.level !== 'low';
     const t = this.textures.uniforms;
     return {
@@ -110,7 +96,6 @@ export class CityView implements AppSystem {
         full,
         patches: [cutawayPatch(this.cutaway.uniform)],
       }),
-      props: createFlatMaterial({ roughness: CITY_VIEW.propRoughness, patches: [occlusionPatch(u)] }),
     };
   }
 
@@ -197,7 +182,6 @@ export class CityView implements AppSystem {
     this.textures.upload(ctx.renderer.renderer);
     const camera = ctx.camera.camera;
     camera.updateMatrixWorld();
-    updateOcclusion(this.occlusion, camera, _player.set(x, groundHeightAt(x, z), z));
     this.cutaway.update(camera, x, z, ctx.dt);
   }
 
@@ -219,7 +203,7 @@ export class CityView implements AppSystem {
     this.pending.set(key, token);
     let delivered = false;
     const cancel = this.builder.build(
-      { cx, cz, seed: this.seed, aoSamples: this.quality.aoSamples },
+      { cx, cz, seed: this.seed },
       (geo) => {
         delivered = true;
         if (this.pending.get(key) !== token) {
@@ -272,7 +256,7 @@ export class CityView implements AppSystem {
     const view: ChunkView = { cx, cz, group, meshes };
     this.applyShadows(view);
     this.chunks.set(keyOf(cx, cz), view);
-    this.cutaway.add(cx, cz, (this.map as Run['map']).chunk(cx, cz).buildings.map(openable));
+    this.cutaway.add(cx, cz, openables((this.map as Run['map']).chunk(cx, cz)));
     this.group.add(group);
   }
 
@@ -289,8 +273,6 @@ export class CityView implements AppSystem {
     c.meshes.ground.receiveShadow = true;
     c.meshes.marks.castShadow = false;
     c.meshes.marks.receiveShadow = true;
-    c.meshes.props.castShadow = q.shadows && q.level === 'high';
-    c.meshes.props.receiveShadow = true;
     c.meshes.buildings.castShadow = q.shadows;
     c.meshes.buildings.receiveShadow = true;
   }

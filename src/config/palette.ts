@@ -15,43 +15,25 @@ export const PAL = {
 
   // ── buildings ───────────────────────────────────────────
   concrete: 0x787369,
-  concreteDark: 0x5c5850,
-  concreteLight: 0x918b80,
   brick: 0x6d4235,
-  brickDark: 0x56342a,
   plaster: 0x8a7f70,
-  plasterDark: 0x6c6457,
-  windowGlass: 0x293640,
   awningTeal: 0x3b5655,
-  rebar: 0x4a3a30,
 
   // ── props ───────────────────────────────────────────────
   metal: 0x5b6067,
-  metalDark: 0x3a3e44,
   metalLight: 0x80868d,
   rust: 0x7a4a2c,
-  tire: 0x1b1c1f,
   carPaints: [0x7a3b34, 0x3e5465, 0xb2a88f, 0x5c6a51, 0x878a8d, 0x30353a] as readonly number[],
-  trashBag: 0x1d2023,
-  trashBagHi: 0x2b3035,
   dumpster: 0x40596a,
   hydrant: 0x7a3a2f,
   boothPaint: 0x46606a,
   barrel: 0x4a5a50,
   rubble: 0x6b665d,
-  rubbleDark: 0x4e4a43,
-  paper: 0x9d978a,
   ember: 0xff6a2a,
-  plank: 0x6a5642,
 
   // ── nature ──────────────────────────────────────────────
   grass: 0x37452c,
   dirt: 0x4a4034,
-  foliage: 0x3d4f30,
-  foliageDark: 0x2d3b25,
-  foliageDry: 0x5c5634,
-  bark: 0x45372a,
-  deadWood: 0x59504a,
   water: 0x1c2a2c,
   stone: 0x7d786e,
 

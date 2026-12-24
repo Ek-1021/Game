@@ -12,6 +12,8 @@
  * nothing, so walking along its edge does not make it flap. A building that
  * reaches right up to the camera opens too, or one would look into its hollow.
  *
+ * Trees go by the same rule, but keep their wood and a few of their leaves.
+ *
  * The heights the buildings are cut at go to the graphics card in one small
  * texture: a row for each chunk, a column for each building (`cutCode`, written
  * into the geometry by mesh-builder.ts). Their shadows stay: the building is
@@ -178,11 +180,11 @@ export class Cutaway {
   update(camera: PerspectiveCamera, px: number, pz: number, dt: number): void {
     const cam = _corner.setFromMatrixPosition(camera.matrixWorld).clone();
     const lens = lensBox(camera);
-    // Points inside a building are nowhere to be.
+    // Points inside a building are nowhere to be; under a tree one can stand.
     let points = 0;
     POINTS.forEach(([dx, dz], k) => {
       let inside = 0;
-      for (const list of this.chunks.values()) for (const c of list) if (Math.abs(px + dx - c.x) < c.w / 2 && Math.abs(pz + dz - c.z) < c.d / 2) inside = 1;
+      for (const list of this.chunks.values()) for (const c of list) if (c.crown === undefined && Math.abs(px + dx - c.x) < c.w / 2 && Math.abs(pz + dz - c.z) < c.d / 2) inside = 1;
       this.free[k] = 1 - inside;
       points += 1 - inside;
     });

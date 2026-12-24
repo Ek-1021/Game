@@ -7,7 +7,6 @@ import {
   jitter,
   lathe,
   merge,
-  paint,
   place,
   prism,
   taperBox,
@@ -164,16 +163,6 @@ describe('operations', () => {
     checkClosedAndWound(g);
   });
 
-  it('paint recolours only the matching triangles', () => {
-    const g = paint(chamferBox(1, 1, 1, 0.1, RED), (_c, n) => n.y > 0.9, 0x00ff00);
-    const pos = g.getAttribute('position');
-    const nrm = g.getAttribute('normal');
-    const col = g.getAttribute('color');
-    for (let i = 0; i < pos.count; i++) {
-      const green = col.getY(i) > 0.9 && col.getX(i) < 0.01;
-      expect(green).toBe(nrm.getY(i) > 0.9);
-    }
-  });
 });
 
 describe('bakeAO', () => {

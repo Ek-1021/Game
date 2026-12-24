@@ -6,7 +6,7 @@ import { CUTAWAY } from '../../../src/render/city/cutaway';
 import { kit, kitBytes } from '../city-stuff';
 
 /** Pieces that may have more triangles than usual: whole cars. */
-const BIG: Record<string, number> = { sedan: 1500, hatch: 1500, van_1: 1500, van_2: 1500, burnt: 1750, signal_2: 800, bench: 900, hydrant: 750, dumpster_1: 800, dumpster_2: 1400 };
+const BIG: Record<string, number> = { sedan: 1500, hatch: 1500, van_1: 1500, van_2: 1500, burnt: 1750, signal_2: 800, bench: 900, hydrant: 750, dumpster_1: 800, dumpster_2: 1400, tree_1: 900, tree_2: 900, tree_3: 900, deadtree_1: 1400, deadtree_3: 1100, fountain_1: 1500, fountain_2: 1550 };
 /** A heap of rubble is a mound with its lumps, bricks and bars. */
 const most = (name: string): number => BIG[name] ?? (name.startsWith('pile_') ? 1300 : 560);
 

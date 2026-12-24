@@ -167,7 +167,7 @@ const frameInterval = (page, n = 30) =>
 async function settled(page, what) {
   const r = await page.evaluate(async () => {
     const app = window.__app;
-    const city = app.systems.find((s) => s.textures && s.occlusion);
+    const city = app.systems.find((s) => s.textures && s.cutaway);
     const gl = app.renderer.renderer.getContext();
     const px = new Uint8Array(4);
     const t0 = performance.now();
@@ -196,7 +196,7 @@ async function settled(page, what) {
 const watchFrames = (page) =>
   page.evaluate(() => {
     const notes = [];
-    const city = window.__app.systems.find((s) => s.textures && s.occlusion);
+    const city = window.__app.systems.find((s) => s.textures && s.cutaway);
     let last = performance.now();
     const step = () => {
       const now = performance.now();

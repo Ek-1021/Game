@@ -12,14 +12,12 @@ export interface QualityProfile {
   maxPointLights: number;
   /** Multiplier for particle counts. */
   particleScale: number;
-  /** Ambient-occlusion bake rays per vertex for building models. */
-  aoSamples: number;
 }
 
 export const QUALITY: Readonly<Record<QualityLevel, QualityProfile>> = {
-  high: { level: 'high', pixelRatioCap: 2, shadows: true, shadowMapSize: 2048, maxPointLights: 6, particleScale: 1, aoSamples: 24 },
-  medium: { level: 'medium', pixelRatioCap: 1.5, shadows: true, shadowMapSize: 1024, maxPointLights: 4, particleScale: 0.75, aoSamples: 16 },
-  low: { level: 'low', pixelRatioCap: 1, shadows: false, shadowMapSize: 512, maxPointLights: 2, particleScale: 0.5, aoSamples: 8 },
+  high: { level: 'high', pixelRatioCap: 2, shadows: true, shadowMapSize: 2048, maxPointLights: 6, particleScale: 1 },
+  medium: { level: 'medium', pixelRatioCap: 1.5, shadows: true, shadowMapSize: 1024, maxPointLights: 4, particleScale: 0.75 },
+  low: { level: 'low', pixelRatioCap: 1, shadows: false, shadowMapSize: 512, maxPointLights: 2, particleScale: 0.5 },
 };
 
 const ORDER: readonly QualityLevel[] = ['low', 'medium', 'high'];

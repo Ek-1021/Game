@@ -1,8 +1,7 @@
 /**
- * What stands in the streets, one generator per layout PropType, in model
- * space (standing on y = 0, facing +Z, centred on its footprint). Modelled
- * props (models.ts) are written into the block's mesh; a plain one is a
- * geometry of its own, which the chunk builder keeps as a template.
+ * What stands in the streets, one model per layout PropType, in model space
+ * (standing on y = 0, facing +Z, centred on its footprint), written into the
+ * block's own mesh.
  */
 import type { BufferGeometry } from 'three';
 import type { Rng } from '../../../core/rng';
@@ -10,11 +9,9 @@ import type { PropType } from '../../../sim/city-layout';
 import { PROP_TYPE_ORDER } from '../../../sim/prop-shapes';
 import type { Kit } from '../../city/kit';
 import { MeshBuilder } from '../../city/mesh-builder';
-import { bush, deadTree, fountain, planter, tree } from './nature';
-import type { PropBuilder } from './shared';
-import { LAMP_HEADS, lightLamp, MODELS, type PropModel } from './models';
+import { CROWNS, LAMP_HEADS, lightLamp, MODELS, type PropModel } from './models';
 
-export { LAMP_HEADS, lightLamp };
+export { CROWNS, LAMP_HEADS, lightLamp };
 
 /** Layout props that lie flat on the ground: the ground builder draws them (art/ground.ts), not a model. */
 const FLAT = ['manhole', 'crosswalk', 'crack', 'puddle', 'parkingLine'] as const satisfies readonly PropType[];
@@ -25,19 +22,6 @@ export type SolidProp = Exclude<PropType, FlatProp>;
 export function isSolid(type: PropType): type is SolidProp {
   return !(FLAT as readonly PropType[]).includes(type);
 }
-
-/** Not modelled yet: drawn in plain colours (each goes when its model comes). */
-const PLAIN = {
-  tree,
-  deadTree,
-  bush,
-  fountain,
-  planter,
-} satisfies Partial<Record<SolidProp, PropBuilder>>;
-export type PlainProp = keyof typeof PLAIN;
-export type ModelledProp = Exclude<SolidProp, PlainProp>;
-
-export const isModelled = (type: SolidProp): type is ModelledProp => type in MODELS;
 
 export const PROP_TYPES: readonly SolidProp[] = PROP_TYPE_ORDER.filter(isSolid);
 
@@ -67,9 +51,9 @@ export const PROP_VARIANTS: Record<SolidProp, number> = {
 };
 
 /**
- * 'size': the placement's `scale` is a real dimension the generator builds
- * to (wall length, rubble footprint). 'uniform': the chunk builder scales
- * the template uniformly.
+ * 'size': the placement's `scale` is a real dimension the model is built to
+ * (wall length, rubble footprint). 'uniform': the chunk builder scales the
+ * model as a whole.
  */
 export function propSizeKind(type: PropType): 'size' | 'uniform' {
   return type === 'wallRuin' || type === 'rubblePile' ? 'size' : 'uniform';
@@ -80,19 +64,13 @@ const variantOf = (type: SolidProp, variant: number): number => {
   return ((Math.floor(variant) % n) + n) % n;
 };
 
-/** A plain prop as a geometry of its own. */
-export function buildProp(type: PlainProp, variant: number, rng: Rng, size = 1): BufferGeometry {
-  return (PLAIN[type] as PropBuilder)(variantOf(type, variant), rng, size);
-}
-
-/** Adds a modelled prop where the builder stands. */
-export function raiseProp(b: MeshBuilder, kit: Kit, type: ModelledProp, variant: number, rng: Rng, size = 1): void {
+/** Adds a prop where the builder stands. */
+export function raiseProp(b: MeshBuilder, kit: Kit, type: SolidProp, variant: number, rng: Rng, size = 1): void {
   (MODELS[type] as PropModel)(b, kit, variantOf(type, variant), rng, size);
 }
 
-/** Either kind on its own, at the origin (the lab, tests). */
+/** A prop on its own, at the origin (the lab, tests). */
 export function propAlone(kit: Kit, type: SolidProp, variant: number, rng: Rng, size = 1): BufferGeometry {
-  if (!isModelled(type)) return buildProp(type as PlainProp, variant, rng, size);
   const b = new MeshBuilder(true);
   raiseProp(b, kit, type, variant, rng, size);
   return b.build();

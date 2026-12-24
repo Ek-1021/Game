@@ -1,11 +1,9 @@
 /**
  * Where city chunks get built.
  *
- * Building a chunk (ground, buildings, copying prop templates) takes ~10 ms
- * on a desktop and several times that on a phone; baking ambient occlusion
- * into a new prop template takes up to ~130 ms. On the main thread that is a
- * visible hitch every time the survivor crosses into a new chunk, so the
- * game builds chunks in a module Web Worker (`city-worker.ts`) and only
+ * Building a chunk takes ~10 ms on a desktop and several times that on a
+ * phone. On the main thread that is a visible hitch every time the survivor
+ * crosses into a new chunk, so the game builds chunks in a module Web Worker (`city-worker.ts`) and only
  * wraps the finished arrays in geometries on the main thread.
  *
  * `SyncChunkBuilder` builds in place (tests, the lab, and the fallback when
@@ -14,15 +12,13 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { generateChunk } from '../sim/city-layout';
 import type { Kit } from './city/kit';
-import { buildChunkGeometry, type ChunkGeometry, PropTemplates } from './city-chunk';
+import { buildChunkGeometry, type ChunkGeometry } from './city-chunk';
 
 export interface ChunkRequest {
   cx: number;
   cz: number;
   /** World seed (WorldMap.seed): chunks are pure functions of (cx, cz, seed). */
   seed: number;
-  /** AO rays per vertex for prop templates. */
-  aoSamples: number;
 }
 
 /** Cancels a build whose result is no longer wanted (best effort). */
@@ -35,7 +31,7 @@ export interface ChunkBuilder {
 }
 
 export type LayerName = keyof ChunkGeometry;
-export const CHUNK_LAYERS: readonly LayerName[] = ['ground', 'marks', 'buildings', 'props'];
+export const CHUNK_LAYERS: readonly LayerName[] = ['ground', 'marks', 'buildings'];
 
 interface PackedAttribute {
   array: Float32Array | Uint8Array | Int8Array;
@@ -97,29 +93,18 @@ export interface KitMessage {
 }
 export type WorkerReply = { id: number; arrays: ChunkArrays } | { id: number; error: string };
 
-function templatesFor(cache: Map<number, PropTemplates>, aoSamples: number): PropTemplates {
-  let t = cache.get(aoSamples);
-  if (!t) {
-    t = new PropTemplates({ aoSamples });
-    cache.set(aoSamples, t);
-  }
-  return t;
-}
-
 /** The worker's job: one chunk request in, transferable arrays out. */
 export function handleChunkRequest(
   msg: BuildMessage,
-  cache: Map<number, PropTemplates>,
   kit: Kit,
 ): { response: WorkerReply; transfer: ArrayBuffer[] } {
-  const geo = buildChunkGeometry(generateChunk(msg.cx, msg.cz, msg.seed), templatesFor(cache, msg.aoSamples), kit);
+  const geo = buildChunkGeometry(generateChunk(msg.cx, msg.cz, msg.seed), kit);
   const { arrays, transfer } = packChunk(geo);
   return { response: { id: msg.id, arrays }, transfer };
 }
 
 /** Builds in place. The modelled parts may still be on their way: requests wait for them. */
 export class SyncChunkBuilder implements ChunkBuilder {
-  private readonly cache = new Map<number, PropTemplates>();
   private kit: Kit | null = null;
   private coming: Promise<Kit> | null = null;
 
@@ -127,13 +112,8 @@ export class SyncChunkBuilder implements ChunkBuilder {
     if (typeof source !== 'function') this.kit = source;
   }
 
-  /** Number of template caches (one per AO quality seen). */
-  get templateSets(): number {
-    return this.cache.size;
-  }
-
   build(req: ChunkRequest, done: (geo: ChunkGeometry) => void): CancelBuild | void {
-    const make = (kit: Kit) => done(buildChunkGeometry(generateChunk(req.cx, req.cz, req.seed), templatesFor(this.cache, req.aoSamples), kit));
+    const make = (kit: Kit) => done(buildChunkGeometry(generateChunk(req.cx, req.cz, req.seed), kit));
     if (this.kit) {
       make(this.kit);
       return;
@@ -147,11 +127,6 @@ export class SyncChunkBuilder implements ChunkBuilder {
     return () => {
       wanted = false;
     };
-  }
-
-  dispose(): void {
-    for (const t of this.cache.values()) t.dispose();
-    this.cache.clear();
   }
 }
 
@@ -219,7 +194,6 @@ export class WorkerChunkBuilder implements ChunkBuilder {
     this.worker?.terminate();
     this.worker = null;
     this.waiting.clear();
-    this.fallback.dispose();
   }
 
   private onReply(reply: WorkerReply): void {

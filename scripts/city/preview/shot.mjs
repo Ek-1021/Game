@@ -130,11 +130,6 @@ for (const j of jobs) {
     camera.position.set(o[0] + pos[0], pos[1], o[1] + pos[2]);
     camera.lookAt(o[0] + look[0], look[1], o[1] + look[2]);
     camera.updateMatrixWorld();
-    if (j.cam.uncut) {
-      // The occlusion cut looks from far away, so it opens nothing.
-      city.occlusion.uOcclPlayer.value.set(0, 1e5);
-      city.occlusion.uOcclCam.value.set(0, 100, 2e5);
-    }
     if (j.cam.shadow) {
       const r = j.cam.shadow;
       setup.frame({ minX: -r, maxX: r, minZ: -r, maxZ: r }, rig.distance);

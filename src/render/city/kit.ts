@@ -24,6 +24,7 @@ export interface KitData {
   scale: number;
   uvScale: number;
   position: Int16Array;
+  /** The fourth: a leaf's turn to go when its tree is thinned out (1..127; 0 stays). */
   normal: Int8Array;
   /** Square root of the tint, and the layer. */
   colour: Uint8Array;

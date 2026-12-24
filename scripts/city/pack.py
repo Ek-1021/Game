@@ -28,7 +28,7 @@ def main():
                 a.save(files[s][0], quality=80, method=6)
                 b.save(files[s][1], quality=80 if s else 78, subsampling=0, optimize=True)
             means[name] = '%02x%02x%02x' % col.resize((1, 1), Image.BOX).getpixel((0, 0))
-        if l['kind'] == 'painted':
+        if l['kind'] in ('painted', 'cutout'):
             pass                        # props.py has already written its places into the pieces
         elif os.path.exists(page):
             for k, r in json.load(open(page)).items():

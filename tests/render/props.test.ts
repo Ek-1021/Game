@@ -2,7 +2,7 @@ import { Box3, type BufferGeometry, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../../src/core/rng';
 import { triCount } from '../../src/render/art/geo';
-import { isModelled, LAMP_HEADS, PROP_TYPES, PROP_VARIANTS, propAlone, propSizeKind } from '../../src/render/art/props';
+import { LAMP_HEADS, PROP_TYPES, PROP_VARIANTS, propAlone, propSizeKind } from '../../src/render/art/props';
 import type { PropType } from '../../src/sim/city-layout';
 import { kit } from './city-stuff';
 
@@ -13,7 +13,7 @@ function bounds(g: BufferGeometry): Box3 {
 const size = (b: Box3) => b.getSize(new Vector3());
 
 /** Triangles a type may have where that is more than usual. */
-const MOST: Partial<Record<PropType, number>> = { car: 1500, van: 1500, carBurnt: 1750, bench: 900, fountain: 1400, dumpster: 1400, rubblePile: 1200, wallRuin: 1700 };
+const MOST: Partial<Record<PropType, number>> = { car: 1500, van: 1500, carBurnt: 1750, bench: 900, fountain: 1550, deadTree: 1400, dumpster: 1400, rubblePile: 1200, wallRuin: 1700 };
 
 describe('prop contract', () => {
   for (const type of PROP_TYPES) {
@@ -21,7 +21,7 @@ describe('prop contract', () => {
       for (let v = 0; v < PROP_VARIANTS[type]; v++) {
         const sizeArg = propSizeKind(type) === 'size' ? (type === 'wallRuin' ? 7 : 2.4) : 1;
         const g = propAlone(kit, type, v, new Rng(5), sizeArg);
-        for (const a of ['position', 'normal', ...(isModelled(type) ? ['tint', 'uv', 'surf'] : ['color', 'glow'])]) expect(g.getAttribute(a), `${type}/${v} ${a}`).toBeDefined();
+        for (const a of ['position', 'normal', 'tint', 'uv', 'surf']) expect(g.getAttribute(a), `${type}/${v} ${a}`).toBeDefined();
         const tris = triCount(g);
         expect(tris, `${type}/${v} triangles`).toBeGreaterThan(0);
         expect(tris, `${type}/${v} triangles`).toBeLessThanOrEqual(MOST[type] ?? 900);

@@ -14,6 +14,7 @@ import numpy as np
 from mathutils import Matrix, noise
 
 from bl_mesh import Piece, V, check, place, write
+from nature import NATURE, card, shrub, tuft
 from kit import CON, CORE, RUST, WOOD, brick, lump, outline, rebar, wander  # noqa: F401
 from tex import ROOT, WORK
 from things import PAGE, PPM
@@ -1044,6 +1045,117 @@ def embers(s):
     for i in range(n):
         bm.faces.new((c, rim[(i + 1) % n], rim[i]))
     s.add(bm, 'rubble', '#ffffff', close=False, soft=10)
+
+
+PIECES.update(NATURE)
+
+
+def planter(s):
+    """A square tub of cast concrete."""
+    W, T, H = .85, .13, .60
+    for q in range(4):
+        s.T = Matrix.Rotation(q * math.pi / 2, 4, 'Y')
+        prof = [(W - .02, 0), (W, .03), (W, H - .10), (W + .0, H - .02), (W - .02, H), (W - T + .02, H), (W - T, H - .02), (W - T, H - .22)]
+        rows = [[(x, y, z) for z, y in prof] for x in (-1, 1)]
+        rows = [[(x * z, y, z) for (x, y, z) in row] for row in rows]
+        s.loft(rows, 'concrete', '#d9d2c6', ends=False, ring=False, soft=20)
+    s.T = Matrix.Identity(4)
+    bm = bmesh.new()
+    n = 5
+    g = [[bm.verts.new(((i / n - .5) * 1.46, H - .10 + s.r.uniform(-.03, .035), (j / n - .5) * 1.46)) for i in range(n + 1)] for j in range(n + 1)]
+    for j in range(n):
+        for i in range(n):
+            bm.faces.new((g[j][i], g[j + 1][i], g[j + 1][i + 1], g[j][i + 1]))
+    s.add(bm, 'dirt', '#b9ab98', close=False, soft=50)
+
+
+@piece(span=.8)
+def planter_1(s):
+    planter(s)
+    shrub(s, 'bush_1', .50, .50, 16, at=(-.05, .50, .02), size=.56)
+    tuft(s, 'weeds', (.52, .50, .46), .42, .5)
+    tuft(s, 'weeds', (-.56, .50, -.50), .36, 1.2)
+
+
+@piece(span=.8)
+def planter_2(s):
+    """Nobody has watered it."""
+    planter(s)
+    for x, z, k, a in ((-.30, .16, .60, .3), (.28, -.12, .66, 1.1), (.05, .44, .46, .8), (-.42, -.42, .50, 2.0), (.50, .42, .40, .1)):
+        tuft(s, 'straw', (x, .50, z), k, a)
+    card(s, 'dry', (.28, .525, .20), (0, 1, 0), .55, None, bow=0, when=0)
+    s.lathe([(.032, 0), (.032, .115), (0, .115)], 7, (.40, .535, -.42), (0, .7, 1.57), tint='#c9c9c2')
+
+
+RIM = [(3.05, 0), (3.05, .34), (3.07, .37), (3.07, .51), (3.04, .55), (2.64, .55), (2.60, .51), (2.60, .20)]
+BOWL = [(0, 0), (.24, 0), (.30, .06), (.62, .13), (1.00, .29), (1.16, .42), (1.17, .50), (1.09, .50), (.98, .40), (.60, .26), (0, .22)]
+PILLAR = [(.50, .16), (.50, .34), (.42, .40), (.30, .48), (.235, .72), (.225, 1.10), (.28, 1.28), (.34, 1.34), (.34, 1.38), (0, 1.38)]
+STONE = '#d8cfbf'
+
+
+def basin(s):
+    """The pool's wall of cut stone, its joints open, and its floor."""
+    s.lathe(RIM, 32, layer='concrete', tint=STONE, soft=35)
+    for i in range(16):
+        a = (i + .5) / 16 * 2 * math.pi
+        s.box((.014, .15, .45), (2.838 * math.cos(a), .479, 2.838 * math.sin(a)), (0, math.pi / 2 - a, 0), 'rubble', '#6d655a', drop=lambda c, m: m.y < -.5 or abs(m.x) > .9 or m.z < -.9)
+
+
+def floor(s, y, layer, tint, r=2.62, rise=0.0, look=None, aim=None):
+    n, bm = 24, bmesh.new()
+    c, rows = bm.verts.new((0, y + rise, 0)), []
+    for k in (.5, 1):
+        rows.append([bm.verts.new((r * k * math.cos(a), y + (s.r.uniform(-1, 1) * rise if k < 1 else 0), r * k * math.sin(a))) for a in np.linspace(0, 2 * math.pi, n, False)])
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((c, rows[0][j], rows[0][i]))
+        bm.faces.new((rows[0][i], rows[0][j], rows[1][j], rows[1][i]))
+    s.add(bm, layer, tint, close=False, soft=60, look=look, aim=aim)
+
+
+def pool(c, n):
+    """The water's picture, laid mirrored side by side."""
+    f = lambda q: (lambda t: t if t < 1.15 else 2.3 - t)(q % 2.3)
+    m = [sum(p[i] for p in c) / 3 for i in (0, 2)]
+    out = []
+    for p in c:
+        u, v = ((p[i] * .25 + 1.15 / 2) for i in (0, 2))
+        out.append(on('pool', min(1.14, max(.01, u)), min(1.14, max(.01, v))))
+    return out
+
+
+@piece(span=1.2)
+def fountain_1(s):
+    """Still full, of rain."""
+    basin(s)
+    floor(s, .40, 'things', '#ffffff', look=pool, aim=lambda p: V((0, 1, 0)))
+    s.lathe(PILLAR, 14, layer='concrete', tint=STONE, soft=35)
+    s.lathe(BOWL, 20, (0, 1.36, 0), layer='concrete', tint=STONE, soft=40)
+    s.lathe([(.16, .20), (.13, .34), (.085, .44), (.075, .66), (.12, .74), (.13, .80), (.07, .86), (.085, .93), (.05, 1.0), (0, 1.02)], 10, (0, 1.36, 0), layer='concrete', tint=STONE, soft=50)
+    for i in range(9):                                                        # leaves on the water, drifted to its edge
+        a, q = s.r.uniform(0, 6.28), s.r.uniform(1.1, 2.15)
+        card(s, 'dry', (q * math.cos(a), .412 + .002 * i, q * math.sin(a)), (0, 1, 0), s.r.uniform(.6, .95), None, bow=0, when=0)
+
+
+@piece(span=1.2)
+def fountain_2(s):
+    """Dry; its bowl came down."""
+    basin(s)
+    floor(s, .235, 'dirt', '#a89a88', rise=.04)
+    s.lathe([(r, y * .9) for r, y in PILLAR[:6]] + [(.20, 1.04), (.10, 1.10), (0, 1.02)], 14, layer='concrete', tint=STONE, soft=30, bend=lambda p: p + V((0, .05 * noise.noise(p * 7), 0)) * (p.y > .8))
+    old = len(s.pos)
+    s.lathe(BOWL, 20, (.92, .0, 1.22), (.98, 0, .26), layer='concrete', tint=STONE, soft=40)
+    low = min(p[1] for t in s.pos[old:] for p in t)
+    s.pos[old:] = [[(x, y - low + .22, z) for x, y, z in t] for t in s.pos[old:]]
+    for i in range(9):
+        a, q = s.r.uniform(0, 6.28), s.r.uniform(.6, 2.2)
+        w = s.r.uniform(.16, .40)
+        lump(s, (w, w * .5, w * .8), (q * math.cos(a), .25 + w * .16, q * math.sin(a)), 6, 'concrete')
+    for i in range(8):
+        a, q = s.r.uniform(0, 6.28), s.r.uniform(1.4, 2.2)
+        card(s, 'dry', (q * math.cos(a), .262 + .002 * i, q * math.sin(a)), (0, 1, 0), s.r.uniform(.6, .95), None, bow=0, when=0)
+    for x, z, k, w in ((-1.9, -.9, .62, 'weeds'), (-1.2, 1.6, .5, 'straw'), (1.7, -1.4, .7, 'weeds'), (-2.2, .3, .45, 'weeds')):
+        tuft(s, w, (x, .22, z), k, x)
 
 
 def build(names=None):
