@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGround as lay, groundHeightAt, SIDEWALK_Y } from '../../src/render/art/ground';
+import { buildGround as lay, groundHeightAt, LETTERED_LANES, SIDEWALK_Y } from '../../src/render/art/ground';
 import { MeshBuilder } from '../../src/render/city/mesh-builder';
 import { LAYER } from '../../src/render/city/pictures';
 import { type BlockKind, type ChunkLayout, generateChunk } from '../../src/sim/city-layout';
@@ -176,6 +176,20 @@ describe('buildGround', () => {
     for (const n of ['ground', 'marks'] as const) {
       expect(Array.from(a[n].getAttribute('tint').array)).toEqual(Array.from(b[n].getAttribute('tint').array));
       expect(Array.from(a[n].getAttribute('position').array)).toEqual(Array.from(b[n].getAttribute('position').array));
+    }
+  });
+});
+
+describe('lettering on the road', () => {
+  it('stands in the right-hand lane, upright for who drives in it, with the crossing just ahead', () => {
+    const S = 40;
+    for (const { x, z, yaw } of LETTERED_LANES) {
+      // The way the letters' tops point is the way traffic goes; right of north (-z) is east (+x).
+      const [ax, az] = [-Math.round(Math.sin(yaw)), -Math.round(Math.cos(yaw))];
+      const [rx, rz] = [-az, ax];
+      const centre = (v: number) => (v < S / 2 ? 0 : S);
+      expect((x - centre(x)) * Math.abs(rx) * rx + (z - centre(z)) * Math.abs(rz) * rz, `${x},${z}`).toBe(2);
+      expect((centre(x) - x) * ax + (centre(z) - z) * az, `${x},${z}`).toBeCloseTo(10.2, 5);
     }
   });
 });

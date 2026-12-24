@@ -156,6 +156,21 @@ const frameInterval = (page, n = 30) =>
       }),
     n,
   );
+/** Notes from now on how long each frame of the page takes, and how far the city's pictures have come. */
+const watchFrames = (page) =>
+  page.evaluate(() => {
+    const notes = [];
+    const city = window.__app.systems.find((s) => s.textures && s.occlusion);
+    let last = performance.now();
+    const step = () => {
+      const now = performance.now();
+      notes.push(`${Math.round(now - last)}${city?.textures.complete ? '' : `(${city?.textures.copied ?? '-'}+${city?.textures.ready.length ?? '-'})`}/${city?.chunkCount ?? '-'}`);
+      last = now;
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+    window.__frames = notes;
+  });
 /** Picks the first card of every level-up already earned, until the game is back in play. */
 async function settleLevelUps(page) {
   for (let i = 0; i < 10 && (await screen(page)) === 'levelup'; i++) {
@@ -1492,6 +1507,7 @@ async function guns(browser, engine) {
   const run = (fn, arg) => page.evaluate(fn, arg);
   await page.goto(`${BASE}?debug&seed=7`);
   await page.waitForSelector('#app[data-ready="1"]', { timeout: 30000 });
+  await watchFrames(page);
   await run(() => {
     const app = window.__app;
     app.settings.update({ cheats: true });
@@ -1507,6 +1523,7 @@ async function guns(browser, engine) {
   });
   const drumShown = await until(page, () => document.querySelector('.ammo .ammo-num')?.textContent === '100/100');
   const drum = await run(() => ({ mag: window.__app.run.player.stats.magazine, ammo: window.__app.run.player.ammo, counter: document.querySelector('.ammo .ammo-num')?.textContent }));
+  console.log(`info guns (${engine}): the run's first frames, ms (pictures copied + waiting)/blocks: ${await run(() => `${window.__frames.slice(0, 40).join(' ')}; ${window.__app.quality.level}`)}`);
   check(`guns (${engine}): the military drum gives the M4A1 100 rounds, on the counter too`, drumShown && drum.mag === 100 && drum.ammo === 100, JSON.stringify(drum));
 
   // The Guns cheat asks before the shotgun takes the M4A1's slot (Z3).

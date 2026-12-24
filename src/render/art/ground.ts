@@ -59,6 +59,14 @@ const MARK_Y = 0.004;
 const localOf = (v: number): number => v - Math.floor(v / S) * S;
 const isRoad = (lx: number, lz: number): boolean => lx < ASPHALT || lx >= S - ASPHALT || lz < ASPHALT || lz >= S - ASPHALT;
 
+/** Where "DUR" and arrows are painted in a block: in the lane that comes up to a crossing, to be read by who drives in it. Traffic keeps right. */
+export const LETTERED_LANES = [
+  { x: 2, z: 10.2, yaw: 0 },
+  { x: S - 2, z: S - 10.2, yaw: Math.PI },
+  { x: S - 10.2, z: 2, yaw: -Math.PI / 2 },
+  { x: 10.2, z: S - 2, yaw: Math.PI / 2 },
+] as const;
+
 /** Visual ground height at a world position: 0 on asphalt, SIDEWALK_Y inside the curbs. */
 export function groundHeightAt(x: number, z: number): number {
   return isRoad(localOf(x), localOf(z)) ? 0 : SIDEWALK_Y;
@@ -379,14 +387,7 @@ class GroundBuilder {
         else this.mark('line', t, 0, Math.PI / 2, o);
       }
     }
-    // STOP and arrows in the lane that comes up to a crossing (traffic keeps right).
-    const lanes = [
-      { x: 2, z: S - 10.2, yaw: Math.PI },
-      { x: S - 2, z: 10.2, yaw: 0 },
-      { x: 10.2, z: 2, yaw: Math.PI / 2 },
-      { x: S - 10.2, z: S - 2, yaw: -Math.PI / 2 },
-    ];
-    for (const l of lanes) {
+    for (const l of LETTERED_LANES) {
       const roll = r.next();
       if (roll < 0.24) this.mark('dur', l.x, l.z, l.yaw, { opacity: r.range(0.55, 0.9), w: 2.3, h: 2.2 });
       else if (roll < 0.42) this.mark('arrow', l.x, l.z, l.yaw, { opacity: r.range(0.5, 0.85) });
@@ -465,7 +466,7 @@ class GroundBuilder {
       const z = r.range(8, S - 8);
       this.mark(r.pick(['crack_1', 'crack_2', 'crack_3', 'crazed_1', 'patch_2', 'seal_1', 'leaves', 'litter', 'pothole_1']), x, z, r.range(0, 6.28), { scale: r.range(0.7, 1.2), mirror: r.chance(0.5) });
     }
-    for (const [x, yaw] of [[14, Math.PI / 2], [26, -Math.PI / 2]] as const) this.mark('arrow', x, S / 2 + (yaw > 0 ? 1.6 : -1.6), yaw, { opacity: 0.6 });
+    for (const [x, yaw] of [[14, Math.PI / 2], [26, -Math.PI / 2]] as const) this.mark('arrow', x, S / 2 + (yaw > 0 ? -1.6 : 1.6), yaw, { opacity: 0.6 });
   }
 
   // ── relief ───────────────────────────────────────────────────────────────
