@@ -21,7 +21,7 @@ export const tr = {
   loadingCharacters: (percent) => `Karakterler yükleniyor… %${percent}`,
 
   menu: {
-    play: 'BAŞLA',
+    play: 'OYNA',
     settings: 'AYARLAR',
     howTo: 'NASIL OYNANIR',
     resume: 'DEVAM',

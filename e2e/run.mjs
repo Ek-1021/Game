@@ -903,11 +903,11 @@ async function language(browser) {
   check('language: opens in English by default', first === 'PLAY' && (await htmlLang()) === 'en', `"${first}"`);
   await page.click('.lang-switch [data-key="lang:tr"]');
   const switched = await primary();
-  check('language: the main-menu switch turns the menu Turkish', switched === 'BAŞLA' && (await htmlLang()) === 'tr', `"${switched}"`);
+  check('language: the main-menu switch turns the menu Turkish', switched === 'OYNA' && (await htmlLang()) === 'tr', `"${switched}"`);
   await page.reload();
   await page.waitForSelector('#app[data-ready="1"]', { timeout: 60000 });
   const kept = await primary();
-  check('language: the choice survives a reload', kept === 'BAŞLA', `"${kept}"`);
+  check('language: the choice survives a reload', kept === 'OYNA', `"${kept}"`);
   await page.click('.menus nav.actions button:nth-child(3)');
   await page.click('[data-key="settings-lang:en"]');
   const heading = await page.textContent('.menus h2');

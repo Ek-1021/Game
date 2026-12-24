@@ -5,6 +5,12 @@
  * (wiki-data.ts), the game's strings and the wiki's own words (wiki-text.ts).
  */
 import {
+  CHALLENGE_DANGER,
+  CHALLENGE_IDS,
+  CHALLENGES,
+  CRATE_DURATIONS,
+  CRATE_RATES,
+  MAX_DANGER,
   MAX_UPGRADE_LEVEL,
   SUPPLY_BOOST,
   UPGRADE_IDS,
@@ -16,9 +22,10 @@ import {
   type UpgradeId,
   type WeaponId,
 } from '../config/balance';
-import { LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
+import { formatTime, LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
 import { UI } from '../config/palette';
 import { gunMaxLevel } from '../sim/stats';
+import { challengeTerms } from '../ui/challenge-terms';
 import { cardModel } from '../ui/levelup';
 import { keyRarity, PASSIVE_IDS, SNIPER_PIERCE_CARD_LEVELS, wikiData, type CardKey, type WikiData } from './wiki-data';
 import { wikiEn, wikiTr, type WikiText } from './wiki-text';
@@ -715,6 +722,43 @@ function crates(d: WikiData, t: Strings, w: WikiText): Section {
         align: ['l', 'l', 'r', 'l'],
       },
       { type: 'note', text: w.crates.boostNote },
+      { type: 'h3', text: w.crates.ownTitle },
+      { type: 'p', text: w.crates.ownIntro(CRATE_RATES, CRATE_DURATIONS) },
+    ],
+  };
+}
+
+/** Every challenge as its own page in the game shows it (challenge-view.ts): its line, its rules, its terms. */
+function challenges(t: Strings, w: WikiText): Section {
+  const C = t.challenges;
+  return {
+    id: 'challenges',
+    title: w.challenges.title,
+    blocks: [
+      { type: 'p', text: w.challenges.intro },
+      ...CHALLENGE_IDS.flatMap((id): Block[] => {
+        const r = CHALLENGES[id];
+        const { gun, difficulty, timeOfDay, giantAt } = challengeTerms(id);
+        return [
+          { type: 'h3', text: C.names[id], sub: C.lines[id] },
+          ...C.rules[id](r, (g) => t.upgrades[g].name).map((text): Block => ({ type: 'p', text })),
+          {
+            type: 'table',
+            head: w.challenges.head,
+            rows: [
+              [
+                t.upgrades[gun].name,
+                t.maps.difficulties[difficulty],
+                t.maps.times[timeOfDay],
+                w.challenges.danger(CHALLENGE_DANGER[id], MAX_DANGER),
+                C.wins[id](formatTime(giantAt)),
+              ],
+            ],
+            widths: [1.6, 1.1, 1, 0.9, 3],
+            align: ['l', 'l', 'l', 'r', 'l'],
+          },
+        ];
+      }),
     ],
   };
 }
@@ -822,6 +866,7 @@ export function wikiDocument(lang: Lang, meta: WikiMeta | null, data: WikiData =
       difficulty(data, w),
       crates(data, t, w),
       modes(data, t, w),
+      challenges(t, w),
       map(data, t, w),
       cheats(data, t, w),
     ],

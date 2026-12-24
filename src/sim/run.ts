@@ -356,15 +356,18 @@ export class Run {
 
   /**
    * The gun race: once enough zombies fell to the gun in the hands, the next one
-   * takes its place, loaded, at the same level.
+   * takes its place, loaded, at the same level. Kills to spare (one rocket, many
+   * zombies) count toward the one after it.
    */
   private advanceRace(): void {
     const race = this.rules.race;
-    if (!race || this.raceOver() || this.raceKills < (race.kills[this.raceStep] ?? 0)) return;
+    if (!race || this.raceOver()) return;
+    const goal = race.kills[this.raceStep] ?? 0;
+    if (this.raceKills < goal) return;
     const p = this.player;
     const old = p.weapon;
     const next = race.guns[++this.raceStep]!;
-    this.raceKills = 0;
+    this.raceKills -= goal;
     p.levels = { ...p.levels, [old]: 0, [next]: p.levels[old] };
     p.weapon = next;
     p.reloadLeft = 0;

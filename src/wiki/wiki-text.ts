@@ -315,7 +315,7 @@ export const wikiEn = {
   modes: {
     title: 'Difficulties and the night',
     intro:
-      'PLAY opens the characters: for now the soldier, with his starting gun and weapon set. CHOOSE MAP goes on to the maps. Under a map, DIFFICULTY opens its options: the time (day or night) and one of four difficulties. They are kept for every run until changed, and they hold from the start of a run to its end, on top of the difficulty curve.',
+      'In the standard run PLAY leads to the characters: for now the soldier, with his starting gun and weapon set. CHOOSE MAP goes on to the maps. Under a map, CUSTOMIZE opens its options: the time (day or night), one of four difficulties, and the supply crates. They are kept for every run until changed, and they hold from the start of a run to its end, on top of the difficulty curve.',
     head: ['Difficulty', 'Health', 'Damage', 'Attack speed', 'Move speed', 'Numbers'],
     speedNote: (names: string): string =>
       `The move speed column leaves the ${names} alone: the Runner already outruns the soldier, and the slow ones stay slow, so everything but the Runner can still be outrun on Nightmare.`,
@@ -357,6 +357,17 @@ export const wikiEn = {
     damage: 'Damage',
     fireRate: 'Fire rate',
     xpGain: 'XP gain',
+    ownTitle: 'Your own crates',
+    ownIntro: (rates: readonly number[], durations: readonly number[]): string =>
+      `Under a map, CUSTOMIZE sets the crates of a custom run: how often they drop (${n(Math.min(...rates), 1)} to ${n(Math.max(...rates), 1)} times the usual), how long a boost or the freeze lasts (${n(Math.min(...durations), 1)} to ${n(Math.max(...durations), 1)} times), and the rarity of each loot, from Never to Common. The chance beside each loot follows. With anything but the usual crates a run earns no achievements.`,
+  },
+
+  challenges: {
+    title: 'Challenges',
+    intro:
+      'PLAY leads two ways: the standard run, and the challenges. A challenge is the same game under rules of its own. Character, map, difficulty, time of day and crates come with it, so there is nothing to set up: read its rules and start. TRY AGAIN starts the same challenge over.',
+    head: ['Starts with', 'Difficulty', 'Time', 'Danger', 'To win'],
+    danger: (v: number, of: number): string => `${n(v, 0)}/${n(of, 0)}`,
   },
 
   map: {
@@ -704,7 +715,7 @@ export const wikiTr: WikiText = {
   modes: {
     title: 'Zorluklar ve gece',
     intro:
-      'BAŞLA karakterleri açar: şimdilik asker, başlangıç silahı ve silah setiyle. HARİTA SEÇ haritalara geçer. Haritanın altındaki ZORLUK, onun seçeneklerini açar: zaman (gündüz ya da gece) ve dört zorluktan biri. Değiştirilene kadar her oyunda kalırlar ve oyunun başından sonuna, zorluk eğrisinin üstüne geçerlidirler.',
+      'Standart oyunda önce karakter seçilir: şimdilik asker, başlangıç silahı ve silah setiyle. HARİTA SEÇ haritalara geçer. Haritanın altındaki ÖZELLEŞTİR, onun seçeneklerini açar: zaman (gündüz ya da gece), dört zorluktan biri ve ikmal sandıkları. Değiştirilene kadar her oyunda kalırlar ve oyunun başından sonuna, zorluk eğrisinin üstüne geçerlidirler.',
     head: ['Zorluk', 'Can', 'Hasar', 'Saldırı hızı', 'Hareket hızı', 'Sayı'],
     speedNote: (names: string): string =>
       `Hareket hızı sütunu ${names} için geçerli değildir: Koşucu zaten askerden hızlıdır, yavaşlar da yavaş kalır; böylece Kâbus’ta bile Koşucu dışındaki her zombiden kaçılabilir.`,
@@ -746,6 +757,17 @@ export const wikiTr: WikiText = {
     damage: 'Hasar',
     fireRate: 'Atış hızı',
     xpGain: 'XP kazancı',
+    ownTitle: 'Kendi sandıkların',
+    ownIntro: (rates: readonly number[], durations: readonly number[]): string =>
+      `Haritanın altındaki ÖZELLEŞTİR, özel bir oyunun sandıklarını ayarlar: ne sıklıkta düştükleri (her zamankinin ${nTr(Math.min(...rates), 1)}–${nTr(Math.max(...rates), 1)} katı), güçlendirme ve donmanın ne kadar sürdüğü (${nTr(Math.min(...durations), 1)}–${nTr(Math.max(...durations), 1)} katı) ve her ganimetin nadirliği (Hiç ile Sıradan arası). Her ganimetin yanındaki şans buna göre değişir. Her zamankinden farklı sandıklarla oynarken başarım kazanılmaz.`,
+  },
+
+  challenges: {
+    title: 'Meydan okumalar',
+    intro:
+      'OYNA iki yola ayrılır: standart oyun ve meydan okumalar. Meydan okuma, aynı oyunun kendine özgü kurallarla oynanan halidir. Karakter, harita, zorluk, zaman ve sandıklar onunla hazır gelir; ayarlanacak bir şey yoktur: kurallarını oku ve başla. TEKRAR aynı meydan okumayı baştan başlatır.',
+    head: ['Başlangıç silahı', 'Zorluk', 'Zaman', 'Tehlike', 'Kazanmak için'],
+    danger: (v: number, of: number): string => `${nTr(v, 0)}/${nTr(of, 0)}`,
   },
 
   map: {

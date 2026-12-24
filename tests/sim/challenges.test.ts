@@ -151,6 +151,14 @@ describe('Silah Yarışı: "Belli sayıda zombi öldürünce elindeki silah kend
     expect(run.raceOver()).toBe(true);
   });
 
+  it('kills to spare count toward the gun after the next', () => {
+    const run = field('gunRace');
+    for (let i = 0; i < race.kills[0]! + 4; i++) kill(run, zombie(run, 9, 9));
+    play(run, DT);
+    expect(run.raceStep).toBe(1);
+    expect(run.raceKills).toBe(4);
+  });
+
   it('no card brings a gun', () => {
     const seen = cardsSeen(field('gunRace'), 80);
     expect([...seen].filter((c) => c.startsWith('weapon:'))).toEqual([]);

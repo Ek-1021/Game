@@ -2514,7 +2514,8 @@
 
 .race-bar {
   height: 5px;
-  background: var(--c-scrim-soft);
+  background: var(--c-line-strong);
+  box-shadow: 0 0 0 1px var(--c-scrim-soft);
 }
 
 .race-bar i {
