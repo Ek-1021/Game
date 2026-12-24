@@ -5,12 +5,12 @@
 
 ## Durum
 
-- Yayındaki sürüm: **beta 1.6** (`src/config/version.ts`), 2026-12-24: yarı gerçekçi şehir (zemin, binalar, araçlar, sokak
-  eşyaları, ağaçlar), arkasına geçilince açılan binalar ve aydınlık gündüz modu. Her şey `docs/handover/sehir-devri.md`'de;
-  Eren beğenmezse eskiye dönüş `docs/handover/eski-modeller.md`'de. Meydan okumalar, başarımlar ve zengin sandıklar beta 1.5'te,
-  yarı gerçekçi karakter ve silahlar beta 1.4'te geldi (`docs/handover/yari-gercekci.md`).
-- Dalda hazır, yayın onayı ve sürüm adı bekliyor (2026-12-24): menünün arkasında ateş başındaki asker, markasız silah adları,
-  üç kayıt ve DEVAM ET, bütün oyunların istatistikleri (KARİYER), kamera yakınlığı. Kararlar `docs/handover/tasks-2026-12-24.md`'de.
+- Yayındaki sürüm: **beta 1.7** (`src/config/version.ts`), 2026-12-24: menünün arkasında ateş başındaki asker, markasız silah
+  adları, üç kayıt ve DEVAM ET, bütün oyunların istatistikleri (KARİYER), kamera yakınlığı. Kararlar
+  `docs/handover/tasks-2026-12-24.md`'de.
+- Beta 1.6 yarı gerçekçi şehri, açılan binaları ve aydınlık gündüzü getirdi (`docs/handover/sehir-devri.md`; eskiye dönüş
+  `docs/handover/eski-modeller.md`). Beta 1.5: meydan okumalar, başarımlar, zengin sandıklar. Beta 1.4: yarı gerçekçi karakter ve
+  silahlar (`docs/handover/yari-gercekci.md`).
 - Yarı gerçekçi tarza geçiş sürüyor (Eren'in kararı, 2026-12-24).
   **Hâlâ low poly olanlar:** alev ve patlama parçaları, XP küreleri, arayüz simgeleri.
 - `claude/hizlandirma-yarim` (yalnız `src/render/art/ao.ts`): yarım, denenmemiş hızlandırma işinin yedeği. Eren durdurdu;

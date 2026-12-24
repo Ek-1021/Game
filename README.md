@@ -194,7 +194,7 @@ oyuncu yoksa yüzde görünmez, oyun aynı çalışır. Sıfırlamak bu yüzdele
 
 **Sürüm ve rehber**
 
-- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an beta 1.6).
+- Oyunun sürümü ekranın sol alt köşesinde yazar (şu an beta 1.7).
 
 Oyunun bütün sayıları (nadirlikler ve kartların çıkma olasılıkları, kartlar, silahlar, düşmanlar,
 zorluk eğrisi, zorluklar ve gece, sandıklar, meydan okumalar, başarımlar, harita, hileler) bir PDF rehberde:
