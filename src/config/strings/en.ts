@@ -147,7 +147,7 @@ export const en = {
     never: 'Never',
     chance: (p: number): string => `${num(p * 100, 1)}%`,
     customHint: 'These are not the usual crates: a run with them earns no achievements.',
-    reset: 'BACK TO THE USUAL CRATES',
+    reset: 'RESTORE THE USUAL CRATES',
   },
 
   /** The two ways on after PLAY. */

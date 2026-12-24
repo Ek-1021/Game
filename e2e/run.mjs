@@ -1097,7 +1097,7 @@ const LAYOUT_DEVICES = {
 };
 
 const MENU_SCREEN = '.menus .screen';
-/** A screen's own way back, in its strip of actions: other buttons hold the word too ("BACK TO THE USUAL CRATES"). */
+/** A screen's own way back, in its strip of actions: another button may hold the word too. */
 const BACK = '.menus nav.actions button:has-text("BACK")';
 /** How many screens the layout flow looks at: one that is skipped is a failure too. */
 const LAYOUT_SCREENS = 24;
