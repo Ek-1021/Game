@@ -215,6 +215,15 @@ async function settleLevelUps(page) {
     await page.waitForTimeout(300);
   }
 }
+/** Pauses a run in play. An orb on its way may open the cards at any moment, and Escape does nothing there: they are picked first. */
+async function pausePlay(page) {
+  for (let i = 0; i < 5; i++) {
+    await settleLevelUps(page);
+    await page.keyboard.press('Escape');
+    if (await until(page, () => window.__app.screen === 'paused', null, 2000)) return;
+  }
+  throw new Error(`Escape did not pause the run: the screen is "${await screen(page)}"`);
+}
 /** Scroll state of the open stats screen: how far it is scrolled, and whether its last upgrade row sits above the Back bar. */
 const statsScroll = (page) =>
   page.evaluate(() => {
@@ -1567,9 +1576,7 @@ async function cheats(browser) {
   );
 
   // The walkers killed above may have earned a level: pick its cards before pausing.
-  await settleLevelUps(page);
-  await page.keyboard.press('Escape');
-  await until(page, () => window.__app.screen === 'paused');
+  await pausePlay(page);
   await page.click('.menus button:has-text("CHEATS")');
   const lv0 = await run(() => window.__app.run.player.xp.level);
   await page.click('[data-cheat="level"] .step-btn.up');
