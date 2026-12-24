@@ -159,7 +159,9 @@ Bunlar model değil, resim (texture). Tekrar edince ek yeri belli olmayan (seaml
 
 ## 11. Efektler
 
-Şu an hepsi kodla çiziliyor. Resim (PNG, saydam) ya da kare kare resim (sprite sheet) gerekir.
+**Yapıldı (2026-12-24):** 11.2'nin yerdeki lekesi, 11.7'nin birikintisi ve 11.8; ayrıca yanık izleri.
+
+Kalanlar kodla çiziliyor. Resim (PNG, saydam) ya da kare kare resim (sprite sheet) gerekir.
 
 | No | Ad | Oyundaki İngilizcesi | Açıklama | Boyut ve adet | Aranacak kelimeler |
 |---|---|---|---|---|---|

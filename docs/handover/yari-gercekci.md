@@ -63,6 +63,12 @@ yüzeyleriyle ölçüldü (zemin, iki yöne bakan duvar, izler).
   normal dokularında (karakterler ve silahlar) yüzey normali içeri bakıyor. Işık ayarı bu hâle göre yapıldığı için
   düzeltilmedi: düzeltilirse `SKIN_LOOK` ile birlikte ele alınmalı.
 
+## Dövüşün yerde bıraktığı izler (2026-12-24)
+
+- Kan, asit, yanık, patlama izi ve Azman'ın yer çatlağı tek bir boyanmış sayfadan gelir (`splats.webp`, `scripts/models/splat_texture.py`).
+  Eskiden düz renkli çokgenlerdi, yeni zeminde delik gibi duruyordu. Çizim sayısı aynı; sayfa karakter dosyalarıyla birlikte iner.
+- Azman'ın ineceği yeri gösteren halka bilerek sade kaldı: o bir uyarı işaretidir.
+
 ## Eren'in kendi görselleri (2026-12-24)
 
 - Meydan okuma resmi (`src/assets/maps/challenges.webp`) ve 50 başarım rozeti (`src/assets/badges/`) Eren'in gönderdiği
