@@ -191,6 +191,12 @@ export class Run {
   get giantsCome(): number {
     return this.spawner.giantsCome;
   }
+  /** Most zombies killed by one round as it went through them (not by a burst it set off). */
+  bestRound = 0;
+  /** When the survivor last took a step of their own (s of play); being shoved is not one. */
+  lastStepAt = 0;
+  /** True once a debug helper or the level cheat had a hand in the run: such a run earns no achievements. */
+  assisted = false;
   /** The run's difficulty (Y6): picked before the run, the same to its end. */
   readonly difficulty: DifficultyId;
   /** Day or night (Y6/Y7). */
@@ -916,6 +922,7 @@ export class Run {
   // ---- debug (only reachable with ?debug) ----
 
   debugGrantXp(amount: number): void {
+    this.assisted = true;
     const gained = addXp(this.player.xp, amount);
     for (let i = 0; i < gained; i++) {
       this.pendingLevels++;
@@ -925,6 +932,7 @@ export class Run {
   }
 
   debugSkipTo(sec: number): void {
+    this.assisted = true;
     this.time = Math.max(this.time, sec);
     this.spawner.onTimeSkip(this.time);
   }
@@ -935,6 +943,7 @@ export class Run {
   }
 
   debugKillAll(): void {
+    this.assisted = true;
     for (const e of this.enemies) if (e.alive) this.killEnemy(e, 0, 1);
   }
 

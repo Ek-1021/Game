@@ -7,6 +7,8 @@
  * every other language, nowhere else.
  */
 import type { StatKey } from '../../sim/stat-breakdown';
+import type { AchievementGroup, AchievementId } from '../../achievements/definitions';
+import type { VoidReason } from '../../achievements/tracker';
 import type {
   AttachmentId,
   ChallengeId,
@@ -28,6 +30,8 @@ const signed = (v: number): string => `${v < 0 ? '\u2212' : '+'}${pct(Math.abs(v
 const num = (v: number, digits: number): string => v.toLocaleString('en-US', { maximumFractionDigits: digits });
 /** A time in play, as the clock shows it (2:30, 10:00). */
 const clock = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+/** A day, from its time in ms. */
+const day = (at: number): string => new Date(at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** The numbers an attachment's card text names, read from balance.ts by the caller (attachmentDesc). */
 export interface AttachmentValues {
@@ -761,6 +765,158 @@ export const en = {
     time: 'Time',
     kills: 'Kills',
     level: 'Level',
+  },
+
+  /**
+   * The achievements (src/achievements/definitions.ts). A name never says what is asked for; `how` does,
+   * with its numbers from the definitions, in the order of `values` there.
+   */
+  achievements: {
+    title: 'ACHIEVEMENTS',
+    /** How many are earned, under the title. */
+    total: (have: number, all: number): string => `${num(have, 0)} of ${num(all, 0)} earned`,
+    groups: {
+      watch: 'The Watch',
+      horde: 'The Horde',
+      build: 'Soldiering',
+      supplies: 'Supplies',
+      feats: 'Feats',
+      challenges: 'Challenges',
+      secrets: 'Secrets',
+    } satisfies Record<AchievementGroup, string>,
+    /** A counted one's progress, and a group's. */
+    progress: (have: number, goal: number): string => `${num(have, 0)} of ${num(goal, 0)}`,
+    progressKm: (have: number, goal: number): string => `${num(Math.floor(have * 10) / 10, 1)} of ${num(goal, 0)} km`,
+    earnedOn: (at: number): string => `Earned ${day(at)}`,
+    /** What a screen reader says for one not earned yet. */
+    locked: 'Not earned yet',
+    /** One whose name and description are kept secret. */
+    secret: 'Secret achievement',
+    secretHow: 'You find out when you earn it.',
+    /** The share of all players who have it (0..1). */
+    share: (p: number): string =>
+      p <= 0 ? 'No player has it yet' : p < 0.01 ? 'Fewer than 1% of players' : `${pct(p)} of players`,
+    /** Where the shares come from. */
+    shareSource: (players: number, at: number): string => `Percentages from ${num(players, 0)} players, ${day(at)}`,
+    winsNote: 'A challenge plays by its own rules: winning one counts here, not as a win on a difficulty, by day or by night.',
+    reset: 'RESET ACHIEVEMENTS',
+    resetTitle: 'START OVER?',
+    resetQuestion: (earned: number): string =>
+      `This erases ${earned === 1 ? 'the 1 achievement' : `all ${num(earned, 0)} achievements`} you have earned, with their dates, the challenges you completed and your totals over all runs. They cannot be brought back.`,
+    resetWorld: 'The percentages of all players stay as they are: earning one again does not count you twice.',
+    resetYes: 'ERASE THEM',
+    resetNo: 'KEEP THEM',
+    /** The notice in play, over the name. */
+    earned: 'Achievement earned',
+    /** On the result screen. */
+    thisRun: 'Earned in this run',
+    /** Why a run earns nothing. */
+    voided: {
+      cheats: 'Cheats were on: this run earns no achievements.',
+      crates: 'You changed the crate settings: this run earns no achievements.',
+      debug: 'Test tools were used: this run earns no achievements.',
+    } satisfies Record<VoidReason, string>,
+    /** Under the Cheats row in the settings. */
+    cheatsWarning: 'A run with Cheats on earns no achievements, even if you turn them off again.',
+    winChallenge: (name: string): string => `Win the ${name} challenge.`,
+    names: {
+      reportIn: 'Reporting for Duty',
+      halfTime: 'Half-Time',
+      extraTime: 'Extra Time',
+      winEasy: 'Walk in the Park',
+      winNormal: 'Just Another Shift',
+      winHard: 'Tough as Old Boots',
+      winNightmare: 'Sleep Is Overrated',
+      winDay: "Sun's Out, Guns Out",
+      winNight: 'Graveyard Shift',
+      longWalk: 'Sole Survivor',
+      all: 'The Last Watchman',
+      firstKill: 'Icebreaker',
+      killSpitter: "Say It, Don't Spray It",
+      killRunner: 'No Running in the Halls',
+      killExploder: 'Party Popper',
+      killTank: 'Timber!',
+      killGiant: 'David Sends His Regards',
+      kills: 'Population Control',
+      level10: 'Growing Pains',
+      level20: 'Old Hand',
+      maxGun: 'Till Death Do Us Part',
+      tenKinds: 'Jack of All Trades',
+      allGuns: 'Kid in a Candy Store',
+      allAttachments: 'Some Assembly Required',
+      crate: 'Special Delivery',
+      crateGun: 'Finders Keepers',
+      freeze: 'Cold Reception',
+      magnet: 'Animal Magnetism',
+      allLoot: 'The Full Menu',
+      crates: 'Unboxing Video',
+      rush: 'Rush Hour',
+      rocket: 'Group Discount',
+      round: 'Shish Kebab',
+      fire: 'Barbecue Season',
+      dodge: 'Slippery Customer',
+      manual: 'Hand-Stitched',
+      noHelp: 'No Safety Net',
+      untouched: 'Not a Hair out of Place',
+      oldFaithful: 'Old Flame',
+      gunRace: 'Pass the Baton',
+      marathon: "Runner's High",
+      powderKeg: 'Domino Effect',
+      bloodDebt: 'Paid in Full',
+      giantsNight: 'Giant Headache',
+      glassCannon: 'Handle with Care',
+      allChallenges: 'Against All Odds',
+      groupHug: 'Group Hug',
+      declineGun: 'No, Thank You',
+      statue: 'Guard of Honour',
+      soClose: 'The One That Got Away',
+    } satisfies Record<AchievementId, string>,
+    /** A difficulty, a zombie or a challenge is named by its own name elsewhere in this table. */
+    how: {
+      reportIn: 'Start a run.',
+      halfTime: (min: number): string => `Stay alive for ${num(min, 0)} minutes.`,
+      extraTime: (min: number): string => `Stay alive for ${num(min, 0)} minutes, until the Giant comes.`,
+      winEasy: (difficulty: string): string => `Win a run on ${difficulty} or a harder difficulty.`,
+      winNormal: (difficulty: string): string => `Win a run on ${difficulty} or a harder difficulty.`,
+      winHard: (difficulty: string): string => `Win a run on ${difficulty} or a harder difficulty.`,
+      winNightmare: (difficulty: string): string => `Win a run on ${difficulty}.`,
+      winDay: 'Win a run by day.',
+      winNight: 'Win a run by night.',
+      longWalk: (km: number): string => `Walk ${num(km, 0)} km over all your runs.`,
+      all: 'Earn every other achievement.',
+      firstKill: 'Kill your first zombie.',
+      killSpitter: (zombie: string): string => `Kill a ${zombie}.`,
+      killRunner: (zombie: string): string => `Kill a ${zombie}.`,
+      killExploder: (zombie: string): string => `Shoot an ${zombie} dead before it bursts by itself.`,
+      killTank: (zombie: string): string => `Kill a ${zombie}.`,
+      killGiant: (zombie: string): string => `Beat the ${zombie}.`,
+      kills: (n: number): string => `Kill ${num(n, 0)} zombies over all your runs.`,
+      level10: (level: number): string => `Reach level ${num(level, 0)} in a run.`,
+      level20: (level: number): string => `Reach level ${num(level, 0)} in a run.`,
+      maxGun: 'Take a gun to its highest level.',
+      tenKinds: (n: number): string => `Hold ${num(n, 0)} different upgrades in one run. Your guns count.`,
+      allGuns: (n: number): string => `Carry each of the ${num(n, 0)} guns at least once.`,
+      allAttachments: (n: number): string => `Take each of the ${num(n, 0)} attachments at least once.`,
+      crate: 'Break open a supply crate.',
+      crateGun: 'Take a gun out of a crate.',
+      freeze: (n: number): string => `Freeze ${num(n, 0)} zombies with one Freeze.`,
+      magnet: (n: number): string => `Pull in ${num(n, 0)} XP orbs with one Magnet.`,
+      allLoot: (n: number): string => `Take each of the ${num(n, 0)} kinds of crate loot at least once.`,
+      crates: (n: number): string => `Break open ${num(n, 0)} supply crates over all your runs.`,
+      rush: (n: number, sec: number): string => `Kill ${num(n, 0)} zombies within ${num(sec, 0)} seconds.`,
+      rocket: (n: number): string => `Kill ${num(n, 0)} zombies with one rocket.`,
+      round: (n: number): string => `Kill ${num(n, 0)} zombies with one bullet that goes right through them.`,
+      fire: (n: number): string => `Kill ${num(n, 0)} zombies with fire in one run.`,
+      dodge: (n: number): string => `Dodge ${num(n, 0)} blows in one run.`,
+      manual: 'Win a run with manual aim from start to finish.',
+      noHelp: 'Win a run without a reroll and without Revive.',
+      untouched: (hp: number): string => `Win a run losing no more than ${num(hp, 0)} health in all.`,
+      allChallenges: (n: number): string => `Win all ${num(n, 0)} challenges.`,
+      groupHug: "Lose a run to an Exploder's blast.",
+      declineGun: 'Leave a gun from a crate lying on the ground.',
+      statue: (sec: number): string => `Do not take a single step for ${num(sec, 0)} seconds.`,
+      soClose: (share: number): string => `Lose a run with ${pct(share)} or less of the Giant's health to go.`,
+    } satisfies Record<Exclude<AchievementId, ChallengeId>, string | ((a: number, b: number) => string) | ((name: string) => string)>,
   },
 
   a11y: {

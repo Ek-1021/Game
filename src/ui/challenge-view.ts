@@ -7,7 +7,7 @@
  */
 import { CHALLENGE_DANGER, CHALLENGES, MAX_DANGER, type ChallengeId } from '../config/balance';
 import { formatTime, type Strings } from '../config/strings';
-import { challengeEmblem } from './challenge-emblem';
+import { challengeEmblem } from './badges';
 import { challengeTerms } from './challenge-terms';
 import { h } from './dom';
 import { icon } from './icons';

@@ -2336,15 +2336,10 @@
 }
 
 .challenge-emblem {
-  margin-left: -10px;
-}
-
-.challenge-emblem {
   display: grid;
   place-items: center;
   width: 64px;
   height: 64px;
-  color: var(--c-brass);
 }
 
 .challenge-emblem > * {

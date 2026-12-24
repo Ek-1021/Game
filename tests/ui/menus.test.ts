@@ -17,6 +17,7 @@ import {
   WEAPON_IDS,
   type ChallengeId,
 } from '../../src/config/balance';
+import { AchievementStore, noLifetime } from '../../src/achievements/store';
 import { noCheats } from '../../src/sim/cheats';
 import { Run } from '../../src/sim/run';
 import { chunksWith } from '../sim/prop-scene';
@@ -211,7 +212,10 @@ describe('Menus', () => {
     });
 
     it('a completed challenge says so', () => {
-      const won = new Menus(parent, { actions: { play() {}, resume() {}, retry() {}, mainMenu() {} }, settings, isTouch: () => false, challengesWon: () => ['marathon'] });
+      const store = new AchievementStore(null);
+      store.add({ unlocked: {}, lifetime: { ...noLifetime(), challenges: ['marathon'] } });
+      const achievements = { store, world: null, earned: () => [], voided: () => null, onUnlock: () => () => {} };
+      const won = new Menus(parent, { actions: { play() {}, resume() {}, retry() {}, mainMenu() {} }, settings, isTouch: () => false, achievements });
       won.showChallenges(() => {});
       const marked = [...won.el.querySelectorAll('.challenge-tile')].filter((t) => t.querySelector('.challenge-won'));
       expect(marked.map((t) => (t as HTMLElement).dataset.challenge)).toEqual(['marathon']);

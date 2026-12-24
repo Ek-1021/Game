@@ -418,6 +418,7 @@ function flySegment(run: Run, b: Bullet, len: number): number {
     const crit = rollCrit(run, b);
     const damage = damageAt(b) * (crit ? CRIT.multiplier : 1);
     const killed = run.damageEnemy(e, damage, b.dirX, b.dirZ, b.knockback);
+    if (killed) run.bestRound = Math.max(run.bestRound, (b.kills = (b.kills ?? 0) + 1));
     run.emit({ type: 'bulletHit', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, enemyId: e.id, killed, damage, crit });
     // Explosive Bullets (B1): a zombie this round kills bursts. Only the round's kills: no chains.
     if (killed && b.explosive) {

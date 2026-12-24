@@ -1,0 +1,352 @@
+/*
+ * The achievements: their screen, the notice in play and what a run earned
+ * (./achievements-view.ts). Colours and shapes come from ./styles.css.
+ */
+
+/* Read out, never seen. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.badge {
+  display: block;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* ── the screen ──────────────────────────────────────────── */
+
+/* A list this long is read on its own: the scrim reaches the far edge, and the buttons stay under the thumb. */
+.menus .menu-achievements.screen {
+  padding-bottom: 0;
+  background: linear-gradient(90deg, var(--c-scrim) 0%, var(--c-scrim) 74%, var(--c-scrim-soft) 100%);
+}
+
+.menu-achievements .menu-panel {
+  width: min(100%, 62rem);
+  gap: 20px;
+}
+
+.ach-total {
+  display: grid;
+  gap: 8px;
+  max-width: 30rem;
+}
+
+.ach-total-text {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.ach-total .hint {
+  margin: 0;
+}
+
+.ach-bar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  background: var(--c-line-strong);
+}
+
+.ach-bar.whole {
+  height: 8px;
+}
+
+.ach-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--c-text-dim);
+  transform-origin: 0 50%;
+}
+
+.ach-group {
+  display: grid;
+  gap: 10px;
+}
+
+.ach-group .hint {
+  margin: 0;
+  max-width: 60ch;
+}
+
+.ach-count {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-faint);
+}
+
+.ach-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.5rem), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ach-row {
+  --cut: 10px;
+  --edge: var(--c-line);
+  --fill: var(--c-panel-solid);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px 14px 12px 12px;
+}
+
+.ach-row.earned {
+  --edge: var(--c-line-strong);
+  --fill: var(--c-panel-raised);
+}
+
+.ach-row .badge {
+  width: 64px;
+  height: 64px;
+}
+
+.ach-text {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ach-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+}
+
+.ach-row.locked .ach-name {
+  color: var(--c-text-dim);
+}
+
+.ach-how {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--c-text-dim);
+}
+
+.ach-row .ach-bar {
+  margin-top: 5px;
+}
+
+.ach-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-faint);
+}
+
+.ach-reset {
+  align-self: flex-start;
+  min-height: 44px;
+  font-size: 17px;
+  color: var(--c-text-dim);
+}
+
+.menu-achievements .actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  width: 100%;
+  align-items: flex-start;
+  margin-top: 0;
+  padding: 18px 0 calc(var(--safe-b) + 28px);
+  background: linear-gradient(to bottom, transparent 0, var(--c-bg) 18px);
+}
+
+.menu-achievements .actions .btn {
+  width: min(100%, 20rem);
+}
+
+.ach-reset-text {
+  margin: 0;
+  max-width: 44ch;
+  font-size: 16px;
+  color: var(--c-text-dim);
+}
+
+/* ── the settings, the result and the pause screens ──────── */
+
+/* What switches the achievements off reads clearer than a plain hint. */
+.cheats-warning,
+.ach-void {
+  color: var(--c-text-dim);
+}
+
+.ach-void {
+  margin: 0;
+  max-width: 44ch;
+}
+
+.ach-run {
+  display: grid;
+  gap: 10px;
+}
+
+.ach-run-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ach-run-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.ach-run-list .badge {
+  width: 44px;
+  height: 44px;
+}
+
+/* ── the notice in play ──────────────────────────────────── */
+
+/* In the corner under the pause button, clear of the clock and the sticks; a touch goes through it. */
+.ach-notice {
+  position: absolute;
+  top: calc(var(--safe-t) + 78px);
+  right: calc(var(--safe-r) + var(--edge-x));
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--edge-x));
+  opacity: 0;
+  transform: translateY(-14px);
+  transition:
+    opacity 0.25s linear,
+    transform 0.25s var(--ease-out);
+  pointer-events: none;
+}
+
+.ach-notice.show {
+  opacity: 1;
+  transform: none;
+}
+
+.ach-notice.held {
+  visibility: hidden;
+}
+
+.ach-notice-card {
+  --cut: 10px;
+  --edge: var(--c-line-strong);
+  --fill: var(--c-panel-solid);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 18px 7px 8px;
+}
+
+.ach-notice .badge {
+  width: 48px;
+  height: 48px;
+}
+
+.ach-notice .ach-text {
+  gap: 1px;
+}
+
+.ach-notice-label {
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--c-text-dim);
+}
+
+@media (orientation: portrait) and (max-width: 760px) {
+  .menus .menu-achievements.screen {
+    background: var(--c-scrim);
+  }
+
+  .ach-row {
+    gap: 12px;
+    padding: 10px 12px 10px 10px;
+  }
+
+  .ach-row .badge {
+    width: 56px;
+    height: 56px;
+  }
+
+  .menu-achievements .actions .btn {
+    width: 100%;
+  }
+
+  /* A narrow screen has no free corner: under the clock and the Giant's bar, over the empty street ahead. */
+  .ach-notice {
+    top: calc(var(--safe-t) + 112px);
+    left: var(--edge-x);
+    right: var(--edge-x);
+    margin: 0 auto;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .menu-achievements .menu-panel {
+    gap: 14px;
+  }
+
+  .menu-achievements .actions {
+    padding-bottom: calc(var(--safe-b) + 14px);
+  }
+
+  /* What was earned stands beside the result, so the buttons stay in sight. */
+  .menus .menu-result.with-earned.screen {
+    background: linear-gradient(90deg, var(--c-scrim) 0%, var(--c-scrim) 74%, var(--c-scrim-soft) 100%);
+  }
+
+  .menu-result.with-earned .menu-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+    grid-template-rows: repeat(5, auto) 1fr;
+    column-gap: 36px;
+    width: 100%;
+  }
+
+  .menu-result.with-earned .menu-panel > * {
+    grid-column: 1;
+  }
+
+  .menu-result.with-earned .menu-panel > .ach-run {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-content: start;
+  }
+
+  .ach-notice {
+    top: calc(var(--safe-t) + 70px);
+  }
+
+  .ach-notice .badge {
+    width: 40px;
+    height: 40px;
+  }
+}

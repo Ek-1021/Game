@@ -898,7 +898,7 @@ async function language(browser) {
   await page.waitForSelector('#app[data-ready="1"]', { timeout: 60000 });
   const kept = await primary();
   check('language: the choice survives a reload', kept === 'OYNA', `"${kept}"`);
-  await page.click('.menus nav.actions button:nth-child(3)');
+  await page.click('.menus nav.actions button:nth-child(4)');
   await page.click('[data-key="settings-lang:en"]');
   const heading = await page.textContent('.menus h2');
   check('language: the settings switch back to English at once', heading === 'SETTINGS', `"${heading}"`);

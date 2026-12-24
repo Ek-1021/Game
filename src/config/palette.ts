@@ -329,6 +329,46 @@ export const UI = {
   stickKnob: 'rgba(236, 230, 216, 0.5)',
 } as const;
 
+/**
+ * The badges of the achievements (src/ui/badges.ts): struck metal and enamel,
+ * worn a little. Each paint is its lit, its own and its shaded colour.
+ */
+export const BADGE = {
+  /** The rim's metal, by how hard the achievement is. */
+  iron: ['#a3a9ae', '#666d74', '#2b3035'],
+  bronze: ['#e6b288', '#a2683f', '#45260f'],
+  silver: ['#fbfcfc', '#a9b1b8', '#4a525a'],
+  gold: ['#ffeeb0', '#cc9a3b', '#5f3d0f'],
+  /** The enamel behind the picture, by the list's groups. */
+  watch: ['#3f5f86', '#223a5c', '#0c1626'],
+  horde: ['#55673a', '#33421f', '#12190a'],
+  build: ['#5b636d', '#363d46', '#13171c'],
+  supplies: ['#7b6a45', '#4e4229', '#1c170c'],
+  feats: ['#8f4036', '#5c211b', '#220a08'],
+  challenges: ['#4b464f', '#29252d', '#0d0b0f'],
+  secrets: ['#5f4a75', '#3a2b4b', '#150e1d'],
+  /** The pictures' own paints. */
+  steel: ['#f4f6f7', '#b3bac0', '#5d666e'],
+  brass: ['#ffe6a6', '#d0a04a', '#7a5118'],
+  bone: ['#fffaec', '#e2d8bf', '#93866b'],
+  dark: ['#5a5f66', '#2b2f35', '#0d0f12'],
+  red: ['#f0796c', '#b93a32', '#5f1512'],
+  toxic: ['#b3cf62', '#6c8f2c', '#2d4210'],
+  acid: ['#9df2ea', '#2fb8ae', '#0d5852'],
+  wood: ['#c99a66', '#8a5c33', '#432711'],
+  fire: ['#ffe08a', '#ef8a2c', '#a5320f'],
+  ice: ['#f2fbff', '#a5d2e8', '#4a81a0'],
+  leather: ['#a9754b', '#6e4527', '#301a0c'],
+  banana: ['#ffe989', '#e8bd37', '#a0741a'],
+  skin: ['#eabf98', '#c08d64', '#6d4429'],
+  /** Lines cut into a shape, light along an edge, and scratches. */
+  cut: '#14110d',
+  gloss: '#ffffff',
+  /** A badge not earned yet: a plain plate and the lock on it. */
+  plate: ['#59606a', '#343a43', '#171a20'],
+  lock: ['#8d949d', '#5d646d', '#2a2e35'],
+} as const;
+
 export function hexToCss(hex: number): string {
   return `#${hex.toString(16).padStart(6, '0')}`;
 }
