@@ -85,9 +85,10 @@ onların yazmadıkları var: neden böyle, ne denendi, ne açık.
 ## Ölçülen
 
 - **Bir karedeki üçgen** (orta ayar, 412×800, gece, 120 zombi, aynı üç yer): beta 1.5 342 / 545 / 596 bin; yeni şehir ilk hâlinde 580 / 804 /
-  870 bin; şeritler ve kaba gölgelerden sonra ilk ikisi 387 / 557 bin (üçüncüsü son hâlde ölçülmedi). Çizim sayısı 39–44, beta 1.5 ile
-  aynı. Yükün büyük payı zombilerdir. Ağaçlara sonradan eklenen dallar bu ölçümde yok: ağaç başına 470–660 üçgen.
+  870 bin; son hâlde (şeritler, kaba gölgeler, dallı ağaçlar) 392 / 559 / 586 bin. Çizim sayısı 39–44, beta 1.5 ile aynı. Yükün büyük
+  payı zombilerdir.
 - **Bina bloğu:** bina ve eşya birlikte ortalama 36 bin, en çok 50 bin üçgen; gölgede 15 / 21 bin (`count.mjs`).
+- **İlk açılışta inen** (orta ayar, ölçüldü): beta 1.5 7,5 MB, yeni şehirle 21,0 MB; bir kez iner, sonra önbellekten açılır.
 - **İndirme:** şehrin resimleri yüksekte 10,9 MB, orta ve düşükte 2,6 MB (tek dil); parçalar 2,2 MB. Yeni bir sayfa ≈ 0,5 MB (yüksek), ≈ 0,12 MB
   (küçük).
 - **Kare süresi ve ısınma gerçek telefon ya da tablette hiç ölçülmedi.**
