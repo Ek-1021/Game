@@ -1,7 +1,7 @@
 /**
  * Where city chunks get built.
  *
- * Building a chunk takes ~10 ms on a desktop and several times that on a
+ * Building a chunk takes tens of milliseconds on a desktop and more on a
  * phone. On the main thread that is a visible hitch every time the survivor
  * crosses into a new chunk, so the game builds chunks in a module Web Worker (`city-worker.ts`) and only
  * wraps the finished arrays in geometries on the main thread.

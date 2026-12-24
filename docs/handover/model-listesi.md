@@ -3,8 +3,9 @@
 Eren'in isteği (2026-12-23): modelleri o bulup gönderir, Claude oyuna ekler. Liste oyunun kodundan çıkarıldı. Eren seçip
 göndermeden hiçbir model değişmez. İngilizce adlar oyunun kendi İngilizce metinleridir (`strings/en.ts`, wiki), çeviri değildir.
 
-**Durum (2026-12-24):** 1–4. bölümler tamam: asker, zombiler, silahlar, ikmal sandığı ve ganimetler yenilendi. 5. ve 10. bölümler
-(binalar, zemin) Blender ve kodla yapıldı, `claude/yari-gercekci-sehir-2satfk` dalında Eren'in yayın onayını bekliyor.
+**Durum (2026-12-24):** 1–4. bölümler tamam: asker, zombiler, silahlar, ikmal sandığı ve ganimetler yenilendi. 5–10. bölümler (binalar,
+araçlar, sokak eşyaları, moloz, ağaçlar, zemin) Blender ve kodla yapıldı, `claude/gelistirme` dalında Eren'in yayın onayını bekliyor.
+Kalan: XP küresi (4.5), efektler (11), simgeler (12).
 
 ## Gönderirken
 
@@ -78,6 +79,8 @@ Kamera yukarıdan baktığı için çatılar çok görünür. Şu an her bina az
 
 ## 6. Araçlar
 
+**Yapıldı (2026-12-24):** hepsi, sıfırdan; model aramana gerek yok.
+
 Hepsi terk edilmiş; paslı ve tozlu olanlar yakışır.
 
 | No | Ad | Oyundaki İngilizcesi | Açıklama | Boyut ve adet | Aranacak kelimeler |
@@ -89,6 +92,8 @@ Hepsi terk edilmiş; paslı ve tozlu olanlar yakışır.
 | 6.5 | Yolcu minibüsü |  | Yanları camlı. | yaklaşık 4,8 m, 1 model | minibus, passenger van |
 
 ## 7. Sokak eşyaları
+
+**Yapıldı (2026-12-24):** hepsi, sıfırdan; model aramana gerek yok.
 
 | No | Ad | Oyundaki İngilizcesi | Açıklama | Boyut ve adet | Aranacak kelimeler |
 |---|---|---|---|---|---|
@@ -105,6 +110,8 @@ Hepsi terk edilmiş; paslı ve tozlu olanlar yakışır.
 
 ## 8. Çöp, moloz ve yıkıntı
 
+**Yapıldı (2026-12-24):** hepsi, sıfırdan; model aramana gerek yok.
+
 Haritada en çok tekrar eden parçalar; hafif olmalı.
 
 | No | Ad | Oyundaki İngilizcesi | Açıklama | Boyut ve adet | Aranacak kelimeler |
@@ -120,6 +127,8 @@ Haritada en çok tekrar eden parçalar; hafif olmalı.
 | 8.9 | Yıkık duvar |  | Tuğla, sıvalı ve beton olarak 3 çeşit. | yaklaşık 3 m yükseklik, 1-3 çeşit | ruined wall, broken wall |
 
 ## 9. Doğa ve park
+
+**Yapıldı (2026-12-24):** hepsi, sıfırdan; model aramana gerek yok.
 
 | No | Ad | Oyundaki İngilizcesi | Açıklama | Boyut ve adet | Aranacak kelimeler |
 |---|---|---|---|---|---|

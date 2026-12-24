@@ -24,35 +24,23 @@ Aynı mesajdaki "3B tarzında bir oyun olmayacak" sözü low poly'yi bırakmak o
   karakterler gelene kadar bekler ve yüzdeyi yazar. İnmeyen dosya yeniden istenir (`src/core/persist.ts`, seslerle ortak).
 - Modeller nasıl yapılır: `scripts/models/README.md`.
 
-## Zemin ve binalar
+## Şehir: zemin, binalar, sokak eşyaları
 
-- Bütün yüzeyler tek bir doku dizisinde (20 katman): zemin, binalar ve üstlerindeki izler onu paylaşır, blok başına dört çizim.
-  Dosyalar `src/assets/city/`, nasıl yapıldıkları `scripts/city/README.md`.
+Ayrıntısı, denenip olmayanlar ve ölçümler `sehir-devri.md`'de.
+
+- Bütün yüzeyler tek bir doku dizisinde (22 katman), blok başına üç çizim: `ground`, `marks`, `buildings` (binalar ve eşyalar). Dosyalar
+  `src/assets/city/`, nasıl yapıldıkları `scripts/city/README.md`.
 - `src/render/city/`: `material.ts` (iki yüzeyi yüksekliğe göre karıştırır, su birikintisi, dolgu ışığı), `textures.ts` (inene kadar
-  her yüzey ortalama renginde çizilir), `mesh-builder.ts`, `kit.ts`. Şehri kuran: `art/ground.ts`, `art/buildings.ts`.
+  her yüzey ortalama renginde çizilir; yazılı sayfalar oyunun dilinde iner), `mesh-builder.ts`, `kit.ts`, `strips.ts` (bloğun yalnız görünen
+  şeritleri çizilir), `cutaway.ts` (askeri örten bina açılır, ağaç yaprağını döker). Şehri kuran: `art/ground.ts`, `art/buildings.ts`,
+  `art/props/`.
 - Çatlak, çukur, yama, boya, is, yazı gibi izler ayrı bir ağdır (`marks`): döşenen resim tekrar ettiğini belli etmesin diye tek
   seferlik her şey orada.
 - Yüksek grafikte 1024, orta ve düşükte 512 piksel iner. Düşükte kabartma, su ve yansıma yoktur.
-- Kamerayla Asker arasındaki bina kesilince çizgili kapak yerine loş, eşyalı odalar görünür. Kesik yüzler gerçek geometridir
-  (`SECTION`, `art/buildings.ts`); malzeme tek yüzlüdür, iki yüzlü çizim yükü üçte bir artırıyordu. Bütünüyle kesilen parçalar hiç
-  çizilmez (`OCCLUSION.skip`). Odalar bilerek karanlık tutulur
-  (`CITY_LOOK.indoors`): gezilebilir yer sanılmamalı.
 - Sokak lambasının ve varilin ışığını şehrin kendi malzemesi hesaplar (`city/lamp-light.ts`), yere serilen parlak daire kalktı.
   Lambalar gece görüş konisinin dışında da yeri aydınlatır; zombiler orada yine görünmez.
 - Zemin bilerek koyu ve sakin: Asker ile zombiler üstünde seçilmeli. Resimlerin küçük boyları (mipmap) olmazsa uzaktan her şey
   karıncalanır; `tests/render/city/textures.test.ts` bunu denetler.
-
-### Telefon yükü (ölçülen)
-
-| | Eski | Yeni |
-|---|---|---|
-| Şehrin indirmesi (bir kez) | 0 | yüksekte 10,9 MB, orta ve düşükte 2,9 MB |
-| Oyunun tamamı, çevrimdışı saklanan (beta 1.5'e göre) | 15,7 MB | telefon ve tablette 18,6 MB; büyük resimler (10,4 MB) yalnız yüksek ayar kullanınca |
-| Doku belleği (hesap) | 0 | yüksekte ≈ 224 MB, orta ve düşükte ≈ 56 MB |
-| Bina bloğunda üçgen | – | ortalama 21 bin, en çok 31 bin |
-| Bir karede üçgen (gölge ve 14 zombi dahil, aynı yer) | 279 bin | 412 bin |
-| Bir karede çizim | 40 | 39 |
-| Bir karenin süresi, ekran kartı olmadan (kavşak / meydan, yüksek) | 1 | yaklaşık 1,6 / 1,4 kat |
 
 Güncellemede yalnız değişen dosyalar iner: `build/sw.js` adı aynı kalan (`assets/`, adında özeti olan) dosyaları eski önbellekten alır.
 Otomatik kalite artık saniyede bir kareden yavaş ya da kesik kesik çizen cihazı da kurtarır (`AUTO_QUALITY.maxPauses`); önceden o kareleri
@@ -91,8 +79,7 @@ yüzeyleriyle ölçüldü (zemin, iki yöne bakan duvar, izler).
 
 ## Hâlâ low poly olanlar
 
-Sırayla değişecek: araçlar, sokak eşyaları (lambalar, ağaçlar, moloz yığınları, yıkık duvarlar), alev ve patlama parçaları (barut
-fıçısının patlaması dışında), XP küreleri, arayüz simgeleri.
+Sırayla değişecek: alev ve patlama parçaları (barut fıçısının patlaması dışında), XP küreleri, arayüz simgeleri.
 
 ## Denenmeyenler
 
