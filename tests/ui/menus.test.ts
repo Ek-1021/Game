@@ -1133,10 +1133,18 @@ describe('Menus', () => {
         up.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
         vi.advanceTimersByTime(1000);
         up.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
-        up.click();
-        // The press, the step at 0.4 s and four more an eighth of a second apart.
+        up.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+        // The step at 0.4 s and four more an eighth of a second apart; the click that ends the hold is none.
+        expect(run.cheats.damagePct).toBeCloseTo(5 * CHEATS.damageStepPct, 10);
+        expect(value('damage')).toBe('+250%');
+        // A light tap is one step.
+        up.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+        vi.advanceTimersByTime(80);
+        up.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
+        vi.advanceTimersByTime(5);
+        up.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+        vi.advanceTimersByTime(1000);
         expect(run.cheats.damagePct).toBeCloseTo(6 * CHEATS.damageStepPct, 10);
-        expect(value('damage')).toBe('+300%');
         // Held long enough, it reaches the limit and the button goes grey.
         up.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
         vi.advanceTimersByTime(10_000);
@@ -1147,7 +1155,7 @@ describe('Menus', () => {
         lvUp.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', button: 0 }));
         vi.advanceTimersByTime(1000);
         lvUp.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse', button: 0 }));
-        expect(run.player.xp.level).toBe(7);
+        expect(run.player.xp.level).toBe(6);
       } finally {
         vi.useRealTimers();
       }
