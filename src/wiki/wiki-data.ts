@@ -191,7 +191,17 @@ export function keyRarity(key: CardKey): Rarity {
   return cardRarity({ kind: 'upgrade', id: id as UpgradeId });
 }
 
+/** The scenarios worked out so far: thousands of deals each, and always the same, so once is enough for both languages. */
+const scenarios = new Map<string, DealScenario>();
+
 export function dealScenario(id: DealScenarioId, gun: WeaponId | null = null): DealScenario {
+  const key = `${id}:${gun}`;
+  const known = scenarios.get(key) ?? workOutScenario(id, gun);
+  scenarios.set(key, known);
+  return known;
+}
+
+function workOutScenario(id: DealScenarioId, gun: WeaponId | null): DealScenario {
   const { levels, opts } = scenarioInput(id, gun);
   const outcomes = dealOutcomes(levels, opts);
   const cardChance: Partial<Record<CardKey, number>> = {};
