@@ -1613,18 +1613,27 @@ async function cheatTaps(browser) {
   const afterOff = await settled();
   check('cheat taps: sliding off the button ends the hold', heldAgain && off === stillOff && stillOff === afterOff, `${off} as it left, ${stillOff} later, ${afterOff} after the release`);
 
-  const beforeScroll = await value();
-  const top = () => page.$eval('.menu-cheats', (m) => m.scrollTop);
-  const top0 = await top();
-  await touch('touchStart', at.up);
-  for (let i = 1; i <= 10; i++) {
-    await touch('touchMove', { x: at.up.x, y: at.up.y - i * 12 });
-    await page.waitForTimeout(16);
+  // A real finger moves on whatever the page is doing: the moves are sent on time, not each when the last is answered.
+  // Waiting for the answers, a slow machine held the finger still on the button longer than a hold takes.
+  const scrolls = [];
+  for (const rate of [1, 6]) {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+    await page.$eval('[data-cheat="damage"]', (row) => row.scrollIntoView({ block: 'center' }));
+    const before = await settled();
+    const from = await centre('up');
+    const top = () => page.$eval('.menu-cheats', (m) => Math.round(m.scrollTop));
+    const top0 = await top();
+    const sent = [touch('touchStart', from)];
+    for (let i = 1; i <= 10; i++) {
+      await page.waitForTimeout(16);
+      sent.push(touch('touchMove', { x: from.x, y: from.y - i * 12 }));
+    }
+    sent.push(touch('touchEnd'));
+    await Promise.all(sent);
+    scrolls.push({ rate, px: (await until(page, (y) => document.querySelector('.menu-cheats').scrollTop > y, top0)) ? (await top()) - top0 : 0, steps: (await settled()) - before });
   }
-  await touch('touchEnd');
-  const afterScroll = await settled();
-  const top1 = await top();
-  check('cheat taps: a scroll that starts on a button changes nothing', top1 > top0 && afterScroll === beforeScroll, `scrolled ${Math.round(top1 - top0)} px, value ${beforeScroll} → ${afterScroll}`);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  check('cheat taps: a scroll that starts on a button changes nothing, on a slowed page too', scrolls.every((r) => r.px > 0 && r.steps === 0), JSON.stringify(scrolls));
 
   check('cheat taps: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
@@ -1656,13 +1665,16 @@ async function guns(browser, engine) {
   await until(page, () => window.__app.screen === 'playing');
 
   // The military drum (Z4): the M4A1 at level 1, then the legendary attachment.
-  await run(() => {
+  const drum = await run(() => {
     const r = window.__app.run;
     r.cheatGun('rifle');
     r.applyUpgrade({ kind: 'attachment', id: 'militaryDrum' });
+    return { mag: r.player.stats.magazine, ammo: r.player.ammo };
   });
-  const drumShown = await until(page, () => document.querySelector('.ammo .ammo-num')?.textContent === '100/100');
-  const drum = await run(() => ({ mag: window.__app.run.player.stats.magazine, ammo: window.__app.run.player.ammo, counter: document.querySelector('.ammo .ammo-num')?.textContent }));
+  // Play goes on meanwhile and the soldier may have fired: the counter shows what is left of the 100. The first long
+  // gun brings its model and pictures to the graphics card: seconds, drawn in software.
+  const drumShown = await until(page, () => document.querySelector('.ammo .ammo-num')?.textContent === `${window.__app.run.player.ammo}/100`, null, 30000);
+  drum.counter = await page.textContent('.ammo .ammo-num');
   check(`guns (${engine}): the military drum gives the M4A1 100 rounds, on the counter too`, drumShown && drum.mag === 100 && drum.ammo === 100, JSON.stringify(drum));
 
   // The Guns cheat asks before the shotgun takes the M4A1's slot (Z3).
