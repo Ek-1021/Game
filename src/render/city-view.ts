@@ -143,6 +143,7 @@ export class CityView implements AppSystem {
   onQuality(profile: QualityProfile): void {
     const changed = (profile.level === 'low') !== (this.quality.level === 'low');
     this.quality = profile;
+    this.textures.onQuality(profile.level);
     if (changed) {
       const old = this.materials;
       this.materials = this.makeMaterials();

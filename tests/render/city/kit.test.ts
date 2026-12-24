@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { parseKit, pieceOf } from '../../../src/render/city/kit';
+import { MeshBuilder } from '../../../src/render/city/mesh-builder';
+import { LAYER, PICTURES, SURFACES } from '../../../src/render/city/pictures';
+import { kit, kitBytes } from '../city-stuff';
+
+describe('the kit file', () => {
+  it('holds whole pieces: indices inside their piece, surfaces that exist, true bounds', () => {
+    for (const [name, p] of Object.entries(kit.pieces)) {
+      expect(p.indices % 3, name).toBe(0);
+      expect(p.indices / 3, `${name} triangles`).toBeLessThanOrEqual(560);
+      let top = 0;
+      for (let k = 0; k < p.indices; k++) top = Math.max(top, kit.index[p.firstIndex + k]!);
+      expect(top, name).toBe(p.count - 1);
+      for (let k = p.first; k < p.first + p.count; k++) {
+        if (kit.colour[k * 4 + 3]! >= SURFACES.length) throw new Error(`${name}: surface ${kit.colour[k * 4 + 3]}`);
+        for (let a = 0; a < 3; a++) {
+          const v = kit.position[k * 4 + a]! * kit.scale;
+          if (v < p.min[a]! - 1e-3 || v > p.max[a]! + 1e-3) throw new Error(`${name} out of bounds`);
+        }
+      }
+    }
+  });
+
+  it('refuses anything else', () => {
+    const junk = kitBytes.slice(0);
+    new Uint8Array(junk)[0] = 0;
+    expect(() => parseKit(junk)).toThrow('not a kit file');
+    expect(() => pieceOf(kit, 'spire')).toThrow('spire');
+  });
+});
+
+describe('MeshBuilder', () => {
+  /** How well each triangle's winding agrees with its corners' normals (the least of all). */
+  function facing(b: MeshBuilder): number {
+    const g = b.build();
+    const [p, n, i] = [g.getAttribute('position'), g.getAttribute('normal'), g.getIndex()!];
+    let least = 1;
+    for (let t = 0; t < i.count; t += 3) {
+      const [a, c, d] = [i.getX(t), i.getX(t + 1), i.getX(t + 2)];
+      const u = [p.getX(c) - p.getX(a), p.getY(c) - p.getY(a), p.getZ(c) - p.getZ(a)] as const;
+      const v = [p.getX(d) - p.getX(a), p.getY(d) - p.getY(a), p.getZ(d) - p.getZ(a)] as const;
+      const x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]] as const;
+      const len = Math.hypot(...x) || 1;
+      least = Math.min(least, (x[0] * n.getX(a) + x[1] * n.getY(a) + x[2] * n.getZ(a)) / len);
+    }
+    return least;
+  }
+
+  it('turns, tips, stretches and mirrors a piece without turning it inside out', () => {
+    for (const scale of [1, [1.3, 0.8, 1], [-1, 1, 1]] as const) {
+      const b = new MeshBuilder();
+      b.piece(kit, pieceOf(kit, 'top_1'), { x: 3, y: 1, z: -2, yaw: 0.7, tip: 0.2, scale });
+      expect(facing(b), String(scale)).toBeGreaterThan(0);
+    }
+  });
+
+  it('winds a quad to face its normal whichever way its corners are given', () => {
+    for (const up of [1, -1]) {
+      const b = new MeshBuilder();
+      b.floor(0, 0, 2, 3, 0, { layer: LAYER.concrete }, [0, 0], up > 0);
+      expect(facing(b)).toBeCloseTo(1);
+    }
+  });
+
+  it('packs a corner into 32 bytes: tint as its root, opacity, surface', () => {
+    const b = new MeshBuilder();
+    b.lay(PICTURES.oil_1, 5, 6, 0.1, 0, { tint: [0.25, 1, 0], extra: 0.5 });
+    const g = b.build();
+    let size = 0;
+    for (const a of Object.values(g.attributes)) size += (a.array as Uint8Array).BYTES_PER_ELEMENT * a.itemSize;
+    expect(size).toBe(32);
+    const t = g.getAttribute('tint');
+    expect([t.getX(0), t.getY(0), t.getZ(0), t.getW(0)].map((v) => Math.round(v * 100) / 100)).toEqual([0.5, 1, 0, 0.5]);
+    expect(g.getAttribute('surf').getX(0)).toBe(LAYER.marks);
+  });
+});

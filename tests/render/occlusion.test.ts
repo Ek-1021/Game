@@ -1,9 +1,6 @@
-import { Color, PerspectiveCamera, ShaderLib, UniformsUtils, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
+import { PerspectiveCamera, ShaderLib, UniformsUtils, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  CAP,
-  capPatch,
-  capPlanePoint,
   createOcclusionUniforms,
   OCCLUSION,
   occlusionAt,
@@ -68,41 +65,6 @@ describe('occlusionPatch', () => {
     near.apply(b);
     expect(a.fragmentShader).not.toContain(String(OCCLUSION.near.low));
     expect(b.fragmentShader).toContain(String(OCCLUSION.near.low));
-  });
-
-  it('paints back faces as one flat, unshadowed section cap so a cut building reads as a solid block', () => {
-    const shader = shaderOf('standard');
-    const color = new Color(0.1, 0.2, 0.3);
-    const line = new Color(0.2, 0.3, 0.4);
-    const u = createOcclusionUniforms();
-    const p = capPatch(u, color, line);
-    p.apply(shader);
-    expect(p.key).toBe('cap');
-    // The hatch is laid out on the cut plane seen through the camera (capPlanePoint).
-    expect(shader.uniforms.uCapCam).toBe(u.uOcclCam);
-    expect(shader.fragmentShader).toContain(String(CAP.planeY));
-    expect(shader.vertexShader).toContain('vCapWorld');
-    // The cap (base colour with a diagonal section hatch) replaces the lit result: the cut-away
-    // upper floors are still in the shadow map and must not darken it.
-    expect(shader.fragmentShader).toMatch(/if \(!gl_FrontFacing\) \{[^}]*outgoingLight = mix\(uCapColor, uCapLine, [^}]*\}\s*#include <opaque_fragment>/);
-    expect((shader.uniforms.uCapColor as { value: Color }).value).toBe(color);
-    expect((shader.uniforms.uCapLine as { value: Color }).value).toBe(line);
-  });
-});
-
-describe('capPlanePoint (where the cap hatch is drawn)', () => {
-  it('projects a back face along the view ray onto the cut plane, so walls at any depth share one flat hatch', () => {
-    const cam = new Vector3(3, 25, 15);
-    const onRay = (t: number) => cam.clone().lerp(new Vector3(1, 0.5, 2), t);
-    const a = capPlanePoint(onRay(0.9), cam);
-    const b = capPlanePoint(onRay(0.97), cam);
-    expect(a.x).toBeCloseTo(b.x, 6);
-    expect(a.y).toBeCloseTo(b.y, 6);
-    // A point on the plane maps to itself.
-    const p = new Vector3(-4, CAP.planeY, 7);
-    const q = capPlanePoint(p, cam);
-    expect(q.x).toBeCloseTo(-4, 6);
-    expect(q.y).toBeCloseTo(7, 6);
   });
 });
 

@@ -12,7 +12,7 @@ import type { BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PAL } from '../../src/config/palette';
 import { linear } from '../../src/render/art/geo';
-import { buildProp, PROP_LAYER, PROP_TYPES, PROP_VARIANTS } from '../../src/render/art/props';
+import { buildProp, isSolid, PROP_TYPES, PROP_VARIANTS } from '../../src/render/art/props';
 import { PROP_AO } from '../../src/render/city-chunk';
 import type { PropType } from '../../src/sim/city-layout';
 import {
@@ -178,11 +178,13 @@ function sizesOf(type: PropType): number[] {
   return out;
 }
 
-const SOLID = PROP_TYPES.filter((t) => PROP_LAYER[t] === 'solid');
+const SOLID = PROP_TYPES;
 
 describe('prop shapes follow the art', () => {
   it('lists prop types in the order the art seeds its templates with', () => {
-    expect([...PROP_TYPE_ORDER]).toEqual([...PROP_TYPES]);
+    // (what lies flat on the ground comes last there, and has no model)
+    expect(PROP_TYPE_ORDER.slice(0, PROP_TYPES.length)).toEqual([...PROP_TYPES]);
+    expect(PROP_TYPE_ORDER.slice(PROP_TYPES.length).some(isSolid)).toBe(false);
   });
 
   it('builds templates at the size the shapes assume', () => {
@@ -194,9 +196,10 @@ describe('prop shapes follow the art', () => {
   });
 
   it('gives decals and passable props no shape', () => {
-    for (const type of PROP_TYPES) {
-      if (PROP_LAYER[type] === 'solid' && !PASSABLE.includes(type)) continue;
-      for (let v = 0; v < PROP_VARIANTS[type]; v++) expect(propShapes(type, v, 1), `${type}/${v}`).toEqual([]);
+    for (const type of PROP_TYPE_ORDER) {
+      const solid = isSolid(type);
+      if (solid && !PASSABLE.includes(type)) continue;
+      for (let v = 0; v < (solid ? PROP_VARIANTS[type] : 1); v++) expect(propShapes(type, v, 1), `${type}/${v}`).toEqual([]);
     }
   });
 

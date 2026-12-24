@@ -2,7 +2,7 @@ import { Box3, type BufferGeometry, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../../src/core/rng';
 import { triCount } from '../../src/render/art/geo';
-import { buildProp, LAMP_HEADS, PROP_LAYER, PROP_TYPES, PROP_VARIANTS, propSizeKind } from '../../src/render/art/props';
+import { buildProp, LAMP_HEADS, PROP_TYPES, PROP_VARIANTS, propSizeKind } from '../../src/render/art/props';
 
 function bounds(g: BufferGeometry): Box3 {
   g.computeBoundingBox();
@@ -22,7 +22,6 @@ describe('buildProp contract', () => {
         expect(tris, `${type}/${v} triangles`).toBeLessThanOrEqual(type === 'fountain' ? 1400 : 900);
         const b = bounds(g);
         expect(b.min.y, `${type}/${v} below ground`).toBeGreaterThanOrEqual(-0.03);
-        if (PROP_LAYER[type] !== 'solid') expect(b.max.y, `${type}/${v} decal height`).toBeLessThanOrEqual(0.04);
         const again = buildProp(type, v, new Rng(5), sizeArg);
         expect(Array.from(again.getAttribute('position').array)).toEqual(Array.from(g.getAttribute('position').array));
       }

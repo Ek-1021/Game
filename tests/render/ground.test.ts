@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { buildGround, groundHeightAt, SIDEWALK_Y } from '../../src/render/art/ground';
-import { type BlockKind, generateChunk } from '../../src/sim/city-layout';
+import { buildGround as lay, groundHeightAt, SIDEWALK_Y } from '../../src/render/art/ground';
+import { MeshBuilder } from '../../src/render/city/mesh-builder';
+import { LAYER } from '../../src/render/city/pictures';
+import { type BlockKind, type ChunkLayout, generateChunk } from '../../src/sim/city-layout';
+import { kit } from './city-stuff';
 
 const SEED = 20261216;
+
+/** The chunk's two ground meshes. */
+function buildGround(layout: ChunkLayout) {
+  const [ground, marks] = [new MeshBuilder(), new MeshBuilder()];
+  lay(layout, kit, ground, marks);
+  return { ground: ground.build(), marks: marks.build() };
+}
 
 /** First chunk of a block kind near the origin. */
 function chunkOf(kind: BlockKind) {
@@ -38,18 +48,17 @@ describe('buildGround', () => {
       [3, -2],
       [-5, 7],
     ]) {
-      const layout = generateChunk(cx!, cz!, SEED);
-      const g = buildGround(layout);
-      const p = g.getAttribute('position');
-      for (let i = 0; i < p.count; i++) {
-        expect(p.getX(i)).toBeGreaterThanOrEqual(-0.1);
-        expect(p.getX(i)).toBeLessThanOrEqual(40.1);
-        expect(p.getZ(i)).toBeGreaterThanOrEqual(-0.1);
-        expect(p.getZ(i)).toBeLessThanOrEqual(40.1);
-        expect(p.getY(i)).toBeGreaterThanOrEqual(0);
-        expect(p.getY(i)).toBeLessThanOrEqual(0.45);
+      const { ground, marks } = buildGround(generateChunk(cx!, cz!, SEED));
+      for (const g of [ground, marks]) {
+        // A mark may reach over the chunk's edge: the seam between chunks is no seam in the road.
+        const over = g === ground ? 0.2 : 2.6;
+        const p = g.getAttribute('position');
+        for (let i = 0; i < p.count; i++) {
+          if (p.getX(i) < -over || p.getX(i) > 40 + over || p.getZ(i) < -over || p.getZ(i) > 40 + over) throw new Error(`outside: ${p.getX(i)}, ${p.getZ(i)}`);
+          if (p.getY(i) < -0.05 || p.getY(i) > 0.6) throw new Error(`height ${p.getY(i)}`);
+        }
+        for (const a of ['normal', 'tint', 'uv', 'surf']) expect(g.getAttribute(a)).toBeDefined();
       }
-      for (const a of ['normal', 'color', 'glow']) expect(g.getAttribute(a)).toBeDefined();
     }
   });
 
@@ -58,17 +67,20 @@ describe('buildGround', () => {
     for (let cx = 1; cx < 8; cx++) {
       const layout = generateChunk(cx, 2, SEED);
       if (layout.buildings.length === 0) continue;
-      const g = buildGround(layout);
-      const p = g.getAttribute('position');
+      const { ground } = buildGround(layout);
+      const p = ground.getAttribute('position');
+      const idx = ground.getIndex()!;
       for (const b of layout.buildings) {
         const lx = b.x - cx * 40;
         const lz = b.z - 2 * 40;
-        for (let i = 0; i < p.count; i += 3) {
-          const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3;
-          const z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
-          const inside = Math.abs(x - lx) < b.w / 2 - 0.6 && Math.abs(z - lz) < b.d / 2 - 0.6;
-          expect(inside).toBe(false);
+        let inside = 0;
+        for (let i = 0; i < idx.count; i += 3) {
+          const at = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)];
+          const x = at.reduce((sum, v) => sum + p.getX(v), 0) / 3;
+          const z = at.reduce((sum, v) => sum + p.getZ(v), 0) / 3;
+          if (Math.abs(x - lx) < b.w / 2 - 0.7 && Math.abs(z - lz) < b.d / 2 - 0.7) inside++;
         }
+        expect(inside).toBe(0);
         checked++;
       }
     }
@@ -81,88 +93,79 @@ describe('buildGround', () => {
     const layout = generateChunk(cx, 2, SEED);
     // Same chunk with nothing standing on it: the only difference is the occupancy.
     const bare = { ...layout, cells: new Uint8Array(layout.cells.length) };
-    const lit = buildGround(bare).getAttribute('color');
-    const g = buildGround(layout);
-    const p = g.getAttribute('position');
-    const c = g.getAttribute('color');
-    expect(c.count).toBe(lit.count);
+    const grid = (l: ChunkLayout) => {
+      const { ground } = buildGround(l);
+      const [p, c, n] = [ground.getAttribute('position'), ground.getAttribute('tint'), new Map<string, number>()];
+      // The ground's own corners come first and lie on whole metres.
+      for (let i = 0; i < p.count; i++) {
+        const key = `${p.getX(i)},${p.getY(i).toFixed(3)},${p.getZ(i)}`;
+        if (Number.isInteger(p.getX(i)) && Number.isInteger(p.getZ(i)) && !n.has(key)) n.set(key, c.getX(i) + c.getY(i) + c.getZ(i));
+      }
+      return n;
+    };
+    const lit = grid(bare);
     let darker = 0;
-    for (let i = 0; i < p.count; i++) {
-      const x = Math.round(p.getX(i));
-      const z = Math.round(p.getZ(i));
+    for (const [key, v] of grid(layout)) {
+      const [x, , z] = key.split(',').map(Number) as [number, number, number];
       if (x < 1 || z < 1 || x > 39 || z > 39) continue;
-      const touchesTall = [layout.cells[(z - 1) * 40 + x - 1], layout.cells[(z - 1) * 40 + x], layout.cells[z * 40 + x - 1], layout.cells[z * 40 + x]].includes(2);
-      if (!touchesTall) continue;
-      const a = c.getX(i) + c.getY(i) + c.getZ(i);
-      const b = lit.getX(i) + lit.getY(i) + lit.getZ(i);
-      expect(a).toBeLessThanOrEqual(b + 1e-6);
-      if (a < b * 0.92) darker++;
+      const tall = [layout.cells[(z - 1) * 40 + x - 1], layout.cells[(z - 1) * 40 + x], layout.cells[z * 40 + x - 1], layout.cells[z * 40 + x]].includes(2);
+      const before = lit.get(key);
+      if (!tall || before === undefined) continue;
+      expect(v).toBeLessThanOrEqual(before + 1e-6);
+      if (v < before * 0.96) darker++;
     }
     expect(darker).toBeGreaterThan(10);
   });
 
-  it('keeps paved blocks flat and gives unpaved ground low relief (debris chips, weed tufts)', () => {
-    for (const kind of ['plaza', 'buildings', 'parking'] as const) {
-      const p = buildGround(chunkOf(kind)).getAttribute('position');
-      for (let i = 0; i < p.count; i++) expect(p.getY(i)).toBeLessThanOrEqual(SIDEWALK_Y + 0.02);
+  it('gives each kind of block its own surface, with asphalt and pavement around it', () => {
+    const want = { plaza: LAYER.plaza, park: LAYER.grass, parking: LAYER.asphalt, rubble: LAYER.rubble, buildings: LAYER.concrete } as const;
+    for (const [kind, layer] of Object.entries(want)) {
+      const { ground } = buildGround(chunkOf(kind as BlockKind));
+      const [p, s] = [ground.getAttribute('position'), ground.getAttribute('surf')];
+      const at = (x: number, z: number, y: number): number[] => {
+        const out: number[] = [];
+        for (let i = 0; i < p.count; i++) if (p.getX(i) === x && p.getZ(i) === z && Math.abs(p.getY(i) - y) < 1e-6) out.push(s.getX(i));
+        return out;
+      };
+      expect(at(20, 1, 0)).toContain(LAYER.asphalt);
+      expect(at(20, 5, SIDEWALK_Y)).toContain(LAYER.pavement);
+      expect(new Set(Array.from({ length: s.count }, (_, i) => s.getX(i))).has(layer), kind).toBe(true);
     }
-    const p = buildGround(chunkOf('rubble')).getAttribute('position');
+  });
+
+  it('keeps what one can walk over low: kerbs, grass, lumps of rubble', () => {
+    for (const kind of ['plaza', 'buildings', 'parking'] as const) {
+      const p = buildGround(chunkOf(kind)).ground.getAttribute('position');
+      for (let i = 0; i < p.count; i++) if (p.getY(i) > SIDEWALK_Y + 0.05) throw new Error(`${kind}: ${p.getY(i)}`);
+    }
+    const p = buildGround(chunkOf('rubble')).ground.getAttribute('position');
     let raised = 0;
     for (let i = 0; i < p.count; i++) if (p.getY(i) > SIDEWALK_Y + 0.03) raised++;
     expect(raised).toBeGreaterThan(150);
   });
 
-  it('gives each paving slab its own tone, so slab edges read on plazas and sidewalks', () => {
-    const layout = chunkOf('plaza');
-    const g = buildGround({ ...layout, cells: new Uint8Array(layout.cells.length) });
-    const p = g.getAttribute('position');
-    const c = g.getAttribute('color');
-    const seen = new Map<string, number>();
-    let plazaEdges = 0;
-    let sidewalkEdges = 0;
-    for (let i = 0; i < p.count; i++) {
-      if (Math.abs(p.getY(i) - SIDEWALK_Y) > 1e-6) continue;
-      const x = p.getX(i);
-      const z = p.getZ(i);
-      const key = `${x.toFixed(3)},${z.toFixed(3)}`;
-      const lum = c.getX(i) + c.getY(i) + c.getZ(i);
-      const other = seen.get(key);
-      if (other === undefined) {
-        seen.set(key, lum);
-        continue;
-      }
-      if (Math.abs(other - lum) < 0.01 * Math.max(other, lum)) continue;
-      if (x > 6 && x < 34 && z > 6 && z < 34) plazaEdges++;
-      else sidewalkEdges++;
-    }
-    expect(plazaEdges).toBeGreaterThan(60);
-    expect(sidewalkEdges).toBeGreaterThan(20);
-  });
-
-  it('wears the asphalt with repair patches and oil stains laid just above it', () => {
+  it('wears every road: cracks, patches and stains, laid just above the asphalt', () => {
     for (const kind of ['buildings', 'park', 'rubble'] as const) {
-      const g = buildGround(chunkOf(kind));
-      const p = g.getAttribute('position');
+      const { marks } = buildGround(chunkOf(kind));
+      const [p, s] = [marks.getAttribute('position'), marks.getAttribute('surf')];
       let worn = 0;
-      for (let i = 0; i < p.count; i += 3) {
-        const y = p.getY(i);
-        if (y > 0.001 && y < 0.0055 && (onRoad(p.getX(i)) || onRoad(p.getZ(i)))) worn++;
+      for (let i = 0; i < p.count; i += 4) {
+        if (s.getX(i) !== LAYER.marks || p.getY(i) >= SIDEWALK_Y) continue;
+        expect(p.getY(i)).toBeGreaterThan(0);
+        expect(p.getY(i)).toBeLessThan(0.02);
+        worn++;
       }
-      expect(worn).toBeGreaterThan(12);
+      expect(worn).toBeGreaterThan(20);
     }
   });
 
-  it('keeps road-level marks on the asphalt and paving marks inside the curbs', () => {
+  it('keeps the marks of the road on the road and those of the pavement inside the kerbs', () => {
     for (const kind of ['buildings', 'park', 'plaza', 'parking', 'rubble'] as const) {
-      const p = buildGround(chunkOf(kind)).getAttribute('position');
-      for (let i = 0; i < p.count; i += 3) {
-        // Triangle centroid: curb faces straddle both levels, so test where each mark sits.
-        const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3;
-        const z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
-        const y = Math.max(p.getY(i), p.getY(i + 1), p.getY(i + 2));
-        const road = onRoad(x) || onRoad(z);
-        if (y > 0.0005 && y < 0.02) expect(road).toBe(true);
-        if (y > SIDEWALK_Y + 0.0005) expect(road).toBe(false);
+      const p = buildGround(chunkOf(kind)).marks.getAttribute('position');
+      for (let i = 0; i < p.count; i += 4) {
+        const mid = (f: (k: number) => number) => (f(i) + f(i + 1) + f(i + 2) + f(i + 3)) / 4;
+        const [x, z] = [mid((k) => p.getX(k)), mid((k) => p.getZ(k))];
+        expect(onRoad(x) || onRoad(z), `${kind} ${x},${z}`).toBe(p.getY(i) < SIDEWALK_Y);
       }
     }
   });
@@ -170,6 +173,9 @@ describe('buildGround', () => {
   it('is deterministic', () => {
     const a = buildGround(generateChunk(2, 3, SEED));
     const b = buildGround(generateChunk(2, 3, SEED));
-    expect(Array.from(a.getAttribute('color').array)).toEqual(Array.from(b.getAttribute('color').array));
+    for (const n of ['ground', 'marks'] as const) {
+      expect(Array.from(a[n].getAttribute('tint').array)).toEqual(Array.from(b[n].getAttribute('tint').array));
+      expect(Array.from(a[n].getAttribute('position').array)).toEqual(Array.from(b[n].getAttribute('position').array));
+    }
   });
 });

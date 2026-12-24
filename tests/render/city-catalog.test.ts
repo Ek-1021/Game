@@ -2,6 +2,8 @@ import { Box3, Mesh, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PROP_TYPES, PROP_VARIANTS } from '../../src/render/art/props';
 import { buildingGallery, chunkGallery, PROP_CATEGORIES, propGallery } from '../../src/render/art/city-catalog';
+import { CityTextures } from '../../src/render/city/textures';
+import { kit } from './city-stuff';
 
 function items(root: Object3D): Mesh[] {
   const out: Mesh[] = [];
@@ -10,6 +12,8 @@ function items(root: Object3D): Mesh[] {
   });
   return out;
 }
+
+const stuff = { kit, textures: new CityTextures() };
 
 describe('city galleries for the lab', () => {
   it('files every prop type under exactly one category', () => {
@@ -38,14 +42,14 @@ describe('city galleries for the lab', () => {
 
   it('shows each building style in three states of ruin', () => {
     for (const style of ['shop', 'apartment', 'tower']) {
-      const shown = items(buildingGallery(style));
+      const shown = items(buildingGallery(style, stuff));
       expect(new Set(shown.map((m) => m.userData.item)).size).toBe(3);
     }
   });
 
   it('builds a whole city block of the asked kind, centred on the origin', () => {
     for (const kind of ['buildings', 'park', 'plaza', 'parking', 'rubble']) {
-      const root = chunkGallery(kind, 0);
+      const root = chunkGallery(kind, stuff, 0);
       expect(root.userData.kind).toBe(kind);
       // Chunk-local [0, 40] lands on [-20, 20]; the ground spans the block.
       const block = root.getObjectByName('ground')!.parent!;

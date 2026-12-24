@@ -4,6 +4,7 @@ import { buildChunkGeometry, PropTemplates } from '../../src/render/city-chunk';
 import { triCount } from '../../src/render/art/geo';
 import { SIDEWALK_Y } from '../../src/render/art/ground';
 import { LAMP_HEADS } from '../../src/render/art/props';
+import { kit } from './city-stuff';
 import { assembleChunk, CHUNK_SIZE, type ChunkLayout, generateChunk, type PropPlacement } from '../../src/sim/city-layout';
 
 const templates = new PropTemplates({ aoSamples: 4 });
@@ -32,7 +33,7 @@ describe('buildChunkGeometry', () => {
       [-3, 2],
       [5, -4],
     ] as const) {
-      const g = buildChunkGeometry(generateChunk(cx, cz, 7), templates);
+      const g = buildChunkGeometry(generateChunk(cx, cz, 7), templates, kit);
       for (const layer of [g.ground, g.props, g.buildings]) {
         const b = bounds(layer);
         expect(b.min.x).toBeGreaterThanOrEqual(-1.5);
@@ -48,26 +49,35 @@ describe('buildChunkGeometry', () => {
   it('stands props on the sidewalk height inside the curbs and on the asphalt outside', () => {
     const ox = 2 * CHUNK_SIZE;
     const oz = -CHUNK_SIZE;
-    const onSidewalk = buildChunkGeometry(synthetic(2, -1, [{ type: 'bench', x: ox + 5, z: oz + 20, rot: 0, variant: 0, scale: 1 }]), templates);
+    const onSidewalk = buildChunkGeometry(synthetic(2, -1, [{ type: 'bench', x: ox + 5, z: oz + 20, rot: 0, variant: 0, scale: 1 }]), templates, kit);
     expect(bounds(onSidewalk.props).min.x).toBeGreaterThan(3);
-    const onRoad = buildChunkGeometry(synthetic(2, -1, [{ type: 'bench', x: ox + 2, z: oz + 20, rot: 0, variant: 0, scale: 1 }]), templates);
+    const onRoad = buildChunkGeometry(synthetic(2, -1, [{ type: 'bench', x: ox + 2, z: oz + 20, rot: 0, variant: 0, scale: 1 }]), templates, kit);
     // Same model, lifted by exactly the curb height (the model's own feet may dip a hair below y = 0).
     expect(bounds(onSidewalk.props).min.y - bounds(onRoad.props).min.y).toBeCloseTo(SIDEWALK_Y, 5);
     expect(Math.abs(bounds(onRoad.props).min.y)).toBeLessThan(0.01);
   });
 
-  it('puts road markings in the ground layer and puddles in the glass layer', () => {
-    const bare = buildChunkGeometry(synthetic(0, 0, []), templates);
+  it('lays road markings on the ground as marks, and wets the ground where the layout has a puddle', () => {
+    const bare = buildChunkGeometry(synthetic(0, 0, []), templates, kit);
     const marked = buildChunkGeometry(
       synthetic(0, 0, [
         { type: 'crosswalk', x: 2, z: 20, rot: 0, variant: 0, scale: 1 },
         { type: 'puddle', x: 20, z: 2, rot: 0, variant: 0, scale: 1 },
       ]),
       templates,
+      kit,
     );
-    expect(triCount(marked.ground)).toBeGreaterThan(triCount(bare.ground));
+    expect(triCount(marked.marks)).toBeGreaterThan(triCount(bare.marks));
     expect(triCount(marked.props)).toBe(0);
-    expect(triCount(marked.glass)).toBeGreaterThan(0);
+    // The tint's fourth number: 1 dry … 0 under water.
+    const dry = (g: BufferGeometry): number => {
+      const [p, t] = [g.getAttribute('position'), g.getAttribute('tint')];
+      let least = 1;
+      for (let i = 0; i < p.count; i++) if (p.getX(i) === 20 && p.getZ(i) === 2) least = Math.min(least, t.getW(i));
+      return least;
+    };
+    expect(dry(marked.ground)).toBeLessThan(0.2);
+    expect(dry(marked.ground)).toBeLessThan(dry(bare.ground));
   });
 
   it('lights the lamp head only on streetlights whose light spot is on', () => {
@@ -75,9 +85,9 @@ describe('buildChunkGeometry', () => {
     const lamp: PropPlacement = { type: 'streetlight', x: 5, z: 12, rot, variant: 0, scale: 1 };
     const arm = (LAMP_HEADS[0] as { z: number }).z;
     const head = { x: 5 + Math.sin(rot) * arm, z: 12 + Math.cos(rot) * arm };
-    const off = buildChunkGeometry(synthetic(0, 0, [lamp], [{ ...head, on: false, kind: 'street' }]), templates);
+    const off = buildChunkGeometry(synthetic(0, 0, [lamp], [{ ...head, on: false, kind: 'street' }]), templates, kit);
     expect(glowing(off.props)).toHaveLength(0);
-    const on = buildChunkGeometry(synthetic(0, 0, [lamp], [{ ...head, on: true, kind: 'street' }]), templates);
+    const on = buildChunkGeometry(synthetic(0, 0, [lamp], [{ ...head, on: true, kind: 'street' }]), templates, kit);
     const lit = glowing(on.props);
     expect(lit.length).toBeGreaterThan(0);
     const pos = on.props.getAttribute('position');
@@ -88,13 +98,15 @@ describe('buildChunkGeometry', () => {
     }
   });
 
-  it('places buildings and their windows', () => {
+  it('places buildings and what is on their walls', () => {
     const layout = generateChunk(1, 1, 3);
     const withBuildings = layout.buildings.length > 0 ? layout : generateChunk(2, 1, 3);
     expect(withBuildings.buildings.length).toBeGreaterThan(0);
-    const g = buildChunkGeometry(withBuildings, templates);
+    const g = buildChunkGeometry(withBuildings, templates, kit);
     expect(triCount(g.buildings)).toBeGreaterThan(500);
-    expect(triCount(g.glass)).toBeGreaterThan(20);
+    const bare = buildChunkGeometry({ ...withBuildings, buildings: [] }, templates, kit);
+    expect(triCount(bare.buildings)).toBe(0);
+    expect(triCount(g.marks)).toBeGreaterThan(triCount(bare.marks) + 40);
   });
 });
 

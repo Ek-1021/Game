@@ -18,7 +18,7 @@ function tiny(): BufferGeometry {
 }
 
 function tinyChunk(key: string, disposed: string[]): ChunkGeometry {
-  const g = { ground: tiny(), props: tiny(), buildings: tiny(), glass: tiny() };
+  const g = { ground: tiny(), props: tiny(), buildings: tiny(), marks: tiny() };
   g.ground.addEventListener('dispose', () => disposed.push(key));
   return g;
 }

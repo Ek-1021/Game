@@ -87,7 +87,10 @@ export class CityTextures {
   async load(level: QualityLevel, get: FetchBlob = fetchBlob, net: EventTarget = window): Promise<void> {
     const run = ++this.run;
     this.last = { level, get, net };
-    this.ready.length = 0;
+    for (const j of this.ready.splice(0)) (j.texture.image as unknown as ImageBitmap).close();
+    // The pictures shown so far stay until the new ones are complete.
+    if (this.arrays && this.arrays.color !== this.uniforms.uCityColor.value) this.dropArrays();
+    this.arrays = null;
     this.copied = 0;
     this.left = { color: SURFACES.length, detail: SURFACES.length };
     const link = new Reconnections(net);
@@ -103,6 +106,12 @@ export class CityTextures {
     };
     await Promise.all(SURFACES.flatMap((s, i) => [one(s.name, true, i), one(s.name, false, i)]));
     link.close();
+  }
+
+  /** Fetches the other size when the graphics setting asks for it. */
+  onQuality(level: QualityLevel): void {
+    const l = this.last;
+    if (l && (l.level === 'high') !== (level === 'high')) void this.load(level, l.get, l.net);
   }
 
   /** Copies what has come to the graphics card; swaps the pictures in when the last one is there. */
@@ -142,6 +151,10 @@ export class CityTextures {
     for (const j of this.ready.splice(0)) (j.texture.image as unknown as ImageBitmap).close();
     this.uniforms.uCityColor.value.dispose();
     this.uniforms.uCityDetail.value.dispose();
+    this.dropArrays();
+  }
+
+  private dropArrays(): void {
     this.arrays?.color.dispose();
     this.arrays?.detail.dispose();
   }

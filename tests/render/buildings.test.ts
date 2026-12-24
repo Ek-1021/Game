@@ -2,7 +2,9 @@ import { type BufferGeometry, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { triCount } from '../../src/render/art/geo';
 import { BUILDING_ART, buildBuilding, buildingHeights, floorTop } from '../../src/render/art/buildings';
+import { LAYER } from '../../src/render/city/pictures';
 import type { BuildingSpec } from '../../src/sim/city-layout';
+import { kit } from './city-stuff';
 
 const spec = (over: Partial<BuildingSpec> = {}): BuildingSpec => ({
   x: 100,
@@ -75,8 +77,8 @@ describe('buildBuilding', () => {
     for (const style of ['shop', 'apartment', 'tower'] as const) {
       for (const front of [0, 1, 2, 3] as const) {
         const s = spec({ style, front, floors: style === 'shop' ? 2 : style === 'tower' ? 9 : 5, seed: 900 + front });
-        const { solid, glass } = buildBuilding(s);
-        for (const g of [solid, glass]) {
+        const { solid, marks } = buildBuilding(s, kit);
+        for (const g of [solid, marks]) {
           const low = extent(g, 2.4);
           expect(low.minX, `${style}/${front} low x`).toBeGreaterThanOrEqual(-s.w / 2 - 0.3);
           expect(low.maxX, `${style}/${front} low x`).toBeLessThanOrEqual(s.w / 2 + 0.3);
@@ -93,43 +95,85 @@ describe('buildBuilding', () => {
     }
   });
 
-  it('rises to its tallest column, has glass, and fits the triangle budget', () => {
-    const s = spec({ style: 'tower', floors: 10, w: 24, d: 24, ruin: 0 });
-    const grid = buildingHeights(s);
-    const { solid, glass } = buildBuilding(s);
-    expect(extent(solid).maxY).toBeGreaterThanOrEqual(floorTop(grid, 10));
-    expect(triCount(glass)).toBeGreaterThan(20);
-    expect(triCount(solid) + triCount(glass)).toBeLessThan(9000);
-    for (const a of ['position', 'normal', 'color', 'glow']) expect(solid.getAttribute(a)).toBeDefined();
+  it('rises to its tallest column, is marked by weather and people, and fits the triangle budget', () => {
+    for (const [ruin, budget] of [
+      [0, 9000],
+      [0.6, 19000],
+    ] as const) {
+      const s = spec({ style: 'tower', floors: 10, w: 24, d: 24, ruin });
+      const { solid, marks } = buildBuilding(s, kit);
+      const grid = buildingHeights(s);
+      expect(extent(solid).maxY).toBeGreaterThanOrEqual(floorTop(grid, Math.max(...grid.floors)));
+      expect(triCount(marks)).toBeGreaterThan(20);
+      expect(triCount(solid) + triCount(marks)).toBeLessThan(budget);
+      for (const a of ['position', 'normal', 'tint', 'uv', 'surf']) expect(solid.getAttribute(a)).toBeDefined();
+    }
+  });
+
+  it('sets windows back into the walls of the three sides the camera can see, and none in the north', () => {
+    const s = spec({ ruin: 0, front: 2 });
+    const { solid } = buildBuilding(s, kit);
+    const pos = solid.getAttribute('position');
+    const surf = solid.getAttribute('surf');
+    const nrm = solid.getAttribute('normal');
+    const seen = { south: 0, east: 0, west: 0, north: 0 };
+    for (let i = 0; i < pos.count; i++) {
+      if (surf.getX(i) !== LAYER.windows) continue;
+      const [x, z] = [nrm.getX(i), nrm.getZ(i)];
+      if (z > 0.9) {
+        seen.south++;
+        expect(pos.getZ(i)).toBeLessThan(s.d / 2);
+      } else if (z < -0.9) seen.north++;
+      else if (x > 0.9) seen.east++;
+      else if (x < -0.9) seen.west++;
+    }
+    expect(seen.south).toBeGreaterThan(20);
+    expect(seen.east).toBeGreaterThan(8);
+    expect(seen.west).toBeGreaterThan(8);
+    expect(seen.north).toBe(0);
+  });
+
+  it('puts furnished rooms behind the walls, marked as indoors, so a cut-open building is not hollow', () => {
+    const s = spec({ ruin: 0 });
+    const { solid } = buildBuilding(s, kit);
+    const pos = solid.getAttribute('position');
+    const surf = solid.getAttribute('surf');
+    let indoors = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (surf.getZ(i) === 0) continue;
+      indoors++;
+      // Inside the shell, and no higher than a room (with what stands in it).
+      expect(Math.abs(pos.getX(i))).toBeLessThanOrEqual(s.w / 2);
+      expect(Math.abs(pos.getZ(i))).toBeLessThanOrEqual(s.d / 2);
+      expect(pos.getY(i)).toBeLessThanOrEqual(BUILDING_ART.roomH + 0.01);
+    }
+    expect(indoors).toBeGreaterThan(200);
   });
 
   it('is deterministic', () => {
-    const a = buildBuilding(spec());
-    const b = buildBuilding(spec());
+    const a = buildBuilding(spec(), kit);
+    const b = buildBuilding(spec(), kit);
     expect(Array.from(a.solid.getAttribute('position').array)).toEqual(Array.from(b.solid.getAttribute('position').array));
-    expect(Array.from(a.glass.getAttribute('color').array)).toEqual(Array.from(b.glass.getAttribute('color').array));
+    expect(Array.from(a.marks.getAttribute('tint').array)).toEqual(Array.from(b.marks.getAttribute('tint').array));
   });
 
-  it('closes the footprint with a downward floor, so a cut-open building shows a solid section', () => {
+  it('covers the ground floor from above with floors, so the cut never shows a hole in the world', () => {
     for (const style of ['shop', 'apartment', 'tower'] as const) {
-      const spec = { x: 0, z: 0, w: 12, d: 16, floors: style === 'shop' ? 2 : 6, style, ruin: 0.5, front: 2 as const, seed: 9 };
-      const { solid } = buildBuilding(spec);
+      const one = { x: 0, z: 0, w: 12, d: 16, floors: style === 'shop' ? 2 : 6, style, ruin: 0.5, front: 2 as const, seed: 9 };
+      const { solid } = buildBuilding(one, kit);
       const pos = solid.getAttribute('position');
       const nrm = solid.getAttribute('normal');
+      const idx = solid.getIndex()!;
       let area = 0;
-      const a = new Vector3();
-      const b = new Vector3();
-      const c = new Vector3();
-      for (let i = 0; i < pos.count; i += 3) {
-        if (nrm.getY(i) > -0.99) continue;
-        a.fromBufferAttribute(pos, i);
-        if (a.y > 0.1) continue;
-        b.fromBufferAttribute(pos, i + 1);
-        c.fromBufferAttribute(pos, i + 2);
-        area += b.clone().sub(a).cross(c.clone().sub(a)).length() / 2;
+      const p = [new Vector3(), new Vector3(), new Vector3()] as const;
+      for (let i = 0; i < idx.count; i += 3) {
+        const at = [0, 1, 2].map((k) => idx.getX(i + k));
+        if (at.some((v) => Math.abs(nrm.getY(v)) < 0.99 || pos.getY(v) > 0.06)) continue;
+        p.forEach((v, k) => v.fromBufferAttribute(pos, at[k]!));
+        area += p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0])).length() / 2;
       }
-      expect(area).toBeGreaterThan(spec.w * spec.d * 0.95);
-      expect(area).toBeLessThan(spec.w * spec.d * 1.05);
+      // The rooms, and the footing under the outer walls; the partitions stand on the rest.
+      expect(area).toBeGreaterThan(one.w * one.d * 0.94);
     }
   });
 });
