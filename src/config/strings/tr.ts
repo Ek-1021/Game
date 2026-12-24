@@ -25,7 +25,6 @@ export const tr = {
   menu: {
     play: 'OYNA',
     settings: 'AYARLAR',
-    howTo: 'NASIL OYNANIR',
     resume: 'DEVAM',
     mainMenu: 'ANA MENÜ',
     retry: 'TEKRAR',
@@ -274,30 +273,6 @@ export const tr = {
     secondsBoost: (v: number): string => `${v < 0 ? '\u2212' : '+'}${num(Math.abs(v), 2)} sn`,
     percent: (v: number): string => pct(v),
     num,
-  },
-
-  howTo: {
-    title: 'NASIL OYNANIR',
-    desktop: [
-      'OYNA bölümünde karakterini seçip bir haritaya dokun ya da kuralları hazır bir meydan okumaya gir.',
-      'WASD ya da ok tuşlarıyla hareket et.',
-      'Otomatik nişanda silah en yakın zombiye kendisi ateş eder.',
-      'Manuel nişanda fareyle nişan al, sol tıkı basılı tutarak ateş et.',
-      'Yeşil küreleri topla, seviye atla, bir geliştirme seç.',
-      'Arada bir düşen ikmal sandığını vurarak aç, çıkanı üstünden geçerek al.',
-      'En fazla iki silah taşırsın: bir hafif, bir ağır. Q ya da 1 ve 2 ile değiştir.',
-      'Esc ile duraklat. 10. dakikada Dev gelir: onu yen.',
-    ],
-    touch: [
-      'OYNA bölümünde karakterini seçip bir haritaya dokun ya da kuralları hazır bir meydan okumaya gir.',
-      'Ekrana dokunup sürükleyerek hareket et.',
-      'Otomatik nişanda silah en yakın zombiye kendisi ateş eder.',
-      'Manuel nişanda sol çubuk yürütür, sağ çubuk nişan alır; sağa basılı tuttukça ateş eder.',
-      'Yeşil küreleri topla, seviye atla, bir geliştirme seç.',
-      'Arada bir düşen ikmal sandığını vurarak aç, çıkanı üstünden geçerek al.',
-      'En fazla iki silah taşırsın: bir hafif, bir ağır. Silah düğmeleriyle değiştir.',
-      '10. dakikada Dev gelir: onu yen.',
-    ],
   },
 
   settings: {

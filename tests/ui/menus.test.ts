@@ -140,7 +140,7 @@ describe('Menus', () => {
     expect(menus.el.textContent).toContain(STR.tagline);
     expect(menus.el.textContent).toContain(STR.story);
     const actions = [...menus.el.querySelectorAll('nav.actions button')].map((b) => b.textContent);
-    expect(actions).toEqual([STR.menu.play, STR.menu.howTo, STR.menu.settings, STR.menu.wiki]);
+    expect(actions).toEqual([STR.menu.play, STR.menu.settings, STR.menu.wiki]);
     expect(document.activeElement).toBe(byText(menus.el, STR.menu.play));
     // PLAY leads to the two kinds of run, the standard one to the characters, they to the maps (Y6); the run starts from a map.
     byText(menus.el, STR.menu.play).click();
@@ -517,17 +517,6 @@ describe('Menus', () => {
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.menu.paused);
   });
 
-  it('explains the controls for the device in hand', () => {
-    menus.showMain();
-    byText(menus.el, STR.menu.howTo).click();
-    expect(menus.el.textContent).toContain(STR.howTo.desktop[1]);
-    byText(menus.el, STR.menu.back).click();
-    touch = true;
-    byText(menus.el, STR.menu.howTo).click();
-    expect(menus.el.textContent).toContain(STR.howTo.touch[1]);
-    expect(menus.el.textContent).not.toContain(STR.howTo.desktop[1]);
-  });
-
   it('pauses with resume, stats, settings, the wiki and main menu', () => {
     menus.showPause(RUN);
     expect(buttons(menus.el).map((b) => b.textContent)).toEqual([
@@ -628,7 +617,7 @@ describe('Menus', () => {
     expect(menus.escape()).toBe(true);
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.menu.paused);
     menus.showMain();
-    byText(menus.el, STR.menu.howTo).click();
+    byText(menus.el, STR.menu.settings).click();
     expect(menus.escape()).toBe(true);
     expect(menus.el.querySelector('h1')?.textContent).toBe(STR.gameTitle);
     expect(menus.escape()).toBe(false);

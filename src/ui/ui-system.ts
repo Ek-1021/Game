@@ -402,7 +402,7 @@ export class UiSystem implements AppSystem {
         break;
       case 'menu':
       case 'result':
-        // Backs out of a sub-screen (how to play, settings, stats); nothing on the screen itself.
+        // Backs out of a sub-screen (settings, stats); nothing on the screen itself.
         this.menus.escape();
         break;
       default:

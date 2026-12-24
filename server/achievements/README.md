@@ -38,7 +38,8 @@ temizlenebilir (hazır bir aracı yok, küçük bir kod ister).
 
 Yeni bir başarım eklenince ya da buradaki kod değişince gerekir. Sayılar silinmez.
 
-1. Eren <https://dash.cloudflare.com/profile/api-tokens> sayfasında **Create Token → Edit Cloudflare Workers** şablonuyla yalnızca
+1. Anahtar ortamın kasasındadır, `api.cloudflare.com` isteklerine kendiliğinden eklenir. Çalışıyor mu:
+   `curl https://api.cloudflare.com/client/v4/user/tokens/verify`. Çalışmıyorsa Eren <https://dash.cloudflare.com/profile/api-tokens> sayfasında **Create Token → Edit Cloudflare Workers** şablonuyla yalnızca
    bu hesap için bir anahtar oluşturur. Anahtar sohbete, depoya ya da bir dosyaya yazılmaz: Claude güvenli bir form açar
    (`request_credential`, `api.cloudflare.com`). Kendi bilgisayarında yayınlayan, `CLOUDFLARE_API_TOKEN` değişkenini kullanır.
 2. Hesap numarası: `curl https://api.cloudflare.com/client/v4/accounts` (anahtarı vekil ekler).
@@ -52,7 +53,8 @@ Yeni bir başarım eklenince ya da buradaki kod değişince gerekir. Sayılar si
    Önce denemek için sonuna `--name son-nobet-achievements-test` ekle: ayrı sayıları olan bir kopya kurulur. İşi bitince
    `npx wrangler@latest delete --name son-nobet-achievements-test`. Gerçek sayaca deneme oyuncusu gönderme.
 4. Bak: `curl https://son-nobet-achievements.son-nobet.workers.dev/v1/stats`
-5. İş bitince anahtar silinebilir: sayaç anahtarsız çalışmaya devam eder.
+
+Anahtar yalnızca yayınlamak içindir. Oyun ve sayaç onsuz çalışır; oyunun koduna hiçbir anahtar girmez.
 
 Adres `src/achievements/world-stats.ts` içindeki `COUNTER_URL` sabitinde yazılıdır. Bütün ayarlar (`ratelimits` dahil) ücretsiz
 planda çalışıyor (2026-12-24'te denendi: aynı bağlantıdan gelen 31. mesajdan sonrası geri çevrildi).

@@ -47,7 +47,8 @@
 - Drive'daki "Game assets" klasöründe "Oyun sesleri - dinle" ve "Fikir rafı" var. Raftan Eren istemeden oyuna bir şey
   konmaz, kendi dosyalarına dokunulmaz.
 - Dünya yüzdeleri Eren'in Cloudflare hesabındaki küçük sayaçtan gelir (`server/achievements/README.md`). Yeni bir başarım
-  eklenince sayaç yeniden yayınlanır; bunun için Eren'den yeni bir anahtar gerekir (güvenli formla, sohbete yazılmaz).
+  eklenince sayaç yeniden yayınlanır; anahtar ortamın kasasında durur.
+  Çalışmıyorsa Eren'den güvenli formla yenisi istenir, sohbete yazılmaz.
 - "Yapılacaklar" sayfası (claude.ai artifact) Eren'in listesidir. Açık onayı olmadan madde
   silinmez. Steam şimdilik öncelik değil.
 - Müzikler Gemini'yle yapıldı. Google'ın koşullarında ticari kullanıma açık izin cümlesi bulunamadı; Steam'den önce

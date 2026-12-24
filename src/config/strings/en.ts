@@ -63,7 +63,6 @@ export const en = {
   menu: {
     play: 'PLAY',
     settings: 'SETTINGS',
-    howTo: 'HOW TO PLAY',
     resume: 'RESUME',
     mainMenu: 'MAIN MENU',
     retry: 'TRY AGAIN',
@@ -346,30 +345,6 @@ export const en = {
     secondsBoost: (v: number): string => `${v < 0 ? '\u2212' : '+'}${num(Math.abs(v), 2)} s`,
     percent: (v: number): string => pct(v),
     num,
-  },
-
-  howTo: {
-    title: 'HOW TO PLAY',
-    desktop: [
-      'Under PLAY, pick a character and tap a map to begin, or take on a challenge with rules of its own.',
-      'Move with WASD or the arrow keys.',
-      'With auto aim the gun fires at the nearest zombie by itself.',
-      'With manual aim, aim with the mouse and hold the left button to fire.',
-      'Collect the green orbs, level up and pick an upgrade.',
-      'Shoot open the supply crates that drop now and then, and walk over what they leave.',
-      'You carry two guns at most: one light, one heavy. Switch with Q or 1 and 2.',
-      'Press Esc to pause. At minute 10 the Giant comes: defeat it.',
-    ],
-    touch: [
-      'Under PLAY, pick a character and tap a map to begin, or take on a challenge with rules of its own.',
-      'Touch the screen and drag to move.',
-      'With auto aim the gun fires at the nearest zombie by itself.',
-      'With manual aim the left stick moves and the right stick aims; holding the right side fires.',
-      'Collect the green orbs, level up and pick an upgrade.',
-      'Shoot open the supply crates that drop now and then, and walk over what they leave.',
-      'You carry two guns at most: one light, one heavy. Switch with the gun buttons.',
-      'At minute 10 the Giant comes: defeat it.',
-    ],
   },
 
   settings: {

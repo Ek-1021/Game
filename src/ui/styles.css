@@ -1076,34 +1076,6 @@
   --edge: var(--c-text);
 }
 
-.howto {
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 10px;
-  max-width: 40ch;
-  font-size: 16px;
-  color: var(--c-text-dim);
-}
-
-.howto li {
-  position: relative;
-  padding-left: 22px;
-}
-
-.howto li::before {
-  --cut: 2px;
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0.55em;
-  width: 9px;
-  height: 9px;
-  background: var(--c-brass);
-  clip-path: var(--chamfer);
-}
-
 /* settings */
 
 .settings {

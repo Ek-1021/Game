@@ -171,7 +171,7 @@ export interface ResultSource extends StatsSource {
 export interface MenusDeps {
   actions: MenuActions;
   settings: MenuSettings;
-  /** True when the player is on a touch screen (controls help, aim hint). */
+  /** True when the player is on a touch screen (aim hint). */
   isTouch: () => boolean;
   /** Picture of a gun (data URL) for the Guns cheat's tiles, or null for its icon. */
   thumbnail?: (gun: WeaponId) => string | null;
@@ -189,7 +189,7 @@ interface SettingsControls {
 export class Menus {
   readonly el: HTMLElement;
   private settingsView: SettingsControls | null = null;
-  /** Back action of the open sub-screen (settings, how to play), for Escape. */
+  /** Back action of the open sub-screen (the settings, the stats), for Escape. */
   private back: (() => void) | null = null;
   /** Draws the open screen again (after a language change). */
   private redrawOpen: (() => void) | null = null;
@@ -287,7 +287,6 @@ export class Menus {
         h('nav', { class: 'actions' }, [
           this.button(t.menu.play, () => this.showModes(() => this.showMain()), 'primary'),
           ...(this.deps.achievements ? [this.button(t.achievements.title, () => this.showAchievements(() => this.showMain()))] : []),
-          this.button(t.menu.howTo, () => this.showHowTo(() => this.showMain())),
           this.button(t.menu.settings, () => this.showSettings(() => this.showMain())),
           this.wikiButton(() => this.showMain()),
         ]),
@@ -586,20 +585,6 @@ export class Menus {
   /** Puts a picture, blurred, behind the open screen in place of the 3D city. */
   private standBehind({ backdrop }: MapArt): void {
     this.el.querySelector<HTMLElement>('.screen')?.style.setProperty('--map-backdrop', `url("${backdrop}")`);
-  }
-
-  showHowTo(back: () => void): void {
-    const t = this.t;
-    const lines = this.deps.isTouch() ? t.howTo.touch : t.howTo.desktop;
-    this.open('menu-howto', [
-      h('div', { class: 'menu-panel' }, [
-        h('h2', { class: 'heading' }, t.howTo.title),
-        h('ul', { class: 'howto' }, lines.map((line) => h('li', {}, line))),
-        h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
-      ]),
-    ]);
-    this.back = back;
-    this.redrawOpen = () => this.showHowTo(back);
   }
 
   /** The WIKI button of the main and pause menus (B5): the spoiler warning first. */

@@ -1027,7 +1027,7 @@ const endReport = (page, sel) =>
     const sc = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0 && !e.closest('[hidden]'));
     const sr = sc.getBoundingClientRect();
     const sticky = [...sc.querySelectorAll('nav.actions')].find((n) => getComputedStyle(n).position === 'sticky');
-    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .howto li, .stats > div, .card, .gun-tile, .character-tile, .character-info p, .wiki-p, .wiki-note, .ach-row, .challenge-tile')].filter(
+    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .stats > div, .card, .gun-tile, .character-tile, .character-info p, .wiki-p, .wiki-note, .ach-row, .challenge-tile')].filter(
       (e) => e.getClientRects().length > 0 && !(sticky && sticky.contains(e)),
     );
     const last = content.at(-1);
@@ -1100,12 +1100,12 @@ const MENU_SCREEN = '.menus .screen';
 /** A screen's own way back, in its strip of actions: another button may hold the word too. */
 const BACK = '.menus nav.actions button:has-text("BACK")';
 /** How many screens the layout flow looks at: one that is skipped is a failure too. */
-const LAYOUT_SCREENS = 24;
+const LAYOUT_SCREENS = 23;
 
 /**
  * Every screen on every device shape (V1): the main menu, the way to a run
  * (its two kinds, the challenges, the characters, the maps and their options),
- * the achievements, how to play, the settings (from the menu and from the pause), the pause menu, the stats, the
+ * the achievements, the settings (from the menu and from the pause), the pause menu, the stats, the
  * cheats, the level-up cards and the result. Each must start inside its
  * scroll area, overflow no side, take taps where it shows, and scroll to its
  * end.
@@ -1190,9 +1190,6 @@ async function layouts(browser, engine, only = null) {
       await press('BACK');
       await press('BACK');
       await press('BACK');
-      await press('BACK');
-      await press('HOW TO PLAY');
-      await examine('howto');
       await press('BACK');
       await press('SETTINGS');
       await examine('settings');
