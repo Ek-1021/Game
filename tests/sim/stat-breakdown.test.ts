@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CRATE,
+  SUPPLY_BOOST,
   FLAMETHROWER,
   MAX_UPGRADE_LEVEL,
   PASSIVES,
@@ -234,13 +234,13 @@ describe('with the M4A1 Carbine in the hands', () => {
 });
 
 describe('supply boosts on the stats screen', () => {
-  const BOOSTED = { damagePct: CRATE.boostPct, attackSpeedPct: CRATE.boostPct };
+  const BOOSTED = { damagePct: SUPPLY_BOOST.damage.pct, attackSpeedPct: SUPPLY_BOOST.attackSpeed.pct, xpGainPct: SUPPLY_BOOST.xpGain.pct };
 
   it('lists a boost in force as its own source, after the upgrades', () => {
     const b = statBreakdown(SAMPLE, BOOSTED);
-    expect(b.damage.sources.at(-1)).toEqual({ id: 'supply', level: 0, amount: CRATE.boostPct });
-    expect(b.fireRate.sources.at(-1)).toEqual({ id: 'supply', level: 0, amount: CRATE.boostPct });
-    expect(b.damage.total).toBeCloseTo(statBreakdown(SAMPLE).damage.total + CRATE.boostPct, 9);
+    expect(b.damage.sources.at(-1)).toEqual({ id: 'supply', level: 0, amount: SUPPLY_BOOST.damage.pct });
+    expect(b.fireRate.sources.at(-1)).toEqual({ id: 'supply', level: 0, amount: SUPPLY_BOOST.damage.pct });
+    expect(b.damage.total).toBeCloseTo(statBreakdown(SAMPLE).damage.total + SUPPLY_BOOST.damage.pct, 9);
   });
 
   it('gives the value in play with the boost, as the game does', () => {

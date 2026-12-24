@@ -13,6 +13,11 @@
 5. **Müzik yalnız menüde ve boss'ta.** Eren'in Gemini'de ürettiği iki parça (2026-12-23). Menününki her ölçüde değiştiği
    için bütünü çalar (63 sn, 76 BPM, 10 ölçü). Boss'unki 9,3 sn'lik girişten sonra 41,5 sn'lik kısmı tekrarlar (104 BPM, 72 vuruş).
 
+6. **Ganimetin kendi sesi var** (2026-12-24, sentez; Eren henüz dinlemedi). Donma, buzun çatlaması, mıknatıs, silah ve seviye
+   ganimeti ayrı sesler; ötekiler aynı çanı kendi perdesinde çalar. Donma sürerken zombiler inlemez.
+7. **Barut zinciri tek yükseklikte kalır.** Her patlamanın sesi, kulakta hâlâ süren öteki patlamalar kadar kısılır
+   (`powderFade`, `sound-director.ts`): saniyede 5 de 60 da olsa ölçülen toplam ses 1,5 dB içinde kaldı.
+
 ## Ölçülenler
 
 - 90 zombi ve 40 sn'de hiçbir hasar sesi atılmıyordu (en çok 19 ses, sınır 32). Sorun tınıydı: enerjisi 200 Hz altındaydı,

@@ -59,7 +59,7 @@ describe('Pickup Range', () => {
       const run = openRun();
       take(run, 'pickup', level);
       const p = run.player;
-      run.orbs.push({ id: run.nextOrbId++, x: p.x + far, z: p.z, prevX: p.x + far, prevZ: p.z, value: 1, vx: 0, vz: 0, magnet: false, alive: true, age: 0 });
+      run.orbs.push({ id: run.nextOrbId++, x: p.x + far, z: p.z, prevX: p.x + far, prevZ: p.z, value: 1, vx: 0, vz: 0, magnet: false, vacuum: false, alive: true, age: 0 });
       updateOrbs(run, DT);
       return run.orbs[0]?.magnet ?? false;
     };
@@ -71,7 +71,7 @@ describe('Pickup Range', () => {
     const run = openRun();
     take(run, 'pickup', MAX_UPGRADE_LEVEL);
     const p = run.player;
-    const loot = run.dropLoot('xp', p.x + CRATE.pickupRadius + 0.5, p.z);
+    const loot = run.dropLoot('xpGain', p.x + CRATE.pickupRadius + 0.5, p.z);
     expect(CRATE.pickupRadius + 0.5).toBeLessThan(p.stats.pickupRadius);
     run.step(DT, emptyInput());
     expect(loot.alive).toBe(true);
@@ -90,7 +90,7 @@ describe('XP Gain', () => {
     take(run, 'xpGain', 5);
     const p = run.player;
     const xp0 = p.xp.xp;
-    run.orbs.push({ id: run.nextOrbId++, x: p.x, z: p.z, prevX: p.x, prevZ: p.z, value: 3, vx: 0, vz: 0, magnet: true, alive: true, age: 0 });
+    run.orbs.push({ id: run.nextOrbId++, x: p.x, z: p.z, prevX: p.x, prevZ: p.z, value: 3, vx: 0, vz: 0, magnet: true, vacuum: false, alive: true, age: 0 });
     updateOrbs(run, DT);
     expect(run.orbs).toHaveLength(0);
     expect(orbXp(run, 3)).toBeCloseTo(3 * 1.3, 10);

@@ -5,7 +5,14 @@
  * (wiki-data.ts), the game's strings and the wiki's own words (wiki-text.ts).
  */
 import {
+  CHALLENGE_DANGER,
+  CHALLENGE_IDS,
+  CHALLENGES,
+  CRATE_DURATIONS,
+  CRATE_RATES,
+  MAX_DANGER,
   MAX_UPGRADE_LEVEL,
+  SUPPLY_BOOST,
   UPGRADE_IDS,
   WEAPON_IDS,
   WEAPONS,
@@ -15,9 +22,12 @@ import {
   type UpgradeId,
   type WeaponId,
 } from '../config/balance';
-import { LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
+import { formatTime, LANGS, stringsFor, type Lang, type Strings } from '../config/strings';
+import { ACHIEVEMENT_GROUPS, ACHIEVEMENTS } from '../achievements/definitions';
 import { UI } from '../config/palette';
 import { gunMaxLevel } from '../sim/stats';
+import { achievementHow } from '../ui/achievement-text';
+import { challengeTerms } from '../ui/challenge-terms';
 import { cardModel } from '../ui/levelup';
 import { keyRarity, PASSIVE_IDS, SNIPER_PIERCE_CARD_LEVELS, wikiData, type CardKey, type WikiData } from './wiki-data';
 import { wikiEn, wikiTr, type WikiText } from './wiki-text';
@@ -496,17 +506,17 @@ function xp(d: WikiData, w: WikiText): Section {
   };
 }
 
-function enemies(d: WikiData, w: WikiText): Section {
+function enemies(d: WikiData, t: Strings, w: WikiText): Section {
   const u = w.units;
   const runner = d.enemies.find((e) => e.id === 'runner');
   if (!runner) throw new Error('wiki: the Runner is missing from the enemies');
-  const names = (list: readonly { id: EnemyKind }[]): string => w.list(list.map((e) => w.enemies.name[e.id]));
+  const names = (list: readonly { id: EnemyKind }[]): string => w.list(list.map((e) => t.cheats.zombieNames[e.id]));
   const blocks: Block[] = [
     {
       type: 'table',
       head: w.enemies.head,
       rows: d.enemies.map((e) => [
-        { text: w.enemies.name[e.id], bold: true },
+        { text: t.cheats.zombieNames[e.id], bold: true },
         u.count(e.hp),
         u.metresPerSec(e.speed),
         u.count(e.damage),
@@ -517,12 +527,12 @@ function enemies(d: WikiData, w: WikiText): Section {
       widths: [1.6, 1, 1.4, 1, 1.5, 0.8],
       align: ['l', 'r', 'r', 'r', 'r', 'r'],
     },
-    { type: 'facts', rows: [[w.enemies.name.walker, w.enemies.walker]] },
+    { type: 'facts', rows: [[t.cheats.zombieNames.walker, w.enemies.walker]] },
     {
       type: 'facts',
       rows: [
         [
-          w.enemies.name.spitter,
+          t.cheats.zombieNames.spitter,
           w.enemies.spitter(
             d.spitter.preferredMin,
             d.spitter.preferredMax,
@@ -533,23 +543,23 @@ function enemies(d: WikiData, w: WikiText): Section {
         ],
       ],
     },
-    { type: 'facts', rows: [[w.enemies.name.runner, w.enemies.runner(runner.speed, d.topMoveSpeed)]] },
+    { type: 'facts', rows: [[t.cheats.zombieNames.runner, w.enemies.runner(runner.speed, d.topMoveSpeed)]] },
     {
       type: 'facts',
-      rows: [[w.enemies.name.exploder, w.enemies.exploder(d.exploderBlast.radius, d.exploderBlast.maxShareOfMaxHp)]],
+      rows: [[t.cheats.zombieNames.exploder, w.enemies.exploder(d.exploderBlast.radius, d.exploderBlast.maxShareOfMaxHp)]],
     },
     {
       type: 'facts',
-      rows: [[w.enemies.name.tank, w.enemies.tank(d.tankSlam.radius, d.tankSlam.crackSec, d.tankSlam.maxAlive)]],
+      rows: [[t.cheats.zombieNames.tank, w.enemies.tank(d.tankSlam.radius, d.tankSlam.crackSec, d.tankSlam.maxAlive)]],
     },
-    { type: 'facts', rows: [[w.enemies.name.boss, w.enemies.boss(w.clock(d.run.bossTimeSec))]] },
+    { type: 'facts', rows: [[t.cheats.zombieNames.boss, w.enemies.boss(w.clock(d.run.bossTimeSec))]] },
     { type: 'note', text: w.enemies.scalingNote(names(d.enemies.filter((e) => e.scalesWithTime))) },
     { type: 'note', text: w.enemies.roundsNote(names(d.enemies.filter((e) => e.stopsRounds))) },
   ];
   return { id: 'enemies', title: w.enemies.title, blocks };
 }
 
-function difficulty(d: WikiData, w: WikiText): Section {
+function difficulty(d: WikiData, t: Strings, w: WikiText): Section {
   const u = w.units;
   const minuteCell = (m: number): string => w.clock(m * 60);
   return {
@@ -589,7 +599,7 @@ function difficulty(d: WikiData, w: WikiText): Section {
         widths: [1, 1.3, 1.3, 1.4, 1.3, 1.3],
         align: ['c', 'r', 'r', 'r', 'r', 'r'],
       },
-      { type: 'note', text: w.difficulty.speedNote(d.player.moveSpeed, w.enemies.name.runner) },
+      { type: 'note', text: w.difficulty.speedNote(d.player.moveSpeed, t.cheats.zombieNames.runner) },
       { type: 'h3', text: w.difficulty.newTitle },
       {
         type: 'table',
@@ -624,7 +634,7 @@ function difficulty(d: WikiData, w: WikiText): Section {
 function modes(d: WikiData, t: Strings, w: WikiText): Section {
   const u = w.units;
   const n = d.night;
-  const names = w.list(d.modeSpeedExempt.map((id) => w.enemies.name[id]));
+  const names = w.list(d.modeSpeedExempt.map((id) => t.cheats.zombieNames[id]));
   return {
     id: 'modes',
     title: w.modes.title,
@@ -670,12 +680,20 @@ function crates(d: WikiData, t: Strings, w: WikiText): Section {
     switch (kind) {
       case 'heal':
         return w.crates.heal(c.healFraction);
-      case 'xp':
-        return w.crates.xp;
       case 'damage':
-        return w.crates.boost(c.boostPct, c.boostSec, w.crates.damage);
+        return w.crates.boost(SUPPLY_BOOST.damage.pct, SUPPLY_BOOST.damage.sec, w.crates.damage);
       case 'attackSpeed':
-        return w.crates.boost(c.boostPct, c.boostSec, w.crates.fireRate);
+        return w.crates.boost(SUPPLY_BOOST.attackSpeed.pct, SUPPLY_BOOST.attackSpeed.sec, w.crates.fireRate);
+      case 'xpGain':
+        return w.crates.boost(SUPPLY_BOOST.xpGain.pct, SUPPLY_BOOST.xpGain.sec, w.crates.xpGain);
+      case 'magnet':
+        return w.crates.magnet;
+      case 'freeze':
+        return w.crates.freeze(SUPPLY_BOOST.freeze.sec);
+      case 'levelUp':
+        return w.crates.levelUp;
+      case 'gun':
+        return w.crates.gun;
     }
   };
   return {
@@ -696,11 +714,53 @@ function crates(d: WikiData, t: Strings, w: WikiText): Section {
       {
         type: 'table',
         head: w.crates.lootHead,
-        rows: d.loot.map((l) => [{ text: t.supply.loot[l.kind], bold: true }, w.pct(l.chance), gives(l.kind)]),
-        widths: [2, 1, 4],
-        align: ['l', 'r', 'l'],
+        rows: d.loot.map((l) => [
+          { text: t.supply.loot[l.kind], bold: true },
+          l.rarity === 'never' ? '' : t.rarity[l.rarity],
+          w.pct(l.chance),
+          gives(l.kind),
+        ]),
+        widths: [2, 2, 1, 5],
+        align: ['l', 'l', 'r', 'l'],
       },
       { type: 'note', text: w.crates.boostNote },
+      { type: 'h3', text: w.crates.ownTitle },
+      { type: 'p', text: w.crates.ownIntro(CRATE_RATES, CRATE_DURATIONS) },
+    ],
+  };
+}
+
+/** Every challenge as its own page in the game shows it (challenge-view.ts): its line, its rules, its terms. */
+function challenges(t: Strings, w: WikiText): Section {
+  const C = t.challenges;
+  return {
+    id: 'challenges',
+    title: w.challenges.title,
+    blocks: [
+      { type: 'p', text: w.challenges.intro },
+      ...CHALLENGE_IDS.flatMap((id): Block[] => {
+        const r = CHALLENGES[id];
+        const { gun, difficulty, timeOfDay, giantAt } = challengeTerms(id);
+        return [
+          { type: 'h3', text: C.names[id], sub: C.lines[id] },
+          ...C.rules[id](r, (g) => t.upgrades[g].name).map((text): Block => ({ type: 'p', text })),
+          {
+            type: 'table',
+            head: w.challenges.head,
+            rows: [
+              [
+                t.upgrades[gun].name,
+                t.maps.difficulties[difficulty],
+                t.maps.times[timeOfDay],
+                w.challenges.danger(CHALLENGE_DANGER[id], MAX_DANGER),
+                C.wins[id](formatTime(giantAt)),
+              ],
+            ],
+            widths: [1.6, 1.1, 1, 0.9, 3],
+            align: ['l', 'l', 'l', 'r', 'l'],
+          },
+        ];
+      }),
     ],
   };
 }
@@ -713,7 +773,7 @@ function map(d: WikiData, t: Strings, w: WikiText): Section {
     title: w.map.title,
     blocks: [
       { type: 'p', text: w.map.intro },
-      { type: 'p', text: w.map.name(t.maps.names[d.maps[0] ?? 'demirkent']) },
+      { type: 'p', text: w.map.name(t.maps.names[d.maps[0] ?? 'cinderfall']) },
       {
         type: 'facts',
         rows: [
@@ -770,6 +830,7 @@ function cheats(d: WikiData, t: Strings, w: WikiText): Section {
       { type: 'h3', text: w.cheats.gameTitle },
       { type: 'p', text: w.cheats.gameSpeed(w.list(c.gameSpeeds.map((v) => t.cheats.gameSpeedValue(v)))) },
       { type: 'p', text: w.cheats.crateRate(c.specialStepPct, 1 + c.specialMinPct, 1 + c.specialMaxPct) },
+      { type: 'p', text: w.cheats.loot },
       { type: 'h3', text: w.cheats.zombiesTitle },
       { type: 'p', text: w.cheats.zombies(c.enemyStepPct, c.enemyMaxPct, c.enemyMinPct.hp, c.enemyMinPct.damage) },
       { type: 'p', text: w.cheats.specials(c.specialStepPct, 1 + c.specialMinPct, 1 + c.specialMaxPct) },
@@ -804,12 +865,43 @@ export function wikiDocument(lang: Lang, meta: WikiMeta | null, data: WikiData =
       passives(data, t, w),
       combat(data, w),
       xp(data, w),
-      enemies(data, w),
-      difficulty(data, w),
+      enemies(data, t, w),
+      difficulty(data, t, w),
       crates(data, t, w),
       modes(data, t, w),
+      challenges(t, w),
+      achievements(t, w),
       map(data, t, w),
       cheats(data, t, w),
+    ],
+  };
+}
+
+/** Every achievement by its group, with what it asks for; of the secret ones only how many there are. */
+function achievements(t: Strings, w: WikiText): Section {
+  const A = t.achievements;
+  const open = ACHIEVEMENTS.filter((a) => !a.hidden);
+  return {
+    id: 'achievements',
+    title: w.achievements.title,
+    blocks: [
+      { type: 'p', text: w.achievements.intro(ACHIEVEMENTS.length, ACHIEVEMENTS.length - open.length) },
+      ...ACHIEVEMENT_GROUPS.flatMap((group): Block[] => {
+        const list = open.filter((a) => a.group === group);
+        if (list.length === 0) return [];
+        return [
+          { type: 'h3', text: A.groups[group] },
+          {
+            type: 'table',
+            head: w.achievements.head,
+            rows: list.map((a) => [{ text: A.names[a.id], bold: true }, achievementHow(t, a.id)]),
+            widths: [2, 4],
+            align: ['l', 'l'],
+          },
+        ];
+      }),
+      { type: 'p', text: A.winsNote },
+      { type: 'note', text: w.achievements.offNote },
     ],
   };
 }

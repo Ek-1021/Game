@@ -1,19 +1,14 @@
-name: E2E
+name: Safari checks
 
-# The browser flows of e2e/run.mjs (Chromium and WebKit, the engine of Safari
-# on iPhone and iPad), with screenshots of every screen on every device shape
-# kept as an artifact. Runs on work branches, never on main, and never blocks
-# the Pages deploy. The cloud container that writes the code may have no
-# browser of its own; this job is where the flows run then.
+# The Safari checks of e2e/run.mjs: WebKit, the engine of Safari on iPhone and
+# iPad, which the container that writes the code does not have. Started by hand
+# only. Everything else is tested where the code is written and not a second
+# time here (Eren, 2026-12-24).
 #
-# The flows run in shards side by side (e2e/shards.mjs), one job each: run one
-# after another they took 16 minutes, most of it the layout checks of every
-# screen on 13 device shapes, each slow because the runner draws the game in
-# software. The plan job lists the shards from shards.mjs, which also checks
-# that every flow is in exactly one shard, so none can drop out of CI.
+# The flows run in shards side by side (e2e/shards.mjs), one job each. The plan
+# job lists the WebKit shards from shards.mjs, which also checks that every
+# flow is in exactly one shard.
 on:
-  push:
-    branches: ['claude/**']
   workflow_dispatch:
 
 jobs:

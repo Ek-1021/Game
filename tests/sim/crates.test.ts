@@ -1,13 +1,27 @@
 /**
  * Supply crates (U2): a military crate drops at a random time somewhere near
- * the survivor, one at a time. Rounds break it; only then is its loot rolled
- * (heal, a level's worth of XP, or a short damage or fire rate boost), and the
- * survivor walks over the loot to take it. Bodies, spit and XP orbs do not go
+ * the survivor, one at a time. Rounds break it; only then is its loot rolled,
+ * each kind by its rarity (a heal, a boost, the magnet, a freeze, a level-up or
+ * a gun), and the survivor walks over the loot to take it. Bodies, spit and XP orbs do not go
  * through the crate.
  */
 import { describe, expect, it } from 'vitest';
-import { CRATE, LOOT_KINDS, PISTOL, RUN, type LootKind } from '../../src/config/balance';
+import {
+  CRATE,
+  DEFAULT_CRATE_SETTINGS,
+  LOOT_KINDS,
+  LOOT_RARITY,
+  MAGNET,
+  NEW_GUN_LEVEL,
+  NORMAL_RULES,
+  PISTOL,
+  RUN,
+  SUPPLY_BOOST,
+  type CrateSettings,
+  type LootKind,
+} from '../../src/config/balance';
 import { distanceTo } from '../../src/sim/colliders';
+import { lootChances } from '../../src/sim/crate-sim';
 import { Spit, type Orb } from '../../src/sim/entities';
 import type { RunEvent } from '../../src/sim/events';
 import type { InputState } from '../../src/sim/input';
@@ -168,29 +182,87 @@ describe('breaking a crate', () => {
     expect(run.tally.damageDealt).toBe(0);
   });
 
-  it('every kind of loot comes up, about equally often', () => {
-    const run = openRun(7);
-    const counts: Record<LootKind, number> = { heal: 0, xp: 0, damage: 0, attackSpeed: 0 };
-    const n = 800;
+  /** Breaks `n` crates beside the survivor and counts what came out. */
+  function breakMany(run: Run, n: number): Record<LootKind, number> {
+    const counts = Object.fromEntries(LOOT_KINDS.map((k) => [k, 0])) as Record<LootKind, number>;
     for (let i = 0; i < n; i++) {
       const c = run.placeCrate(run.player.x + 5, run.player.z);
       run.damageCrate(c, c.hp, 1, 0);
     }
     for (const l of run.loot) counts[l.kind]++;
+    return counts;
+  }
+
+  it('every kind of loot comes up, as often as its rarity says', () => {
+    const n = 3000;
+    const counts = breakMany(openRun(7), n);
+    const chance = lootChances(LOOT_RARITY, NORMAL_RULES);
+    expect(Object.values(chance).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
     for (const k of LOOT_KINDS) {
-      expect(counts[k], k).toBeGreaterThan(n / 4 - 60);
-      expect(counts[k], k).toBeLessThan(n / 4 + 60);
+      expect(chance[k], k).toBeGreaterThan(0);
+      // Within four standard deviations of the expected count.
+      expect(Math.abs(counts[k] - n * chance[k]), k).toBeLessThan(4 * Math.sqrt(n * chance[k] * (1 - chance[k])));
     }
+    // Rarer is less often: the medkit most of all, a gun least of all.
+    expect(chance.heal).toBeGreaterThan(chance.damage);
+    expect(chance.damage).toBeGreaterThan(chance.freeze);
+    expect(chance.freeze).toBeGreaterThan(chance.levelUp);
+    expect(chance.levelUp).toBeGreaterThan(chance.gun);
+  });
+
+  it('never gives a loot set to never, nor one the rules leave out', () => {
+    const rarity = { ...LOOT_RARITY, heal: 'never', gun: 'never' } as const;
+    const run = new Run({ seed: 7, aimMode: 'manual', spawning: false, crates: true, chunks: chunksWith([]), crateSettings: { ...DEFAULT_CRATE_SETTINGS, rarity } });
+    const counts = breakMany(run, 600);
+    expect(counts.heal).toBe(0);
+    expect(counts.gun).toBe(0);
+    expect(lootChances(LOOT_RARITY, { noLoot: ['heal'] }).heal).toBe(0);
   });
 });
 
-describe('taking the loot', () => {
-  /** Drops loot of `kind` on the survivor and steps once. */
-  function take(run: Run, kind: LootKind): RunEvent[] {
-    run.dropLoot(kind, run.player.x + 0.3, run.player.z);
-    return play(run, DT);
-  }
+describe('the player’s own crate settings', () => {
+  const settings = (patch: Partial<CrateSettings>): CrateSettings => ({ ...DEFAULT_CRATE_SETTINGS, ...patch });
+  const withSettings = (crateSettings: CrateSettings) =>
+    new Run({ seed: 3, aimMode: 'manual', spawning: false, crates: true, chunks: chunksWith([]), crateSettings });
 
+  it('the rate runs the wait faster', () => {
+    const run = withSettings(settings({ rate: 3 }));
+    expect(of(play(run, CRATE.firstMinSec / 3 - 0.5), 'crateDropped')).toHaveLength(0);
+    expect(of(play(run, (CRATE.firstMaxSec - CRATE.firstMinSec) / 3 + 1.5), 'crateDropped')).toHaveLength(1);
+  });
+
+  it('no crate drops at rate 0, or with every loot set to never', () => {
+    const never = Object.fromEntries(LOOT_KINDS.map((k) => [k, 'never'])) as CrateSettings['rarity'];
+    for (const s of [settings({ rate: 0 }), settings({ rarity: never })]) {
+      expect(of(play(withSettings(s), CRATE.firstMaxSec + 5), 'crateDropped')).toHaveLength(0);
+    }
+  });
+
+  it('the duration stretches the boosts and the freeze', () => {
+    const run = withSettings(settings({ duration: 2 }));
+    run.dropLoot('damage', run.player.x, run.player.z);
+    run.dropLoot('freeze', run.player.x, run.player.z);
+    const events = play(run, DT);
+    // One step of it has gone by already.
+    expect(run.boosts.damage).toBeCloseTo(SUPPLY_BOOST.damage.sec * 2 - DT, 6);
+    expect(run.boosts.freeze).toBeCloseTo(SUPPLY_BOOST.freeze.sec * 2 - DT, 6);
+    expect(of(events, 'lootCollected').find((e) => e.kind === 'freeze')?.amount).toBeCloseTo(SUPPLY_BOOST.freeze.sec * 2, 6);
+  });
+});
+
+/** Drops loot of `kind` on the survivor and steps once. */
+function take(run: Run, kind: LootKind): RunEvent[] {
+  run.dropLoot(kind, run.player.x + 0.3, run.player.z);
+  return play(run, DT);
+}
+
+function orbAt(run: Run, x: number, z: number): Orb {
+  const orb: Orb = { id: run.nextOrbId++, x, z, prevX: x, prevZ: z, value: 1, vx: 0, vz: 0, magnet: false, vacuum: false, alive: true, age: 0 };
+  run.orbs.push(orb);
+  return orb;
+}
+
+describe('taking the loot', () => {
   it('the survivor takes loot by walking over it, and only then', () => {
     const run = openRun();
     const loot = run.dropLoot('damage', run.player.x + CRATE.pickupRadius + 1, run.player.z);
@@ -229,63 +301,208 @@ describe('taking the loot', () => {
     expect(of(hurt, 'lootCollected')[0]?.amount).toBeCloseTo(10, 6);
   });
 
-  it('XP gives exactly one level worth, and the level-up cards follow', () => {
+  it('a level-up gives exactly one level, keeps the XP bar, and the cards follow', () => {
     const run = openRun();
     const p = run.player;
     p.xp.xp = 3;
     const need = xpToNext(p.xp.level);
-    const events = take(run, 'xp');
+    const events = take(run, 'levelUp');
     expect(p.xp.level).toBe(2);
     expect(p.xp.xp).toBe(3);
     expect(of(events, 'levelUp')).toHaveLength(1);
-    expect(of(events, 'lootCollected')[0]?.amount).toBe(need);
+    expect(of(events, 'lootCollected')[0]?.amount).toBe(1);
     expect(run.tally.xpCollected).toBe(need);
     expect(run.state).toBe('levelup');
   });
 
-  it('damage: +boostPct for boostSec, then back to normal', () => {
+  it('damage: its share for its time, then back to normal', () => {
+    const { pct, sec } = SUPPLY_BOOST.damage;
     const run = openRun();
     const base = run.player.stats.damage;
     take(run, 'damage');
-    expect(run.player.stats.damage).toBeCloseTo(base * (1 + CRATE.boostPct), 6);
-    expect(run.boosts.damage).toBeGreaterThan(CRATE.boostSec - 0.1);
-    play(run, CRATE.boostSec - 0.2);
-    expect(run.player.stats.damage).toBeCloseTo(base * (1 + CRATE.boostPct), 6);
+    expect(run.player.stats.damage).toBeCloseTo(base * (1 + pct), 6);
+    expect(run.boosts.damage).toBeGreaterThan(sec - 0.1);
+    play(run, sec - 0.2);
+    expect(run.player.stats.damage).toBeCloseTo(base * (1 + pct), 6);
     const events = play(run, 0.4);
     expect(run.player.stats.damage).toBeCloseTo(base, 6);
     expect(run.boosts.damage).toBe(0);
     expect(of(events, 'boostEnded')).toEqual([{ type: 'boostEnded', kind: 'damage' }]);
   });
 
-  it('fire rate: +boostPct for boostSec', () => {
+  it('fire rate: its share for its time', () => {
+    const { pct, sec } = SUPPLY_BOOST.attackSpeed;
     const run = openRun();
     const base = run.player.stats.fireRate;
     take(run, 'attackSpeed');
-    expect(run.player.stats.fireRate).toBeCloseTo(base * (1 + CRATE.boostPct), 6);
-    expect(run.player.stats.fireInterval).toBeCloseTo(1 / (base * (1 + CRATE.boostPct)), 6);
-    play(run, CRATE.boostSec + 0.2);
+    expect(run.player.stats.fireRate).toBeCloseTo(base * (1 + pct), 6);
+    expect(run.player.stats.fireInterval).toBeCloseTo(1 / (base * (1 + pct)), 6);
+    play(run, sec + 0.2);
     expect(run.player.stats.fireRate).toBeCloseTo(base, 6);
   });
 
+  it('XP boost: every orb is worth more for its time', () => {
+    const { pct, sec } = SUPPLY_BOOST.xpGain;
+    const run = openRun();
+    take(run, 'xpGain');
+    expect(run.player.stats.xpGain).toBeCloseTo(1 + pct, 6);
+    orbAt(run, run.player.x, run.player.z);
+    expect(of(play(run, DT), 'xpCollected')[0]?.value).toBeCloseTo(1 + pct, 6);
+    play(run, sec + 0.2);
+    expect(run.player.stats.xpGain).toBeCloseTo(1, 6);
+  });
+
   it('the same boost again restarts its clock and does not stack', () => {
+    const { pct, sec } = SUPPLY_BOOST.damage;
     const run = openRun();
     const base = run.player.stats.damage;
     take(run, 'damage');
     play(run, 10);
     take(run, 'damage');
-    expect(run.player.stats.damage).toBeCloseTo(base * (1 + CRATE.boostPct), 6);
-    expect(run.boosts.damage).toBeGreaterThan(CRATE.boostSec - 0.1);
+    expect(run.player.stats.damage).toBeCloseTo(base * (1 + pct), 6);
+    expect(run.boosts.damage).toBeGreaterThan(sec - 0.1);
   });
 
   it('a boost adds to the upgrade percentages (summed first) and outlives a card pick', () => {
+    const { pct } = SUPPLY_BOOST.damage;
     const run = openRun();
     run.applyUpgrade({ kind: 'upgrade', id: 'damage', from: 0, to: 1 });
     take(run, 'damage');
-    const expected = computeStats(run.player.levels, { damagePct: CRATE.boostPct, attackSpeedPct: 0 });
+    const expected = computeStats(run.player.levels, { damagePct: pct, attackSpeedPct: 0, xpGainPct: 0 });
     expect(run.player.stats.damage).toBeCloseTo(expected.damage, 6);
-    expect(expected.damageBonus).toBeCloseTo(computeStats(run.player.levels).damageBonus + CRATE.boostPct, 9);
+    expect(expected.damageBonus).toBeCloseTo(computeStats(run.player.levels).damageBonus + pct, 9);
     run.applyUpgrade({ kind: 'upgrade', id: 'move', from: 0, to: 1 });
     expect(run.player.stats.damage).toBeCloseTo(expected.damage, 6);
+  });
+});
+
+describe('the magnet', () => {
+  it('pulls every orb on the map straight through a building, faster and faster', () => {
+    const run = new Run({ seed: 5, aimMode: 'manual', spawning: false, crates: false });
+    const p = run.player;
+    // Orbs all over the city, as far as its corners, most with walls in between.
+    const orbs = [-150, -90, -40, 40, 90, 150].flatMap((x) => [-150, -60, 60, 150].map((z) => orbAt(run, x, z)));
+    const first = take(run, 'magnet');
+    expect(of(first, 'lootCollected')[0]?.amount).toBe(orbs.length);
+    expect(orbs.every((o) => o.vacuum)).toBe(true);
+    const far = orbs[0]!;
+    let straight = true;
+    const ang = Math.atan2(p.x - far.x, p.z - far.z);
+    for (let i = 0; i < 60; i++) {
+      run.step(DT, IDLE);
+      if (Math.abs(Math.atan2(p.x - far.x, p.z - far.z) - ang) > 1e-6) straight = false;
+    }
+    expect(straight).toBe(true);
+    // The XP deals cards on the way: take the first each time.
+    const until = run.time + Math.hypot(150, 150) / MAGNET.maxSpeed + 1;
+    while (run.time < until) {
+      if (run.state === 'levelup') run.choose(0);
+      run.step(DT, IDLE);
+    }
+    expect(run.orbs.filter((o) => o.vacuum)).toHaveLength(0);
+    expect(orbs.every((o) => !o.alive)).toBe(true);
+  });
+
+  it('leaves an orb dropped later alone, and waits on the ground while no orb is out', () => {
+    const run = openRun();
+    const p = run.player;
+    const idle = run.dropLoot('magnet', p.x, p.z);
+    play(run, 0.3);
+    expect(idle.alive).toBe(true);
+    orbAt(run, p.x + 30, p.z);
+    play(run, DT);
+    expect(idle.alive).toBe(false);
+    const later = orbAt(run, p.x - 30, p.z);
+    play(run, 0.5);
+    expect(later.vacuum).toBe(false);
+    expect(later.x).toBeCloseTo(p.x - 30, 6);
+  });
+});
+
+describe('the freeze', () => {
+  it('stops every zombie where it is: no walking, no blows, no spit; the clock runs on', () => {
+    const run = openRun();
+    const p = run.player;
+    const near = run.spawnEnemy('walker', p.x + 1, p.z);
+    const far = run.spawnEnemy('runner', p.x, p.z + 9);
+    const spitter = run.spawnEnemy('spitter', p.x - 6, p.z);
+    for (const e of [near, far, spitter]) e.emerge = 0;
+    take(run, 'freeze');
+    const at = [near, far, spitter].map((e) => [e.x, e.z]);
+    const hp = p.hp;
+    const t0 = run.time;
+    const events = play(run, SUPPLY_BOOST.freeze.sec - 0.2);
+    expect([near, far, spitter].map((e) => [e.x, e.z])).toEqual(at);
+    expect(p.hp).toBe(hp);
+    expect(of(events, 'spitFired')).toHaveLength(0);
+    expect(run.time).toBeGreaterThan(t0 + SUPPLY_BOOST.freeze.sec - 0.5);
+    // Thawed: they come on.
+    expect(of(play(run, 0.4), 'boostEnded')).toEqual([{ type: 'boostEnded', kind: 'freeze' }]);
+    play(run, 0.5);
+    expect(far.z).toBeLessThan(at[1]![1]!);
+  });
+
+  it('a frozen zombie can be shot, and is not pushed', () => {
+    const run = openRun();
+    const p = run.player;
+    const e = run.spawnEnemy('tank', p.x, p.z + 4);
+    e.emerge = 0;
+    take(run, 'freeze');
+    const { z } = e;
+    play(run, 1, { move: { x: 0, z: 0 }, aim: { x: 0, z: 1 }, fire: true });
+    expect(e.hp).toBeLessThan(e.maxHp);
+    expect(e.z).toBe(z);
+  });
+});
+
+describe('a gun from a crate', () => {
+  it('goes into the hands at once when its slot is empty', () => {
+    const run = openRun();
+    run.dropLoot('gun', run.player.x, run.player.z, 'rifle');
+    const events = play(run, DT);
+    expect(run.player.weapon).toBe('rifle');
+    expect(run.player.levels.rifle).toBe(NEW_GUN_LEVEL);
+    expect(run.player.levels.pistol).toBeGreaterThan(0);
+    expect(of(events, 'lootCollected')[0]?.gun).toBe('rifle');
+    expect(run.state).toBe('playing');
+  });
+
+  it('asks first when its slot is full: yes swaps, no leaves it until the survivor comes back', () => {
+    for (const answer of [true, false]) {
+      const run = openRun();
+      run.dropLoot('gun', run.player.x, run.player.z, 'rifle');
+      play(run, DT);
+      const loot = run.dropLoot('gun', run.player.x, run.player.z, 'minigun');
+      play(run, DT);
+      expect(run.state).toBe('offer');
+      expect(run.offer).toMatchObject({ take: 'minigun', drop: 'rifle' });
+      const t = run.time;
+      play(run, 1);
+      expect(run.time).toBe(t);
+      run.answerOffer(answer);
+      expect(run.state).toBe('playing');
+      expect(run.player.levels.minigun > 0).toBe(answer);
+      expect(run.player.levels.rifle > 0).toBe(!answer);
+      expect(run.loot.includes(loot)).toBe(!answer);
+      play(run, 0.5);
+      expect(run.state).toBe('playing');
+      if (answer) continue;
+      // Away and back: it asks again.
+      play(run, 1, { move: { x: 1, z: 0 }, aim: null, fire: false });
+      expect(loot.declined).toBe(false);
+      play(run, 1.2, { move: { x: -1, z: 0 }, aim: null, fire: false });
+      expect(run.state).toBe('offer');
+    }
+  });
+
+  it('is one the survivor does not own, and none comes once every gun is owned', () => {
+    const run = openRun(11);
+    for (let i = 0; i < 60; i++) {
+      const gun = run.dropLoot('gun', run.player.x + 5, run.player.z).gun;
+      expect(gun).not.toBeNull();
+      expect(gun).not.toBe('pistol');
+    }
+    expect(lootChances(LOOT_RARITY, NORMAL_RULES, false).gun).toBe(0);
   });
 });
 
@@ -351,6 +568,7 @@ describe('nothing goes through a crate', () => {
       vx: 0,
       vz: 12,
       magnet: false,
+      vacuum: false,
       alive: true,
       age: 0,
     };

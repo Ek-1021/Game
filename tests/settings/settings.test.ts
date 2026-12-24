@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, SettingsStore, type KeyValueStorage } from '../../src/settings/settings';
+import { DEFAULT_CRATE_SETTINGS } from '../../src/config/balance';
+import { customCrates, DEFAULT_SETTINGS, SettingsStore, type KeyValueStorage } from '../../src/settings/settings';
 
 function memory(initial: Record<string, string> = {}): KeyValueStorage & { data: Record<string, string> } {
   const data = { ...initial };
@@ -25,9 +26,10 @@ describe('SettingsStore', () => {
       lang: 'en',
       cheats: false,
       character: 'soldier',
-      map: 'demirkent',
+      map: 'cinderfall',
       difficulty: 'normal',
       timeOfDay: 'day',
+      crates: DEFAULT_CRATE_SETTINGS,
     });
     expect(DEFAULT_SETTINGS.aimMode).toBe('auto');
   });
@@ -97,20 +99,37 @@ describe('SettingsStore', () => {
   it('keeps the map’s options for the next run, and reads an older or broken save as the city, Normal, by day (Y6)', () => {
     const store = memory();
     new SettingsStore(store).update({ difficulty: 'nightmare', timeOfDay: 'night' });
-    expect(new SettingsStore(store).get()).toMatchObject({ map: 'demirkent', difficulty: 'nightmare', timeOfDay: 'night' });
+    expect(new SettingsStore(store).get()).toMatchObject({ map: 'cinderfall', difficulty: 'nightmare', timeOfDay: 'night' });
     const old = memory({ 'son-nobet.settings.v1': JSON.stringify({ aimMode: 'manual' }) });
-    expect(new SettingsStore(old).get()).toMatchObject({ map: 'demirkent', difficulty: 'normal', timeOfDay: 'day' });
+    expect(new SettingsStore(old).get()).toMatchObject({ map: 'cinderfall', difficulty: 'normal', timeOfDay: 'day' });
     const odd = memory({ 'son-nobet.settings.v1': JSON.stringify({ map: 'moon', difficulty: 'insane', timeOfDay: 7 }) });
-    expect(new SettingsStore(odd).get()).toMatchObject({ map: 'demirkent', difficulty: 'normal', timeOfDay: 'day' });
+    expect(new SettingsStore(odd).get()).toMatchObject({ map: 'cinderfall', difficulty: 'normal', timeOfDay: 'day' });
   });
 
-  it('keeps cheats off unless turned on, and keeps the choice (V3)', () => {
+  it('reads a save with the map’s first name in it as the same map, and keeps the rest of the save', () => {
+    const saved = memory({ 'son-nobet.settings.v1': JSON.stringify({ map: 'demirkent', difficulty: 'hard', timeOfDay: 'night', lang: 'tr', volume: 0.3 }) });
+    expect(new SettingsStore(saved).get()).toMatchObject({ map: 'cinderfall', difficulty: 'hard', timeOfDay: 'night', lang: 'tr', volume: 0.3 });
+  });
+
+  it('starts every visit with cheats off, whatever was picked in the last one', () => {
     const store = memory();
-    expect(new SettingsStore(store).get().cheats).toBe(false);
-    new SettingsStore(store).update({ cheats: true });
-    expect(new SettingsStore(store).get().cheats).toBe(true);
-    new SettingsStore(store).update({ cheats: false });
-    expect(new SettingsStore(store).get().cheats).toBe(false);
+    const visit = new SettingsStore(store);
+    expect(visit.get().cheats).toBe(false);
+    visit.update({ cheats: true });
+    visit.update({ volume: 0.5 });
+    expect(visit.get().cheats).toBe(true);
+    expect(new SettingsStore(store).get()).toMatchObject({ cheats: false, volume: 0.5 });
+  });
+
+  it('keeps a custom run’s crate settings, each part it does not know at its default', () => {
+    const store = memory();
+    const crates = { ...DEFAULT_CRATE_SETTINGS, rate: 3, rarity: { ...DEFAULT_CRATE_SETTINGS.rarity, gun: 'common' } } as const;
+    new SettingsStore(store).update({ crates });
+    expect(new SettingsStore(store).get().crates).toEqual(crates);
+    expect(customCrates(crates)).toBe(true);
+    expect(customCrates(DEFAULT_CRATE_SETTINGS)).toBe(false);
+    const odd = memory({ 'son-nobet.settings.v1': JSON.stringify({ crates: { rate: 7.7, duration: 'long', rarity: { gun: 'never', heal: 'mythic' } } }) });
+    expect(new SettingsStore(odd).get().crates).toEqual({ ...DEFAULT_CRATE_SETTINGS, rarity: { ...DEFAULT_CRATE_SETTINGS.rarity, gun: 'never' } });
   });
 
   it('reads an older save without the cheats setting, or a broken one, as cheats off', () => {

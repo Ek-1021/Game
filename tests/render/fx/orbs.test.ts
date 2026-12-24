@@ -4,7 +4,7 @@ import { FX } from '../../../src/render/fx/fx-config';
 import { OrbView, orbSize } from '../../../src/render/fx/orbs';
 import type { Orb } from '../../../src/sim/entities';
 
-const orb = (o: Partial<Orb>): Orb => ({ id: 1, x: 2, z: 3, prevX: 2, prevZ: 3, value: 1, vx: 0, vz: 0, magnet: false, alive: true, age: 1, ...o });
+const orb = (o: Partial<Orb>): Orb => ({ id: 1, x: 2, z: 3, prevX: 2, prevZ: 3, value: 1, vx: 0, vz: 0, magnet: false, vacuum: false, alive: true, age: 1, ...o });
 
 describe('OrbView', () => {
   it('draws a gem and a ground glow per live orb, bobbing above the ground', () => {
@@ -27,5 +27,40 @@ describe('OrbView', () => {
   it('grows with the XP it carries, within limits', () => {
     expect(orbSize(3)).toBeGreaterThan(orbSize(1));
     expect(orbSize(1000)).toBeLessThanOrEqual(FX.orb.size * FX.orb.maxGrow + 1e-9);
+  });
+
+  it('puts a streak behind every orb the magnet has hold of, and behind no other', () => {
+    const v = new OrbView(400);
+    v.sync([orb({}), orb({ id: 2, magnet: true, vx: 5 })], 1, 0);
+    expect(v.streaks.visible).toBe(false);
+    const racing = Array.from({ length: 300 }, (_, i) => orb({ id: 10 + i, x: i % 20, z: 4, prevX: i % 20, prevZ: 4, vacuum: true, vx: 0, vz: 20 }));
+    v.sync([orb({}), ...racing], 1, 0);
+    // Hundreds of them are one more draw call, not one each.
+    expect(v.streaks.visible).toBe(true);
+    expect(v.streaks.count).toBe(300);
+    expect(v.gems.count).toBe(301);
+    // It flies toward +z, so the streak trails off toward −z, with its head on the orb.
+    const m = new Matrix4();
+    v.streaks.getMatrixAt(0, m);
+    const head = new Vector3(0, 0, 0).applyMatrix4(m);
+    const tail = new Vector3(0, 0, -1).applyMatrix4(m);
+    expect(head.x).toBeCloseTo(0, 5);
+    expect(head.z).toBeCloseTo(4, 5);
+    expect(tail.x).toBeCloseTo(0, 5);
+    expect(tail.z).toBeLessThan(4 - 1);
+    v.sync([orb({})], 1, 0);
+    expect(v.streaks.visible).toBe(false);
+  });
+
+  it('draws the streak longer the faster the orb, within limits', () => {
+    const v = new OrbView(4);
+    const length = (vx: number) => {
+      v.sync([orb({ vacuum: true, vx })], 1, 0);
+      const m = new Matrix4();
+      v.streaks.getMatrixAt(0, m);
+      return new Vector3().setFromMatrixScale(m).z;
+    };
+    expect(length(20)).toBeGreaterThan(length(6));
+    expect(length(500)).toBeCloseTo(FX.magnet.streak.length[1], 5);
   });
 });

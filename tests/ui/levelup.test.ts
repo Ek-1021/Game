@@ -54,7 +54,7 @@ describe('cardModel', () => {
       'Rounds pass through 4 zombies, shotgun pellets too; the sniper adds its own. Not the pistol, the rocket launcher or the flamethrower.',
     );
     expect(cardModel({ kind: 'upgrade', id: 'piercing', from: 1, to: 2 }, stringsFor('tr')).desc).toBe(
-      'Mermiler 2 zombinin içinden geçer, pompalı saçmaları da; sniper kendi delmesini ekler. Tabancada, roketatarda ve alev makinesinde işlemez.',
+      'Mermiler 2 zombinin içinden geçer, pompalı saçmaları da; nişancı tüfeği kendi delmesini ekler. Tabancada, roketatarda ve alev makinesinde işlemez.',
     );
   });
 
@@ -395,7 +395,7 @@ describe('cardModel: the cards of beta 1.1', () => {
     expect(dodge.rarity).toBe('veryRare');
     expect(dodge.desc).toBe(EN.upgrades.dodge.desc(0.04));
     expect(cardModel({ kind: 'upgrade', id: 'dodge', from: 0, to: 1 }, stringsFor('tr')).desc).toBe(
-      "Kaçınma şansı +%4. Kaçınılan vuruş hasar vermez. Tank'ın yumruğu ve patlamalar kaçınılmaz.",
+      "Kaçınma şansı +%4. Kaçınılan vuruş hasar vermez. Azman'ın yumruğundan ve patlamalardan kaçınılamaz.",
     );
   });
 

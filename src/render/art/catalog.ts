@@ -3,7 +3,6 @@
  * return a fresh Object3D standing on y = 0, facing +Z.
  */
 import { Mesh, type Object3D } from 'three';
-import { LOOT_KINDS, type LootKind } from '../../config/balance';
 import { PAL } from '../../config/palette';
 import { Rng } from '../../core/rng';
 import { bakeAO } from './ao';
@@ -11,7 +10,6 @@ import { CAST_CATALOG } from './cast-catalog';
 import { buildingGallery, chunkGallery, cityStuff, PROP_CATEGORIES, propGallery } from './city-catalog';
 import { chamferBox, extrudeProfile, glow, hull, jitter, lathe, merge, place, prism, taperBox } from './geo';
 import { createFlatMaterial } from './material';
-import { buildCrate, buildLoot } from './models/crate';
 
 export interface CatalogModel {
   object: Object3D;
@@ -61,12 +59,6 @@ function toolkitSample(): Object3D {
 
 export const CATALOG: Record<string, CatalogEntry> = {
   ...CAST_CATALOG,
-  crate: { build: () => still(new Mesh(buildCrate(), createFlatMaterial())), note: 'İkmal sandığı — zeytin yeşili askerî sandık, sarı yıldız' },
-  loot: {
-    build: (anim) => still(new Mesh(buildLoot((LOOT_KINDS as readonly string[]).includes(anim) ? (anim as LootKind) : 'heal'), createFlatMaterial())),
-    note: 'Sandık ganimeti — sağlık çantası, XP, cephane kutusu, bantlı şarjörler',
-    anims: LOOT_KINDS,
-  },
   toolkit: {
     build: () => still(toolkitSample()),
     note: 'Araç seti örneği: pahlı kutu, incelen kutu, torna, prizma, profil, kaya',

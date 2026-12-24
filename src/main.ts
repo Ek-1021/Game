@@ -1,3 +1,6 @@
+import { AchievementStore } from './achievements/store';
+import { counterFor, WorldStats } from './achievements/world-stats';
+import { AchievementSystem } from './app/achievement-system';
 import { App } from './app/app';
 import { bindDebugKeys, parseAt, spawnDebugCrowd, teleportDebug } from './app/debug';
 import { keepOffline, registerOffline } from './app/offline';
@@ -15,6 +18,7 @@ import { ColliderOverlay } from './render/debug-colliders';
 import { FxView } from './render/fx-view';
 import { GameView } from './render/game-view';
 import { type Cast, loadCast } from './render/skin/cast';
+import { browserStorage } from './settings/settings';
 import { createDamageOverlay } from './ui/damage-overlay';
 import { UiSystem } from './ui/ui-system';
 
@@ -37,7 +41,7 @@ if (import.meta.env.PROD) cityView.textures.onLoaded = (urls) => void keepOfflin
 void cityView.textures.load(app.quality.level);
 const gameView = new GameView(app.setup.scene, app.quality);
 app.addSystem(gameView);
-const fxView = new FxView(app.setup.scene, app.quality, { onVignette: createDamageOverlay(root) });
+const fxView = new FxView(app.setup.scene, app.quality, { onVignette: createDamageOverlay(root), onCold: (cold) => app.setup.setFrost(cold) });
 app.addSystem(fxView);
 // The characters and guns are files; the menu shows at once and play waits for them.
 let cast: Cast | null = null;
@@ -53,11 +57,28 @@ connectAudio(audio, app.settings, window, document);
 // The recordings come once the page itself has loaded; until then every sound is synthesised.
 window.addEventListener('load', () => void loadSamples(audio, fetchBytes), { once: true });
 app.addSystem(new SoundSystem(audio));
+// Achievements, and the world's share of each where there is a counter to ask (the published game only).
+const achievementStore = new AchievementStore(browserStorage());
+const worldStats = new WorldStats(achievementStore, {
+  url: counterFor(location.hostname, navigator),
+  storage: browserStorage(),
+  fetch: (url, init) => fetch(url, init),
+  online: () => navigator.onLine !== false,
+  now: Date.now,
+});
+const achievements = new AchievementSystem(achievementStore, () => app.settings.get().cheats, worldStats);
+app.addSystem(achievements);
+const saveAchievements = (): void => achievements.save();
+window.addEventListener('pagehide', saveAchievements);
+document.addEventListener('visibilitychange', saveAchievements);
+window.addEventListener('online', () => worldStats.reconnected());
+window.addEventListener('load', () => worldStats.refresh(), { once: true });
 // Each gun's card picture is drawn once, the first time it is needed.
 const gunPictures = new Map<WeaponId, string | null>();
 const portraits = new Map<CharacterId, string | null>();
 const ui = new UiSystem(root, app, {
   sfx: audio,
+  achievements,
   thumbnail: (gun) => {
     if (!cast) return null;
     if (!gunPictures.has(gun)) gunPictures.set(gun, gunPicture(cast, gun, 256) || null);
@@ -79,7 +100,7 @@ const maxTexture = app.quality.level === 'high' ? undefined : 1024;
 void loadCast({ onProgress: (share) => (castShare = share), ...(maxTexture ? { maxTexture } : {}) }).then((loaded) => {
   cast = loaded;
   gameView.equip(loaded);
-  fxView.equip(loaded.guns);
+  fxView.equip(loaded);
   ui.picturesReady();
   root.dataset.cast = '1';
 });

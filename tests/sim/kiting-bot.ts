@@ -163,12 +163,12 @@ export interface BotResult {
   kills: number;
 }
 
-/** Plays one run with the bot for at most `maxSec` seconds of game time, with the map's options (difficulty, day or night) if given. */
+/** Plays one run with the bot for at most `maxSec` seconds of game time, with the map's options or a challenge if given. */
 export function playWithBot(
   seed: number,
   maxSec: number,
   RunCtor: typeof Run,
-  options: Pick<RunOptions, 'difficulty' | 'timeOfDay'> = {},
+  options: Pick<RunOptions, 'difficulty' | 'timeOfDay' | 'challenge' | 'crateSettings'> = {},
 ): BotResult {
   const run = new RunCtor({ seed, aimMode: 'auto', ...options });
   const bot = new KitingBot();
@@ -176,6 +176,11 @@ export function playWithBot(
   while (run.time < maxSec) {
     if (run.state === 'levelup') {
       run.choose(bot.choose(run));
+      continue;
+    }
+    // A crate's gun for a full slot: it keeps what it has raised.
+    if (run.state === 'offer') {
+      run.answerOffer(false);
       continue;
     }
     if (run.state !== 'playing') break;

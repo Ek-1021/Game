@@ -2,7 +2,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { stringsFor } from '../../src/config/strings';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings/settings';
-import { CHARACTERS, CHEATS, NEW_WEAPON_RARITY, PLAYER, RIFLE, SHOTGUN, WEAPON_IDS } from '../../src/config/balance';
+import {
+  CHALLENGE_DANGER,
+  CHALLENGE_IDS,
+  CHALLENGES,
+  CHARACTERS,
+  CHEATS,
+  DEFAULT_CRATE_SETTINGS,
+  LOOT_KINDS,
+  NEW_WEAPON_RARITY,
+  PLAYER,
+  RIFLE,
+  SHOTGUN,
+  WEAPON_IDS,
+  type ChallengeId,
+} from '../../src/config/balance';
+import { AchievementStore, noLifetime } from '../../src/achievements/store';
 import { noCheats } from '../../src/sim/cheats';
 import { Run } from '../../src/sim/run';
 import { chunksWith } from '../sim/prop-scene';
@@ -27,7 +42,7 @@ const RUN: CheatSource = {
     maxHp: 165,
   },
   tally: { damageDealt: 1234.4, damageTaken: 60, xpCollected: 130, shotsFired: 300, hits: 210, cratesOpened: 2, dodges: 0, crits: 0 },
-  boosts: { damage: 0, attackSpeed: 0 },
+  boosts: { damage: 0, attackSpeed: 0, xpGain: 0, freeze: 0 },
   cheats: noCheats(),
   invulnerable: false,
   pendingLevels: 0,
@@ -38,6 +53,8 @@ const RUN: CheatSource = {
   cheatGun: () => false,
   canCheatAttachment: () => false,
   cheatAttachment: () => false,
+  canCheatLoot: () => true,
+  cheatLoot: () => true,
   cheatHeal: () => {},
   cheatEnemyStep: () => 0,
   cheatSpecialStep: () => 0,
@@ -104,7 +121,7 @@ describe('Menus', () => {
     settings = fakeSettings();
     touch = false;
     const actions: MenuActions = {
-      play: () => calls.push('play'),
+      play: (challenge) => calls.push(challenge ? `play ${challenge}` : 'play'),
       resume: () => calls.push('resume'),
       retry: () => calls.push('retry'),
       mainMenu: () => calls.push('mainMenu'),
@@ -113,6 +130,9 @@ describe('Menus', () => {
     menus = new Menus(parent, { actions, settings, isTouch: () => touch });
   });
 
+  /** On from PLAY to the standard run's screens. */
+  const standard = () => menus.el.querySelector<HTMLButtonElement>('[data-mode="main"]')!.click();
+
   it('opens on the title, the story and the start button', () => {
     menus.showMain();
     expect(menus.el.hidden).toBe(false);
@@ -120,14 +140,136 @@ describe('Menus', () => {
     expect(menus.el.textContent).toContain(STR.tagline);
     expect(menus.el.textContent).toContain(STR.story);
     const actions = [...menus.el.querySelectorAll('nav.actions button')].map((b) => b.textContent);
-    expect(actions).toEqual([STR.menu.play, STR.menu.howTo, STR.menu.settings, STR.menu.wiki]);
+    expect(actions).toEqual([STR.menu.play, STR.menu.settings, STR.menu.wiki]);
     expect(document.activeElement).toBe(byText(menus.el, STR.menu.play));
-    // PLAY leads to the characters, they to the maps (Y6); the run starts from a map.
+    // PLAY leads to the two kinds of run, the standard one to the characters, they to the maps (Y6); the run starts from a map.
     byText(menus.el, STR.menu.play).click();
+    expect(menus.el.querySelector('h2')?.textContent).toBe(STR.modes.title);
+    standard();
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.characters.title);
     byText(menus.el, STR.characters.choose).click();
-    expect(calls).toEqual(['sound', 'sound']);
+    expect(calls).toEqual(['sound', 'sound', 'sound']);
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.maps.title);
+  });
+
+  describe('challenges and custom crates (inside PLAY)', () => {
+    const text = (sel: string) => menus.el.querySelector(sel)?.textContent ?? '';
+    const click = (sel: string) => menus.el.querySelector<HTMLButtonElement>(sel)!.click();
+
+    it('PLAY leads to two ways on: the standard run with its picks, and the challenges, which come complete', () => {
+      menus.showMain();
+      byText(menus.el, STR.menu.play).click();
+      expect([...menus.el.querySelectorAll('.mode-name')].map((n) => n.textContent)).toEqual([STR.modes.main, STR.challenges.title]);
+      click('[data-mode="main"]');
+      expect(menus.el.querySelector('.menu-characters')).not.toBeNull();
+      expect(menus.escape()).toBe(true);
+      click('[data-mode="challenges"]');
+      expect(menus.el.querySelector('.menu-challenges')).not.toBeNull();
+      expect(menus.escape()).toBe(true);
+      expect(menus.el.querySelector('.menu-modes')).not.toBeNull();
+      // Nothing about the challenges stands among the maps.
+      menus.showMaps(() => {});
+      expect(menus.el.textContent).not.toContain(STR.challenges.title);
+    });
+
+    it('the seven challenges are listed, each with its name, its line and how hard it is', () => {
+      menus.showModes(() => {});
+      expect(text('[data-mode="challenges"]')).toContain(STR.challenges.count(0, 7));
+      click('[data-mode="challenges"]');
+      const tiles = [...menus.el.querySelectorAll<HTMLElement>('.challenge-tile')];
+      expect(tiles.map((t) => t.dataset.challenge)).toEqual([...CHALLENGE_IDS]);
+      for (const t of tiles) {
+        const id = t.dataset.challenge as ChallengeId;
+        expect(t.textContent).toContain(STR.challenges.names[id]);
+        expect(t.textContent).toContain(STR.challenges.lines[id]);
+        expect(t.querySelectorAll('.danger i.on')).toHaveLength(CHALLENGE_DANGER[id]);
+        expect(t.querySelector('.challenge-won')).toBeNull();
+      }
+    });
+
+    it('a challenge shows its rules and terms before it starts, and BACK goes the way it came', () => {
+      menus.showModes(() => {});
+      click('[data-mode="challenges"]');
+      click('[data-challenge="giantsNight"]');
+      expect(calls.filter((c) => c.startsWith('play'))).toEqual([]);
+      const rules = [...menus.el.querySelectorAll('.challenge-rules li')].map((li) => li.textContent);
+      expect(rules).toEqual(STR.challenges.rules.giantsNight(CHALLENGES.giantsNight, (g) => STR.upgrades[g].name));
+      expect(text('.challenge-terms')).toContain(STR.characters.names.soldier);
+      expect(text('.challenge-terms')).toContain(STR.maps.names.cinderfall);
+      expect(text('.challenge-terms')).toContain(STR.upgrades.rocket.name);
+      expect(text('.challenge-terms')).toContain(STR.maps.times.night);
+      expect(text('.challenge-terms')).toContain(STR.maps.difficulties.hard);
+      expect(menus.escape()).toBe(true);
+      expect(menus.el.querySelector('.menu-challenges')).not.toBeNull();
+      expect(menus.escape()).toBe(true);
+      expect(menus.el.querySelector('.menu-modes')).not.toBeNull();
+    });
+
+    it('START plays that challenge', () => {
+      menus.showChallenge('powderKeg', () => {});
+      click('nav.actions .primary');
+      expect(calls).toContain('play powderKeg');
+    });
+
+    it('a completed challenge says so', () => {
+      const store = new AchievementStore(null);
+      store.add({ unlocked: {}, lifetime: { ...noLifetime(), challenges: ['marathon'] } });
+      const achievements = { store, world: null, earned: () => [], voided: () => null, onUnlock: () => () => {} };
+      const won = new Menus(parent, { actions: { play() {}, resume() {}, retry() {}, mainMenu() {} }, settings, isTouch: () => false, achievements });
+      won.showChallenges(() => {});
+      const marked = [...won.el.querySelectorAll('.challenge-tile')].filter((t) => t.querySelector('.challenge-won'));
+      expect(marked.map((t) => (t as HTMLElement).dataset.challenge)).toEqual(['marathon']);
+      won.showChallenge('marathon', () => {});
+      expect(won.el.querySelector('.challenge-won')?.textContent).toBe(STR.challenges.won);
+      won.el.remove();
+    });
+
+    it('the options set how often crates drop and how long boosts last, and say that achievements are off', () => {
+      menus.showMapOptions('cinderfall', () => {});
+      const custom = () => menus.el.querySelector<HTMLElement>('.crates-custom')!;
+      expect(custom().hidden).toBe(true);
+      expect(text('[data-option="crate-rate"] .step-value')).toBe('×1');
+      click('[data-key="crates:rate:up"]');
+      expect(settings.get().crates.rate).toBe(1.5);
+      expect(text('[data-option="crate-rate"] .step-value')).toBe('×1.5');
+      expect(custom().hidden).toBe(false);
+      expect(custom().textContent).toContain(STR.crates.customHint);
+      for (let i = 0; i < 10; i++) click('[data-key="crates:rate:down"]');
+      expect(settings.get().crates.rate).toBe(0);
+      expect(menus.el.querySelector<HTMLButtonElement>('[data-key="crates:rate:down"]')!.disabled).toBe(true);
+      expect(text('[data-hint="crates"]')).toBe(STR.crates.none);
+      click('[data-key="crates:reset"]');
+      expect(settings.get().crates).toEqual(DEFAULT_CRATE_SETTINGS);
+      expect(custom().hidden).toBe(true);
+    });
+
+    it('the rarities stay behind a toggle; each step shows the new chance of every loot', () => {
+      menus.showMapOptions('cinderfall', () => {});
+      const head = menus.el.querySelector<HTMLButtonElement>('[data-key="crates:rarities"]')!;
+      const body = menus.el.querySelector<HTMLElement>('#crates-rarities')!;
+      expect(body.hidden).toBe(true);
+      head.click();
+      expect(body.hidden).toBe(false);
+      expect(body.querySelectorAll('.loot-row')).toHaveLength(LOOT_KINDS.length);
+      const chances = () => [...body.querySelectorAll('.loot-chance')].map((c) => parseFloat(c.textContent!));
+      const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+      expect(sum(chances())).toBeCloseTo(100, 0);
+      const gun = LOOT_KINDS.indexOf('gun');
+      const before = chances()[gun]!;
+      click('[data-key="crates:gun:up"]');
+      expect(settings.get().crates.rarity.gun).toBe('veryRare');
+      expect(text('[data-option="loot-gun"] .step-value')).toBe(STR.rarity.veryRare);
+      expect(chances()[gun]!).toBeGreaterThan(before);
+      expect(sum(chances())).toBeCloseTo(100, 0);
+      for (let i = 0; i < 6; i++) click('[data-key="crates:heal:down"]');
+      expect(settings.get().crates.rarity.heal).toBe('never');
+      expect(chances()[LOOT_KINDS.indexOf('heal')]).toBe(0);
+      // Reopened, the toggle is as it was left, and the map's card says the crates are custom.
+      menus.showMaps(() => {});
+      expect(text('.map-card-picked')).toBe(STR.maps.picked('Day', 'Normal', true));
+      menus.showMapOptions('cinderfall', () => {});
+      expect(menus.el.querySelector<HTMLElement>('#crates-rarities')!.hidden).toBe(false);
+    });
   });
 
   describe('the in-game wiki (beta 1.2, B5)', () => {
@@ -214,6 +356,7 @@ describe('Menus', () => {
     const open = () => {
       menus.showMain();
       byText(menus.el, STR.menu.play).click();
+      standard();
     };
 
     it('shows the soldier picked: name, starting gun and the kind of weapons, no other gun named', () => {
@@ -265,19 +408,20 @@ describe('Menus', () => {
   });
 
   describe('maps (Y6)', () => {
-    it('CHOOSE MAP opens the maps: one card with its picture, name and the options picked, and DIFFICULTY under it', () => {
+    it('CHOOSE MAP opens the maps: one card with its picture, name and the options picked, and the options button under it', () => {
       menus.showMain();
       byText(menus.el, STR.menu.play).click();
+      standard();
       byText(menus.el, STR.characters.choose).click();
       const cards = [...menus.el.querySelectorAll<HTMLButtonElement>('.map-card')];
-      expect(cards.map((c) => c.dataset.map)).toEqual(['demirkent']);
+      expect(cards.map((c) => c.dataset.map)).toEqual(['cinderfall']);
       const card = cards[0]!;
       const art = card.querySelector<HTMLImageElement>('img.map-art');
-      expect(art?.getAttribute('src')).toBe(MAP_ART.demirkent.picture);
-      expect(art?.alt).toBe(STR.maps.picture('Demirkent'));
-      expect(card.querySelector('.map-card-name')?.textContent).toBe('Demirkent');
-      expect(card.querySelector('.map-card-picked')?.textContent).toBe(STR.maps.picked(STR.maps.times.day, STR.maps.difficulties.normal));
-      expect(card.getAttribute('aria-label')).toBe(STR.maps.playOn('Demirkent'));
+      expect(art?.getAttribute('src')).toBe(MAP_ART.cinderfall.picture);
+      expect(art?.alt).toBe(STR.maps.picture('Cinderfall'));
+      expect(card.querySelector('.map-card-name')?.textContent).toBe('Cinderfall');
+      expect(card.querySelector('.map-card-picked')?.textContent).toBe(STR.maps.picked(STR.maps.times.day, STR.maps.difficulties.normal, false));
+      expect(card.getAttribute('aria-label')).toBe(STR.maps.playOn('Cinderfall'));
       expect(menus.el.querySelector('.map-options-open')?.textContent).toBe(STR.maps.options);
       expect(document.activeElement).toBe(card);
     });
@@ -285,9 +429,9 @@ describe('Menus', () => {
     it('stands the map’s own blurred picture behind the maps and their options, not the 3D city', () => {
       const backdrop = () => menus.el.querySelector<HTMLElement>('.screen')!.style.getPropertyValue('--map-backdrop');
       menus.showMaps(() => menus.showMain());
-      expect(backdrop()).toContain(MAP_ART.demirkent.backdrop);
+      expect(backdrop()).toContain(MAP_ART.cinderfall.backdrop);
       menus.el.querySelector<HTMLButtonElement>('.map-options-open')!.click();
-      expect(backdrop()).toContain(MAP_ART.demirkent.backdrop);
+      expect(backdrop()).toContain(MAP_ART.cinderfall.backdrop);
       byText(menus.el, STR.menu.back).click();
       byText(menus.el, STR.menu.back).click();
       expect(backdrop()).toBe('');
@@ -308,23 +452,26 @@ describe('Menus', () => {
       menus.showMaps(() => {});
       menus.el.querySelector<HTMLButtonElement>('.map-card')!.click();
       expect(calls).toEqual(['sound', 'play']);
-      expect(settings.get().map).toBe('demirkent');
+      expect(settings.get().map).toBe('cinderfall');
     });
 
-    it('BACK goes to the characters, and from there to the main menu', () => {
+    it('BACK goes to the characters, to the two kinds of run, and to the main menu', () => {
       menus.showMain();
       byText(menus.el, STR.menu.play).click();
+      standard();
       byText(menus.el, STR.characters.choose).click();
       byText(menus.el, STR.menu.back).click();
       expect(menus.el.querySelector('h2')?.textContent).toBe(STR.characters.title);
       byText(menus.el, STR.menu.back).click();
+      expect(menus.el.querySelector('h2')?.textContent).toBe(STR.modes.title);
+      byText(menus.el, STR.menu.back).click();
       expect(menus.el.querySelector('h1')?.textContent).toBe(STR.gameTitle);
     });
 
-    it('DIFFICULTY opens the map’s options: day or night and four difficulties, each saying what it changes', () => {
+    it('the button under the map opens the map’s options: day or night and four difficulties, each saying what it changes', () => {
       menus.showMaps(() => {});
       menus.el.querySelector<HTMLButtonElement>('.map-options-open')!.click();
-      expect(menus.el.querySelector('h2')?.textContent).toBe('Demirkent');
+      expect(menus.el.querySelector('h2')?.textContent).toBe('Cinderfall');
       const options = (key: string) => [...menus.el.querySelectorAll<HTMLButtonElement>(`[data-option="${key}"] [role="radio"]`)];
       expect(options('time').map((b) => b.textContent)).toEqual(['Day', 'Night']);
       expect(options('difficulty').map((b) => b.textContent)).toEqual(['Easy', 'Normal', 'Hard', 'Nightmare']);
@@ -342,7 +489,7 @@ describe('Menus', () => {
       expect(options('difficulty')[0]!.getAttribute('aria-checked')).toBe('true');
       // Back on the maps, the card shows what was picked.
       byText(menus.el, STR.menu.back).click();
-      expect(menus.el.querySelector('.map-card-picked')?.textContent).toBe(STR.maps.picked('Night', 'Easy'));
+      expect(menus.el.querySelector('.map-card-picked')?.textContent).toBe(STR.maps.picked('Night', 'Easy', false));
     });
 
     it('says it all in Turkish too', () => {
@@ -368,17 +515,6 @@ describe('Menus', () => {
     byText(menus.el, STR.menu.settings).click();
     byText(menus.el, STR.menu.back).click();
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.menu.paused);
-  });
-
-  it('explains the controls for the device in hand', () => {
-    menus.showMain();
-    byText(menus.el, STR.menu.howTo).click();
-    expect(menus.el.textContent).toContain(STR.howTo.desktop[1]);
-    byText(menus.el, STR.menu.back).click();
-    touch = true;
-    byText(menus.el, STR.menu.howTo).click();
-    expect(menus.el.textContent).toContain(STR.howTo.touch[1]);
-    expect(menus.el.textContent).not.toContain(STR.howTo.desktop[1]);
   });
 
   it('pauses with resume, stats, settings, the wiki and main menu', () => {
@@ -481,7 +617,7 @@ describe('Menus', () => {
     expect(menus.escape()).toBe(true);
     expect(menus.el.querySelector('h2')?.textContent).toBe(STR.menu.paused);
     menus.showMain();
-    byText(menus.el, STR.menu.howTo).click();
+    byText(menus.el, STR.menu.settings).click();
     expect(menus.escape()).toBe(true);
     expect(menus.el.querySelector('h1')?.textContent).toBe(STR.gameTitle);
     expect(menus.escape()).toBe(false);
@@ -800,7 +936,7 @@ describe('Menus', () => {
           ['value', '4.7 m/s'],
         ]);
         settings.update({ lang: 'tr' });
-        expect(statRows(menus.el, 'moveSpeed')[1]).toEqual(['source', 'Ağırlık M4A1 Carbine', '\u2212%6']);
+        expect(statRows(menus.el, 'moveSpeed')[1]).toEqual(['source', 'Ağırlık M4A1 Karabina', '\u2212%6']);
         // The pistol weighs nothing: no source, the move speed as its base.
         settings.update({ lang: 'en' });
         menus.showStats(RUN, () => {});
@@ -937,7 +1073,7 @@ describe('Menus', () => {
     });
 
     it('lists a supply boost in force with the seconds it has left', () => {
-      menus.showStats({ ...RUN, boosts: { damage: 11.4, attackSpeed: 0 } }, () => {});
+      menus.showStats({ ...RUN, boosts: { damage: 11.4, attackSpeed: 0, xpGain: 0, freeze: 0 } }, () => {});
       expect(statRows(menus.el, 'damage')).toEqual([
         ['base', 'Base', '10'],
         ['source', 'Glock 17 LV 4', '+50%'],
@@ -1073,6 +1209,7 @@ describe('Menus', () => {
         // Game
         'gameSpeed',
         'crateRate',
+        'loot',
         // Zombies, each kind with its values and its own cheat
         'walker:hp',
         'walker:damage',
@@ -1133,10 +1270,18 @@ describe('Menus', () => {
         up.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
         vi.advanceTimersByTime(1000);
         up.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
-        up.click();
-        // The press, the step at 0.4 s and four more an eighth of a second apart.
+        up.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+        // The step at 0.4 s and four more an eighth of a second apart; the click that ends the hold is none.
+        expect(run.cheats.damagePct).toBeCloseTo(5 * CHEATS.damageStepPct, 10);
+        expect(value('damage')).toBe('+250%');
+        // A light tap is one step.
+        up.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+        vi.advanceTimersByTime(80);
+        up.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
+        vi.advanceTimersByTime(5);
+        up.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+        vi.advanceTimersByTime(1000);
         expect(run.cheats.damagePct).toBeCloseTo(6 * CHEATS.damageStepPct, 10);
-        expect(value('damage')).toBe('+300%');
         // Held long enough, it reaches the limit and the button goes grey.
         up.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
         vi.advanceTimersByTime(10_000);
@@ -1147,7 +1292,7 @@ describe('Menus', () => {
         lvUp.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', button: 0 }));
         vi.advanceTimersByTime(1000);
         lvUp.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse', button: 0 }));
-        expect(run.player.xp.level).toBe(7);
+        expect(run.player.xp.level).toBe(6);
       } finally {
         vi.useRealTimers();
       }
@@ -1313,6 +1458,40 @@ describe('Menus', () => {
       expect(run.cheats.infiniteAmmo).toBe(true);
       flip('godMode');
       expect(run.invulnerable).toBe(false);
+    });
+
+    describe('the Loot list', () => {
+      const tile = (kind: string) => menus.el.querySelector<HTMLButtonElement>(`[data-loot="${kind}"]`)!;
+      const openLoot = (run: Run) => {
+        settings.update({ cheats: true });
+        menus.showCheats(run, () => calls.push('back-to-pause'));
+        cheatRow('loot').querySelector<HTMLButtonElement>('button')!.click();
+      };
+
+      it('lists every loot of the crates; a tap leaves one at the survivor’s feet and counts it', () => {
+        const run = openRun();
+        openLoot(run);
+        expect(menus.el.querySelector('h2')?.textContent).toBe(STR.cheats.lootTitle);
+        expect([...menus.el.querySelectorAll<HTMLElement>('.loot-tile')].map((e) => e.dataset.loot)).toEqual([...LOOT_KINDS]);
+        expect(tile('freeze').querySelector('.gun-tile-name')?.textContent).toBe(STR.supply.loot.freeze);
+        expect(tile('freeze').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.lootOpen);
+        tile('freeze').click();
+        tile('freeze').click();
+        expect(run.loot.map((l) => [l.kind, l.x, l.z])).toEqual([
+          ['freeze', run.player.x, run.player.z],
+          ['freeze', run.player.x, run.player.z],
+        ]);
+        expect(tile('freeze').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.lootDropped(2));
+        expect(tile('magnet').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.lootOpen);
+      });
+
+      it('has no gun to give once every gun is owned', () => {
+        const run = openRun();
+        for (const id of WEAPON_IDS) run.player.levels = { ...run.player.levels, [id]: 1 };
+        openLoot(run);
+        expect(tile('gun').disabled).toBe(true);
+        expect(tile('gun').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.lootNoGun);
+      });
     });
 
     describe('the Guns list (W2)', () => {
@@ -1608,4 +1787,3 @@ describe('Menus', () => {
     });
   });
 });
-

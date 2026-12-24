@@ -8,6 +8,7 @@
  * every view in the chosen language.
  */
 import { Vector3 } from 'three';
+import type { AchievementSource } from '../app/achievement-system';
 import type { AppSystem, FrameContext, Screen } from '../app/app';
 import { stringsFor, type Lang, type Strings } from '../config/strings';
 import type { InputDevice } from '../input/input-manager';
@@ -17,14 +18,16 @@ import { swapPreview, type UpgradeChoice } from '../sim/upgrades';
 import { cheatBonus } from '../sim/cheats';
 import { gunInSlot, supplyBonus } from '../sim/stats';
 import type { SfxPlayer } from '../audio/sound-director';
-import { WEAPONS, type CharacterId, type WeaponId } from '../config/balance';
+import { WEAPONS, type ChallengeId, type CharacterId, type WeaponId } from '../config/balance';
 import { GAME_VERSION } from '../config/version';
+import { AchievementNotice } from './achievements-view';
 import { DamageNumbers } from './damage-numbers';
 import { applyTheme, h } from './dom';
 import { FpsView } from './fps-view';
 import { Hud, type HudSource } from './hud';
 import { JoystickView } from './joystick-view';
 import { LevelUpView } from './levelup';
+import { OfferView } from './offer';
 import { Menus, type CheatSource, type MenuSettings, type ResultSource } from './menus';
 import './styles.css';
 import './fonts';
@@ -34,6 +37,8 @@ export interface UiRun extends HudSource, ResultSource, CheatSource {
   state: string;
   boosts: ResultSource['boosts'];
   crate: HudSource['crate'];
+  /** A crate's gun waiting for a yes or a no (Run.offer). */
+  offer: { take: WeaponId; drop: WeaponId } | null;
   choices: readonly UpgradeChoice[];
   /** Rerolls of the cards left this run (X2). */
   rerollsLeft: number;
@@ -50,11 +55,16 @@ export interface UiHost {
     onDeviceChange: ((d: InputDevice) => void) | null;
     touch: { move: StickTracker; aim: StickTracker };
   };
-  newRun(): void;
+  /** Starts a run: a challenge's, or the main game's. */
+  newRun(seed?: number, challenge?: ChallengeId | null): void;
+  /** The run just played again from the start; a challenge stays that challenge. */
+  retry(): void;
   pause(): void;
   resume(): void;
   toMenu(): void;
   chooseCard(i: number): void;
+  /** Takes a crate's gun for the one it would replace, or leaves it. */
+  answerOffer(take: boolean): void;
   /** Deals the level-up cards again (X2); false when nothing changed. */
   rerollCards(): boolean;
   /** Takes out another gun in play (U8); false when nothing changed. */
@@ -63,6 +73,8 @@ export interface UiHost {
 
 export interface UiDeps {
   sfx?: SfxPlayer;
+  /** The achievements: their screen, the notice in play and what a run earned. */
+  achievements?: AchievementSource;
   /** Picture of a gun for its card (data URL), or null. */
   thumbnail?: (gun: WeaponId) => string | null;
   /** Picture of a character for the character screen (data URL), or null. */
@@ -94,6 +106,9 @@ export class UiSystem implements AppSystem {
   readonly damage: DamageNumbers;
   readonly menus: Menus;
   readonly levelUp: LevelUpView;
+  readonly offer: OfferView;
+  private readonly notice: AchievementNotice;
+  private readonly forgetNotice: (() => void) | undefined;
   private readonly sticks: JoystickView;
   private readonly loadingEl: HTMLElement;
   private readonly fps: FpsView;
@@ -127,6 +142,8 @@ export class UiSystem implements AppSystem {
       ...(deps.thumbnail ? { thumbnail: deps.thumbnail } : {}),
     });
     this.hud.el.hidden = true;
+    this.notice = new AchievementNotice(this.el, text, () => deps.sfx?.play('badge'));
+    this.forgetNotice = deps.achievements?.onUnlock((id) => this.notice.push(id));
     // The swap question compares the two guns as they would be in the hands now (Z3).
     const swapStats = (take: WeaponId, drop: WeaponId) => {
       const run = host.run;
@@ -138,14 +155,16 @@ export class UiSystem implements AppSystem {
         cheatBonus(run.cheats),
         run.timeOfDay === 'night',
         run.player.attachments,
+        run.rules,
       );
     };
     this.levelUp = new LevelUpView(this.el, deps.thumbnail ? { thumbnail: deps.thumbnail, text, swapStats } : { text, swapStats });
+    this.offer = new OfferView(this.el, { text, swapStats });
     this.menus = new Menus(this.el, {
       actions: {
-        play: () => host.newRun(),
+        play: (challenge) => host.newRun(undefined, challenge ?? null),
         resume: () => host.resume(),
-        retry: () => host.newRun(),
+        retry: () => host.retry(),
         mainMenu: () => host.toMenu(),
         sound,
       },
@@ -153,6 +172,7 @@ export class UiSystem implements AppSystem {
       isTouch: () => this.el.getAttribute('data-device') === 'touch',
       ...(deps.thumbnail ? { thumbnail: deps.thumbnail } : {}),
       ...(deps.portrait ? { portrait: deps.portrait } : {}),
+      ...(deps.achievements ? { achievements: deps.achievements } : {}),
     });
     this.loadingText = h('span', {});
     this.loadingEl = h('div', { class: 'loading', role: 'status' }, [
@@ -173,6 +193,7 @@ export class UiSystem implements AppSystem {
       this.applyLang();
       this.hud.relabel();
       this.levelUp.relabel();
+      this.offer.relabel();
     });
 
     const { signal } = this.listening;
@@ -204,21 +225,38 @@ export class UiSystem implements AppSystem {
     const run = this.host.run;
     this.el.setAttribute('data-screen', screen);
     this.hud.el.hidden = screen === 'menu' || screen === 'result';
-    if (this.hud.el.hidden) this.damage.clear();
+    if (this.hud.el.hidden) {
+      this.damage.clear();
+      this.notice.clear();
+    }
     if (screen !== 'levelup') this.levelUp.hide();
+    if (screen !== 'offer') this.offer.hide();
     switch (screen) {
       case 'menu':
         this.menus.showMain();
         break;
-      case 'playing':
+      case 'playing': {
         this.menus.hide();
+        // A challenge opens with its name.
+        const { challenge } = run;
+        if (challenge && run.time === 0) this.hud.warn(() => this.t.challenges.names[challenge], 0, 'challenge');
         break;
+      }
       case 'paused':
         this.menus.showPause(run);
         break;
       case 'levelup':
         this.menus.hide();
         this.showCards();
+        break;
+      case 'offer':
+        this.menus.hide();
+        if (run.offer) {
+          this.offer.show(run.offer.take, run.offer.drop, (take) => {
+            this.deps.sfx?.play(take ? 'cardPick' : 'menu');
+            this.host.answerOffer(take);
+          });
+        }
         break;
       case 'result':
         this.menus.showResult(run);
@@ -278,10 +316,16 @@ export class UiSystem implements AppSystem {
       }
       // The Revive (A5) is news whatever the setting: a banner, as the Giant's coming is.
       else if (ev.type === 'revived') this.hud.warn(() => this.t.hud.revived, ctx.run.time, 'revive');
-      else if (ev.type === 'crateDropped') this.hud.warn(() => this.t.supply.dropped, ctx.run.time, 'supply');
+      else if (ev.type === 'raceGun') {
+        const { weapon, step, of } = ev;
+        this.hud.toast(() => this.t.challenges.raceGun(this.t.upgrades[weapon].name, step, of), ctx.run.time);
+      } else if (ev.type === 'crateDropped') this.hud.warn(() => this.t.supply.dropped, ctx.run.time, 'supply');
       else if (ev.type === 'lootCollected') {
-        const { kind, amount } = ev;
-        this.hud.toast(() => this.t.supply.got[kind](amount), ctx.run.time);
+        const { kind, amount, gun } = ev;
+        this.hud.toast(
+          () => (kind !== 'gun' ? this.t.supply.got[kind](amount) : gun ? this.t.supply.gotGun(this.t.upgrades[gun].name) : ''),
+          ctx.run.time,
+        );
       }
     }
     for (const hit of struck.values()) this.damage.spawn(hit.x, hit.z, hit.damage, hit.killed, ctx.run.time, hit.crit);
@@ -305,6 +349,7 @@ export class UiSystem implements AppSystem {
       );
       if (extra) this.damage.update(this.host.run.time, (x, y, z) => this.project(ctx, x, y, z));
     }
+    this.notice.update(ctx.dt, ctx.screen === 'playing');
     this.sticks.update();
     this.fps.update(ctx.frameSec, this.deps.debug === true || this.host.settings.get().showFps);
     const loading = this.deps.loading?.() ?? null;
@@ -335,6 +380,7 @@ export class UiSystem implements AppSystem {
 
   /** Stops listening to the keyboard and takes the interface out of the page. */
   dispose(): void {
+    this.forgetNotice?.();
     this.listening.abort();
     this.levelUp.dispose();
     this.el.remove();
@@ -351,9 +397,12 @@ export class UiSystem implements AppSystem {
           this.host.resume();
         }
         break;
+      case 'offer':
+        this.offer.answer(false);
+        break;
       case 'menu':
       case 'result':
-        // Backs out of a sub-screen (how to play, settings, stats); nothing on the screen itself.
+        // Backs out of a sub-screen (settings, stats); nothing on the screen itself.
         this.menus.escape();
         break;
       default:

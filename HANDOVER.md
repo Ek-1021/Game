@@ -5,11 +5,13 @@
 
 ## Durum
 
-- Yayındaki sürüm: **beta 1.4** (`src/config/version.ts`), 2026-12-24: Asker, bütün zombiler ve silahlar **yarı gerçekçi**
-  modellerle değişti, eski kodla kurulan modeller silindi. Nasıl çalıştığı ve kararlar: `docs/handover/yari-gercekci.md`.
+- Yayındaki sürüm: **beta 1.5** (`src/config/version.ts`), 2026-12-24: yedi meydan okuma, 50 başarım ve dünya yüzdesi sayacı,
+  sekiz ganimetli sandıklar, özel sandık ayarları, yeni harita adı (Kül Mahallesi / Cinderfall) ve Türkçe adlar (Azman,
+  Standart, REHBER). "Nasıl oynanır" ekranı Eren'in isteğiyle kaldırıldı. Karakter, zombi ve silahların yarı gerçekçi
+  modelleri beta 1.4'te geldi: `docs/handover/yari-gercekci.md`.
 - Yarı gerçekçi tarza geçiş sürüyor (Eren'in kararı, 2026-12-24). Zemin ve binalar `claude/yari-gercekci-sehir-2satfk` dalında
-  hazır, yayın için Eren'in onayını bekliyor. **Hâlâ low poly olanlar:** araçlar,
-  sokak eşyaları, ikmal sandığı ve ganimetler, alev ve patlama parçaları, arayüz simgeleri.
+  hazır, beta 1.5'in üstüne taşındı, yayın için Eren'in onayını bekliyor. O dala başka oturum dokunmaz. **Hâlâ low poly olanlar:**
+  araçlar, sokak eşyaları, alev ve patlama parçaları, XP küreleri, arayüz simgeleri.
 - `claude/hizlandirma-yarim` (yalnız `src/render/art/ao.ts`): yarım, denenmemiş hızlandırma işinin yedeği. Eren durdurdu;
   o istemeden sürdürülmez, `main`'e alınmaz, silinmez.
 - Gereken model ve görsellerin listesi `docs/handover/model-listesi.md`. Gelen modelin önce iznine bakılır: başka oyundan
@@ -17,6 +19,8 @@
 
 ## Bilinen sorunlar
 
+- Karakter ve silahların yüzey ayrıntısı (normal dokusu) ters aydınlanıyor: `normalPatch`, `src/render/skin/skin-material.ts`.
+  Düzeltmek bütün karakterlerin görünüşünü değiştirir; `SKIN_LOOK` ile birlikte ayrı bir iş (`docs/handover/yari-gercekci.md`).
 - Şehir ilk açılışta ~2–3 sn boş görünür; bu sırada yükleme işareti çıkar.
 - Yeni modellerin gerçek telefondaki hızı ve ısınması ölçülmedi (kapsayıcıda ekran kartı yok). Takılırsa ilk bakılacak yer
   `CHARACTER_VIEW.detailBodies` ve grafik ayarları.
@@ -41,6 +45,9 @@
   açıp değişikliği ve konsolu denetle. Küçük düzeltmede sürüm adı değişmeyebilir.
 - Drive'daki "Game assets" klasöründe "Oyun sesleri - dinle" ve "Fikir rafı" var. Raftan Eren istemeden oyuna bir şey
   konmaz, kendi dosyalarına dokunulmaz.
+- Dünya yüzdeleri Eren'in Cloudflare hesabındaki küçük sayaçtan gelir (`server/achievements/README.md`). Yeni bir başarım
+  eklenince sayaç yeniden yayınlanır; anahtar ortamın kasasında durur.
+  Çalışmıyorsa Eren'den güvenli formla yenisi istenir, sohbete yazılmaz.
 - "Yapılacaklar" sayfası (claude.ai artifact) Eren'in listesidir. Açık onayı olmadan madde
   silinmez. Steam şimdilik öncelik değil.
 - Müzikler Gemini'yle yapıldı. Google'ın koşullarında ticari kullanıma açık izin cümlesi bulunamadı; Steam'den önce

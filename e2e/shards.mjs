@@ -1,8 +1,9 @@
 // How the browser flows of e2e/run.mjs are split into shards that run side by
-// side, each in its own CI job (.github/workflows/e2e.yml). Every flow belongs
-// to exactly one shard; run.mjs checks that before it runs anything, so a flow
-// can never drop out of CI unnoticed. Shards are balanced by the time each
-// flow took on the CI runner (beta 1.1, one serial run of 16 min):
+// side: here with --shard, and the WebKit ones each in its own job on GitHub
+// (.github/workflows/e2e.yml, started by hand). Every flow belongs to exactly
+// one shard; run.mjs checks that before it runs anything, so a flow can never
+// drop out unnoticed. Shards are balanced by the time each flow took on
+// GitHub's runner (beta 1.1, one serial run of 16 min):
 //
 //   desktop 70 s, phone 33 s, install + offline + language 31 s, cheats 37 s,
 //   lab 3 s, night 50 s (Chromium) / 13 s (WebKit), guns 28 s / 21 s,
@@ -39,6 +40,10 @@ export const ALL_FLOWS = [
   'language',
   'loading',
   'cheats',
+  'cheatTaps',
+  'challenges',
+  'supplies',
+  'achievements',
   ...LAYOUT_LABELS.chromium.map((l) => layout('chromium', l)),
   'lab',
   'night:chromium',
@@ -52,8 +57,9 @@ export const ALL_FLOWS = [
 
 /** The shards, each a list of flows; together every flow once. */
 export const SHARDS = {
+  runs: ['challenges', 'supplies', 'achievements'],
   'desktop-phone': ['desktop', 'phone', 'arsenal:chromium'],
-  'chromium-flows': ['install', 'offline', 'language', 'loading', 'cheats', 'lab', 'night:chromium', 'guns:chromium'],
+  'chromium-flows': ['install', 'offline', 'language', 'loading', 'cheats', 'cheatTaps', 'lab', 'night:chromium', 'guns:chromium'],
   'layout-chromium-phones': [layout('chromium', 'Pixel 7'), layout('chromium', 'Pixel 7 landscape')],
   'layout-chromium-iphones': [layout('chromium', 'iPhone SE (Chromium)'), layout('chromium', 'iPhone 13 (Chromium)')],
   'layout-chromium-wide': [layout('chromium', 'iPhone 13 landscape (Chromium)'), layout('chromium', 'iPad Pro 11 (Chromium)')],
@@ -68,14 +74,14 @@ export function flowEngine(flow) {
   return flow.includes(':webkit') ? 'webkit' : 'chromium';
 }
 
-/** The engines a shard needs (what its CI job installs). */
+/** The engines a shard needs (what its job on GitHub installs). */
 export function shardEngines(name) {
   return [...new Set(SHARDS[name].map(flowEngine))];
 }
 
 /**
  * Throws unless the shards hold every flow exactly once and nothing else.
- * Called by run.mjs before any run, and by the CI job that lists the shards.
+ * Called by run.mjs before any run, and by the job on GitHub that lists the shards.
  */
 export function checkShards() {
   const seen = new Map();
@@ -90,9 +96,11 @@ export function checkShards() {
   if (missing.length) throw new Error(`flows in no shard: ${missing.join(', ')}`);
 }
 
-// `node e2e/shards.mjs`: the CI matrix, as JSON ({ include: [{ shard, engines }] }), after the coverage check.
+// `node e2e/shards.mjs`: the WebKit shards as GitHub's job matrix, JSON ({ include: [{ shard, engines }] }), after the coverage check.
 if (import.meta.url === `file://${process.argv[1]}`) {
   checkShards();
-  const include = Object.keys(SHARDS).map((shard) => ({ shard, engines: shardEngines(shard).join(' ') }));
+  const include = Object.keys(SHARDS)
+    .filter((shard) => shardEngines(shard).includes('webkit'))
+    .map((shard) => ({ shard, engines: shardEngines(shard).join(' ') }));
   process.stdout.write(JSON.stringify({ include }));
 }

@@ -499,7 +499,7 @@ describe('Hud: supply crates', () => {
       },
       boss: null,
       crate: null,
-      boosts: { damage: 0, attackSpeed: 0 },
+      boosts: { damage: 0, attackSpeed: 0, xpGain: 0, freeze: 0 },
       ...over,
     };
   }
@@ -555,13 +555,13 @@ describe('Hud: supply crates', () => {
   });
 
   it('lists each boost in force with the whole seconds left and a draining bar', () => {
-    hud.update(crateSource({ boosts: { damage: 7.5, attackSpeed: 0 } }), feet, world);
+    hud.update(crateSource({ boosts: { damage: 7.5, attackSpeed: 0, xpGain: 0, freeze: 0 } }), feet, world);
     const chips = [...hud.el.querySelectorAll<HTMLElement>('.boost')].filter((c) => !c.hidden);
     expect(chips.map((c) => c.dataset.boost)).toEqual(['damage']);
     expect(chips[0]?.querySelector('.boost-name')?.textContent).toBe(STR.supply.got.damage(0.5));
     expect(chips[0]?.querySelector('.boost-sec')?.textContent).toBe('8 s');
     expect(scaleX(chips[0]?.querySelector('.boost-time') ?? null)).toBeCloseTo(7.5 / 15, 3);
-    hud.update(crateSource({ boosts: { damage: 0, attackSpeed: 14 } }), feet, world);
+    hud.update(crateSource({ boosts: { damage: 0, attackSpeed: 14, xpGain: 0, freeze: 0 } }), feet, world);
     const now = [...hud.el.querySelectorAll<HTMLElement>('.boost')].filter((c) => !c.hidden);
     expect(now.map((c) => c.dataset.boost)).toEqual(['attackSpeed']);
   });
@@ -591,7 +591,7 @@ describe('Hud: supply crates', () => {
     document.body.append(parent);
     let t = stringsFor('en');
     hud = new Hud(parent, { onPause: () => {}, viewport: () => VIEW, text: () => t });
-    const src = crateSource({ crate: { x: 25, z: 20, alive: true }, boosts: { damage: 5, attackSpeed: 0 } });
+    const src = crateSource({ crate: { x: 25, z: 20, alive: true }, boosts: { damage: 5, attackSpeed: 0, xpGain: 0, freeze: 0 } });
     hud.update(src, feet, world);
     t = stringsFor('tr');
     hud.relabel();

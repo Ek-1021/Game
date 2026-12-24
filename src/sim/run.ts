@@ -1,12 +1,17 @@
 import {
   ATTACHMENTS,
+  CHALLENGES,
   CHARACTERS,
   CHEATS,
   DEFAULT_CHARACTER,
+  DEFAULT_CRATE_SETTINGS,
   ENEMIES,
   ENEMY_KINDS,
+  GIANT_VISIT_XP,
   HEAL_FRACTION,
+  LOOT_KINDS,
   NEW_GUN_LEVEL,
+  NORMAL_RULES,
   PISTOL,
   REROLL,
   RUN,
@@ -17,12 +22,15 @@ import {
   XP_VALUE,
   DIFFICULTY_MODES,
   type AttachmentId,
+  type ChallengeId,
   type CharacterId,
+  type CrateSettings,
   type DifficultyId,
   type DifficultyMode,
   type EnemyKind,
   type TimeOfDay,
   type LootKind,
+  type RunRules,
   type SupplyBoost,
   type ViewBox,
   type WeaponId,
@@ -42,17 +50,17 @@ import {
 } from './cheats';
 import { difficultyAt } from './difficulty';
 import { PLAYER_START } from './city-layout';
-import { CrateDirector } from './crate-sim';
+import { CrateDirector, crateGuns, giveGun, lootChances } from './crate-sim';
 import { burst, removeCorpses, updateEnemies, updateSpits } from './enemy-sim';
-import type { Bullet, Crate, Enemy, FireZone, Loot, Orb, Player, Spit } from './entities';
+import type { Bullet, Charge, Crate, Enemy, FireZone, Loot, Orb, Player, Spit } from './entities';
 import type { RunEvent } from './events';
-import { updateBurns, updateFires } from './fire-sim';
+import { updateBurns, updateCharges, updateFires } from './fire-sim';
 import { FlowField } from './flowfield';
 import type { AimMode, InputState } from './input';
 import { addXp, xpToNext } from './leveling';
 import { dropOrb, updateOrbs } from './pickup-sim';
 import { newNightLook, updateNightLook } from './night';
-import { updatePlayer } from './player-sim';
+import { payDebt, updatePlayer } from './player-sim';
 import { SpatialHash } from './spatial-hash';
 import { SpawnDirector } from './spawner';
 import {
@@ -72,7 +80,15 @@ import { applyChoice, rollChoices, type UpgradeChoice } from './upgrades';
 import { updateBullets, updateWeapon } from './weapon-sim';
 import { WorldMap, type ChunkGenerator } from './world-map';
 
-export type RunState = 'playing' | 'levelup' | 'victory' | 'defeat';
+/** 'offer': a crate's gun lies underfoot and its slot is full, so the run waits for a yes or a no (Run.offer). */
+export type RunState = 'playing' | 'levelup' | 'offer' | 'victory' | 'defeat';
+
+/** A crate's gun waiting for an answer: the one to take and the one it would throw away. */
+export interface GunOffer {
+  loot: Loot;
+  take: WeaponId;
+  drop: WeaponId;
+}
 
 export interface RunOptions {
   seed: number;
@@ -89,6 +105,10 @@ export interface RunOptions {
   difficulty?: DifficultyId;
   /** Day or night (Y6/Y7); day by default. */
   timeOfDay?: TimeOfDay;
+  /** The challenge played, if any: its rules hold from start to end, over the difficulty, the time of day and the crate settings. */
+  challenge?: ChallengeId | null;
+  /** The player's own crate settings; the game's by default. */
+  crateSettings?: CrateSettings;
 }
 
 /** Running totals of a play-through, for the stats screen. */
@@ -126,6 +146,8 @@ export class Run {
   readonly enemies: Enemy[] = [];
   readonly bullets: Bullet[] = [];
   readonly spits: Spit[] = [];
+  /** The dead about to go off (the powder keg challenge). */
+  readonly charges: Charge[] = [];
   /** Napalm fires burning on the ground (B3). */
   readonly fires: FireZone[] = [];
   readonly orbs: Orb[] = [];
@@ -134,7 +156,9 @@ export class Run {
   /** Loot left by broken crates, waiting to be taken. */
   readonly loot: Loot[] = [];
   /** Seconds left of each supply boost (0 = not in force). */
-  readonly boosts: Record<SupplyBoost, number> = { damage: 0, attackSpeed: 0 };
+  readonly boosts: Record<SupplyBoost, number> = { damage: 0, attackSpeed: 0, xpGain: 0, freeze: 0 };
+  /** The gun a crate gave whose slot is full, while the run waits for the answer. */
+  offer: GunOffer | null = null;
   readonly spawner: SpawnDirector;
   readonly crates: CrateDirector;
   readonly flow = new FlowField(SIM.flowRadiusCells);
@@ -155,6 +179,24 @@ export class Run {
   readonly cheats: CheatState = noCheats();
   /** Who is played: their starting gun and weapon set. */
   readonly character: CharacterId;
+  /** The challenge played, if any, and the rules in force (NORMAL_RULES without one). */
+  readonly challenge: ChallengeId | null;
+  readonly rules: RunRules;
+  /** How often crates drop, how long their loot lasts and how rare each is. */
+  readonly crateSettings: CrateSettings;
+  /** The gun race: which gun of the order is in the hands, and the kills made with it. */
+  raceStep = 0;
+  raceKills = 0;
+  /** Giants that have come so far (RunRules.giants). */
+  get giantsCome(): number {
+    return this.spawner.giantsCome;
+  }
+  /** Most zombies killed by one round as it went through them (not by a burst it set off). */
+  bestRound = 0;
+  /** When the survivor last took a step of their own (s of play); being shoved is not one. */
+  lastStepAt = 0;
+  /** True once a debug helper or the level cheat had a hand in the run: such a run earns no achievements. */
+  assisted = false;
   /** The run's difficulty (Y6): picked before the run, the same to its end. */
   readonly difficulty: DifficultyId;
   /** Day or night (Y6/Y7). */
@@ -206,12 +248,17 @@ export class Run {
     this.dodgeRng = root.fork(6);
     this.critRng = root.fork(7);
     this.aimMode = opts.aimMode;
-    this.character = opts.character ?? DEFAULT_CHARACTER;
-    this.difficulty = opts.difficulty ?? 'normal';
-    this.timeOfDay = opts.timeOfDay ?? 'day';
+    this.challenge = opts.challenge ?? null;
+    this.rules = this.challenge ? CHALLENGES[this.challenge] : NORMAL_RULES;
+    this.character = this.rules.character ?? opts.character ?? DEFAULT_CHARACTER;
+    this.difficulty = this.rules.difficulty ?? opts.difficulty ?? 'normal';
+    this.timeOfDay = this.rules.timeOfDay ?? opts.timeOfDay ?? 'day';
+    this.crateSettings = (this.challenge ? null : opts.crateSettings) ?? DEFAULT_CRATE_SETTINGS;
     this.spawning = opts.spawning ?? true;
-    this.dropping = opts.crates ?? this.spawning;
-    const { startingGun } = CHARACTERS[this.character];
+    // With every loot set to never, no crate comes: it would have nothing in it.
+    const chances = lootChances(this.crateSettings.rarity, this.rules);
+    this.dropping = (opts.crates ?? this.spawning) && LOOT_KINDS.some((k) => chances[k] > 0);
+    const startingGun = this.rules.startingGun ?? CHARACTERS[this.character].startingGun;
     const levels = initialLevels(startingGun);
     const stats = this.statsFor(levels, startingGun, NO_ATTACHMENTS);
     this.player = {
@@ -247,9 +294,9 @@ export class Run {
     this.updateFlow(0, true);
   }
 
-  /** Advances the run by one fixed step. Does nothing while cards are shown. */
+  /** Advances the run by one fixed step. Does nothing while cards are shown or a gun waits for an answer. */
   step(dt: number, input: InputState): void {
-    if (this.state === 'levelup') return;
+    if (this.state === 'levelup' || this.state === 'offer') return;
     if (this.state === 'victory' || this.state === 'defeat') {
       // Let falls, orbs and corpses finish behind the result screen.
       this.endTime += dt;
@@ -271,6 +318,7 @@ export class Run {
     // Fire bites after the shots of this step, before the zombies move (B3, B4).
     updateFires(this, dt);
     updateBurns(this, dt);
+    updateCharges(this, dt);
     this.updateFlow(dt, false);
     updateEnemies(this, dt);
     updateSpits(this, dt);
@@ -278,6 +326,9 @@ export class Run {
     this.crates.update(this, dt, this.dropping);
     this.spawner.update(this, dt);
     removeCorpses(this);
+    // After the kills of this step: the next gun of the race, and the debt they paid.
+    this.advanceRace();
+    payDebt(this, dt);
 
     this.pruneTimer -= dt;
     if (this.pruneTimer <= 0) {
@@ -286,6 +337,51 @@ export class Run {
     }
 
     this.resolveOutcome();
+  }
+
+  /** Answers a crate's gun: takes it for the gun it replaces, or leaves it lying. */
+  answerOffer(take: boolean): void {
+    const offer = this.offer;
+    if (this.state !== 'offer' || !offer) return;
+    this.offer = null;
+    if (take) {
+      giveGun(this, offer.loot);
+      this.loot.splice(this.loot.indexOf(offer.loot), 1);
+    } else {
+      offer.loot.declined = true;
+    }
+    this.state = 'playing';
+    this.openLevelUp();
+  }
+
+  /** True once the gun race has no gun left to give (always, without one). */
+  raceOver(): boolean {
+    const race = this.rules.race;
+    return !race || this.raceStep >= race.guns.length - 1;
+  }
+
+  /**
+   * The gun race: once enough zombies fell to the gun in the hands, the next one
+   * takes its place, loaded, at the same level. Kills to spare (one rocket, many
+   * zombies) count toward the one after it.
+   */
+  private advanceRace(): void {
+    const race = this.rules.race;
+    if (!race || this.raceOver()) return;
+    const goal = race.kills[this.raceStep] ?? 0;
+    if (this.raceKills < goal) return;
+    const p = this.player;
+    const old = p.weapon;
+    const next = race.guns[++this.raceStep]!;
+    this.raceKills -= goal;
+    p.levels = { ...p.levels, [old]: 0, [next]: p.levels[old] };
+    p.weapon = next;
+    p.reloadLeft = 0;
+    p.offhand.aiming = false;
+    this.refreshStats();
+    p.ammo = p.stats.magazine;
+    this.emit({ type: 'weaponChange', weapon: next });
+    this.emit({ type: 'raceGun', weapon: next, step: this.raceStep + 1, of: race.guns.length });
   }
 
   /** Picks card i of the current level-up; shows the next round if one is queued. */
@@ -297,12 +393,10 @@ export class Run {
     this.applyUpgrade(choice);
     this.picks.push({ before, after: this.player.levels, attachment: choice.kind === 'attachment' ? choice.id : null });
     this.pendingLevels = Math.max(0, this.pendingLevels - 1);
-    if (this.pendingLevels > 0) {
-      this.choices = this.rollCards();
-    } else {
-      this.choices = [];
-      this.state = 'playing';
-    }
+    this.choices = [];
+    this.state = 'playing';
+    // The next level's cards, if one is waiting and there is anything left to deal.
+    this.openLevelUp();
   }
 
   /**
@@ -441,7 +535,7 @@ export class Run {
     held: WeaponId,
     attachments: Readonly<Record<AttachmentId, boolean>> = this.player.attachments,
   ): PlayerStats {
-    return computeStats(levels, this.supplyBonus(), held, cheatBonus(this.cheats), this.timeOfDay === 'night', attachments);
+    return computeStats(levels, this.supplyBonus(), held, cheatBonus(this.cheats), this.timeOfDay === 'night', attachments, this.rules);
   }
 
   /** Puts a supply crate at (x, z), replacing any standing one (tests and debug). */
@@ -455,8 +549,8 @@ export class Run {
   }
 
   /** Leaves loot of a kind on the ground (tests and debug). */
-  dropLoot(kind: LootKind, x: number, z: number): Loot {
-    return this.crates.drop(this, kind, x, z);
+  dropLoot(kind: LootKind, x: number, z: number, gun: WeaponId | null = null): Loot {
+    return this.crates.drop(this, kind, x, z, gun);
   }
 
   setAimMode(mode: AimMode): void {
@@ -583,8 +677,15 @@ export class Run {
     this.kills++;
     if (this.target === e) this.target = null;
     this.emit({ type: 'enemyDied', id: e.id, kind: e.kind, x: e.x, z: e.z, dirX, dirZ });
-    dropOrb(this, e.x, e.z, XP_VALUE[e.kind], this.lootRng);
-    if (e.kind === 'boss') this.bossDefeated = true;
+    // Beating the run's last Giant wins it; one that came before leaves XP.
+    const last = e.kind === 'boss' && (this.rules.giants.length <= 1 || this.spawner.bossSpawned);
+    if (last) this.bossDefeated = true;
+    dropOrb(this, e.x, e.z, e.kind === 'boss' && !last ? GIANT_VISIT_XP : XP_VALUE[e.kind], this.lootRng);
+    this.raceKills++;
+    const { powder, debt } = this.rules;
+    if (powder) this.charges.push({ x: e.x, z: e.z, wait: powder.fuseSec, damage: e.maxHp * powder.share });
+    const p = this.player;
+    if (debt && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + debt.heal[e.kind]);
     // An Exploder shot dead bursts all the same (X6, Eren: "canı bitip öldüğünde patlayacak").
     if (e.kind === 'exploder') burst(this, e, true);
   }
@@ -692,6 +793,18 @@ export class Run {
     this.applyUpgrade(
       replaces ? { kind: 'weapon', id, level: NEW_GUN_LEVEL, replaces } : { kind: 'weapon', id, level: NEW_GUN_LEVEL },
     );
+    return true;
+  }
+
+  /** Whether the Loot cheat can leave this loot: a gun only while one is not owned. */
+  canCheatLoot(kind: LootKind): boolean {
+    return kind !== 'gun' || crateGuns(this).length > 0;
+  }
+
+  /** The Loot cheat: leaves loot at the survivor's feet, taken as a crate's is once play goes on. */
+  cheatLoot(kind: LootKind): boolean {
+    if (!this.canCheatLoot(kind)) return false;
+    this.dropLoot(kind, this.player.x, this.player.z);
     return true;
   }
 
@@ -809,6 +922,7 @@ export class Run {
   // ---- debug (only reachable with ?debug) ----
 
   debugGrantXp(amount: number): void {
+    this.assisted = true;
     const gained = addXp(this.player.xp, amount);
     for (let i = 0; i < gained; i++) {
       this.pendingLevels++;
@@ -818,6 +932,7 @@ export class Run {
   }
 
   debugSkipTo(sec: number): void {
+    this.assisted = true;
     this.time = Math.max(this.time, sec);
     this.spawner.onTimeSkip(this.time);
   }
@@ -828,6 +943,7 @@ export class Run {
   }
 
   debugKillAll(): void {
+    this.assisted = true;
     for (const e of this.enemies) if (e.alive) this.killEnemy(e, 0, 1);
   }
 
@@ -857,8 +973,14 @@ export class Run {
 
   private openLevelUp(): void {
     if (this.pendingLevels <= 0) return;
+    const cards = this.rollCards();
+    if (cards.length === 0) {
+      // Every card is taken and the rules have no first aid to fill in: nothing to pick, play on.
+      this.pendingLevels = 0;
+      return;
+    }
     this.state = 'levelup';
-    this.choices = this.rollCards();
+    this.choices = cards;
   }
 
   private rollCards(): UpgradeChoice[] {
@@ -868,10 +990,11 @@ export class Run {
       weapons: CHARACTERS[this.character].weapons,
       attachments: p.attachments,
       spent: { revive: p.reviveUsed },
+      rules: this.rules,
     });
   }
 
-  /** Victory beats defeat, defeat beats a level-up, all in the same step. */
+  /** Victory beats defeat, defeat beats a crate's gun, that beats a level-up, all in the same step. */
   private resolveOutcome(): void {
     if (this.bossDefeated) {
       this.state = 'victory';
@@ -883,6 +1006,10 @@ export class Run {
       this.state = 'defeat';
       this.choices = [];
       this.emit({ type: 'defeat' });
+      return;
+    }
+    if (this.offer) {
+      this.state = 'offer';
       return;
     }
     this.openLevelUp();

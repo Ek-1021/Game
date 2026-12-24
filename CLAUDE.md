@@ -41,10 +41,11 @@ Yayın: https://ek-1021.github.io/Game/ · Güncel durum ve açık işler: `HAND
 ## Bitti sayılması için
 
 - Çalışırken ilgili testleri koştur (`npx vitest run tests/<klasör>`). Commit'ten önce hepsi: `npm test`, `npx tsc --noEmit`.
-- Test 5 sn sınırına takılırsa sınırı yükseltme, yavaşlığın nedenini gider. Yayın işi testleri daha yavaş bir makinede
-  yeniden koşar; orada kalan test yayını durdurur.
+- Test 5 sn sınırına takılırsa sınırı yükseltme, yavaşlığın nedenini gider.
+- Aynı testler GitHub'da ikinci kez koşmaz (Eren'in kararı, 2026-12-24) ve yayın işi test yapmadan yayınlar: `main`'e
+  göndermeden önce birim testlerinin ve tarayıcı akışlarının hepsini burada koştur.
 - Görünen bir değişikliği ekran görüntüsüyle kendin incele.
-- Yeni özellik, bağlı olduğu yerlere de işlenir: kartlar, istatistik ekranı, hile paneli, HUD, nasıl oynanır, wiki, e2e, README.
+- Yeni özellik, bağlı olduğu yerlere de işlenir: kartlar, istatistik ekranı, hile paneli, HUD, wiki, e2e, README.
 
 ## Git
 

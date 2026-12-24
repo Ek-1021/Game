@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayOptions, SfxName } from '../../src/audio/sfx';
 import { SOUND, SoundDirector } from '../../src/audio/sound-director';
+import type { LootKind } from '../../src/config/balance';
 import type { RunEvent } from '../../src/sim/events';
 
 function recorder() {
@@ -79,13 +80,67 @@ describe('SoundDirector', () => {
     const d = new SoundDirector(r);
     d.handle([{ type: 'crateDropped', x: 10, z: 0 }], 0);
     d.handle([{ type: 'crateHit', x: 10, z: 0, dirX: 1, dirZ: 0, damage: 10, broken: false, crit: false }], 1);
-    d.handle([{ type: 'crateBroken', x: 10, z: 0, kind: 'xp' }], 2);
-    d.handle([{ type: 'lootCollected', kind: 'xp', amount: 30, x: 10, z: 0 }], 3);
+    d.handle([{ type: 'crateBroken', x: 10, z: 0, kind: 'xpGain' }], 2);
+    d.handle([{ type: 'lootCollected', kind: 'xpGain', gun: null, amount: 1, x: 10, z: 0 }], 3);
     expect(r.calls.map((c) => c.name)).toEqual(['radio', 'woodHit', 'woodBreak', 'loot']);
     // The radio is the survivor's own: not faded by the crate's distance.
     expect(r.calls[0]?.opts.volume ?? 1).toBe(1);
     // The hit comes from the crate's side.
     expect(r.calls[1]?.opts.pan).toBeGreaterThan(0);
+  });
+
+  it('gives the freeze, the magnet, the level-up and the gun a sound of their own, and the rest a chime each at its own height', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    const take = (kind: LootKind) => {
+      r.calls.length = 0;
+      d.handle([{ type: 'lootCollected', kind, gun: kind === 'gun' ? 'rifle' : null, amount: 1, x: 0, z: 0 }], 0);
+      expect(r.calls).toHaveLength(1);
+      return r.calls[0]!;
+    };
+    expect((['freeze', 'magnet', 'levelUp', 'gun'] as const).map((k) => take(k).name)).toEqual(['freeze', 'magnet', 'lootRank', 'lootGun']);
+    // The gun is heard after the sound of changing guns, not in it.
+    expect(take('gun').opts.delay).toBeGreaterThan(0);
+    const chimes = (['heal', 'damage', 'attackSpeed', 'xpGain'] as const).map(take);
+    expect(chimes.every((c) => c.name === 'loot')).toBe(true);
+    const pitches = chimes.map((c) => c.opts.pitch!);
+    expect(pitches).toEqual([...pitches].sort((a, b) => a - b));
+    for (let i = 1; i < pitches.length; i++) expect(pitches[i]! / pitches[i - 1]!).toBeGreaterThan(1.05);
+  });
+
+  it('cracks the ice when a freeze ends, and stays quiet when a boost does', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    d.handle([{ type: 'boostEnded', kind: 'damage' }], 0);
+    expect(r.calls).toEqual([]);
+    d.handle([{ type: 'boostEnded', kind: 'freeze' }], 1);
+    expect(r.calls.map((c) => c.name)).toEqual(['thaw']);
+  });
+
+  it('keeps a powder keg chain at one loudness, however many go off', () => {
+    /** What `perSec` bursts a second add up to (the power of all pops) in each of `sec` seconds, right beside the survivor. */
+    const power = (perSec: number, sec = 3) => {
+      const r = recorder();
+      const d = new SoundDirector(r);
+      const out: number[] = [];
+      for (let s = 0; s < sec; s++) {
+        r.calls.length = 0;
+        for (let f = 0; f < 60; f++) {
+          const due = Math.floor(((f + 1) * perSec) / 60) - Math.floor((f * perSec) / 60);
+          d.handle(Array.from({ length: due }, () => ({ type: 'blast', x: 0, z: 0, radius: 2.2, source: 'powder', hits: 1 }) as const), s + f / 60);
+        }
+        expect(r.calls.every((c) => c.name === 'powder')).toBe(true);
+        out.push(r.calls.reduce((n, c) => n + (c.opts.volume ?? 1) ** 2, 0));
+      }
+      return out.at(-1)!;
+    };
+    const steady = 1 / SOUND.powderFade;
+    // One alone is heard in full; twenty or two hundred a second are no louder than a few.
+    expect(power(1)).toBeGreaterThan(0.9);
+    for (const n of [20, 60, 200]) {
+      expect(power(n), `${n} a second`).toBeLessThan(steady * 1.1);
+      expect(power(n), `${n} a second`).toBeGreaterThan(steady * 0.6);
+    }
   });
 
   it('gives the new zombies their own sounds: a Runner shrieks, a Tank growls and slams, an Exploder booms (0.8v)', () => {
@@ -173,6 +228,15 @@ describe('SoundDirector', () => {
     const d = new SoundDirector(r);
     d.handle([{ type: 'attachmentGained', id: 'dualPistols' }], 0);
     expect(r.calls.map((c) => c.name)).toEqual(['equip']);
+  });
+
+  it('rings the gun race’s bell a tone higher with every gun won', () => {
+    const r = recorder();
+    const d = new SoundDirector(r);
+    const steps = [2, 3, 7];
+    for (const step of steps) d.handle([{ type: 'weaponChange', weapon: 'rifle' }, { type: 'raceGun', weapon: 'rifle', step, of: 7 }], step);
+    const bells = r.calls.filter((c) => c.name === 'raceGun');
+    expect(bells.map((c) => Math.round(Math.log2(c.opts.pitch!) * 12))).toEqual([0, 2, 10]);
   });
 
   it('pans sounds toward their side and fades far boss steps', () => {

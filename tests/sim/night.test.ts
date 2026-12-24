@@ -128,7 +128,7 @@ describe('the night’s XP', () => {
     expect(night.player.stats.xpGain).toBeCloseTo(1 + NIGHT.xpBonusPct + 5 * PASSIVES.xpGainPct, 10);
     const p = night.player;
     const xp0 = p.xp.xp;
-    night.orbs.push({ id: night.nextOrbId++, x: p.x, z: p.z, prevX: p.x, prevZ: p.z, value: 2, vx: 0, vz: 0, magnet: true, alive: true, age: 0 });
+    night.orbs.push({ id: night.nextOrbId++, x: p.x, z: p.z, prevX: p.x, prevZ: p.z, value: 2, vx: 0, vz: 0, magnet: true, vacuum: false, alive: true, age: 0 });
     updateOrbs(night, DT);
     expect(p.xp.xp - xp0).toBeCloseTo(2 * (1 + NIGHT.xpBonusPct + 5 * PASSIVES.xpGainPct), 10);
     expect(runAt('day').player.stats.xpGain).toBe(1);

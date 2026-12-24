@@ -5,8 +5,8 @@
  * of bone matrices, one row per body, so a whole crowd is one draw call.
  *
  * Per body the crowd also passes a hit flash, a shade (no two walkers quite
- * the same) and a heat that brightens what shines (a Spitter charging, an
- * Exploder about to burst).
+ * the same), a heat that brightens what shines (a Spitter charging, an
+ * Exploder about to burst) and how far it is frozen over (rime.ts).
  */
 import {
   Color,
@@ -22,9 +22,10 @@ import {
 } from 'three';
 import { PAL } from '../../config/palette';
 import { insertAfter, insertBefore, type ShaderPatch } from '../art/shader-patch';
+import { RIME, RIME_FRAGMENT, RIME_HEAD, RIME_ROUGHNESS } from './rime';
 import { visionPatch } from '../art/vision';
 
-/** Per-body attribute: hit flash 0..1, shade −1..1, heat 0..1. */
+/** Per-body attribute: hit flash 0..1, shade −1..1, heat 0..1, frost 0..1. */
 export const BODY_ATTRIBUTE = 'aBody';
 
 /** Looks shared by every character; tuned from screenshots. */
@@ -145,11 +146,11 @@ function bodyPatch(detail: Texture, flash: Color, lift: number, vivid: number, f
   return {
     key: full ? 'body' : 'bodyPlain',
     apply(shader) {
-      Object.assign(shader.uniforms, uniforms);
+      Object.assign(shader.uniforms, uniforms, RIME);
       shader.vertexShader = insertAfter(
         shader.vertexShader,
         '#include <common>',
-        `attribute vec3 ${BODY_ATTRIBUTE};\nvarying vec3 vBody;\nvarying float vFlash;`,
+        `attribute vec4 ${BODY_ATTRIBUTE};\nvarying vec4 vBody;\nvarying float vFlash;`,
       );
       shader.vertexShader = insertAfter(
         shader.vertexShader,
@@ -159,7 +160,7 @@ function bodyPatch(detail: Texture, flash: Color, lift: number, vivid: number, f
       let f = insertAfter(
         shader.fragmentShader,
         '#include <common>',
-        'varying vec3 vBody;\nvarying float vFlash;\nuniform vec3 uFlashColor;\nuniform vec2 uGlow;\nuniform float uShade, uLift, uVivid;\nuniform vec3 uRim;\nuniform sampler2D uDetail;',
+        `varying vec4 vBody;\nvarying float vFlash;\nuniform vec3 uFlashColor;\nuniform vec2 uGlow;\nuniform float uShade, uLift, uVivid;\nuniform vec3 uRim;\nuniform sampler2D uDetail;\n${RIME_HEAD}`,
       );
       f = insertAfter(
         f,
@@ -177,10 +178,12 @@ function bodyPatch(detail: Texture, flash: Color, lift: number, vivid: number, f
         [
           'float bodyFacing = saturate( dot( normalize( vViewPosition ), nonPerturbedNormal ) );',
           `float bodyRim = pow( 1.0 - bodyFacing, ${SKIN_LOOK.rimPower.toFixed(1)} );`,
+          RIME_FRAGMENT,
+          ...(full ? [RIME_ROUGHNESS] : []),
           `totalEmissiveRadiance += diffuseColor.rgb * bodyFacing * ${SKIN_LOOK.fill.toFixed(2)};`,
           'totalEmissiveRadiance += uRim * bodyRim * ( 0.15 + diffuseColor.rgb );',
           'float bodyGlow = texture2D( uDetail, vMapUv ).b;',
-          'totalEmissiveRadiance += bodyPaint * bodyGlow * mix( uGlow.x, uGlow.x + uGlow.y, vBody.z ) + uFlashColor * vFlash;',
+          'totalEmissiveRadiance += bodyPaint * bodyGlow * ( 1.0 - 0.85 * rimeAll ) * mix( uGlow.x, uGlow.x + uGlow.y, vBody.z ) + uFlashColor * vFlash;',
         ].join('\n'),
       );
       shader.fragmentShader = f;

@@ -1,5 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AchievementId } from '../../src/achievements/definitions';
+import { AchievementStore } from '../../src/achievements/store';
+import type { AchievementSource } from '../../src/app/achievement-system';
 import type { FrameContext, Screen } from '../../src/app/app';
 import { stringsFor } from '../../src/config/strings';
 import { GAME_VERSION } from '../../src/config/version';
@@ -21,7 +24,8 @@ function fakeRun(): UiRun {
     kills: 9,
     player: { x: 0, z: 0, prevX: 0, prevZ: 0, hp: 90, maxHp: 100, levels: initialLevels(), weapon: 'pistol', rounds: { pistol: 17, rifle: 30, shotgun: 8, sniper: 5, minigun: 500, rocket: 1, flamethrower: 180 }, xp: { level: 2, xp: 1 }, ammo: 17, reloadLeft: 0, stats: { magazine: 17, reloadSec: 1.4 } },
     tally: { damageDealt: 0, damageTaken: 10, xpCollected: 5, shotsFired: 20, hits: 12, cratesOpened: 0, dodges: 0, crits: 0 },
-    boosts: { damage: 0, attackSpeed: 0 },
+    boosts: { damage: 0, attackSpeed: 0, xpGain: 0, freeze: 0 },
+    offer: null,
     crate: null,
     boss: null,
     cheats: noCheats(),
@@ -35,6 +39,8 @@ function fakeRun(): UiRun {
     cheatGun: () => false,
     canCheatAttachment: () => false,
     cheatAttachment: () => false,
+    canCheatLoot: () => true,
+    cheatLoot: () => true,
     cheatHeal: () => {},
     cheatEnemyStep: () => 0,
     cheatSpecialStep: () => 0,
@@ -74,6 +80,11 @@ function fakeHost() {
       touch: { move: new StickTracker({ radius: 50, deadzone: 0.1 }), aim: new StickTracker({ radius: 50, deadzone: 0.1 }) },
     },
     newRun: () => calls.push('newRun'),
+    retry: () => calls.push('retry'),
+    answerOffer: (take: boolean) => {
+      calls.push(`offer:${take}`);
+      host.go('playing');
+    },
     pause: () => {
       calls.push('pause');
       host.go('paused');
@@ -145,12 +156,13 @@ describe('UiSystem', () => {
     expect(visible('.menus')).toBe(true);
     expect(visible('.hud')).toBe(false);
     [...root.querySelectorAll<HTMLButtonElement>('.menus button')].find((b) => b.textContent === STR.menu.play)!.click();
+    root.querySelector<HTMLButtonElement>('[data-mode="main"]')!.click();
     expect(host.calls).toEqual([]);
-    // The characters, then the maps (Y6): a tap on the map starts the run.
+    // The standard run, its characters, then the maps (Y6): a tap on the map starts the run.
     root.querySelector<HTMLButtonElement>('.menu-characters .btn.primary')!.click();
     root.querySelector<HTMLButtonElement>('.map-card')!.click();
     expect(host.calls).toEqual(['newRun']);
-    expect(sounds).toEqual(['menu', 'menu', 'menu']);
+    expect(sounds).toEqual(['menu', 'menu', 'menu', 'menu']);
   });
 
   it('shows the game version in the corner on every screen (X1)', () => {
@@ -160,7 +172,32 @@ describe('UiSystem', () => {
       expect(v?.textContent).toBe(GAME_VERSION);
       expect(v?.hidden).toBe(false);
     }
-    expect(GAME_VERSION).toBe('beta 1.4');
+    expect(GAME_VERSION).toBe('beta 1.5');
+  });
+
+  it('tells of an achievement in play, once the run is on screen, and lets go of it when taken down', () => {
+    const listeners = new Set<(id: AchievementId) => void>();
+    const achievements: AchievementSource = {
+      store: new AchievementStore(null),
+      world: null,
+      earned: () => [],
+      voided: () => null,
+      onUnlock: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
+    };
+    const own = document.createElement('div');
+    const told: string[] = [];
+    const u = make(own, host, { sfx: { play: (n) => void told.push(n) }, achievements });
+    u.onScreen('playing');
+    for (const fn of listeners) fn('firstKill');
+    u.frame(ctx('paused'));
+    expect(own.querySelector('.ach-notice.show')).toBeNull();
+    u.frame(ctx('playing'));
+    expect(own.querySelector('.ach-notice.show')?.textContent).toContain(STR.achievements.names.firstKill);
+    expect(told).toEqual(['badge']);
+    u.onScreen('result');
+    expect(own.querySelector('.ach-notice.show')).toBeNull();
+    u.dispose();
+    expect(listeners.size).toBe(0);
   });
 
   it('shows the HUD in play and keeps it current every frame', () => {
@@ -403,7 +440,7 @@ describe('UiSystem', () => {
     expect(root.querySelector('.menus h2')?.textContent).toBe(STR.result.defeat);
     expect(visible('.hud')).toBe(false);
     [...root.querySelectorAll<HTMLButtonElement>('.menus button')].find((b) => b.textContent === STR.menu.retry)!.click();
-    expect(host.calls).toEqual(['newRun']);
+    expect(host.calls).toEqual(['retry']);
   });
 
   it('warns when the boss arrives', () => {
@@ -481,7 +518,7 @@ describe('UiSystem', () => {
   it('says what the loot gave over the survivor', () => {
     host.go('playing');
     const c = ctx('playing');
-    ui.onEvents([{ type: 'lootCollected', kind: 'heal', amount: 38.2, x: 0, z: 0 }], c);
+    ui.onEvents([{ type: 'lootCollected', kind: 'heal', gun: null, amount: 38.2, x: 0, z: 0 }], c);
     ui.frame(c);
     expect(visible('.loot-toast')).toBe(true);
     expect(root.querySelector('.loot-toast')?.textContent).toBe(STR.supply.got.heal(38.2));

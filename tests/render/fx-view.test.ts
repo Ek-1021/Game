@@ -10,12 +10,17 @@ import { Run } from '../../src/sim/run';
 import { WorldMap } from '../../src/sim/world-map';
 import { round } from '../sim/round';
 import { startFire } from '../../src/sim/fire-sim';
+import { CAMERA } from '../../src/render/camera-rig';
+import { castFromDisk } from './support/cast';
+
+const cast = castFromDisk();
 
 function setup() {
   const shakes: number[] = [];
   const vignette: number[] = [];
+  const colds: number[] = [];
   const scene = new Scene();
-  const view = new FxView(scene, QUALITY.high, { onVignette: (v) => vignette.push(v) });
+  const view = new FxView(scene, QUALITY.high, { onVignette: (v) => vignette.push(v), onCold: (c) => colds.push(c) });
   const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
   view.onRunStart(run);
   const ctx = (alpha = 1) =>
@@ -24,8 +29,11 @@ function setup() {
     run.time += dt;
     view.frame(ctx());
   };
-  return { scene, view, run, ctx, step, shakes, vignette };
+  return { scene, view, run, ctx, step, shakes, vignette, colds };
 }
+
+/** How bright the light of an explosion is now. */
+const flashOf = (view: FxView): number => view.blastLight.intensity;
 
 describe('FxView', () => {
   it('flashes the muzzle on a shot and draws a tracer per bullet in flight', () => {
@@ -192,7 +200,7 @@ describe('FxView', () => {
     step(0);
     const chips = view.solid.alive;
     expect(chips).toBeGreaterThan(0);
-    view.onEvents([{ type: 'crateBroken', x: 4, z: 0, kind: 'xp' }], ctx());
+    view.onEvents([{ type: 'crateBroken', x: 4, z: 0, kind: 'xpGain' }], ctx());
     step(0);
     expect(view.solid.alive - chips).toBeGreaterThan(chips);
     expect(view.glow.alive).toBeGreaterThan(0);
@@ -207,7 +215,7 @@ describe('FxView', () => {
     run.loot.length = 0;
     step();
     expect(view.crates.lootShown()).toEqual([]);
-    view.onEvents([{ type: 'lootCollected', kind: 'heal', amount: 40, x: 1, z: 1 }], ctx());
+    view.onEvents([{ type: 'lootCollected', kind: 'heal', gun: null, amount: 40, x: 1, z: 1 }], ctx());
     step(0);
     expect(view.glow.alive).toBeGreaterThan(0);
   });
@@ -355,5 +363,133 @@ describe('FxView and the guns of beta 1.2', () => {
     e.burnLeft = 0;
     for (let i = 0; i < 120; i++) step(1 / 60);
     expect(view.glow.alive).toBe(0);
+  });
+
+  it('breaks the cold out where the freeze was taken: a ring, vapour, an icy street and an icy screen', () => {
+    const { view, run, ctx, step, colds } = setup();
+    view.equip(cast);
+    // The first frame readies the shaders (below).
+    step();
+    step();
+    expect([view.screenFrost.mesh.visible, view.groundFrost.mesh.visible, view.mist.alive]).toEqual([false, false, 0]);
+    run.boosts.freeze = 8;
+    view.onEvents([{ type: 'lootCollected', kind: 'freeze', gun: null, amount: 8, x: 1, z: 1 }], ctx());
+    for (let i = 0; i < 10; i++) step();
+    expect([view.screenFrost.mesh.visible, view.groundFrost.mesh.visible]).toEqual([true, true]);
+    expect(view.pulses.running).toBe(1);
+    expect(view.mist.alive).toBeGreaterThan(0);
+    // The world's light is told, and told only when there is news.
+    for (let i = 0; i < 120; i++) step();
+    expect(colds.at(-1)).toBe(1);
+    const told = colds.length;
+    step();
+    expect(colds.length).toBe(told);
+  });
+
+  it('does not go on icing over while the game is paused, and thaws once the freeze is over', () => {
+    const { view, run, step, colds } = setup();
+    view.equip(cast);
+    run.boosts.freeze = 8;
+    for (let i = 0; i < 10; i++) step();
+    const { grown } = view.screenFrost.state;
+    for (let i = 0; i < 200; i++) step(0);
+    expect(view.screenFrost.state.grown).toBe(grown);
+    run.boosts.freeze = 0;
+    for (let i = 0; i < 120; i++) step();
+    expect(view.screenFrost.mesh.visible).toBe(false);
+    expect(colds.at(-1)).toBe(0);
+  });
+
+  it('starts the next run warm', () => {
+    const { view, run, ctx, step, colds } = setup();
+    view.equip(cast);
+    run.boosts.freeze = 8;
+    view.onEvents([{ type: 'lootCollected', kind: 'freeze', gun: null, amount: 8, x: 1, z: 1 }], ctx());
+    for (let i = 0; i < 30; i++) step();
+    view.onRunStart(new Run({ seed: 2, aimMode: 'auto', spawning: false }));
+    expect([view.screenFrost.mesh.visible, view.groundFrost.mesh.visible, view.mist.alive, view.pulses.running]).toEqual([false, false, 0, 0]);
+    expect(colds.at(-1)).toBe(0);
+  });
+
+  it('cracks the ice off the nearest zombies when the freeze ends, however large the crowd', () => {
+    const chips = (zombies: number) => {
+      const { view, run, ctx, step } = setup();
+      for (let i = 0; i < zombies; i++) run.spawnEnemy('walker', 3 + (i % 15), Math.floor(i / 15));
+      view.onEvents([{ type: 'boostEnded', kind: 'freeze' }], ctx());
+      step(0);
+      return view.solid.alive;
+    };
+    expect(chips(0)).toBe(0);
+    const few = chips(4);
+    expect(few).toBeGreaterThan(0);
+    expect(chips(180)).toBeLessThanOrEqual((few / 4) * FX.freeze.breakBodies);
+  });
+
+  it('draws the magnet\u2019s ring in toward the survivor', () => {
+    const { view, ctx } = setup();
+    view.onEvents([{ type: 'lootCollected', kind: 'magnet', gun: null, amount: 9, x: 1, z: 1 }], ctx());
+    expect(view.pulses.running).toBe(1);
+  });
+
+  it('keeps a powder keg chain within its pools, its shake within one burst\u2019s and its flash from strobing', () => {
+    const { view, run, ctx, step, shakes } = setup();
+    let flashes = 0;
+    let peak = 0;
+    let lit = 0;
+    let [most, soot] = [0, 0];
+    let trauma = 0;
+    // Three seconds with a burst in every frame.
+    for (let i = 0; i < 180; i++) {
+      shakes.length = 0;
+      view.onEvents([{ type: 'blast', x: run.player.x + (i % 7) - 3, z: run.player.z + (i % 5) - 2, radius: 2.2, source: 'powder', hits: 1 }], ctx());
+      step();
+      trauma = Math.max(0, trauma + shakes.reduce((a, b) => a + b, 0) - CAMERA.shakeDecay / 60);
+      peak = Math.max(peak, trauma);
+      const now = flashOf(view);
+      if (now > lit) flashes++;
+      lit = now;
+      most = Math.max(most, view.glow.alive);
+      soot = Math.max(soot, view.blood.mesh.count);
+    }
+    expect(peak).toBeLessThanOrEqual(FX.burstShake.powder + 1e-9);
+    expect(peak).toBeGreaterThan(FX.burstShake.powder * 0.3);
+    // The pool of glow holds a chain three times as dense.
+    expect(most).toBeGreaterThan(20);
+    expect(most).toBeLessThan(300);
+    expect(view.mist.alive).toBeLessThanOrEqual(FX.mist);
+    // No soot once it is a chain: the street keeps its other stains.
+    expect(soot).toBeLessThan(8);
+    expect(flashes).toBeLessThanOrEqual(Math.ceil(3 / FX.powder.flash.sec));
+  });
+
+  it('shows a lone powder burst: fire, a flash and soot, but less of each than an Exploder\u2019s', () => {
+    const one = (source: 'powder' | 'rocket') => {
+      const { view, ctx, step } = setup();
+      view.onEvents([{ type: 'blast', x: 1, z: 1, radius: 2.2, source, hits: 1 }], ctx());
+      step(0);
+      return { glow: view.glow.alive, light: flashOf(view), soot: view.blood.mesh.count };
+    };
+    const [small, big] = [one('powder'), one('rocket')];
+    expect(small.glow).toBeGreaterThan(8);
+    expect(small.glow).toBeLessThan(big.glow / 2);
+    expect(small.light).toBeGreaterThan(0);
+    expect(small.light).toBeLessThan(big.light);
+    expect(small.soot).toBe(1);
+  });
+
+  it('draws what a freeze brings once, unseen, when the models come and when the quality changes: no shader is left to compile at the pickup', () => {
+    const { view, step } = setup();
+    const drawn = () => [view.screenFrost.mesh, view.groundFrost.mesh, view.mist.mesh].map((m) => m.visible);
+    step();
+    expect(drawn()).toEqual([false, false, false]);
+    view.equip(cast);
+    for (let i = 0; i < 2; i++) {
+      step(0);
+      expect(drawn()).toEqual([true, true, true]);
+      expect(view.screenFrost.state).toEqual({ grown: 0, melt: 1 });
+      step();
+      expect(drawn()).toEqual([false, false, false]);
+      view.onQuality(QUALITY.medium);
+    }
   });
 });

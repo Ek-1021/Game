@@ -84,10 +84,61 @@ export const FX = {
     dust: { count: 14, speed: [0.8, 2.2], life: [0.5, 1], size: [0.08, 0.16] },
   },
   /**
-   * Loot: hovers, spins and bobs over a glow pool in its kind's colour, drawn
-   * `scale` × its real size so the kind reads from the game camera.
+   * Loot: hovers, turns (or sways by `sway` rad, where it has a right way up)
+   * and bobs over a glow pool in its kind's colour, drawn `scale` × its real
+   * size so the kind reads from the game camera.
    */
-  loot: { scale: 1.7, height: 0.4, bob: 0.07, bobRate: 2.6, spin: 1.6, pop: 0.3, glowRadius: 0.75, glowStrength: 0.4, burst: 16 },
+  loot: { scale: 1.9, height: 0.4, bob: 0.07, bobRate: 2.6, spin: 1.1, sway: 0.42, swayRate: 1.5, pop: 0.3, glowRadius: 0.75, glowStrength: 0.4, burst: 16 },
+  /**
+   * A crate's freeze. Everything grows cold in `growSec` and thaws over the
+   * freeze's last `thawSec`, so that its end is seen coming; for the last
+   * `shiverSec` the zombies strain against the ice.
+   */
+  freeze: {
+    growSec: 0.35,
+    thawSec: 1.5,
+    shiverSec: 0.7,
+    /** How far a straining body is shaken from its place (m). */
+    shiver: 0.022,
+    /** How fast a zombie shot dead in the ice loses its rime (per second). */
+    corpseThaw: 0.35,
+    /** How far the world's light turns to PAL.frostLight, and how much brighter it gets with it. */
+    light: { mix: 0.5, lift: 0.12 },
+    screen: {
+      /** The ice reaches this share of the screen's shorter side from each edge, within these bounds (CSS pixels). */
+      share: 0.21,
+      /** On an upright screen, whose sides are where the zombies are lost from sight first. */
+      uprightShare: 0.14,
+      depth: [48, 190],
+      growSec: 0.75,
+      /** Share of the ice that comes at once; the rest creeps on over `creepSec`. */
+      quick: 0.72,
+      creepSec: 4,
+      opacity: 0.74,
+      mist: 0.3,
+      /** Share of it left along the top, where the clock and the counters are read. */
+      top: 0.62,
+      nightDim: 0.42,
+    },
+    ground: { radius: 6.5, growSec: 0.9, opacity: 0.8 },
+    /** The cold bursting out of the bottle: a ring of light, vapour rolling over the street, glints of ice. */
+    ring: { from: 0.4, to: 9, sec: 0.75, strength: 0.28 },
+    vapour: { count: 22, out: [2.5, 7], up: [0.05, 0.4], life: [1, 1.9], size: [0.5, 1.7], opacity: 0.34, drag: 2.4 },
+    glints: { count: 30, speed: [3, 9], life: [0.25, 0.6], size: [0.03, 0.06], stretch: 0.04 },
+    /** Vapour off the frozen, `perSec` for all of them together, however many there are. */
+    smoke: { perSec: 9, reach: 11, out: [0.05, 0.2], up: [-0.12, 0.05], life: [1, 1.8], size: [0.18, 0.5], opacity: 0.2 },
+    /** The survivor's breath, one puff every so many seconds. */
+    breath: { every: 1.5, height: 1.62, ahead: 0.3, count: 2, out: [0.05, 0.25], up: [0.15, 0.35], life: [0.7, 1.1], size: [0.07, 0.3], opacity: 0.3 },
+    /** A zombie shot dead in the ice, and the ice falling off those that live when it breaks. */
+    chips: { count: 9, speed: [1.5, 4.5], life: [0.4, 0.8], size: [0.03, 0.075], gravity: 11 },
+    /** Most zombies that shed ice when the freeze ends: the nearest ones. */
+    breakBodies: 24,
+  },
+  /** The magnet: a ring drawn in over the street, and a streak behind every orb that races in. */
+  magnet: {
+    ring: { from: 10, to: 0.5, sec: 0.6, strength: 0.5 },
+    streak: { width: 0.17, perSpeed: 0.075, length: [0.35, 2.4], strength: 0.75 },
+  },
   spit: {
     /** Height the spit leaves the spitter's mouth (shared with the simulation). */
     mouthHeight: SPITTER.mouthHeight,
@@ -195,10 +246,32 @@ export const FX = {
     scorchFade: 4,
   },
   /**
+   * The powder keg challenge: every zombie that dies goes off, dozens in a
+   * chain. Each burst is small and soft; the denser they come (a load that
+   * dies away with `loadSec`), the less each one throws, down to `least` of it. The flash comes at
+   * most every `flashSec` (no strobing) and a chain never shakes the camera
+   * harder than its strongest burst.
+   */
+  powder: {
+    loadSec: 0.4,
+    /** How much each burst still in the air takes from the next one. */
+    thin: 0.12,
+    least: 0.4,
+    /** Its fireball: a hot core inside a wider orange one (an opacity over 1 closes the puff's ragged holes). */
+    ball: { count: 1, out: [0, 0.2], up: [0.6, 1.2], life: [0.26, 0.36], size: [0.4, 1.35], opacity: 2.2 },
+    core: { count: 1, out: [0, 0.1], up: [0.6, 1], life: [0.12, 0.18], size: [0.3, 0.8], opacity: 2.4 },
+    fire: { count: 12, speed: [2, 6], life: [0.14, 0.34], size: [0.08, 0.17] },
+    embers: { count: 6, speed: [3, 7], life: [0.25, 0.6], size: [0.025, 0.04] },
+    smoke: { count: 2, out: [0.2, 0.7], up: [0.4, 0.9], life: [0.6, 1.1], size: [0.35, 1], opacity: 0.4 },
+    /** Its soot, laid only while the load is light: a chain must not wipe every stain off the street. */
+    scorch: { size: 1.3, sec: 7, fade: 3, maxLoad: 2 },
+    flash: { share: 0.4, sec: 0.28 },
+  },
+  /**
    * A burst (B1, B3) is drawn as an Exploder's blast (above), its fire, smoke
    * and soot grown or shrunk by its radius against the Exploder's.
    */
-  burstShake: { rocket: 0.45, explosive: 0.15 },
+  burstShake: { rocket: 0.45, explosive: 0.15, powder: 0.18 },
   vignette: {
     /** Flare per fraction of max HP lost. */
     perDamage: 4,
@@ -210,6 +283,8 @@ export const FX = {
     lowPulse: 0.35,
     pulseRate: 5.5,
   },
+  /** Billboards of soft air (cold vapour, breath, powder smoke). */
+  mist: 128,
   decals: { max: 160, cracks: 6, warnings: 4 },
   particles: { solid: 700, glow: 900 },
 } as const;

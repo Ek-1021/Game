@@ -6,7 +6,7 @@
  * upgrade it gave. God mode and the endless magazine are switches.
  */
 import { describe, expect, it } from 'vitest';
-import { CHEATS, PISTOL, PLAYER, RIFLE, RUN } from '../../src/config/balance';
+import { CHEATS, PISTOL, PLAYER, RIFLE, RUN, WEAPON_IDS } from '../../src/config/balance';
 import { cheatAmount, cheatLimit, noCheats, stepCheat } from '../../src/sim/cheats';
 import type { RunEvent } from '../../src/sim/events';
 import type { InputState } from '../../src/sim/input';
@@ -332,6 +332,27 @@ describe('the Guns cheat (W2)', () => {
     expect(run.player.ammo).toBe(5);
     expect(run.switchWeapon('rifle')).toBe(true);
     expect(run.player.ammo).toBe(RIFLE.magazine);
+  });
+});
+
+describe('the Loot cheat', () => {
+  it('leaves the loot at the survivor’s feet, taken like a crate’s once play goes on', () => {
+    const run = openRun();
+    expect(run.cheatLoot('freeze')).toBe(true);
+    expect(run.boosts.freeze).toBe(0);
+    const events = play(run, DT, { move: { x: 0, z: 0 }, aim: null, fire: false });
+    expect(events).toContainEqual(expect.objectContaining({ type: 'lootCollected', kind: 'freeze' }));
+    expect(run.boosts.freeze).toBeGreaterThan(0);
+    expect(run.loot).toHaveLength(0);
+  });
+
+  it('leaves a gun only while one is not owned', () => {
+    const run = openRun();
+    expect(run.canCheatLoot('gun')).toBe(true);
+    for (const id of WEAPON_IDS) run.player.levels = { ...run.player.levels, [id]: 1 };
+    expect(run.canCheatLoot('gun')).toBe(false);
+    expect(run.cheatLoot('gun')).toBe(false);
+    expect(run.loot).toHaveLength(0);
   });
 });
 

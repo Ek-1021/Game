@@ -14,7 +14,8 @@
 // Chrome DevTools Protocol → the survivor moves; swipe the stats screen down to its end), home-screen install (Chrome's
 // manifest parser finds the install fields and the icons load), offline play (visit,
 // network off, reload, start a run from the service worker's cache), language (English by
-// default, the main-menu switch and the settings change it, the choice survives a reload)
+// default, the main-menu switch and the settings change it, the choice survives a reload),
+// cheats (the panel by mouse, then light taps with real touch events: one step each),
 // a slow connection (the menus open, play waits for the characters) and the model lab page.
 // Every page must log zero console errors. Exit code 0 only when all pass.
 //
@@ -28,7 +29,8 @@ import { ALL_FLOWS, checkShards, flowEngine, LAYOUT_LABELS, SHARDS } from './sha
 const require = createRequire(import.meta.url);
 const { chromium, devices, webkit } = require('playwright');
 
-const PORT = 4317;
+/** Two runs side by side each need a port of their own (E2E_PORT). */
+const PORT = Number(process.env.E2E_PORT ?? 4317);
 const BASE = `http://localhost:${PORT}/Game/`;
 const CHROMIUM_ARGS = ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'];
 
@@ -242,9 +244,10 @@ async function desktop(browser) {
     const r = el?.getBoundingClientRect();
     return { text: el?.textContent, bottomLeft: !!r && r.left < 80 && r.bottom > window.innerHeight - 60 && r.height > 0 };
   });
-  check('desktop: the version label sits small in the bottom-left corner (beta 1.4)', version.text === 'beta 1.4' && version.bottomLeft, `"${version.text}"`);
+  check('desktop: the version label sits small in the bottom-left corner (beta 1.5)', version.text === 'beta 1.5' && version.bottomLeft, `"${version.text}"`);
 
   await page.click('.menus .btn.primary');
+  await page.click('.menu-modes [data-mode="main"]');
   await page.waitForSelector('.menu-characters .character-detail');
   const who = await page.evaluate(() => {
     const art = document.querySelector('.character-portrait img');
@@ -260,7 +263,7 @@ async function desktop(browser) {
     const box = art?.getBoundingClientRect();
     return { cards: document.querySelectorAll('.map-card').length, art: !!art?.complete && art.naturalWidth > 0 && box.width > 100 && box.height > 80, name: card?.querySelector('.map-card-name')?.textContent };
   });
-  check('desktop: CHOOSE MAP opens the maps, the city card with its picture (0.9v)', maps.cards === 1 && maps.art && maps.name === 'Demirkent', JSON.stringify(maps));
+  check('desktop: CHOOSE MAP opens the maps, the city card with its picture (0.9v)', maps.cards === 1 && maps.art && maps.name === 'Cinderfall', JSON.stringify(maps));
   await page.click('.menus .map-card');
   await page.waitForFunction(() => window.__app.screen === 'playing');
   check('desktop: the map card begins a run', (await screen(page)) === 'playing');
@@ -562,9 +565,10 @@ async function desktop(browser) {
   );
 
   // A supply crate (debug key P, a few metres away): the banner and the marker show, auto aim breaks it,
-  // and walking over the loot applies it (health, a level, or a timed boost chip).
+  // and walking over the loot applies it: here the damage boost, whose chip shows (every other loot: supplies()).
   await page.evaluate(() => {
     window.__app.run.invulnerable = true;
+    window.__app.run.crates.rollKind = () => 'damage';
   });
   await page.keyboard.press('KeyK');
   await page.keyboard.press('KeyP');
@@ -590,34 +594,23 @@ async function desktop(browser) {
     const run = window.__app.run;
     const l = run.loot[0];
     if (!l) return null;
-    run.player.hp = Math.round(run.player.maxHp / 2);
-    const before = { hp: run.player.hp, level: run.player.xp.level };
     run.player.x = run.player.prevX = l.x;
     run.player.z = run.player.prevZ = l.z;
-    return { kind: l.kind, before };
+    return { kind: l.kind };
   });
   await page.waitForTimeout(400);
   const took = await page.evaluate(() => {
     const run = window.__app.run;
     return {
       left: run.loot.length,
-      hp: run.player.hp,
-      pending: run.pendingLevels,
       screen: window.__app.screen,
       toast: document.querySelector('.loot-toast')?.textContent,
       chips: [...document.querySelectorAll('.boost')].filter((e) => !e.hidden).map((e) => e.dataset.boost),
     };
   });
-  const applied =
-    loot !== null &&
-    (loot.kind === 'heal'
-      ? took.hp > loot.before.hp
-      : loot.kind === 'xp'
-        ? took.screen === 'levelup' || took.pending > 0
-        : took.chips.includes(loot.kind));
   check(
     'desktop: auto aim breaks the crate and walking over its loot applies it',
-    broke && loot !== null && took.left === 0 && applied && (took.toast ?? '').length > 0,
+    broke && loot?.kind === 'damage' && took.left === 0 && took.chips.includes('damage') && (took.toast ?? '').length > 0,
     `broke ${broke}, loot ${loot?.kind}, toast "${took.toast}", chips [${took.chips.join(', ')}], screen ${took.screen}`,
   );
   if ((await screen(page)) === 'levelup') {
@@ -753,6 +746,7 @@ async function phone(browser) {
   await page.goto(`${BASE}?debug&seed=5`);
   await page.waitForSelector('#app[data-ready="1"]');
   await page.tap('.menus .btn.primary');
+  await page.tap('.menu-modes [data-mode="main"]');
   await page.tap('.menu-characters .btn.primary');
   await page.waitForSelector('.menus .map-card');
   await page.tap('.menus .map-card');
@@ -915,6 +909,7 @@ async function offline(browser) {
   let t1 = 0;
   if (opened) {
     await page.tap('.menus .btn.primary');
+    await page.tap('.menu-modes [data-mode="main"]');
     await page.tap('.menu-characters .btn.primary');
     await page.waitForSelector('.menus .map-card');
     await page.tap('.menus .map-card');
@@ -949,12 +944,12 @@ async function language(browser) {
   check('language: opens in English by default', first === 'PLAY' && (await htmlLang()) === 'en', `"${first}"`);
   await page.click('.lang-switch [data-key="lang:tr"]');
   const switched = await primary();
-  check('language: the main-menu switch turns the menu Turkish', switched === 'BAŞLA' && (await htmlLang()) === 'tr', `"${switched}"`);
+  check('language: the main-menu switch turns the menu Turkish', switched === 'OYNA' && (await htmlLang()) === 'tr', `"${switched}"`);
   await page.reload();
   await page.waitForSelector('#app[data-ready="1"]', { timeout: 60000 });
   const kept = await primary();
-  check('language: the choice survives a reload', kept === 'BAŞLA', `"${kept}"`);
-  await page.click('.menus nav.actions button:nth-child(3)');
+  check('language: the choice survives a reload', kept === 'OYNA', `"${kept}"`);
+  await page.click('.menus nav.actions button:has-text("AYARLAR")');
   await page.click('[data-key="settings-lang:en"]');
   const heading = await page.textContent('.menus h2');
   check('language: the settings switch back to English at once', heading === 'SETTINGS', `"${heading}"`);
@@ -977,6 +972,7 @@ async function loading(browser) {
   await page.goto(`${BASE}?debug&seed=3`);
   await page.waitForSelector('#app[data-ready="1"]', { timeout: 60000 });
   await page.click('.menus .btn.primary');
+  await page.click('.menu-modes [data-mode="main"]');
   const line = () => page.textContent('.loading');
   await page.waitForFunction(() => /\d+%/.test(document.querySelector('.loading')?.textContent ?? ''), null, { timeout: 15000 });
   const before = await page.evaluate(() => !!document.querySelector('.character-portrait img'));
@@ -1080,7 +1076,7 @@ const endReport = (page, sel) =>
     const sc = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0 && !e.closest('[hidden]'));
     const sr = sc.getBoundingClientRect();
     const sticky = [...sc.querySelectorAll('nav.actions')].find((n) => getComputedStyle(n).position === 'sticky');
-    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .howto li, .stats > div, .card, .gun-tile, .character-tile, .character-info p, .wiki-p, .wiki-note')].filter(
+    const content = [...sc.querySelectorAll('.row, .hint, .upgrade, .stats > div, .card, .gun-tile, .character-tile, .character-info p, .wiki-p, .wiki-note, .ach-row, .challenge-tile, .mode-card, .map-card, .map-options-open')].filter(
       (e) => e.getClientRects().length > 0 && !(sticky && sticky.contains(e)),
     );
     const last = content.at(-1);
@@ -1097,13 +1093,17 @@ const endReport = (page, sel) =>
  * (real touch events through the DevTools Protocol) on a Chromium touch
  * screen, the Page Down key in mobile WebKit (Playwright drives no touch
  * moves or wheel there), the mouse wheel elsewhere. Never by setting scrollTop.
+ * As many swipes as the screen needs; it gives up once two in a row move nothing.
  */
 async function scrollToEnd(page, cdp, sel, keys = false) {
   const vp = page.viewportSize();
   const x = Math.round(vp.width * 0.3);
-  for (let i = 0; i < 12; i++) {
+  let last = -1;
+  for (let stuck = 0; stuck < 2; ) {
     const r = await endReport(page, sel);
     if (r.max <= 0 || r.top >= r.max - 1) return;
+    stuck = r.top > last ? 0 : stuck + 1;
+    last = r.top;
     if (cdp) {
       const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 7 }] });
       const y0 = Math.round(vp.height * 0.8);
@@ -1146,10 +1146,15 @@ const LAYOUT_DEVICES = {
 };
 
 const MENU_SCREEN = '.menus .screen';
+/** A screen's own way back, in its strip of actions: another button may hold the word too. */
+const BACK = '.menus nav.actions button:has-text("BACK")';
+/** How many screens the layout flow looks at: one that is skipped is a failure too. */
+const LAYOUT_SCREENS = 23;
 
 /**
- * Every screen on every device shape (V1): the main menu, how to play, the
- * settings (from the menu and from the pause), the pause menu, the stats, the
+ * Every screen on every device shape (V1): the main menu, the way to a run
+ * (its two kinds, the challenges, the characters, the maps and their options),
+ * the achievements, the settings (from the menu and from the pause), the pause menu, the stats, the
  * cheats, the level-up cards and the result. Each must start inside its
  * scroll area, overflow no side, take taps where it shows, and scroll to its
  * end.
@@ -1188,21 +1193,53 @@ async function layouts(browser, engine, only = null) {
       if (SHOTS && end.max > 0) await page.screenshot({ path: `${SHOTS}/${engine}-${label.replace(/\W+/g, '_')}-${name}-end.png` });
     };
     const press = async (text) => {
-      await page.click(`.menus button:has-text("${text}")`);
+      await page.click(text === 'BACK' ? BACK : `.menus button:has-text("${text}")`);
       await page.waitForTimeout(150);
     };
 
     try {
+      // One achievement is there already: with none, there is nothing to reset.
+      await page.addInitScript(() => {
+        const key = 'son-nobet.achievements.v1';
+        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ unlocked: { reportIn: 1_760_000_000_000 } }));
+      });
       await page.goto(`${BASE}?debug&seed=5`);
       await page.waitForSelector('#app[data-ready="1"]', { timeout: 30000 });
       await settled(page, `layout (${engine}, ${label})`);
       await examine('main');
+      await press('ACHIEVEMENTS');
+      await page.waitForSelector('.menu-achievements');
+      await examine('achievements');
+      await press('RESET ACHIEVEMENTS');
+      await examine('achievements-reset');
+      await press('KEEP THEM');
+      await press('BACK');
       await press('PLAY');
+      await page.waitForSelector('.menu-modes');
+      await examine('modes');
+      await page.click('[data-mode="challenges"]');
+      await page.waitForSelector('.menu-challenges');
+      await examine('challenges');
+      await page.click('[data-challenge="gunRace"]');
+      await page.waitForSelector('.menu-challenge');
+      await examine('challenge');
+      await press('BACK');
+      await press('BACK');
+      await page.click('[data-mode="main"]');
       await page.waitForSelector('.menu-characters');
       await examine('characters');
+      await page.click('.menu-characters .btn.primary');
+      await page.waitForSelector('.menu-maps');
+      await examine('maps');
+      // The map's options at their longest: every loot's rarity open, and crates that are not the usual ones.
+      await page.click('.map-options-open');
+      await page.click('[data-key="crates:rarities"]');
+      await page.click('[data-option="crate-rate"] .up');
+      await examine('map-options');
+      await page.click('[data-key="crates:reset"]');
       await press('BACK');
-      await press('HOW TO PLAY');
-      await examine('howto');
+      await press('BACK');
+      await press('BACK');
       await press('BACK');
       await press('SETTINGS');
       await examine('settings');
@@ -1251,6 +1288,12 @@ async function layouts(browser, engine, only = null) {
       await page.waitForSelector('.menu-cheat-attachments');
       await examine('cheat-attachments');
       await press('BACK');
+      // The Loot cheat list, behind the Game group.
+      await page.click('[data-key="cheat-group:game"]');
+      await page.click('.cheat-loot-open');
+      await page.waitForSelector('.menu-cheat-loot');
+      await examine('cheat-loot');
+      await press('BACK');
       await press('BACK');
       await page.evaluate(() => {
         window.__app.run.cheatLevel(1);
@@ -1283,7 +1326,7 @@ async function layouts(browser, engine, only = null) {
     }
     check(
       `layout (${engine}, ${label}): every screen starts in reach, fits, takes taps and scrolls to its end`,
-      problems.length === 0 && seen.length === 16,
+      problems.length === 0 && seen.length === LAYOUT_SCREENS,
       problems.length ? problems.slice(0, 4).join(' | ') : `${seen.length} screens`,
     );
     check(`layout (${engine}, ${label}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
@@ -1308,6 +1351,7 @@ async function cheats(browser) {
   const run = (fn) => page.evaluate(fn);
 
   await page.click('.menus .btn.primary');
+  await page.click('.menu-modes [data-mode="main"]');
   await page.click('.menu-characters .btn.primary');
   await page.click('.menus .map-card');
   await page.waitForFunction(() => window.__app.screen === 'playing');
@@ -1319,7 +1363,7 @@ async function cheats(browser) {
   await page.click('.menus button:has-text("SETTINGS")');
   const lastRow = await page.$$eval('.settings .row-label', (els) => els.at(-1)?.textContent);
   await page.click('.menus [role="radio"]:has-text("Yes")');
-  await page.click('.menus button:has-text("BACK")');
+  await page.click(BACK);
   await page.waitForTimeout(150);
   const onButtons = await pauseButtons();
   check(
@@ -1346,14 +1390,15 @@ async function cheats(browser) {
     `+2: ${up.pct} ("${upText}"), damage ${base} → ${up.dmg}; −3: ${down} ("${downText}")`,
   );
 
-  // Holding a + keeps adding (Y3): one step at the press, the next after HOLD_REPEAT.delaySec (0.4 s), then 8 a
-  // second, and none after the release. Each step's time is taken in the page as the value changes, so the check
+  // Holding a + keeps adding (Y3): the first step comes HOLD_REPEAT.delaySec (0.4 s) after the press, then 8 a
+  // second, and none after the release. The press's and each step's time is taken in the page, so the check
   // reads the pacing itself: on the CI machine, which draws the game in software, a long frame can hold a timer back,
   // and a fixed wall-clock window would count the machine's speed instead of the button's behaviour.
   const held0 = await run(() => window.__app.run.cheats.damagePct);
   await run(() => {
     const out = document.querySelector('[data-cheat="damage"] .step-value');
     window.__holdTimes = [];
+    window.addEventListener('pointerdown', () => (window.__holdFrom = performance.now()), { capture: true, once: true });
     window.__holdObserver = new MutationObserver(() => window.__holdTimes.push(performance.now()));
     window.__holdObserver.observe(out, { childList: true, characterData: true, subtree: true });
   });
@@ -1366,16 +1411,17 @@ async function cheats(browser) {
   const hold = await run(() => {
     window.__holdObserver.disconnect();
     const t = window.__holdTimes;
-    return { count: t.length, gaps: t.slice(1).map((v, i) => Math.round(v - t[i])) };
+    return { count: t.length, gaps: t.map((v, i) => Math.round(v - (t[i - 1] ?? window.__holdFrom))) };
   });
   const held = await run(() => window.__app.run.cheats.damagePct);
   const steps = Math.round((held - held0) / 0.5);
   // Back to where it was, so the play below is the same as before (a bigger damage kills, and levels, faster).
   for (let i = 0; i < steps; i++) await page.click('[data-cheat="damage"] .step-btn.down');
   const restored = await run(() => window.__app.run.cheats.damagePct);
-  // Timers fire no sooner than asked (a few ms of rounding aside). The schedule is the game's own (HOLD_REPEAT in
-  // balance.ts, nextDelayMs in hold-repeat.ts): 0.4 s before the first repeat, then 8 a second, then 16 a second once
-  // 1.5 s of steps have gone by.
+  // A step comes with the first frame at or after its time, so one gap may fall short of the schedule by the frame the
+  // step before it came late; from the press on, no step comes early. The schedule is the game's own (HOLD_REPEAT in
+  // balance.ts, nextDelayMs in hold-repeat.ts): 0.4 s before the first step, then 8 a second, then 16 a second once
+  // 1.5 s have gone by.
   const HOLD = { delaySec: 0.4, rate: 8, fastAfterSec: 1.5, fastRate: 16 };
   let scheduled = 0;
   const expected = hold.gaps.map(() => {
@@ -1383,7 +1429,8 @@ async function cheats(browser) {
     scheduled += d;
     return d;
   });
-  const paced = hold.gaps.length > 0 && hold.gaps.every((g, i) => g >= expected[i] - 10);
+  const sum = (list, n) => list.slice(0, n + 1).reduce((a, b) => a + b, 0);
+  const paced = hold.gaps.length > 0 && hold.gaps.every((_, i) => sum(hold.gaps, i) >= sum(expected, i) - 10);
   check(
     'cheats: holding + keeps adding, a step at a time (0.9v)',
     repeated && paced && hold.count === releasedAt && steps === hold.count && Math.abs(restored - held0) < 1e-9,
@@ -1439,7 +1486,7 @@ async function cheats(browser) {
       rifleTile.state === 'Owned',
     `${JSON.stringify(tiles)} → rifle level ${got.level}, in hands ${got.weapon}, tile ${JSON.stringify(rifleTile)}`,
   );
-  await page.click('.menus button:has-text("BACK")');
+  await page.click(BACK);
   await page.waitForTimeout(150);
   await page.click('[data-cheat="godMode"] [role="switch"]');
   await page.click('[data-cheat="infiniteAmmo"] [role="switch"]');
@@ -1499,7 +1546,7 @@ async function cheats(browser) {
   await page.waitForTimeout(150);
   await page.click('.menus button:has-text("SETTINGS")');
   await page.click('.menus [role="radio"]:has-text("No")');
-  await page.click('.menus button:has-text("BACK")');
+  await page.click(BACK);
   await page.waitForTimeout(150);
   const after = await pauseButtons();
   const reset = await run(() => {
@@ -1521,6 +1568,126 @@ async function cheats(browser) {
   });
   check('cheats: the setting is kept in storage', kept === false, `stored ${kept}`);
   check('cheats: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+/**
+ * Light taps on the cheat panel's + and − with real touch events, on a phone:
+ * each is exactly one step. Eren: "çok hafif başlangıç dokunuşunu yaptığında
+ * bile 2, 3 veya dört adımlık ilerleme veya gerileme yapıyor". Tried with the
+ * game drawing behind the panel and with it stopped, each on a slowed processor
+ * too: only a page with little to do, as a fast phone has it, runs a timer
+ * between a tap's release and its click, which used to make two steps of a tap.
+ * Then a finger held still repeats, one that slides off the button stops it,
+ * and one that starts a scroll on the button changes nothing.
+ */
+async function cheatTaps(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await page.goto(`${BASE}?debug&seed=9`);
+  await page.waitForSelector('#app[data-ready="1"]');
+  await page.evaluate(() => {
+    window.__app.settings.update({ cheats: true });
+    window.__app.newRun(9);
+  });
+  await page.waitForFunction(() => window.__app.screen === 'playing' && window.__app.run.time > 0);
+  await page.tap('.pause-btn');
+  await page.tap('.menus button:has-text("CHEATS")');
+  await page.waitForSelector('.menu-cheats');
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at.x, y: at.y, id: 1 }] : [] });
+  const centre = (dir) =>
+    page.$eval(`[data-cheat="damage"] .step-btn.${dir}`, (b) => {
+      const r = b.getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+    });
+  /** The damage cheat in steps of 50%. */
+  const value = () => page.evaluate(() => Math.round(window.__app.run.cheats.damagePct / 0.5));
+  /**
+   * The same once the page has answered what was sent to it (a timer waits behind input). No frame is asked for:
+   * with the game stopped the page must draw nothing, or the browser keeps timers back until the click has gone by.
+   */
+  const settled = async () => {
+    await page.waitForTimeout(200);
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 50)));
+    return value();
+  };
+
+  await page.$eval('[data-cheat="damage"]', (row) => row.scrollIntoView({ block: 'center' }));
+  const at = { up: await centre('up'), down: await centre('down') };
+  const wrong = [];
+  let taps = 0;
+  for (const drawing of [true, false]) {
+    if (!drawing) await page.evaluate(() => window.__app.stop());
+    for (const rate of [1, 6]) {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+      let before = await settled();
+      for (const dir of ['up', 'down']) {
+        for (const ms of [30, 60, 120, 200]) {
+          // The release is sent on time, not when the page has answered the press: a finger does not wait for it.
+          const press = touch('touchStart', at[dir]);
+          await page.waitForTimeout(ms);
+          await Promise.all([press, touch('touchEnd')]);
+          const after = await settled();
+          taps++;
+          if (after - before !== (dir === 'up' ? 1 : -1)) wrong.push(`${dir}, ${ms} ms, cpu ${rate}x, ${drawing ? 'drawing' : 'free'}: ${after - before}`);
+          before = after;
+        }
+      }
+    }
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  }
+  await page.evaluate(() => window.__app.start());
+  check('cheat taps: a light tap is exactly one step, on a slowed page and on a free one', wrong.length === 0, `${wrong.length} of ${taps} taps wrong${wrong.map((w) => ` | ${w}`).join('')}`);
+
+  /** Holds + until it has stepped three times. */
+  const holdUp = async () => {
+    const from = await value();
+    await touch('touchStart', at.up);
+    return until(page, (v) => Math.round(window.__app.run.cheats.damagePct / 0.5) >= v, from + 3, 15000);
+  };
+  const held = await holdUp();
+  await touch('touchEnd');
+  const letGo = await settled();
+  await page.waitForTimeout(600);
+  const later = await value();
+  check('cheat taps: a finger held still keeps stepping, and nothing comes after it lets go', held && letGo === later, `${letGo} at the release, ${later} after it`);
+
+  const heldAgain = await holdUp();
+  await touch('touchMove', { x: at.up.x - 30, y: at.up.y });
+  await touch('touchMove', { x: at.up.x - 60, y: at.up.y });
+  const off = await settled();
+  await page.waitForTimeout(600);
+  const stillOff = await value();
+  await touch('touchEnd');
+  const afterOff = await settled();
+  check('cheat taps: sliding off the button ends the hold', heldAgain && off === stillOff && stillOff === afterOff, `${off} as it left, ${stillOff} later, ${afterOff} after the release`);
+
+  // A real finger moves on whatever the page is doing: the moves are sent on time, not each when the last is answered.
+  // Waiting for the answers, a slow machine held the finger still on the button longer than a hold takes.
+  const scrolls = [];
+  for (const rate of [1, 6]) {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+    await page.$eval('[data-cheat="damage"]', (row) => row.scrollIntoView({ block: 'center' }));
+    const before = await settled();
+    const from = await centre('up');
+    const top = () => page.$eval('.menu-cheats', (m) => Math.round(m.scrollTop));
+    const top0 = await top();
+    const sent = [touch('touchStart', from)];
+    for (let i = 1; i <= 10; i++) {
+      await page.waitForTimeout(16);
+      sent.push(touch('touchMove', { x: from.x, y: from.y - i * 12 }));
+    }
+    sent.push(touch('touchEnd'));
+    await Promise.all(sent);
+    scrolls.push({ rate, px: (await until(page, (y) => document.querySelector('.menu-cheats').scrollTop > y, top0)) ? (await top()) - top0 : 0, steps: (await settled()) - before });
+  }
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  check('cheat taps: a scroll that starts on a button changes nothing, on a slowed page too', scrolls.every((r) => r.px > 0 && r.steps === 0), JSON.stringify(scrolls));
+
+  check('cheat taps: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 }
 
@@ -1561,7 +1728,7 @@ async function guns(browser, engine) {
   // The first long gun brings its model and pictures to the graphics card: seconds, in software.
   await settled(page, `guns (${engine}), the M4A1 in hand`);
   // Play goes on meanwhile and the soldier may have fired: the counter shows what is left of the 100.
-  const drumShown = await until(page, () => document.querySelector('.ammo .ammo-num')?.textContent === `${window.__app.run.player.ammo}/100`);
+  const drumShown = await until(page, () => document.querySelector('.ammo .ammo-num')?.textContent === `${window.__app.run.player.ammo}/100`, null, 30000);
   drum.counter = await page.textContent('.ammo .ammo-num');
   console.log(`info guns (${engine}): frames, ms (pictures copied + waiting)/blocks: ${await run(() => `${window.__frames.slice(0, 24).join(' ')} … ${window.__frames.slice(-12).join(' ')}; ${window.__app.quality.level}`)}`);
   check(`guns (${engine}): the military drum gives the M4A1 100 rounds, on the counter too`, drumShown && drum.mag === 100 && drum.ammo === 100, JSON.stringify(drum));
@@ -1598,8 +1765,8 @@ async function guns(browser, engine) {
   );
 
   // The stats: pellets, the shell load time and the turn speed; the drum rests while the M4A1 is gone (Q2).
-  await page.click('.menus button:has-text("BACK")');
-  await page.click('.menus button:has-text("BACK")');
+  await page.click(BACK);
+  await page.click(BACK);
   await page.click('.menus button:has-text("STATS")');
   const stats = await run(() => ({
     keys: [...document.querySelectorAll('.menu-stats [data-stat]')].map((e) => e.dataset.stat),
@@ -1648,7 +1815,7 @@ async function guns(browser, engine) {
       afterPick.keys.includes('reloadTime'),
     `before ${JSON.stringify(beforePick)}; after ${JSON.stringify(afterPick)}`,
   );
-  await page.click('.menus button:has-text("BACK")');
+  await page.click(BACK);
   await page.click('.menus button:has-text("RESUME")');
   await until(page, () => window.__app.screen === 'playing');
 
@@ -1695,8 +1862,8 @@ async function guns(browser, engine) {
     shell: window.__app.run.player.stats.reloadSec,
     tiles: [...document.querySelectorAll('.attachment-tile')].map((e) => `${e.dataset.attachment}:${e.classList.contains('owned') ? 'owned' : e.classList.contains('locked') ? 'locked' : 'get'}`),
   }));
-  await page.click('.menus button:has-text("BACK")');
-  await page.click('.menus button:has-text("BACK")');
+  await page.click(BACK);
+  await page.click(BACK);
   await page.click('.menus button:has-text("RESUME")');
   await until(page, () => window.__app.screen === 'playing');
   // One health left and a ring of walkers close by: the shotgun kills one a shot, so another strikes first
@@ -1774,7 +1941,7 @@ async function arsenal(browser, engine) {
   };
   /** Back from the Guns list (or the stats) to the pause menu, then on to play. */
   const resume = async (backs) => {
-    for (let i = 0; i < backs; i++) await page.click('.menus button:has-text("BACK")');
+    for (let i = 0; i < backs; i++) await page.click(BACK);
     await page.click('.menus button:has-text("RESUME")');
     await until(page, () => window.__app.screen === 'playing');
   };
@@ -1814,8 +1981,8 @@ async function arsenal(browser, engine) {
     );
     first = false;
     // The stats: the gun's own rows.
-    await page.click('.menus button:has-text("BACK")');
-    await page.click('.menus button:has-text("BACK")');
+    await page.click(BACK);
+    await page.click(BACK);
     await page.click('.menus button:has-text("STATS")');
     await page.waitForSelector('.menu-stats [data-stat]');
     const keys = await page.$$eval('.menu-stats [data-stat]', (els) => els.map((e) => e.dataset.stat));
@@ -1827,13 +1994,13 @@ async function arsenal(browser, engine) {
     );
     if (gun === 'rocket') {
       // The Napalm Rocket from the Attachments cheat: the rocket's bursts leave fire.
-      await page.click('.menus button:has-text("BACK")');
+      await page.click(BACK);
       await page.click('.menus button:has-text("CHEATS")');
       await page.click('.cheat-attachments-open');
       await page.waitForSelector('.menu-cheat-attachments');
       await page.click('.attachment-tile[data-attachment="napalm"]');
       await page.waitForTimeout(150);
-      await page.click('.menus button:has-text("BACK")');
+      await page.click(BACK);
       await resume(1);
     } else {
       await resume(1);
@@ -1954,6 +2121,255 @@ async function arsenal(browser, engine) {
   await ctx.close();
 }
 
+/** Opens the game with `window.__app` in reach on a page of its own, on its main menu, its characters loaded. */
+async function openGame(browser, size, errors) {
+  const ctx = await browser.newContext(size);
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await page.goto(`${BASE}?debug&seed=7`);
+  await page.waitForSelector('#app[data-cast="1"]', { timeout: 60000 });
+  return { ctx, page };
+}
+
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+
+/**
+ * A challenge from the menu to its end: PLAY, its rules read, START, the gun
+ * race's next gun and the count under the clock, the rules again from the pause
+ * menu, and TRY AGAIN, which starts the same challenge over.
+ */
+async function challenges(browser) {
+  const errors = [];
+  const { ctx, page } = await openGame(browser, PHONE, errors);
+  await page.tap('.menus .btn.primary');
+  await page.tap('.menu-modes [data-mode="challenges"]');
+  const listed = await page.evaluate(() => document.querySelectorAll('.challenge-tile').length);
+  await page.tap('[data-challenge="gunRace"]');
+  const rules = await page.evaluate(() => document.querySelectorAll('.challenge-rules li').length);
+  check('challenges: PLAY leads to seven challenges, and one opens with its rules', listed === 7 && rules === 6, `${listed} listed, ${rules} rules`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/challenge-rules.png` });
+  await page.tap('.menu-challenge .btn.primary');
+  await until(page, () => window.__app.screen === 'playing' && window.__app.run.time > 0.1, null, 15000);
+  const began = await page.evaluate(() => ({
+    challenge: window.__app.run.challenge,
+    banner: document.querySelector('.banner')?.hidden ? null : document.querySelector('.banner')?.textContent,
+    race: document.querySelector('.race')?.textContent,
+  }));
+  check('challenges: START plays it, its name on the banner and the race under the clock', began.challenge === 'gunRace' && began.banner === 'Arms Race' && began.race === 'GUN 1/725 to go', JSON.stringify(began));
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    run.invulnerable = true;
+    for (let i = 0; i < 27; i++) {
+      const e = run.spawnEnemy('walker', run.player.x + 14, run.player.z + (i % 9));
+      run.damageEnemy(e, 1e5, 0, 1, 0);
+    }
+  });
+  const moved = await until(page, () => document.querySelector('.race')?.textContent === 'GUN 2/733 to go', null, 10000);
+  const second = await page.evaluate(() => ({ weapon: window.__app.run.player.weapon, race: document.querySelector('.race')?.textContent }));
+  check('challenges: enough kills turn the gun into the next one, and spare kills count', moved && second.weapon === 'rifle', JSON.stringify(second));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/challenge-race.png` });
+  await page.tap('.pause-btn');
+  await page.tap('.menu-pause button:has-text("RULES")');
+  const again = await page.evaluate(() => ({
+    rules: document.querySelectorAll('.challenge-rules li').length,
+    start: [...document.querySelectorAll('.menu-challenge .actions button')].map((b) => b.textContent),
+  }));
+  await page.tap('.menu-challenge .btn.primary');
+  await page.tap('.menu-pause .btn.primary');
+  check('challenges: the pause menu shows the rules again, with only a way back', again.rules === 6 && again.start.join() === 'BACK', JSON.stringify(again));
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    run.invulnerable = false;
+    run.player.stats.dodge = 0;
+    run.player.hp = 0.01;
+    const e = run.spawnEnemy('walker', run.player.x, run.player.z + 0.8);
+    e.emerge = 0;
+  });
+  await page.waitForSelector('.menu-result', { timeout: 30000 });
+  const over = await page.textContent('.result-challenge');
+  await page.tap('.menu-result .btn.primary');
+  await until(page, () => window.__app.screen === 'playing', null, 10000);
+  const retried = await page.evaluate(() => ({ challenge: window.__app.run.challenge, step: window.__app.run.raceStep }));
+  check('challenges: the result names it, and TRY AGAIN starts the same one over', over === 'Arms Race' && retried.challenge === 'gunRace' && retried.step === 0, `"${over}", ${JSON.stringify(retried)}`);
+  check('challenges: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+/**
+ * The crates of a custom run: set on the map's options, kept, and in force in
+ * the run; then every loot that is more than a boost, taken off the ground:
+ * the freeze, the magnet, the level-up, and a gun, refused and taken.
+ */
+async function supplies(browser) {
+  const errors = [];
+  const { ctx, page } = await openGame(browser, PHONE, errors);
+  await page.tap('.menus .btn.primary');
+  await page.tap('.menu-modes [data-mode="main"]');
+  await page.tap('.menu-characters .btn.primary');
+  await page.tap('.menus .map-options-open');
+  await page.tap('[data-key="crates:rate:up"]');
+  const hidden = await page.evaluate(() => document.querySelector('#crates-rarities').hidden);
+  await page.tap('[data-key="crates:rarities"]');
+  await page.tap('[data-key="crates:gun:up"]');
+  await page.waitForTimeout(100);
+  const set = await page.evaluate(() => ({
+    rate: document.querySelector('[data-option="crate-rate"] .step-value')?.textContent,
+    gun: document.querySelector('[data-option="loot-gun"] .step-value')?.textContent,
+    note: !document.querySelector('.crates-custom').hidden,
+  }));
+  check('supplies: a tap moves a crate setting one step, the rarities behind their toggle, and the run is said to earn nothing', hidden && set.rate === '×1.5' && set.gun === 'Very rare' && set.note, JSON.stringify(set));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/crate-options.png` });
+  await page.tap('.menu-map-options .btn.primary');
+  await page.tap('.menus .map-card');
+  await until(page, () => window.__app.screen === 'playing' && window.__app.run.time > 0.1, null, 15000);
+  const inRun = await page.evaluate(() => ({ rate: window.__app.run.crateSettings.rate, gun: window.__app.run.crateSettings.rarity.gun }));
+  check('supplies: the run is played with them', inRun.rate === 1.5 && inRun.gun === 'veryRare', JSON.stringify(inRun));
+
+  /** Leaves loot under the survivor and waits until it is taken or asks. */
+  const take = async (kind, gun = null) => {
+    await page.evaluate(
+      ([k, g]) => {
+        const run = window.__app.run;
+        run.invulnerable = true;
+        run.spawning = false;
+        run.dropLoot(k, run.player.x, run.player.z, g);
+      },
+      [kind, gun],
+    );
+  };
+  // The freeze: a zombie on its way stands still while the clock runs on.
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    const e = run.spawnEnemy('runner', run.player.x + 9, run.player.z + 9);
+    e.emerge = 0;
+    window.__e = e;
+  });
+  await take('freeze');
+  await until(page, () => window.__app.run.boosts.freeze > 0);
+  const cold = await page.evaluate(() => ({ x: window.__e.x, z: window.__e.z, hp: window.__e.hp, time: window.__app.run.time }));
+  await page.waitForTimeout(700);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/freeze.png` });
+  const still = await page.evaluate((c) => ({ moved: Math.hypot(window.__e.x - c.x, window.__e.z - c.z), time: window.__app.run.time - c.time, alive: window.__e.alive, chip: !document.querySelector('.boost[data-boost="freeze"]').hidden }), cold);
+  check('supplies: the freeze stops the zombies while the clock runs on', (!still.alive || still.moved < 0.6) && still.time > 0.1 && still.chip, JSON.stringify(still));
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    run.damageEnemy(window.__e, 1e6, 0, 1, 0);
+    run.boosts.freeze = 0;
+  });
+
+  // The magnet: orbs all over the map come to the survivor, whatever stands between.
+  await settleLevelUps(page);
+  const far = await page.evaluate(() => {
+    const run = window.__app.run;
+    for (const o of run.orbs) o.alive = false;
+    const p = run.player;
+    for (let i = 0; i < 12; i++) {
+      const x = p.x + Math.sin(i) * 40;
+      const z = p.z + Math.cos(i) * 40;
+      run.orbs.push({ id: run.nextOrbId++, x, z, prevX: x, prevZ: z, value: 0.1, vx: 0, vz: 0, magnet: false, vacuum: false, alive: true, age: 0 });
+    }
+    return run.orbs.filter((o) => o.alive).length;
+  });
+  await take('magnet');
+  const all = await until(page, () => window.__app.run.orbs.every((o) => !o.alive), null, 20000);
+  check('supplies: the magnet brings every orb from 40 m away', far === 12 && all, `${far} orbs out, all in: ${all}`);
+
+  // The level-up opens the cards.
+  await settleLevelUps(page);
+  await take('levelUp');
+  const cards = await until(page, () => window.__app.screen === 'levelup', null, 8000);
+  check('supplies: the level-up opens the cards', cards);
+  await settleLevelUps(page);
+
+  // A gun for a full slot asks first; no leaves it lying, yes puts it in the hands.
+  await page.evaluate(() => window.__app.run.applyUpgrade({ kind: 'weapon', id: 'rifle', level: 1 }));
+  await take('gun', 'sniper');
+  const asked = await until(page, () => window.__app.screen === 'offer', null, 8000);
+  await page.waitForTimeout(400);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/gun-offer.png` });
+  await page.tap('[data-key="swap:no"]');
+  await until(page, () => window.__app.screen === 'playing');
+  const refused = await page.evaluate(() => ({ rifle: window.__app.run.player.levels.rifle, lying: window.__app.run.loot.length }));
+  check('supplies: a gun for a full slot asks first, and no leaves it lying', asked && refused.rifle === 1 && refused.lying === 1, JSON.stringify(refused));
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    run.loot.length = 0;
+    run.dropLoot('gun', run.player.x, run.player.z, 'sniper');
+  });
+  await until(page, () => window.__app.screen === 'offer', null, 8000);
+  await page.waitForTimeout(400);
+  await page.tap('[data-key="swap:yes"]');
+  await until(page, () => window.__app.screen === 'playing');
+  const taken = await page.evaluate(() => ({ weapon: window.__app.run.player.weapon, rifle: window.__app.run.player.levels.rifle, lying: window.__app.run.loot.length }));
+  check('supplies: yes puts it in the hands in place of the old one', taken.weapon === 'sniper' && taken.rifle === 0 && taken.lying === 0, JSON.stringify(taken));
+  check('supplies: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+/**
+ * Achievements: earned in play with a notice, listed, kept over a reload; a run
+ * with Cheats on earns none and says so; the reset asks first and clears them.
+ */
+async function achievements(browser) {
+  const errors = [];
+  const { ctx, page } = await openGame(browser, PHONE, errors);
+  const earned = () => page.evaluate(() => [...document.querySelectorAll('.ach-row.earned')].map((e) => e.dataset.achievement));
+  const openList = () => page.tap('.menu-main button:has-text("ACHIEVEMENTS")');
+  const start = async (seed) => {
+    await page.evaluate((s) => window.__app.newRun(s), seed);
+    await until(page, () => window.__app.screen === 'playing' && window.__app.run.time > 0.1, null, 15000);
+  };
+  await openList();
+  const none = await earned();
+  check('achievements: the main menu lists fifty, none earned, none with its picture', none.length === 0 && (await page.locator('.ach-row').count()) === 50, `${none.length} earned`);
+  await page.tap('.menu-achievements .btn.primary');
+  await start(3);
+  const notice = await until(page, () => document.querySelector('.ach-notice.show')?.textContent.includes('Reporting for Duty'), null, 8000);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/achievement-notice.png` });
+  check('achievements: starting a run earns the first one, with a notice', notice);
+  await page.evaluate(() => window.__app.toMenu());
+  await page.reload();
+  await page.waitForSelector('#app[data-cast="1"]', { timeout: 60000 });
+  await openList();
+  const kept = await earned();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/achievements.png` });
+  check('achievements: it is in the list, and still there after a reload', kept.join() === 'reportIn', kept.join());
+  await page.tap('.menu-achievements .btn.primary');
+
+  // Cheats on: the run says it earns nothing, and a first kill earns nothing.
+  await start(4);
+  await page.tap('.pause-btn');
+  const before = await page.evaluate(() => document.querySelector('.menu-pause').textContent);
+  await page.tap('.menu-pause button:has-text("SETTINGS")');
+  await page.tap('[data-key="settings-cheats:yes"]');
+  await page.tap('.menu-settings .btn.primary');
+  await page.tap('.menu-pause .btn.primary');
+  await page.evaluate(() => {
+    const run = window.__app.run;
+    const e = run.spawnEnemy('walker', run.player.x + 9, run.player.z);
+    run.damageEnemy(e, 1e5, 0, 1, 0);
+  });
+  await page.waitForTimeout(600);
+  await page.tap('.pause-btn');
+  const after = await page.evaluate(() => document.querySelector('.menu-pause').textContent);
+  await page.evaluate(() => window.__app.toMenu());
+  await openList();
+  const still = await earned();
+  const says = 'this run earns no achievements';
+  check('achievements: a run with Cheats on says so and earns none', !before.includes(says) && after.includes(says) && still.join() === 'reportIn', still.join());
+
+  // The reset asks first: KEEP leaves them, ERASE clears them.
+  await page.tap('.menu-achievements button:has-text("RESET ACHIEVEMENTS")');
+  await page.tap('button:has-text("KEEP THEM")');
+  const keptOn = await earned();
+  await page.tap('.menu-achievements button:has-text("RESET ACHIEVEMENTS")');
+  await page.tap('button:has-text("ERASE THEM")');
+  const cleared = await earned();
+  check('achievements: the reset asks first, then clears the list', keptOn.length === 1 && cleared.length === 0, `${keptOn.length} → ${cleared.length}`);
+  check('achievements: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
 /**
  * The night (Y7), in a real WebGL context (Chromium, and WebKit as on Eren's
  * iPhone and iPad): chosen on the map's options, it starts a night run; the
@@ -1970,6 +2386,7 @@ async function night(browser, engine) {
   await page.goto(`${BASE}?debug&seed=5`);
   await page.waitForSelector('.menus h1.title');
   await page.click('.menus .btn.primary');
+  await page.click('.menu-modes [data-mode="main"]');
   await page.click('.menu-characters .btn.primary');
   await page.waitForSelector('.menus .map-options-open');
   await page.click('.menus .map-options-open');
@@ -1977,7 +2394,7 @@ async function night(browser, engine) {
   const hint = await page.textContent('[data-hint="time"]');
   check(`night (${engine}): the map's options pick the night and say what it does`, (await page.getAttribute('[data-key="map-time:night"]', 'aria-checked')) === 'true' && !!hint && hint.includes('30'), `"${hint}"`);
   // back to the maps, then the card starts the run
-  await page.click('.menus button:has-text("BACK")');
+  await page.click(BACK);
   await page.waitForSelector('.menus .map-card');
   await page.click('.menus .map-card');
   const started = await until(page, () => window.__app.screen === 'playing' && window.__app.run.timeOfDay === 'night', null, 10000);
@@ -2118,6 +2535,14 @@ function runFlow(flow, browser) {
       return language(browser);
     case 'cheats':
       return cheats(browser);
+    case 'cheatTaps':
+      return cheatTaps(browser);
+    case 'challenges':
+      return challenges(browser);
+    case 'supplies':
+      return supplies(browser);
+    case 'achievements':
+      return achievements(browser);
     case 'loading':
       return loading(browser);
     case 'lab':
@@ -2137,7 +2562,8 @@ function runFlow(flow, browser) {
 
 /**
  * The flows to run: one shard's (`--shard <name>`, as CI runs them side by
- * side), or every flow in order, the WebKit ones only with `--webkit`.
+ * side), the ones named by `--flow <a,b>`, or every flow in order, the WebKit
+ * ones only with `--webkit`.
  */
 function flowsToRun() {
   checkShards();
@@ -2151,6 +2577,13 @@ function flowsToRun() {
     if (!SHARDS[name]) throw new Error(`no shard "${name}"; shards: ${Object.keys(SHARDS).join(', ')}`);
     return SHARDS[name];
   }
+  const f = process.argv.indexOf('--flow');
+  if (f >= 0) {
+    const names = process.argv[f + 1]?.split(',') ?? [];
+    const wrong = names.filter((n) => !ALL_FLOWS.includes(n));
+    if (names.length === 0 || wrong.length > 0) throw new Error(`no flow "${wrong.join(', ')}"; flows: ${ALL_FLOWS.join(', ')}`);
+    return names;
+  }
   const withWebkit = process.argv.includes('--webkit');
   return ALL_FLOWS.filter((f) => withWebkit || flowEngine(f) === 'chromium');
 }
@@ -2162,7 +2595,8 @@ async function main() {
     const b = spawnSync('npm', ['run', 'build'], { stdio: 'inherit' });
     if (b.status !== 0) process.exit(b.status ?? 1);
   }
-  const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', detached: true });
+  // Only reads dist/, so another preview of the project may run beside it.
+  const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'ignore', detached: true });
   let code = 1;
   try {
     if (!(await waitForServer(BASE, 20000))) throw new Error(`vite preview did not answer on ${BASE}`);

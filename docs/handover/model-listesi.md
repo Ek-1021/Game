@@ -3,7 +3,8 @@
 Eren'in isteği (2026-12-23): modelleri o bulup gönderir, Claude oyuna ekler. Liste oyunun kodundan çıkarıldı. Eren seçip
 göndermeden hiçbir model değişmez. İngilizce adlar oyunun kendi İngilizce metinleridir (`strings/en.ts`, wiki), çeviri değildir.
 
-**Durum (beta 1.4):** 1, 2 ve 3. bölümler tamam: asker, zombiler ve silahlar yenilendi. Sıra 4. bölümden sonrasında.
+**Durum (2026-12-24):** 1–4. bölümler tamam: asker, zombiler, silahlar, ikmal sandığı ve ganimetler yenilendi. 5. ve 10. bölümler
+(binalar, zemin) Blender ve kodla yapıldı, `claude/yari-gercekci-sehir-2satfk` dalında Eren'in yayın onayını bekliyor.
 
 ## Gönderirken
 
@@ -31,7 +32,7 @@ Hepsi iskeletli ve animasyonlu olmalı. Ekranda aynı anda 180 zombi olabildiği
 | 2.2 | Tükürgen | Spitter | Uzaktan asit tükürür. Uzun, ince, kapüşonlu; boğazında parlayan turkuaz kese var. Hareketler: yürüme, tükürme, ölme. | 1 model | spitter zombie, acid zombie, mutant |
 | 2.3 | Koşucu | Runner | Dört ayak üstünde hayvan gibi koşar, üstüne atlar. Sıska, uzun kollu, pençeli. Hareketler: dört ayak koşma, atlayıp vurma, ölme. | 1 model | crawler zombie, creature quadruped, ghoul |
 | 2.4 | Patlayan | Exploder | Yanına gelince patlar. Şişmiş karın, turuncu parlayan çıbanlar, ince kol ve bacak. Hareketler: yürüme, ölme. | 1 model | bloated zombie, fat zombie, exploder |
-| 2.5 | Tank |  | İri kaslı, dev yumruklu; yere vurur. Hareketler: yürüme, iki yumrukla yere vurma, ölme. | 1 model, Yürüyen’in 1,4 katı | brute zombie, zombie tank, mutant brute |
+| 2.5 | Azman | Tank | İri kaslı, dev yumruklu; yere vurur. Hareketler: yürüme, iki yumrukla yere vurma, ölme. | 1 model, Yürüyen’in 1,4 katı | brute zombie, zombie tank, mutant brute |
 | 2.6 | Dev | Giant | 10. dakikada çıkan boss. Şu an Yürüyen’in 2,6 kat büyütülmüş hâli; kendine özel bir modeli hak ediyor. Hareketler: yürüme, vurma, ölme, istersen kükreme. | 1 model | zombie boss, giant mutant, monster |
 
 ## 3. Silahlar (Weapons)
@@ -41,11 +42,11 @@ Kart ve düğmelerdeki silah resimleri de bu modellerden kendiliğinden çıkar.
 | No | Ad | Oyundaki İngilizcesi | Açıklama | Boyut ve adet | Aranacak kelimeler |
 |---|---|---|---|---|---|
 | 3.1 | Glock 17 |  | Başlangıç tabancası. Çift Tabanca eklentisinde ikincisi de bu. | 1 model | glock 17, pistol |
-| 3.2 | M4A1 Carbine |  | Tüfek. | 1 model | m4a1, assault rifle |
+| 3.2 | M4A1 Karabina | M4A1 Carbine | Tüfek. | 1 model | m4a1, assault rifle |
 | 3.3 | Askerî Tambur | Military Drum | M4A1’e takılan yuvarlak, büyük şarjör. | 1 model | drum magazine |
-| 3.4 | Combat Shotgun |  | Pompalı. | 1 model | pump shotgun, combat shotgun |
-| 3.5 | Sniper Rifle |  | Dürbünlü keskin nişancı tüfeği. | 1 model | sniper rifle |
-| 3.6 | Minigun |  | Namluları ayrı parçaysa döndürebilirim. | 1 model | minigun |
+| 3.4 | Taktik Pompalı | Combat Shotgun | Pompalı. | 1 model | pump shotgun, combat shotgun |
+| 3.5 | Nişancı Tüfeği | Sniper Rifle | Dürbünlü keskin nişancı tüfeği. | 1 model | sniper rifle |
+| 3.6 | Altı Namlulu | Minigun | Namluları ayrı parçaysa döndürebilirim. | 1 model | minigun |
 | 3.7 | Roketatar | Rocket Launcher | Omuzda taşınır. | 1 model | rocket launcher, rpg |
 | 3.8 | Roket | Rocket | Roketatardan çıkıp uçan mermi. | 1 model | rocket projectile, missile |
 | 3.9 | Alev Makinesi | Flamethrower | İki parça: elde tutulan alev çubuğu ve sırttaki yakıt tüpleri. Aradaki hortumu ben çizerim. | 2 parça | flamethrower |
@@ -160,7 +161,7 @@ Bunlar model değil, resim (texture). Tekrar edince ek yeri belli olmayan (seaml
 | 11.5 | Duman ve toz |  |  | 1-2 resim | smoke png, dust png |
 | 11.6 | Kıvılcım |  | Mermi duvara ya da arabaya çarpınca. | 1 resim | spark png |
 | 11.7 | Asit |  | Tükürük ve yerdeki asit birikintisi. Rengini turkuaza ben çeviririm. | 1-2 resim | acid splash png, slime puddle |
-| 11.8 | Yer çatlağı |  | Tank yere vurunca. | 1 resim | ground crack decal png |
+| 11.8 | Yer çatlağı |  | Azman yere vurunca. | 1 resim | ground crack decal png |
 
 ## 12. Simgeler
 
@@ -179,7 +180,7 @@ Zombi, kalp, rüzgâr ve ateş sesleri artık gerçek kayıt (CC0); kalanlar kod
 | No | Ad | Oyundaki İngilizcesi | Açıklama | Boyut ve adet | Aranacak kelimeler |
 |---|---|---|---|---|---|
 | 13.1 | Silah sesleri |  | 7 silahın ateşi, şarjör çıkarma ve takma, pompa, fişek doldurma, silahı ele alma, yakıt doldurma, tutuşma. | 14 ses | gunshot sound, reload sound |
-| 13.2 | Zombi sesleri |  | İnleme, ölme, tükürmeye hazırlanma, tükürme, asit cızırtısı, Koşucu çığlığı, Tank hırlaması ve yere vuruşu, Dev kükremesi ve adımı. | 10 ses | zombie sounds, monster roar |
+| 13.2 | Zombi sesleri |  | İnleme, ölme, tükürmeye hazırlanma, tükürme, asit cızırtısı, Koşucu çığlığı, Azman hırlaması ve yere vuruşu, Dev kükremesi ve adımı. | 10 ses | zombie sounds, monster roar |
 | 13.3 | Vuruş ve patlama |  | Merminin zombiye çarpması, sekmesi, kritik vuruş, patlama, sandığa vurma, sandığın kırılması. | 6 ses | impact sound, explosion sound |
 | 13.4 | Oyuncu ve ödül |  | Yaralanma, kaçınma, diriliş, XP, seviye atlama, ganimet alma. | 6 ses | level up sound, pickup sound |
 | 13.5 | Arayüz |  | Menü, kart seçme, kart yenileme, telsiz, zafer, yenilgi. | 6 ses | ui click, radio static, victory sound |

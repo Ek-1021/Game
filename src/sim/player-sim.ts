@@ -23,6 +23,7 @@ export function updatePlayer(run: Run, dt: number, input: InputState): void {
     mx /= ml;
     mz /= ml;
   }
+  if (ml > 0) run.lastStepAt = run.time;
   const speed = p.stats.moveSpeed;
   p.x += mx * speed * dt;
   p.z += mz * speed * dt;
@@ -52,6 +53,19 @@ export function regenerate(p: Player, dt: number): void {
   }
   if (left <= 0 || p.stats.regen <= 0 || p.hp <= 0 || p.hp >= p.maxHp) return;
   p.hp = Math.min(p.maxHp, p.hp + p.stats.regen * left);
+}
+
+/**
+ * The blood debt challenge: health runs out by itself, a little faster each
+ * minute, until there is none (or the Revive steps in). It is no blow: nothing
+ * dodges it and it starts no grace window. God mode and the Revive's shield hold.
+ */
+export function payDebt(run: Run, dt: number): void {
+  const debt = run.rules.debt;
+  const p = run.player;
+  if (!debt || run.invulnerable || p.reviveShield > 0 || p.hp <= 0) return;
+  p.hp = Math.max(0, p.hp - (debt.perSec + debt.perSecPerMin * run.minutes()) * dt);
+  if (p.hp <= 0 && p.attachments.revive && !p.reviveUsed) revive(run);
 }
 
 /** True when a blow from this source can be dodged (A2): not the Tank's slam nor a blast. */
@@ -92,6 +106,8 @@ export function strikePlayer(
     run.emit({ type: 'playerDodged', fromX, fromZ, source });
     return 'dodged';
   }
+  // In the glass cannon challenge any blow is the last.
+  if (run.rules.oneHit) amount = Math.max(amount, p.hp);
   const before = p.hp;
   p.hp = Math.max(0, p.hp - amount);
   run.tally.damageTaken += before - p.hp;

@@ -2,6 +2,7 @@
  * Developer helpers reachable only with ?debug in the URL: a test crowd,
  * teleporting, and keyboard shortcuts (G +XP, B boss, T +60 s, K kill all,
  * I invulnerable, C collision outlines, P supply crate). The FPS readout lives in the interface (src/ui/fps-view.ts).
+ * All but the outlines mark the run (Run.assisted): it earns no achievements.
  */
 import { Rng } from '../core/rng';
 import { CRATE } from '../config/balance';
@@ -18,6 +19,7 @@ const RING_MAX = 10;
 
 /** Places `n` zombies on walkable ground around the survivor (stress tests, screenshots). */
 export function spawnDebugCrowd(run: Run, n: number, seed = 7): void {
+  run.assisted = true;
   const rng = new Rng(seed);
   const p = run.player;
   let placed = 0;
@@ -35,6 +37,7 @@ export function spawnDebugCrowd(run: Run, n: number, seed = 7): void {
 
 /** Moves the survivor to the open ground nearest (x, z) (screenshots of a given spot). */
 export function teleportDebug(run: Run, x: number, z: number): void {
+  run.assisted = true;
   const spot = run.map.findWalkableNear(x, z, 12) ?? { x, z };
   const p = run.player;
   p.x = p.prevX = spot.x;
@@ -62,6 +65,7 @@ const DEBUG_CRATE_TRIES = 16;
  * around the survivor is free.
  */
 export function placeDebugCrate(run: Run): Crate | null {
+  run.assisted = true;
   const p = run.player;
   for (let i = 0; i < DEBUG_CRATE_TRIES; i++) {
     const a = (i / DEBUG_CRATE_TRIES) * Math.PI * 2;
@@ -110,6 +114,7 @@ export function debugKey(code: string, t: DebugTarget): boolean {
       return true;
     case 'KeyI':
       run.invulnerable = !run.invulnerable;
+      run.assisted = true;
       return true;
     case 'KeyP':
       return placeDebugCrate(run) !== null;

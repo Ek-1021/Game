@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { neededLater, precacheList, sha256Hex, swSource, versionOf } from '../../build/offline';
 
@@ -104,5 +105,27 @@ describe('swSource (the emitted sw.js)', () => {
 
   it('has no module syntax, so it registers as a classic service worker everywhere', () => {
     expect(swSource(manifest, runtime)).not.toMatch(/^\s*(import|export)\s/m);
+  });
+});
+
+describe('the service worker at work', () => {
+  it('leaves requests to other hosts, and anything sent, to the network: nothing of theirs is cached', () => {
+    const listeners: Record<string, (event: unknown) => void> = {};
+    const self = {
+      __SON_NOBET_SW: { version: 'v', files: [], later: [], index: '' },
+      registration: { scope: 'https://ek-1021.github.io/Game/' },
+      addEventListener: (type: string, fn: (event: unknown) => void) => void (listeners[type] = fn),
+    };
+    const caches = { open: async () => ({ match: async () => undefined }) };
+    new Function('self', 'caches', 'fetch', readFileSync(new URL('../../build/sw.js', import.meta.url), 'utf8'))(self, caches, async () => null);
+    const answers = (url: string, method = 'GET'): boolean => {
+      let answered = false;
+      listeners.fetch!({ request: { url, method, mode: 'cors' }, respondWith: () => void (answered = true) });
+      return answered;
+    };
+    expect(answers('https://ek-1021.github.io/Game/assets/main.js')).toBe(true);
+    expect(answers('https://counter.example.workers.dev/v1/stats')).toBe(false);
+    expect(answers('https://counter.example.workers.dev/v1/sync', 'POST')).toBe(false);
+    expect(answers('https://ek-1021.github.io/Game/assets/main.js', 'POST')).toBe(false);
   });
 });

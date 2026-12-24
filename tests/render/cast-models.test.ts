@@ -9,6 +9,7 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GUN_MODELS, isLongGun } from '../../src/render/art/models/guns';
 import { RACK_ITEMS } from '../../src/render/art/models/gun-rack';
+import { SUPPLY_ITEMS, supplyFile } from '../../src/render/art/models/supply-rack';
 import { createPose } from '../../src/render/rig/rig';
 import { EXPLODER_PARTS, SPITTER_PARTS, SURVIVOR_PARTS, WALKER_PARTS } from '../../src/render/rig/skeletons';
 import { CAST_NAMES, type CastName } from '../../src/render/skin/cast';
@@ -158,16 +159,19 @@ describe('the whole folder', () => {
 
   it('has every model and its pictures, and no file nobody uses', () => {
     const wanted = new Set<string>();
-    for (const n of [...CAST_NAMES, 'guns']) for (const f of ['col.webp', 'nrm.jpg']) wanted.add(`${n}_${f}`);
+    for (const n of [...CAST_NAMES, 'guns', 'loot']) for (const f of ['col.webp', 'nrm.jpg']) wanted.add(`${n}_${f}`);
     for (const n of CAST_NAMES) wanted.add(`${n}.snm`);
-    for (const n of ['soldier', 'guns']) wanted.add(`${n}_orm.jpg`);
+    for (const n of ['soldier', 'guns', 'loot']) wanted.add(`${n}_orm.jpg`);
     for (const i of RACK_ITEMS) wanted.add(`gun_${i}.snm`);
+    for (const i of SUPPLY_ITEMS) wanted.add(`${supplyFile(i)}.snm`);
+    wanted.add('frost.webp');
     expect([...files].sort()).toEqual([...wanted].sort());
   });
 
   it('stays small enough to be fetched on a phone\u2019s connection', () => {
     const bytes = files.reduce((n, f) => n + statSync(join(MODEL_DIR, f)).size, 0);
-    expect(bytes).toBeLessThan(9.5e6);
+    // 9.1 MB of characters and guns, 1.1 MB of supply crate, loot and frost.
+    expect(bytes).toBeLessThan(10.3e6);
   });
 
   it('holds the game\u2019s own format only, never the files a model was made from', () => {

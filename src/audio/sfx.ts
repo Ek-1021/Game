@@ -48,6 +48,14 @@ export const SFX_NAMES = [
   'woodHit',
   'woodBreak',
   'loot',
+  'raceGun',
+  'badge',
+  'lootGun',
+  'lootRank',
+  'magnet',
+  'freeze',
+  'thaw',
+  'powder',
   'dodge',
   'crit',
   'revive',
@@ -108,6 +116,14 @@ export const MIX: Readonly<Record<SfxName, number>> = {
   woodHit: 0.34,
   woodBreak: 0.5,
   loot: 0.38,
+  raceGun: 0.4,
+  badge: 0.42,
+  lootGun: 0.46,
+  lootRank: 0.62,
+  magnet: 0.5,
+  freeze: 0.55,
+  thaw: 0.68,
+  powder: 0.58,
   dodge: 0.34,
   crit: 0.3,
   revive: 0.55,
@@ -156,6 +172,14 @@ export const MAX_VOICES: Readonly<Record<SfxName, number>> = {
   woodHit: 3,
   woodBreak: 1,
   loot: 2,
+  raceGun: 1,
+  badge: 1,
+  lootGun: 1,
+  lootRank: 1,
+  magnet: 1,
+  freeze: 1,
+  thaw: 1,
+  powder: 5,
   dodge: 2,
   crit: 4,
   revive: 1,
@@ -211,6 +235,14 @@ export const PRIORITY: Readonly<Record<SfxName, number>> = {
   woodHit: CROWD,
   woodBreak: GUNS,
   loot: THREAT,
+  raceGun: THREAT,
+  badge: FRONT,
+  lootGun: THREAT,
+  lootRank: THREAT,
+  magnet: THREAT,
+  freeze: THREAT,
+  thaw: THREAT,
+  powder: GUNS,
   dodge: THREAT,
   crit: CROWD,
   revive: FRONT,
@@ -943,6 +975,174 @@ const loot: Recipe = (v) => {
   return 0.45;
 };
 
+/** The gun race's next gun: two quick strokes of a lap bell. The director plays it higher with every gun. */
+const raceGun: Recipe = (v) => {
+  const { t, rate: r } = v;
+  for (const [i, f] of [587.33, 880].entries()) {
+    const at = t + i * 0.1;
+    burst(v, 'white', 'bandpass', 4200 * r, 3, at, 0.0008, 0.35, 0.02);
+    tone(v, 'triangle', f * r, at, 0.002, 0.6, 0.16 + i * 0.16);
+    // A bell's overtones do not fall on its note.
+    tone(v, 'sine', f * 2.76 * r, at, 0.001, 0.2, 0.12);
+  }
+  return 0.5;
+};
+
+/** An achievement: the badge is struck, one dull blow of the die, and rings as it is held up. */
+const badge: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const blow = tone(v, 'sine', 170 * r, t, 0.001, 0.7, 0.14);
+  blow.frequency.exponentialRampToValueAtTime(70 * r, t + 0.12);
+  burst(v, 'white', 'bandpass', 1900 * r, 1.4, t, 0.0008, 0.5, 0.03);
+  for (const [i, f] of [440, 659.25, 880].entries()) tone(v, 'triangle', f * r, t + 0.1 + i * 0.085, 0.006, 0.42, 0.3 + i * 0.2);
+  tone(v, 'sine', 2637 * r, t + 0.27, 0.004, 0.1, 0.5);
+  return 1;
+};
+
+/** A gun out of the crate: its weight taken off the wood, then the action worked, hard and close. */
+const lootGun: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const lift = tone(v, 'sine', 180 * r, t, 0.002, 0.55, 0.1);
+  lift.frequency.exponentialRampToValueAtTime(95 * r, t + 0.1);
+  burst(v, 'white', 'bandpass', 760 * r, 1.6, t, 0.002, 0.4, 0.06);
+  // The sling's swivel.
+  tone(v, 'triangle', 3520 * r, t + 0.07, 0.001, 0.14, 0.06);
+  rack(v, t + 0.2);
+  // Steel on steel rings on after the bolt has gone home.
+  tone(v, 'triangle', 1480 * r, t + 0.33, 0.001, 0.16, 0.16);
+  tone(v, 'triangle', 2230 * r, t + 0.33, 0.001, 0.08, 0.12);
+  return 0.62;
+};
+
+/** A field manual with dog tags on it: the cover slaps open, two tags clink. The level-up's own melody follows it. */
+const lootRank: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const slap = burst(v, 'white', 'bandpass', 1300 * r, 1.3, t, 0.001, 0.9, 0.06);
+  slap.frequency.exponentialRampToValueAtTime(700 * r, t + 0.06);
+  for (const [i, d] of [0.05, 0.11, 0.2].entries()) {
+    const f = [3730, 4430, 3950][i]! * r * (0.97 + v.rnd() * 0.06);
+    tone(v, 'triangle', f, t + d, 0.001, 0.32 - i * 0.07, 0.14);
+    tone(v, 'sine', f * 1.51, t + d, 0.001, 0.14 - i * 0.03, 0.08);
+  }
+  return 0.4;
+};
+
+/**
+ * The magnet: a low hum that winds up, air drawn in from everywhere, rising
+ * and swelling, and the clack of steel on its poles where the pull ends.
+ */
+const magnet: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const hum = osc(v, 'sawtooth', 82 * r, t, 0.75);
+  hum.frequency.exponentialRampToValueAtTime(220 * r, t + 0.62);
+  const body = filter(v, 'lowpass', 420 * r, 2);
+  body.frequency.exponentialRampToValueAtTime(1500 * r, t + 0.6);
+  const swell = gainNode(v, 0);
+  // It is there at once and grows: a swell from nothing would be heard as a delay.
+  swell.gain.setValueAtTime(0.1, t);
+  swell.gain.linearRampToValueAtTime(0.34, t + 0.55);
+  swell.gain.exponentialRampToValueAtTime(QUIET, t + 0.7);
+  chain(hum, body, swell, v.out);
+  const air = noise(v, 'white', t, 0.75);
+  const draw = filter(v, 'bandpass', 420 * r, 1.1);
+  draw.frequency.exponentialRampToValueAtTime(3400 * r, t + 0.58);
+  const pull = gainNode(v, 0);
+  pull.gain.setValueAtTime(0.1, t);
+  pull.gain.linearRampToValueAtTime(0.3, t + 0.3);
+  pull.gain.exponentialRampToValueAtTime(0.9, t + 0.56);
+  pull.gain.exponentialRampToValueAtTime(QUIET, t + 0.72);
+  chain(air, draw, pull, v.out);
+  burst(v, 'white', 'bandpass', 3100 * r, 4, t + 0.58, 0.001, 0.7, 0.04);
+  tone(v, 'triangle', 1870 * r, t + 0.58, 0.001, 0.3, 0.2);
+  tone(v, 'triangle', 2790 * r, t + 0.58, 0.001, 0.16, 0.14);
+  return 0.85;
+};
+
+/** A bright, short tick of ice: a click with a tiny ring in it. */
+function iceTick(v: Voice, start: number, peak: number): void {
+  const f = (2600 + v.rnd() * 4200) * v.rate;
+  burst(v, 'white', 'bandpass', f, 7, start, 0.0006, peak, 0.012 + v.rnd() * 0.02);
+  if (v.rnd() < 0.4) tone(v, 'sine', f * 0.92, start, 0.0008, peak * 0.28, 0.05);
+}
+
+/**
+ * A sheet of ice under strain: high tones run ahead of the low ones, so that
+ * a crack far away in it is heard as one falling chirp.
+ */
+function iceChirp(v: Voice, start: number, peak: number): void {
+  const o = tone(v, 'sine', 3400 * v.rate, start, 0.001, peak, 0.22);
+  o.frequency.exponentialRampToValueAtTime(420 * v.rate, start + 0.09);
+  o.frequency.exponentialRampToValueAtTime(260 * v.rate, start + 0.22);
+}
+
+/**
+ * The cold breaks out: gas bursting from the bottle, a whoosh that sinks as it
+ * spreads, and everything around freezing over in a crackle, dense at first
+ * and then only here and there.
+ */
+const freeze: Recipe = (v) => {
+  const { t, rate: r } = v;
+  burst(v, 'white', 'highpass', 3800 * r, 0.7, t, 0.004, 0.55, 0.5);
+  const thump = tone(v, 'sine', 120 * r, t, 0.003, 0.7, 0.3);
+  thump.frequency.exponentialRampToValueAtTime(46 * r, t + 0.26);
+  const whoosh = burst(v, 'white', 'bandpass', 2400 * r, 0.8, t + 0.01, 0.07, 0.85, 1.05);
+  whoosh.frequency.exponentialRampToValueAtTime(380 * r, t + 1);
+  // The cold rolls on over the street after the gas is out.
+  const roll = noise(v, 'white', t, 1.7);
+  const low = filter(v, 'bandpass', 1500 * r, 0.7);
+  low.frequency.exponentialRampToValueAtTime(420 * r, t + 1.5);
+  const spread = gainNode(v, 0);
+  spread.gain.setValueAtTime(QUIET, t);
+  spread.gain.linearRampToValueAtTime(0.42, t + 0.22);
+  spread.gain.linearRampToValueAtTime(0.16, t + 0.9);
+  spread.gain.linearRampToValueAtTime(QUIET, t + 1.65);
+  chain(roll, low, spread, v.out);
+  burst(v, 'brown', 'lowpass', 600 * r, 0.6, t, 0.05, 0.5, 0.9);
+  for (let i = 0; i < 26; i++) {
+    // Squared, the ticks crowd toward the start.
+    const u = v.rnd() ** 2;
+    iceTick(v, t + 0.12 + u * 1.45, 1.5 * (1 - 0.55 * u));
+  }
+  iceChirp(v, t + 0.3, 0.42);
+  iceChirp(v, t + 0.62 + v.rnd() * 0.12, 0.32);
+  return 1.75;
+};
+
+/** The ice gives way: one hard crack, then bits of it falling and ringing on the street. */
+const thaw: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const crack = burst(v, 'white', 'bandpass', 3000 * r, 0.9, t, 0.0006, 1, 0.07);
+  crack.frequency.exponentialRampToValueAtTime(1300 * r, t + 0.07);
+  const give = tone(v, 'sine', 210 * r, t, 0.001, 0.6, 0.12);
+  give.frequency.exponentialRampToValueAtTime(80 * r, t + 0.11);
+  iceChirp(v, t + 0.015, 0.4);
+  for (let i = 0; i < 11; i++) {
+    const u = (i + v.rnd()) / 11;
+    const f = (3100 + v.rnd() * 3300) * r;
+    const at = t + 0.06 + u * 0.55;
+    tone(v, 'triangle', f, at, 0.0008, 0.26 * (1 - 0.7 * u), 0.07);
+    iceTick(v, at, 0.5 * (1 - 0.6 * u));
+  }
+  return 0.8;
+};
+
+/**
+ * One zombie of a powder keg chain: a flat, dry pop, short enough for the next
+ * one to be heard. Its weight lies above 300 Hz, where a phone can play it.
+ */
+const powder: Recipe = (v) => {
+  const { t, rate: r } = v;
+  const heavy = 0.85 + v.rnd() * 0.3;
+  const thump = tone(v, 'sine', 210 * r * heavy, t, 0.001, 0.75, 0.15);
+  thump.frequency.exponentialRampToValueAtTime(62 * r, t + 0.13);
+  const knock = burst(v, 'white', 'bandpass', 720 * r * heavy, 0.9, t, 0.001, 1.5, 0.13);
+  knock.frequency.exponentialRampToValueAtTime(330 * r, t + 0.13);
+  const pop = burst(v, 'white', 'lowpass', 3400 * r * heavy, 0.7, t, 0.0008, 1, 0.09);
+  pop.frequency.exponentialRampToValueAtTime(700 * r, t + 0.09);
+  burst(v, 'brown', 'lowpass', 800 * r, 0.6, t, 0.002, 0.4, 0.2);
+  return 0.26;
+};
+
 /** A blow dodged (beta 1.1, A2): a quick airy swish rising past, no thud. */
 const dodge: Recipe = (v) => {
   const { t, rate: r } = v;
@@ -1013,6 +1213,14 @@ export const RECIPES: Readonly<Record<SfxName, Recipe>> = {
   woodHit,
   woodBreak,
   loot,
+  raceGun,
+  badge,
+  lootGun,
+  lootRank,
+  magnet,
+  freeze,
+  thaw,
+  powder,
   dodge,
   crit,
   revive,

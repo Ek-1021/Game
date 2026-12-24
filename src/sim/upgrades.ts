@@ -8,12 +8,14 @@ import {
   NEW_GUN_LEVEL,
   NEW_GUN_UNLOCK,
   NEW_WEAPON_RARITY,
+  NORMAL_RULES,
   RARITY_WEIGHT,
   UPGRADE_IDS,
   WEAPON_IDS,
   WEAPONS,
   type AttachmentId,
   type Rarity,
+  type RunRules,
   type UpgradeId,
   type WeaponId,
 } from '../config/balance';
@@ -25,6 +27,7 @@ import {
   NO_ATTACHMENTS,
   NO_CHEAT,
   NO_SUPPLY,
+  type BaseRules,
   type CheatBonus,
   type PlayerStats,
   type SupplyBonus,
@@ -99,6 +102,8 @@ export interface RollOptions {
    * cheat took the card back (Eren: "kullanıldıktan sonra da zaten tekrar çıkmasın").
    */
   spent?: Readonly<Partial<Record<AttachmentId, boolean>>>;
+  /** What the run's rules keep out of the deal (a challenge's); nothing by default. */
+  rules?: Pick<RunRules, 'newGuns' | 'noCards' | 'noAttachments' | 'firstAid'>;
 }
 
 type Entry =
@@ -142,17 +147,33 @@ export function cardWeight(choice: UpgradeChoice | Entry): number {
   return choice.kind === 'weapon' && choice.replaces ? w * INVENTORY.fullSlotWeight : w;
 }
 
+/** Cards in a deal. */
+export const DEAL_COUNT = 3;
+
+/** Every card this deal can draw, before any is drawn; each draw weighs what is left (cardWeight). */
+export function dealPool(levels: UpgradeLevels, opts: RollOptions = {}): Entry[] {
+  const rules = opts.rules ?? NORMAL_RULES;
+  const pool: Entry[] = availableUpgrades(levels)
+    .filter((id) => !rules.noCards.includes(id))
+    .map((id) => ({ kind: 'upgrade', id }));
+  if (rules.newGuns) {
+    for (const g of availableNewGuns(levels, opts.playerLevel ?? 1, opts.weapons)) pool.push({ kind: 'weapon', ...g });
+  }
+  for (const id of availableAttachments(levels, opts.playerLevel ?? 1, opts.attachments, opts.spent)) {
+    if (!rules.noAttachments.includes(id)) pool.push({ kind: 'attachment', id });
+  }
+  return pool;
+}
+
 /**
  * Weighted draw without replacement. If fewer upgrades remain than `count`,
- * the leftover slots collapse into a single first-aid card.
+ * the leftover slots collapse into a single first-aid card, unless the run's
+ * rules have none: then fewer cards come, or none at all.
  */
 export function rollChoices(levels: UpgradeLevels, rng: Rng, opts: RollOptions = {}): UpgradeChoice[] {
-  const count = opts.count ?? 3;
-  const pool: Entry[] = availableUpgrades(levels).map((id) => ({ kind: 'upgrade', id }));
-  for (const g of availableNewGuns(levels, opts.playerLevel ?? 1, opts.weapons)) pool.push({ kind: 'weapon', ...g });
-  for (const id of availableAttachments(levels, opts.playerLevel ?? 1, opts.attachments, opts.spent)) {
-    pool.push({ kind: 'attachment', id });
-  }
+  const count = opts.count ?? DEAL_COUNT;
+  const rules = opts.rules ?? NORMAL_RULES;
+  const pool = dealPool(levels, opts);
   const out: UpgradeChoice[] = [];
   while (out.length < count && pool.length > 0) {
     const i = rng.weightedIndex(pool.map(cardWeight));
@@ -170,7 +191,7 @@ export function rollChoices(levels: UpgradeLevels, rng: Rng, opts: RollOptions =
       out.push({ kind: 'upgrade', id: e.id, from: levels[e.id], to: levels[e.id] + 1 });
     }
   }
-  if (out.length < count) out.push({ kind: 'heal' });
+  if (out.length < count && rules.firstAid) out.push({ kind: 'heal' });
   return out;
 }
 
@@ -208,10 +229,11 @@ export function swapPreview(
   cheat: Readonly<CheatBonus> = NO_CHEAT,
   night = false,
   attachments: Readonly<Record<AttachmentId, boolean>> = NO_ATTACHMENTS,
+  rules: Readonly<BaseRules> = NORMAL_RULES,
 ): SwapPreview {
   const after = applyChoice(levels, { kind: 'weapon', id: take, level: NEW_GUN_LEVEL, replaces: drop });
   return {
-    drop: computeStats(levels, supply, drop, cheat, night, attachments),
-    take: computeStats(after, supply, take, cheat, night, attachments),
+    drop: computeStats(levels, supply, drop, cheat, night, attachments, rules),
+    take: computeStats(after, supply, take, cheat, night, attachments, rules),
   };
 }
