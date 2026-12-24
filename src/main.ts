@@ -1,3 +1,6 @@
+import { AchievementStore } from './achievements/store';
+import { counterFor, WorldStats } from './achievements/world-stats';
+import { AchievementSystem } from './app/achievement-system';
 import { App } from './app/app';
 import { bindDebugKeys, parseAt, spawnDebugCrowd, teleportDebug } from './app/debug';
 import { registerOffline } from './app/offline';
@@ -13,6 +16,7 @@ import { ColliderOverlay } from './render/debug-colliders';
 import { FxView } from './render/fx-view';
 import { GameView } from './render/game-view';
 import { type Cast, loadCast } from './render/skin/cast';
+import { browserStorage } from './settings/settings';
 import { createDamageOverlay } from './ui/damage-overlay';
 import { UiSystem } from './ui/ui-system';
 
@@ -47,11 +51,28 @@ connectAudio(audio, app.settings, window, document);
 // The recordings come once the page itself has loaded; until then every sound is synthesised.
 window.addEventListener('load', () => void loadSamples(audio, fetchBytes), { once: true });
 app.addSystem(new SoundSystem(audio));
+// Achievements, and the world's share of each where there is a counter to ask (the published game only).
+const achievementStore = new AchievementStore(browserStorage());
+const worldStats = new WorldStats(achievementStore, {
+  url: counterFor(location.hostname, navigator),
+  storage: browserStorage(),
+  fetch: (url, init) => fetch(url, init),
+  online: () => navigator.onLine !== false,
+  now: Date.now,
+});
+const achievements = new AchievementSystem(achievementStore, () => app.settings.get().cheats, worldStats);
+app.addSystem(achievements);
+const saveAchievements = (): void => achievements.save();
+window.addEventListener('pagehide', saveAchievements);
+document.addEventListener('visibilitychange', saveAchievements);
+window.addEventListener('online', () => worldStats.reconnected());
+window.addEventListener('load', () => worldStats.refresh(), { once: true });
 // Each gun's card picture is drawn once, the first time it is needed.
 const gunPictures = new Map<WeaponId, string | null>();
 const portraits = new Map<CharacterId, string | null>();
 const ui = new UiSystem(root, app, {
   sfx: audio,
+  achievements,
   thumbnail: (gun) => {
     if (!cast) return null;
     if (!gunPictures.has(gun)) gunPictures.set(gun, gunPicture(cast, gun, 256) || null);

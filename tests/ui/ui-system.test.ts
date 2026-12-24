@@ -1,5 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AchievementId } from '../../src/achievements/definitions';
+import { AchievementStore } from '../../src/achievements/store';
+import type { AchievementSource } from '../../src/app/achievement-system';
 import type { FrameContext, Screen } from '../../src/app/app';
 import { stringsFor } from '../../src/config/strings';
 import { GAME_VERSION } from '../../src/config/version';
@@ -167,6 +170,31 @@ describe('UiSystem', () => {
       expect(v?.hidden).toBe(false);
     }
     expect(GAME_VERSION).toBe('beta 1.4');
+  });
+
+  it('tells of an achievement in play, once the run is on screen, and lets go of it when taken down', () => {
+    const listeners = new Set<(id: AchievementId) => void>();
+    const achievements: AchievementSource = {
+      store: new AchievementStore(null),
+      world: null,
+      earned: () => [],
+      voided: () => null,
+      onUnlock: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
+    };
+    const own = document.createElement('div');
+    const told: string[] = [];
+    const u = make(own, host, { sfx: { play: (n) => void told.push(n) }, achievements });
+    u.onScreen('playing');
+    for (const fn of listeners) fn('firstKill');
+    u.frame(ctx('paused'));
+    expect(own.querySelector('.ach-notice.show')).toBeNull();
+    u.frame(ctx('playing'));
+    expect(own.querySelector('.ach-notice.show')?.textContent).toContain(STR.achievements.names.firstKill);
+    expect(told).toEqual(['loot']);
+    u.onScreen('result');
+    expect(own.querySelector('.ach-notice.show')).toBeNull();
+    u.dispose();
+    expect(listeners.size).toBe(0);
   });
 
   it('shows the HUD in play and keeps it current every frame', () => {

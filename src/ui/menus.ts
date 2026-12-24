@@ -67,6 +67,8 @@ import { swapPreview } from '../sim/upgrades';
 import { swapContent } from './swap-confirm';
 import { attachmentDesc } from './levelup';
 import { wikiContent } from './wiki-view';
+import { achievementsList, earnedInRun, resetQuestion, voidNote, writeShares } from './achievements-view';
+import type { AchievementSource } from '../app/achievement-system';
 import { magazineText } from './ammo-text';
 import type { WikiDoc } from '../wiki/wiki-doc';
 
@@ -162,6 +164,8 @@ export interface MenusDeps {
   thumbnail?: (gun: WeaponId) => string | null;
   /** Picture of a character (data URL), or null. */
   portrait?: (character: CharacterId) => string | null;
+  /** The achievements; without them the main menu has no way to their screen. */
+  achievements?: AchievementSource;
 }
 
 /** Live controls of the open settings screen. */
@@ -204,6 +208,7 @@ export class Menus {
         this.settingsView?.sync(s);
       }
     });
+    deps.achievements?.world?.subscribe(() => this.writeShares());
   }
 
   /** The texts of the language in use. */
@@ -253,6 +258,7 @@ export class Menus {
         h('p', { class: 'story' }, t.story),
         h('nav', { class: 'actions' }, [
           this.button(t.menu.play, () => this.showCharacters(() => this.showMain()), 'primary'),
+          ...(this.deps.achievements ? [this.button(t.achievements.title, () => this.showAchievements(() => this.showMain()))] : []),
           this.button(t.menu.howTo, () => this.showHowTo(() => this.showMain())),
           this.button(t.menu.settings, () => this.showSettings(() => this.showMain())),
           this.wikiButton(() => this.showMain()),
@@ -542,6 +548,52 @@ export class Menus {
   }
 
   /** The pause menu; the Cheats button is there only while the Cheats setting is on (V3). */
+  /** Every achievement, earned or not, and the way to start over. */
+  showAchievements(back: () => void): void {
+    const source = this.deps.achievements;
+    if (!source) return;
+    const A = this.t.achievements;
+    const reset = this.button(A.reset, () => this.showAchievementsReset(() => this.showAchievements(back)));
+    reset.classList.add('ach-reset');
+    reset.disabled = Object.keys(source.store.get().unlocked).length === 0;
+    this.open('menu-achievements', [
+      h('div', { class: 'menu-panel' }, [
+        h('h2', { class: 'heading' }, A.title),
+        ...achievementsList(this.t, source),
+        reset,
+        h('nav', { class: 'actions' }, [this.button(this.t.menu.back, back, 'primary')]),
+      ]),
+    ]);
+    this.writeShares();
+    source.world?.refresh();
+    this.back = back;
+    this.redrawOpen = () => this.showAchievements(back);
+  }
+
+  /** The world's shares in the open list of achievements, as far as they are known now. */
+  private writeShares(): void {
+    if (this.deps.achievements) writeShares(this.el, this.t, this.deps.achievements);
+  }
+
+  /** Asks before the achievements are erased; keeping them is the answer in reach. */
+  private showAchievementsReset(back: () => void): void {
+    const source = this.deps.achievements;
+    if (!source) return;
+    const A = this.t.achievements;
+    const erase = () => {
+      source.store.reset();
+      back();
+    };
+    this.open('menu-achievements-reset', [
+      h('div', { class: 'menu-panel', role: 'alertdialog', 'aria-label': A.resetTitle }, [
+        ...resetQuestion(this.t, source),
+        h('nav', { class: 'actions' }, [this.button(A.resetNo, back, 'primary'), this.button(A.resetYes, erase)]),
+      ]),
+    ]);
+    this.back = back;
+    this.redrawOpen = () => this.showAchievementsReset(back);
+  }
+
   showPause(run: CheatSource): void {
     const a = this.deps.actions;
     const t = this.t;
@@ -549,6 +601,7 @@ export class Menus {
     this.open('menu-pause', [
       h('div', { class: 'menu-panel' }, [
         h('h2', { class: 'heading' }, t.menu.paused),
+        ...voidNote(t, this.deps.achievements),
         h('nav', { class: 'actions' }, [
           this.button(t.menu.resume, () => a.resume(), 'primary'),
           this.button(t.menu.stats, () => this.showStats(run, () => this.showPause(run))),
@@ -852,6 +905,7 @@ export class Menus {
           row(S.showFps, fps.el),
           row(S.cheats, cheats.el),
           h('p', { class: 'hint' }, S.cheatsHint),
+          h('p', { class: 'hint cheats-warning' }, t.achievements.cheatsWarning),
         ]),
         h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
       ]),
@@ -1246,7 +1300,8 @@ export class Menus {
     const a = this.deps.actions;
     const t = this.t;
     const R = t.result;
-    this.open(`menu-result ${won ? 'victory' : 'defeat'}`, [
+    const earned = earnedInRun(t, this.deps.achievements);
+    this.open(`menu-result ${won ? 'victory' : 'defeat'}${earned.length > 0 ? ' with-earned' : ''}`, [
       h('div', { class: 'menu-panel' }, [
         h('h2', { class: 'heading result-title' }, won ? R.victory : R.defeat),
         h('p', { class: 'tagline' }, won ? R.victorySub : R.defeatSub),
@@ -1255,6 +1310,8 @@ export class Menus {
           h('div', {}, [h('dt', {}, R.kills), h('dd', {}, String(run.kills))]),
           h('div', {}, [h('dt', {}, R.level), h('dd', {}, String(run.player.xp.level))]),
         ]),
+        ...voidNote(t, this.deps.achievements),
+        ...earned,
         h('nav', { class: 'actions' }, [
           this.button(t.menu.retry, () => a.retry(), 'primary'),
           this.button(t.menu.stats, () => this.showStats(run, () => this.showResult(run))),

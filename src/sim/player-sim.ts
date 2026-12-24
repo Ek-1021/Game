@@ -23,6 +23,7 @@ export function updatePlayer(run: Run, dt: number, input: InputState): void {
     mx /= ml;
     mz /= ml;
   }
+  if (ml > 0) run.lastStepAt = run.time;
   const speed = p.stats.moveSpeed;
   p.x += mx * speed * dt;
   p.z += mz * speed * dt;

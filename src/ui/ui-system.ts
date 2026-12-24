@@ -8,6 +8,7 @@
  * every view in the chosen language.
  */
 import { Vector3 } from 'three';
+import type { AchievementSource } from '../app/achievement-system';
 import type { AppSystem, FrameContext, Screen } from '../app/app';
 import { stringsFor, type Lang, type Strings } from '../config/strings';
 import type { InputDevice } from '../input/input-manager';
@@ -19,6 +20,7 @@ import { gunInSlot, supplyBonus } from '../sim/stats';
 import type { SfxPlayer } from '../audio/sound-director';
 import { WEAPONS, type ChallengeId, type CharacterId, type WeaponId } from '../config/balance';
 import { GAME_VERSION } from '../config/version';
+import { AchievementNotice } from './achievements-view';
 import { DamageNumbers } from './damage-numbers';
 import { applyTheme, h } from './dom';
 import { FpsView } from './fps-view';
@@ -71,6 +73,8 @@ export interface UiHost {
 
 export interface UiDeps {
   sfx?: SfxPlayer;
+  /** The achievements: their screen, the notice in play and what a run earned. */
+  achievements?: AchievementSource;
   /** Picture of a gun for its card (data URL), or null. */
   thumbnail?: (gun: WeaponId) => string | null;
   /** Picture of a character for the character screen (data URL), or null. */
@@ -103,6 +107,8 @@ export class UiSystem implements AppSystem {
   readonly menus: Menus;
   readonly levelUp: LevelUpView;
   readonly offer: OfferView;
+  private readonly notice: AchievementNotice;
+  private readonly forgetNotice: (() => void) | undefined;
   private readonly sticks: JoystickView;
   private readonly loadingEl: HTMLElement;
   private readonly fps: FpsView;
@@ -136,6 +142,8 @@ export class UiSystem implements AppSystem {
       ...(deps.thumbnail ? { thumbnail: deps.thumbnail } : {}),
     });
     this.hud.el.hidden = true;
+    this.notice = new AchievementNotice(this.el, text, () => deps.sfx?.play('loot'));
+    this.forgetNotice = deps.achievements?.onUnlock((id) => this.notice.push(id));
     // The swap question compares the two guns as they would be in the hands now (Z3).
     const swapStats = (take: WeaponId, drop: WeaponId) => {
       const run = host.run;
@@ -164,6 +172,7 @@ export class UiSystem implements AppSystem {
       isTouch: () => this.el.getAttribute('data-device') === 'touch',
       ...(deps.thumbnail ? { thumbnail: deps.thumbnail } : {}),
       ...(deps.portrait ? { portrait: deps.portrait } : {}),
+      ...(deps.achievements ? { achievements: deps.achievements } : {}),
     });
     this.loadingText = h('span', {});
     this.loadingEl = h('div', { class: 'loading', role: 'status' }, [
@@ -216,7 +225,10 @@ export class UiSystem implements AppSystem {
     const run = this.host.run;
     this.el.setAttribute('data-screen', screen);
     this.hud.el.hidden = screen === 'menu' || screen === 'result';
-    if (this.hud.el.hidden) this.damage.clear();
+    if (this.hud.el.hidden) {
+      this.damage.clear();
+      this.notice.clear();
+    }
     if (screen !== 'levelup') this.levelUp.hide();
     if (screen !== 'offer') this.offer.hide();
     switch (screen) {
@@ -330,6 +342,7 @@ export class UiSystem implements AppSystem {
       );
       if (extra) this.damage.update(this.host.run.time, (x, y, z) => this.project(ctx, x, y, z));
     }
+    this.notice.update(ctx.dt, ctx.screen === 'playing');
     this.sticks.update();
     this.fps.update(ctx.frameSec, this.deps.debug === true || this.host.settings.get().showFps);
     const loading = this.deps.loading?.() ?? null;
@@ -360,6 +373,7 @@ export class UiSystem implements AppSystem {
 
   /** Stops listening to the keyboard and takes the interface out of the page. */
   dispose(): void {
+    this.forgetNotice?.();
     this.listening.abort();
     this.levelUp.dispose();
     this.el.remove();

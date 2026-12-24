@@ -167,6 +167,8 @@ export interface Bullet {
   pierce: number;
   /** Ids of the zombies it has hit, so a pierced zombie is never hit twice. */
   hits: number[];
+  /** Zombies it has killed on its way (none yet when left out); see Run.bestRound. */
+  kills?: number;
   /** Metres it pushes a (non-boss) zombie back: the shot's knockback shared among its pellets. */
   knockback: number;
   /** Chance, 0..1, that each blow it strikes is a critical hit (A3): the survivor's when it was fired. */
