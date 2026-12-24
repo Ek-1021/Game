@@ -47,7 +47,7 @@ Aynı mesajdaki "3B tarzında bir oyun olmayacak" sözü low poly'yi bırakmak o
 | | Eski | Yeni |
 |---|---|---|
 | Şehrin indirmesi (bir kez) | 0 | yüksekte 10,9 MB, orta ve düşükte 2,9 MB |
-| Oyunun tamamı, çevrimdışı saklanan | 13,7 MB | telefon ve tablette 16,7 MB; büyük resimler (10,4 MB) yalnız yüksek ayar kullanınca |
+| Oyunun tamamı, çevrimdışı saklanan (beta 1.5'e göre) | 15,7 MB | telefon ve tablette 18,6 MB; büyük resimler (10,4 MB) yalnız yüksek ayar kullanınca |
 | Doku belleği (hesap) | 0 | yüksekte ≈ 224 MB, orta ve düşükte ≈ 56 MB |
 | Bina bloğunda üçgen | – | ortalama 21 bin, en çok 31 bin |
 | Bir karede üçgen (gölge ve 14 zombi dahil, aynı yer) | 279 bin | 412 bin |
@@ -57,6 +57,9 @@ Aynı mesajdaki "3B tarzında bir oyun olmayacak" sözü low poly'yi bırakmak o
 Güncellemede yalnız değişen dosyalar iner: `build/sw.js` adı aynı kalan (`assets/`, adında özeti olan) dosyaları eski önbellekten alır.
 Otomatik kalite artık saniyede bir kareden yavaş ya da kesik kesik çizen cihazı da kurtarır (`AUTO_QUALITY.maxPauses`); önceden o kareleri
 duraklama sayıyordu. e2e, oyunu denetlemeden önce şehrin ve çizimin yetişmesini bekler (`settled`).
+
+`skin-material.ts`'teki ters normal hatası şehirde yok: şehir kendi normalini hesaplar. Işığın yönü 2026-12-24'te eğik deneme
+yüzeyleriyle ölçüldü (zemin, iki yöne bakan duvar, izler).
 
 ## Sandık, ganimet ve efektleri (2026-12-24)
 
