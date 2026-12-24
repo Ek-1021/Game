@@ -1351,7 +1351,7 @@ export class Menus {
           h('span', { class: 'gun-tile-art' }, icon(LOOT_ICON[kind])),
           h('span', { class: 'gun-tile-name' }, t.supply.loot[kind]),
           h('span', { class: 'gun-tile-rarity' }, rarity === 'never' ? '' : t.rarity[rarity]),
-          h('span', { class: 'gun-tile-state' }, n > 0 ? C.lootDropped(n) : can ? C.get : C.lootNoGun),
+          h('span', { class: 'gun-tile-state' }, n > 0 ? C.lootDropped(n) : can ? C.lootOpen : C.lootNoGun),
         ],
       );
       tile.disabled = !can;
@@ -1367,7 +1367,7 @@ export class Menus {
       h('div', { class: 'menu-panel' }, [
         h('h2', { class: 'heading' }, C.lootTitle),
         h('p', { class: 'hint' }, C.lootHint),
-        h('div', { class: 'gun-tiles' }, tiles),
+        h('div', { class: 'gun-tiles loot-tiles' }, tiles),
         h('nav', { class: 'actions' }, [this.button(t.menu.back, back, 'primary')]),
       ]),
     ]);
@@ -1465,6 +1465,8 @@ export class Menus {
     this.redrawOpen = null;
     clear(this.el);
     this.el.append(h('section', { class: `screen ${kind}` }, content));
+    // The pause menu's own screens (stats, settings, cheats) stand where the HUD is: styles.css hides it under them.
+    this.el.parentElement?.setAttribute('data-menu', kind);
     this.el.hidden = false;
     // The screen's first action (not the language switch above it) takes the focus.
     (this.el.querySelector<HTMLButtonElement>('nav.actions button') ?? this.el.querySelector<HTMLButtonElement>('button'))?.focus({

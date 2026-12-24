@@ -1473,7 +1473,7 @@ describe('Menus', () => {
         expect(menus.el.querySelector('h2')?.textContent).toBe(STR.cheats.lootTitle);
         expect([...menus.el.querySelectorAll<HTMLElement>('.loot-tile')].map((e) => e.dataset.loot)).toEqual([...LOOT_KINDS]);
         expect(tile('freeze').querySelector('.gun-tile-name')?.textContent).toBe(STR.supply.loot.freeze);
-        expect(tile('freeze').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.get);
+        expect(tile('freeze').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.lootOpen);
         tile('freeze').click();
         tile('freeze').click();
         expect(run.loot.map((l) => [l.kind, l.x, l.z])).toEqual([
@@ -1481,7 +1481,7 @@ describe('Menus', () => {
           ['freeze', run.player.x, run.player.z],
         ]);
         expect(tile('freeze').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.lootDropped(2));
-        expect(tile('magnet').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.get);
+        expect(tile('magnet').querySelector('.gun-tile-state')?.textContent).toBe(STR.cheats.lootOpen);
       });
 
       it('has no gun to give once every gun is owned', () => {

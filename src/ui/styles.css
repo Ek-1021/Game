@@ -86,6 +86,11 @@
 
 /* ── HUD ─────────────────────────────────────────────────── */
 
+/* Under the pause menu the HUD stays; a longer screen opened from it stands where the HUD is, so the HUD goes. */
+[data-screen='paused']:not([data-menu='menu-pause']) > .hud {
+  visibility: hidden;
+}
+
 .hud {
   position: absolute;
   inset: 0;
@@ -1493,6 +1498,7 @@
 .menus .menu-cheats.screen,
 .menus .menu-cheat-guns.screen,
 .menus .menu-cheat-attachments.screen,
+.menus .menu-cheat-loot.screen,
 .menus .menu-wiki.screen {
   padding-bottom: 0;
 }
@@ -1807,6 +1813,7 @@
 .menu-cheats .actions,
 .menu-cheat-guns .actions,
 .menu-cheat-attachments .actions,
+.menu-cheat-loot .actions,
 .menu-wiki .actions {
   position: sticky;
   bottom: 0;
@@ -1823,6 +1830,7 @@
 .menu-cheats .actions .btn,
 .menu-cheat-guns .actions .btn,
 .menu-cheat-attachments .actions .btn,
+.menu-cheat-loot .actions .btn,
 .menu-wiki .actions .btn {
   width: min(100%, 20rem);
 }
@@ -2642,6 +2650,21 @@
   color: var(--c-rarity-epic);
 }
 
+/* The Loot cheat's list: small tiles, two abreast on a phone, each in its rarity's colour. */
+.gun-tiles.loot-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+}
+
+.gun-tile.loot-tile .gun-tile-art {
+  height: 56px;
+  color: var(--rarity, var(--c-text));
+}
+
+.gun-tile.loot-tile .gun-tile-art .icon {
+  width: 42px;
+  height: 42px;
+}
+
 .gun-tile.locked {
   opacity: 0.42;
   cursor: default;
@@ -3414,7 +3437,13 @@
   }
 
   /* Overflow scrolls from the top: an auto top margin keeps the panel low only while it fits. */
-  .menus .menu-stats.screen {
+  /* Long screens fill the phone's height: the whole of it is dark, or their first lines would sit on the lit city. */
+  .menus .menu-stats.screen,
+  .menus .menu-settings.screen,
+  .menus .menu-cheats.screen,
+  .menus .menu-cheat-guns.screen,
+  .menus .menu-cheat-attachments.screen,
+  .menus .menu-cheat-loot.screen {
     background: var(--c-scrim);
   }
 
@@ -3423,6 +3452,7 @@
   .menu-cheats .actions,
   .menu-cheat-guns .actions,
   .menu-cheat-attachments .actions,
+  .menu-cheat-loot .actions,
   .menu-wiki .actions {
     padding-bottom: calc(var(--safe-b) + 22px);
   }
@@ -3432,6 +3462,7 @@
   .menu-cheats .actions .btn,
   .menu-cheat-guns .actions .btn,
   .menu-cheat-attachments .actions .btn,
+  .menu-cheat-loot .actions .btn,
   .menu-wiki .actions .btn {
     width: 100%;
   }
@@ -3515,6 +3546,7 @@
   .menu-cheats .actions,
   .menu-cheat-guns .actions,
   .menu-cheat-attachments .actions,
+  .menu-cheat-loot .actions,
   .menu-wiki .actions {
     padding-top: 12px;
     padding-bottom: calc(var(--safe-b) + 14px);
