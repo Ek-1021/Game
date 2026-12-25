@@ -28,7 +28,7 @@ dosyası oyuna girmez.
 | `things.py [ad …]` | `things` sayfası: araçların ve sokak eşyalarının beş yönden resmi. Çizimleri `vehicles.py` ve `street.py`'de. `army` ve `hangar` sayfalarını da boyar (`army_views.py`, `hangar_views.py`) |
 | `leaves.py` | `leaves` sayfası: yaprak dalları, iğne yaprak, kuru ot, ağaç kabuğu |
 | `kit.py [ad …]` | Binaların 54 parçası: balkon, kırık duvar üstü, kopmuş döşeme kenarı, çatı eşyası, moloz, mobilya |
-| `props.py [ad …]` | Sokaktaki 60 parça: araçlar, lambalar, trafik ışıkları, bariyer, moloz, yıkık duvar, ağaç, çeşme. Bitkiler `nature.py`'de, askeriyenin çadırları, engelleri ve araçları `army.py`'de, tank, helikopter ve konteyner `hangar.py`'de |
+| `props.py [ad …]` | Sokaktaki 107 parça: araçlar, lambalar, trafik ışıkları, bariyer, moloz, yıkık duvar, ağaç, çeşme. Bitkiler `nature.py`'de, askeriyenin çadırları, engelleri ve araçları `army.py`'de, tank, helikopter ve konteyner `hangar.py`'de |
 | `pack.py` | Hepsini `src/assets/city/`'ye yazar: her resim 1024 ve 512 piksel (`.s`), `kit.bin`, `props.bin`, `pictures.json`. Sonunda `shades.mjs`'i çalıştırır |
 | `shades.mjs` | Her parçaya gölge için ikinci, kaba bir üçgen listesi ekler (en çok 2,5 cm sapma) |
 | `old-models.mjs <grup …>` | Seçilen eşyaları beta 1.5'teki modellerine döndürür |
