@@ -716,7 +716,7 @@ export const en = {
     crate: 'Supply crate',
     /** A crate of the army camp, whose contents are known. */
     campCrate: (loot: string): string => `Crate: ${loot}`,
-    close: 'BACK TO THE STREET',
+    close: 'CLOSE MAP',
     /** Read out in place of the picture. */
     spoken: 'The city from above',
   },
