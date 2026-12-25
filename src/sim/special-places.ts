@@ -1,8 +1,9 @@
 /**
  * Special places: corners of the city laid out by hand, where everything else comes from chance. The first are the army's,
- * from the days it still tried to hold the city: checkpoints across a road, and camps that fill a block.
+ * from the days it still tried to hold the city: checkpoints across a road, and a camp that takes up four blocks and the streets
+ * between them.
  *
- * Every run has the same number of each, but in other parts of the city: where they stand is worked out from the seed alone,
+ * Every run has them, but in other parts of the city: where they stand is worked out from the seed alone,
  * so each chunk knows for itself what belongs on it. Pure data; city-layout.ts puts it down.
  */
 import { MAP } from '../config/balance';
@@ -11,6 +12,9 @@ import type { PropType } from './city-layout';
 
 /** A thing of a place: what, where (two axes, m), which way it faces (radians, as PropPlacement.rot), which variant. */
 export type Item = readonly [type: PropType, a: number, b: number, yaw?: number, variant?: number];
+
+/** Side of a chunk (m), as city-layout.ts has it, which reads this file. */
+const CHUNK_SIZE = 40;
 
 /** Its light falls this far in front of a light tower's middle (m). */
 export const FLOOD = { reach: 1.1 } as const;
@@ -59,108 +63,216 @@ export const CHECKPOINTS = {
     ['dragonTooth', 9, -0.7, 0.1, 1],
     ['dragonTooth', 9.1, 2.6, 0.04, 0],
     ['luggage', 11.4, 3.1, 1.2, 0],
-    ['gabion', 14, -2.35, Q, 0],
-    ['razorWire', 15.3, -2.3, Q],
-    ['cone', 13, 0.4],
+    ['gabion', 13, -2.35, Q, 0],
+    ['razorWire', 14.3, -2.3, Q],
+    ['cone', 11.6, 0.4],
     ['cone', 16.4, 1.1, 1, 1],
-    ['gabion', 18.9, 2.35, Q, 1],
-    ['sandbags', 20.3, 2.6, -Q, 0],
-    ['patrol', 24.9, -2.66, -Q, 1],
-    ['armyCrates', 25.4, 3.1, Q, 1],
-    ['fireBarrel', 29.3, -3.4],
-    ['armyCrates', 30.6, -3.2, Q, 2],
-    ['armyTruck', 30.6, 2.6, -Q, 0],
+    ['gabion', 17.7, 2.35, Q, 1],
+    ['sandbags', 19.1, 2.6, -Q, 0],
+    ['patrol', 25.8, -2.66, -Q, 1],
+    ['fireBarrel', 29.9, -3.4],
+    ['armyCrates', 31.2, -3.1, Q, 2],
+    ['armyTruck', 32.5, 2.6, -Q, 0],
     ['lightTower', 33.1, -2.9, -Q],
   ],
 } as const satisfies Record<string, readonly Item[]>;
 export type CheckpointDesign = keyof typeof CHECKPOINTS;
 
-const row = (type: PropType, at: readonly number[], side: 'x' | 'z', where: number, variants: readonly number[] = [0]): Item[] =>
-  at.map((k, i) => (side === 'x' ? [type, k, where, 0, variants[i % variants.length]!] : [type, where, k, Q, variants[i % variants.length]!]));
+/** A row of the same thing along one of the axes, at `where` on the other. */
+const row = (type: PropType, at: readonly number[], along: 'u' | 'v', where: number, variants: readonly number[] = [0]): Item[] =>
+  at.map((k, i) => (along === 'u' ? [type, k, where, 0, variants[i % variants.length]!] : [type, where, k, Q, variants[i % variants.length]!]));
 
-/** Where a landing pad is painted on the ground of a camp, from its middle (m). */
-export const HELIPAD = { u: 6.9, v: 6.3, r: 3.9 } as const;
+/** `n` places from `from` on, `step` apart, without those of `gone`. */
+const every = (from: number, step: number, n: number, gone: readonly number[] = []): number[] =>
+  Array.from({ length: n }, (_, i) => from + i * step).filter((_, i) => !gone.includes(i));
+
+/** Where a camp's landing pad is painted on its ground, from the camp's middle (m). */
+export const HELIPAD = { u: 19.6, v: 19.4, r: 8 } as const;
+
+/** The army closed four blocks and the streets between them: from the middle of the crossing its wall is this far (m). */
+const WALL = 33;
 
 /**
- * Camps, seen from the middle of their block (28 × 28 m): −z is far from the camera, the main gate faces it. Each of the four
- * sides is open in its middle.
+ * The camp, seen from the middle of the crossing it was built around: u to the right, v towards the camera, 40 m each way. Its wall runs
+ * all round it, with a gate where each of the four streets went out and a breach in each side; within it the streets are the
+ * soldiers' own. Four quarters: headquarters and quarters (far left), vehicles (far right), the hospital and the
+ * queue of the last people (near left), the helicopter (near right). Nothing may lie across an axis: each quarter is
+ * another chunk.
  */
-export const CAMPS: Record<'evacuation' | 'base', readonly Item[]> = {
-  /** Where the last people were to be flown out: a queue, a tent for the sick, a landing pad. */
-  evacuation: [
-    ...row('gabion', [-11.8, -8.5, -5.2, 5.2, 8.5, 11.8], 'x', 12.9, [0, 0, 1, 0, 0]),
-    ...row('gabion', [-11.8, -8.5, -5.2, 5.2, 8.5, 11.8], 'x', -12.9, [0, 1, 0]),
-    ...row('razorWire', [-10.6, -7.5, -4.4, 4.4, 7.5, 10.6], 'z', -12.95),
-    ...row('blastWall', [-11.5, -9.95, -8.4, -6.85, -5.3, 5.3, 6.85, 8.4, 9.95, 11.5], 'z', 12.95),
-    ['armySign', -2.9, 13.3, 0, 1],
-    ['boomGate', 2.9, 12.7, H],
-    // The queue, and what had to be left behind in it.
-    ...row('crowdFence', [6.1, 8.5, 10.9], 'z', -2.6, [0, 1, 0]),
-    ...row('crowdFence', [8.5, 10.9], 'z', 2.6, [0, 0]),
-    ['luggage', -3.6, 10.6, 0.3, 0],
-    ['luggage', -3.7, 7.7, 1.4, 1],
-    ['luggage', 3.6, 10.9, 2.6, 2],
-    ['luggage', 1.6, 6.3, 0.9, 1],
-    // The sick.
-    ['canopy', -7.4, 8.6, 0, 0],
-    ['cot', -8.3, 8.2, Q, 1],
-    ['cot', -6.4, 8.2, Q, 0],
-    ['campTable', -7.4, 10.3, H, 0],
-    ['armySign', -5.4, 5.5, 0, 2],
-    ['cot', -10.9, 5.9, 0.05, 2],
-    ['cot', -10.8, 4.6, -0.04, 2],
-    ['cot', -10.9, 3.3, 0.07, 2],
-    ['lightTower', -4.6, 3.1, H / 4],
-    ['watchtower', 10.7, 10.8],
-    // Where the soldiers slept.
-    ['tent', -7.3, -7.6, Q, 0],
-    ['generator', -9.4, -2.9, Q],
-    ['toilet', -4.2, -2.9],
-    ['toilet', -5.5, -2.85],
-    ['tent', 5.7, -7.6, 0, 1],
-    ['armyTruck', 10.8, -7, 0, 0],
-    ['armyCrates', 8.6, -2.5, 0.05, 1],
-    ['armyCrates', 6.9, -2.7, -0.08, 0],
-    ['fireBarrel', 3.4, -2.6],
-  ],
-  /** Where the patrols set out from: vehicles, ammunition, a table under a camouflage net. */
-  base: [
-    ...row('gabion', [-11.8, -8.5, -5.2, 8.6, 11.8], 'x', 12.9, [0, 0, 0, 1]),
-    ...row('gabion', [-11.8, -8.5, -5.2, 5.2, 8.5, 11.8], 'x', -12.9, [0, 1, 0]),
-    ...row('blastWall', [-11.5, -9.95, -8.4, -6.85, -5.3, 5.3, 6.85, 8.4, 9.95, 11.5], 'z', -12.95),
-    ...row('razorWire', [-10.6, -7.5, -4.4, 4.4, 7.5, 10.6], 'z', 12.95),
-    ['armySign', -2.9, 13.3, 0, 0],
-    ['boomGate', 2.7, 12.4, H],
-    ['sandbags', 5.2, 12.2, 0, 1],
-    ['hedgehog', -2.3, -13, 0.4, 0],
-    ['hedgehog', 2.2, -13, 1.7, 1],
-    ['apc', 9.1, 6.4, 0, 1],
-    ['patrol', 4.7, 6.6, 0, 0],
-    ['canopy', -6.8, 6.6, 0, 1],
-    ['campTable', -6.4, 6.2, 0.06, 0],
-    ['armyCrates', -7.9, 7.6, 0, 0],
-    ['armyCrates', -10.8, 7.2, 0.04, 1],
-    ['armyCrates', -10.9, 5.2, 0.3, 2],
-    ['armyCrates', -10.9, 3.5, Q, 0],
-    ['watchtower', -10.7, 10.8],
-    ['lightTower', -4.6, 10.6, H * 0.8],
-    ['tent', -7.3, -7.6, Q, 0],
-    ['tent', 7.3, -7.6, -Q, 1],
-    ['campTable', -4, -2.8, 0.3, 1],
-    ['generator', 9.6, -2.8, Q],
-    ['toilet', 5.2, -2.9],
-    ['fireBarrel', 2.7, -2.7],
-    ['fireBarrel', -3, 2.8],
-  ],
-};
-export type CampDesign = keyof typeof CAMPS;
+export const CAMP: readonly Item[] = [
+  // The wall: gabions far and near, concrete on the sides. A slumped one stands beside each breach.
+  ...row('gabion', every(6.4, 3.3, 8).map((k) => -k), 'u', -WALL, [0, 0, 1, 0, 0]),
+  ...row('gabion', every(6.4, 3.3, 8, [4]), 'u', -WALL, [0, 0, 0, 1, 1, 0]),
+  ...row('gabion', every(6.4, 3.3, 8, [5]).map((k) => -k), 'u', WALL, [0, 1, 0, 0, 1, 0]),
+  ...row('gabion', every(6.4, 3.3, 8), 'u', WALL, [0, 0, 1, 0]),
+  ...row('blastWall', every(6.2, 1.56, 17), 'v', -WALL),
+  ...row('blastWall', every(6.2, 1.56, 17, [7, 8, 9]).map((k) => -k), 'v', -WALL),
+  ...row('blastWall', every(6.2, 1.56, 17, [4, 5, 6]), 'v', WALL),
+  ...row('blastWall', every(6.2, 1.56, 17).map((k) => -k), 'v', WALL),
+  // The breaches: wire that was thrown across them, and trampled at one end.
+  ['razorWire', 22.3, -34.8, 0.12],
+  ['razorWire', -25.7, 34.8, -0.1],
+  ['hedgehog', -34.9, -21.4, 0.5, 0],
+  ['hedgehog', 34.9, 17.6, 1.3, 1],
 
+  // The gates. Far: the tank that was to hold it.
+  ['tank', -2.05, -27.2, H, 0],
+  ['boomGate', 3.4, -32.6, 0],
+  ['hedgehog', 1.9, -34.9, 0.4, 0],
+  ['hedgehog', -4.7, -34.9, 1.8, 1],
+  ['armySign', 5.2, -29.6, H, 3],
+  // Near, where people came in: this one faces the camera.
+  ['armySign', -5.1, 34.9, 0, 1],
+  ['armySign', 5.1, 34.9, 0, 0],
+  ['boomGate', 3.5, 32.4, H],
+  ['sandbags', 5.2, 29.2, 0, 1],
+  ['hedgehog', 2.4, 34.9, 1.1, 0],
+  ['booth', 5, 26.6, 0],
+  // Left and right.
+  ['boomGate', -32.6, -3.5, Q],
+  ['sandbags', -29.5, -5, -Q, 0],
+  ['hedgehog', -34.9, 2.6, 0.9, 1],
+  ['armySign', -34.9, 5, -Q, 0],
+  ['boomGate', 32.6, 3.5, -Q],
+  ['sandbags', 29.5, 5, Q, 0],
+  ['hedgehog', 34.9, -2.6, 0.2, 0],
+  ['armySign', 34.9, -5, Q, 3],
+  // The streets inside.
+  ['apc', -21.5, 2.1, -Q, 0],
+  ['patrol', 17.5, -2.1, Q, 0],
+  ['armyTruck', 2.1, 12.8, H, 0],
+  ['barrier', -5, -5.1, H / 4],
+  ['barrier', 5, -5.1, -H / 4],
+  ['barrier', -5, 5.1, -H / 4],
+  ['barrier', 5, 5.1, H / 4],
+  ['cone', 1.1, -1.2],
+  ['cone', -1.3, 1.4, 1, 1],
+
+  // Headquarters: two containers, a table under a net, and the tents of those who served here.
+  ['tent', -28.4, -23.4, 0, 0],
+  ['tent', -20.6, -23.4, 0, 1],
+  ['tent', -12.8, -23.4, 0, 0],
+  ['container', -13.6, -9.8, 0, 0],
+  ['container', -21.6, -9.8, 0, 1],
+  ['canopy', -28.6, -9.6, 0, 1],
+  ['campTable', -28.6, -10, 0.06, 0],
+  ['armyCrates', -29.7, -8.4, 0.04, 2],
+  ['campTable', -8.6, -15.2, -0.3, 1],
+  ['fireBarrel', -11, -16],
+  ['armyCrates', -7.2, -26.6, 0.05, 1],
+  ['armyCrates', -7.4, -24.6, -0.1, 0],
+  ['generator', -17.6, -11, 0],
+  ['toilet', -31.2, -16],
+  ['toilet', -31.2, -14.7],
+  ['lightTower', -7.6, -20.2, -H * 0.3],
+  ['watchtower', -30.4, -30.4],
+
+  // Vehicles in line, what they fired and burnt behind them.
+  ['apc', 9.3, -23.6, 0, 0],
+  ['apc', 14.1, -23.9, 0.03, 1],
+  ['armyTruck', 18.8, -23.7, 0, 0],
+  ['armyTruck', 23.2, -23.5, -0.04, 1],
+  ['patrol', 27.5, -24.3, 0.05, 1],
+  ['tank', 10, -11.6, 0.04, 1],
+  ['canopy', 18.8, -11.4, 0, 1],
+  ['armyCrates', 17.9, -11.7, 0, 0],
+  ['armyCrates', 19.8, -11.2, 0.06, 1],
+  ['armyCrates', 19.6, -12.7, Q, 2],
+  ['patrol', 25, -11.4, 0.5, 0],
+  ['generator', 30.6, -13.8, 0],
+  ['fireBarrel', 14.9, -13.6],
+  ['fireBarrel', 29.8, -8.6],
+  ['lightTower', 30.4, -18.4, -H * 0.42],
+  ['watchtower', 30.4, -30.4],
+
+  // The hospital: two tents, the sick laid out before them, the queue and what had to stay behind.
+  ['tent', -11.6, 11.2, Q, 2],
+  ['tent', -22.4, 11.2, Q, 2],
+  ['canopy', -11.4, 19.4, 0, 0],
+  ['canopy', -16.6, 19.4, 0, 0],
+  ['cot', -10.4, 19, Q, 1],
+  ['cot', -12.3, 19, Q, 0],
+  ['cot', -15.7, 19, Q, 2],
+  ['cot', -17.6, 19, Q, 1],
+  ['armySign', -8.4, 16.6, 0, 2],
+  ['campTable', -14, 16.9, 0, 0],
+  ['cot', -22, 17.6, 0.05, 2],
+  ['cot', -22.1, 19, -0.04, 2],
+  ['cot', -22, 20.4, 0.07, 2],
+  ['cot', -25, 17.7, -0.06, 2],
+  ['cot', -24.9, 19.1, 0.03, 2],
+  ['generator', -29.6, 12.4, 0],
+  ['toilet', -31.2, 16.2],
+  ['toilet', -31.2, 17.5],
+  ['toilet', -31.2, 18.8],
+  ...row('crowdFence', [18.2, 20.6, 23, 25.4, 27.8], 'v', -5.2, [0, 1, 0, 0]),
+  ...row('crowdFence', [20.6, 23, 27.8], 'v', -1.9, [0, 0, 1]),
+  ['luggage', -4.1, 27.4, 0.3, 0],
+  ['luggage', -3, 24.6, 1.4, 1],
+  ['luggage', -4.2, 21.4, 2.6, 2],
+  ['luggage', -2.9, 17.2, 0.9, 1],
+  ['luggage', -8.3, 27.8, 0.4, 2],
+  ['luggage', -9.9, 27.2, 1.9, 0],
+  ['luggage', -9.2, 25.7, 2.8, 1],
+  ['fireBarrel', -13.6, 26.4],
+  ['fireBarrel', -20.8, 24.6],
+  ['lightTower', -17.4, 29, H * 0.86],
+  ['watchtower', -30.4, 30.4],
+
+  // The landing pad, and the helicopter that never took off again.
+  ['helicopter', 20.6, 18.2, -0.62],
+  ['windsock', 30.4, 7.6, -H * 0.6],
+  ['cot', 14.1, 24.6, 0.9, 1],
+  ['armyCrates', 9.2, 8.8, 0.05, 1],
+  ['armyCrates', 11.2, 8.5, -0.06, 0],
+  ['luggage', 11.4, 26.2, 0.7, 2],
+  ['luggage', 9.4, 22.6, 2.2, 0],
+  ['cone', 12.4, 14.4],
+  ['cone', 27.5, 26.2, 1, 1],
+  ['cone', 12.2, 24, 2],
+  ['cone', 28.6, 16.2],
+  ['lightTower', 8.6, 30, H * 0.8],
+  ['lightTower', 30.6, 22, -Q],
+  ['watchtower', 30.4, 30.4],
+];
+
+/** The army's camp: four blocks around a crossing. */
 export interface Camp {
+  /** The far left of its blocks. */
   readonly cx: number;
   readonly cz: number;
-  readonly design: CampDesign;
   /** Quarters of a circle its plan is turned by. */
   readonly turn: number;
+}
+
+/** What of the camp lies on one chunk. */
+export interface CampQuarter {
+  readonly camp: Camp;
+  /** The middle of the camp, on this chunk's own axes (m): one of its corners. */
+  readonly x: number;
+  readonly z: number;
+}
+
+/** Turns a place (or a direction) of the camp's plan the way the camp lies. */
+export function turned({ turn }: Camp, u: number, v: number): [number, number] {
+  const [c, s] = [Math.round(Math.cos((turn * Math.PI) / 2)), Math.round(Math.sin((turn * Math.PI) / 2))];
+  return [u * c + v * s, v * c - u * s];
+}
+
+/** Where the wall is breached: the middle of each gap (u, v). The pavement outside is kept clear there. */
+export const BREACHES: readonly (readonly [number, number])[] = [
+  [19.6, -WALL],
+  [-22.9, WALL],
+  [-WALL, -18.7],
+  [WALL, 14],
+];
+
+/** Is this place (from the camp's middle) in front of a breach? */
+export function beforeBreach(camp: Camp, x: number, z: number): boolean {
+  return BREACHES.some(([u, v]) => {
+    const [bx, bz] = turned(camp, u, v);
+    return Math.max(Math.abs(x - bx), Math.abs(z - bz)) < 4.2;
+  });
 }
 
 /** A checkpoint on the road south (`alongX`) or east of the block (cx, cz). */
@@ -176,41 +288,44 @@ export interface Checkpoint {
 }
 
 export interface Places {
-  readonly camps: readonly Camp[];
+  readonly camp: Camp;
   readonly checkpoints: readonly Checkpoint[];
 }
 
-/** Checkpoints in a city, beside its camps. */
+/** Checkpoints in a city, beside its camp. */
 export const CHECKPOINT_COUNT = 4;
 
 const inCity = (c: number): boolean => Math.abs(c) <= MAP.chunkRadius;
 /** The middle of a checkpoint, in blocks. */
 const middle = (r: { cx: number; cz: number; alongX: boolean }): [number, number] => (r.alongX ? [r.cx, r.cz + 0.5] : [r.cx + 0.5, r.cz]);
 
-/** The road of the block (cx, cz) on the side the start lies: whoever comes from there meets it first. */
-function roadTowardsStart(cx: number, cz: number): { cx: number; cz: number; alongX: boolean } {
-  return Math.abs(cx) >= Math.abs(cz) ? { cx: cx > 0 ? cx - 1 : cx, cz, alongX: false } : { cx, cz: cz > 0 ? cz - 1 : cz, alongX: true };
-}
+/** The four streets that lead to the camp's gates, and whether traffic to it comes from the high end (`Checkpoint.turned`). */
+const approaches = ({ cx, cz }: Camp): { cx: number; cz: number; alongX: boolean; turned: boolean }[] => [
+  { cx, cz: cz - 1, alongX: false, turned: true },
+  { cx, cz: cz + 2, alongX: false, turned: false },
+  { cx: cx - 1, cz, alongX: true, turned: false },
+  { cx: cx + 2, cz, alongX: true, turned: true },
+];
 
 function plan(seed: number): Places {
   const r = new Rng(hash2(0x5b, 0xa7, seed ^ 0x3c1f));
-  const blocks: [number, number][] = [];
-  for (let cz = -MAP.chunkRadius; cz <= MAP.chunkRadius; cz++) for (let cx = -MAP.chunkRadius; cx <= MAP.chunkRadius; cx++) blocks.push([cx, cz]);
-  const ring = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z));
-  // The first camp is a short walk from the start, the other on the far side of it.
-  const [ax, az] = r.pick(blocks.filter(([x, z]) => ring(x, z) === 2 || (x !== 0 && z !== 0 && ring(x, z) === 1)));
-  const [bx, bz] = r.pick(blocks.filter(([x, z]) => ring(x, z) === 3 && x * ax + z * az < 0));
-  const camps: Camp[] = [
-    { cx: ax, cz: az, design: 'evacuation', turn: r.int(0, 3) },
-    { cx: bx, cz: bz, design: 'base', turn: r.int(0, 3) },
-  ];
+  const cells = Array.from({ length: MAP.chunkRadius * 2 + 1 }, (_, i) => i - MAP.chunkRadius);
+  const blocks = cells.flatMap((cz) => cells.map((cx): [number, number] => [cx, cz]));
+  // How many blocks the start is from the camp's nearest one: never on it, never beside it, always a short walk.
+  const away = (c: number) => (c > 0 ? c : c < -1 ? -1 - c : 0);
+  const [ax, az] = r.pick(blocks.filter(([x, z]) => Math.max(away(x), away(z)) === 2 && inCity(x + 1) && inCity(z + 1)));
+  const camp: Camp = { cx: ax, cz: az, turn: r.int(0, 3) };
 
   const designs = Object.keys(CHECKPOINTS) as CheckpointDesign[];
   const checkpoints: Checkpoint[] = [];
-  const add = (road: { cx: number; cz: number; alongX: boolean }) =>
-    checkpoints.push({ ...road, design: designs[checkpoints.length % designs.length]!, turned: r.chance(0.5), lit: checkpoints.length < 2 || r.chance(0.5) });
-  add(roadTowardsStart(ax, az));
-  add(roadTowardsStart(bx, bz));
+  const add = (road: { cx: number; cz: number; alongX: boolean; turned?: boolean }) =>
+    checkpoints.push({ cx: road.cx, cz: road.cz, alongX: road.alongX, design: designs[checkpoints.length % designs.length]!, turned: road.turned ?? r.chance(0.5), lit: checkpoints.length < 2 || r.chance(0.5) });
+  // Two on the streets to its gates, those the survivor is likeliest to come by.
+  approaches(camp)
+    .filter((q) => inCity(q.cx) && inCity(q.cz) && inCity(q.alongX ? q.cz + 1 : q.cx + 1))
+    .sort((p, q) => Math.hypot(...middle(p)) - Math.hypot(...middle(q)))
+    .slice(0, 2)
+    .forEach(add);
   while (checkpoints.length < CHECKPOINT_COUNT) {
     // Each of the others as far from all there is as chance allows, and not at the start's door.
     const roads = blocks
@@ -218,11 +333,11 @@ function plan(seed: number): Places {
       .filter((q) => (q.alongX ? inCity(q.cz + 1) : inCity(q.cx + 1)))
       .filter((q) => {
         const [x, z] = middle(q);
-        return Math.hypot(x, z) > 1.4 && Math.hypot(x, z) < 3.6 && [...checkpoints.map(middle), ...camps.map((c) => [c.cx, c.cz] as const)].every(([u, v]) => Math.hypot(x - u, z - v) > 2);
+        return Math.hypot(x, z) > 1.4 && Math.hypot(x, z) < 3.6 && Math.hypot(x - ax - 0.5, z - az - 0.5) > 2.6 && checkpoints.map(middle).every(([u, v]) => Math.hypot(x - u, z - v) > 2);
       });
     add(r.pick(roads));
   }
-  return { camps, checkpoints };
+  return { camp, checkpoints };
 }
 
 let known: { seed: number; places: Places } | null = null;
@@ -233,7 +348,13 @@ export function placesOf(seed: number): Places {
   return known.places;
 }
 
-export const campAt = (seed: number, cx: number, cz: number): Camp | null => placesOf(seed).camps.find((c) => c.cx === cx && c.cz === cz) ?? null;
+/** The quarter of the camp on the chunk (cx, cz), if it is one of its four. */
+export function campAt(seed: number, cx: number, cz: number): CampQuarter | null {
+  const { camp } = placesOf(seed);
+  const [i, j] = [cx - camp.cx, cz - camp.cz];
+  if (i < 0 || i > 1 || j < 0 || j > 1) return null;
+  return { camp, x: i === 0 ? CHUNK_SIZE : 0, z: j === 0 ? CHUNK_SIZE : 0 };
+}
 
 export const checkpointAt = (seed: number, cx: number, cz: number, alongX: boolean): Checkpoint | null =>
   placesOf(seed).checkpoints.find((c) => c.cx === cx && c.cz === cz && c.alongX === alongX) ?? null;

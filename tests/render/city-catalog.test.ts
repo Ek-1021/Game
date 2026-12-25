@@ -48,7 +48,7 @@ describe('city galleries for the lab', () => {
   });
 
   it('builds a whole city block of the asked kind, centred on the origin', () => {
-    for (const kind of ['buildings', 'park', 'plaza', 'parking', 'rubble']) {
+    for (const kind of ['buildings', 'park', 'plaza', 'parking', 'rubble', 'camp']) {
       const root = chunkGallery(kind, stuff);
       expect(root.userData.kind).toBe(kind);
       // Chunk-local [0, 40] lands on [-20, 20]; the ground spans the block.

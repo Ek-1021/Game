@@ -17,8 +17,8 @@ DARK, OLIVE, ROPE, TIMBER = '#26251f', '#6b6a55', '#8d8470', '#8b7a60'
 IN = '#1b1a16'
 
 
-def skin(body, name, tall=None, half=None):
-    """Each face of a hull shows the view it faces most (`<name>_side/_top/_front/_rear`)."""
+def skin(body, name, tall=None, half=None, end=None):
+    """Each face of a hull shows the view it faces most (`<name>_side/_top/_front/_rear`); `end(p)`: the place for both ends instead."""
     tall, half = tall or body.tall, half or body.half_w
 
     def look(c, n):
@@ -26,8 +26,19 @@ def skin(body, name, tall=None, half=None):
             return [on(f'{name}_side', p.z - body.z0, tall - p.y) for p in c]
         if n.y > .42 or n.y < -.7:
             return [on(f'{name}_top', p.z - body.z0, half - p.x) for p in c]
+        if end:
+            return [end(p) for p in c]
         return [on(f'{name}_front' if n.z > 0 else f'{name}_rear', p.x + half, tall - p.y) for p in c]
     return look
+
+
+def plate_no(s, view, body, z, y, w, h, x_at, tall=None, layer='hangar'):
+    """Both sides of a body show the same picture, so on its left the number would read backwards: a plate screwed on there, with
+    its number the right way round. `x_at(y)`: how far out the wall is."""
+    tall = tall or body.tall
+    n, m = w / 2, h / 2
+    s.sheet(lambda u, v: V((x_at(y - m + h * v) + .012, y - m + h * v, z + n - w * u)), 1, 1, layer, two=False, tag='paint',
+            look=lambda c, k: [on(view, 2 * z - p.z - body.z0, tall - p.y) for p in c])
 
 
 def ring(half):
@@ -573,17 +584,25 @@ def fence(s, bent=0.0):
 TW, TL, EAVE, RIDGE = 2.70, 3.60, 1.72, 3.02          # half its width and length, the heights of its eaves and ridge
 
 
+def sag(z):
+    return .06 * (.5 - .5 * math.cos((z / TL * 1.5 + .5) * 2 * math.pi))
+
+
+def tent_roof(q, worn=0.0):
+    """One slope: u along the ridge, v from the eaves up."""
+    def roof(u, v):
+        z = (u - .5) * 2 * (TL + .06) * -q
+        x = TW + .10 - v * (TW + .10)
+        y = EAVE - .06 + (RIDGE - EAVE + .06) * v - sag(z) * (.4 + math.sin(math.pi * v) * 1.3) - worn * max(0, 1 - ((z - 1.4) / 1.0) ** 2) * v
+        return V((q * x, y, z))
+    return roof
+
+
 def tent(s, worn=0.0):
     """A squad tent 5.4 × 7.2 m along z. Its roof hangs a little between the poles; ropes and pegs hold it out."""
-    sag = lambda z: .06 * (.5 - .5 * math.cos((z / TL * 1.5 + .5) * 2 * math.pi))
     n = 12
     for q in (-1, 1):
-        def roof(u, v, q=q):                                   # u along the ridge, v from the eaves up
-            z = (u - .5) * 2 * (TL + .06) * -q
-            x = TW + .10 - v * (TW + .10)
-            y = EAVE - .06 + (RIDGE - EAVE + .06) * v - sag(z) * (.4 + math.sin(math.pi * v) * 1.3) - worn * max(0, 1 - ((z - 1.4) / 1.0) ** 2) * v
-            return V((q * x, y, z))
-        s.sheet(roof, n, 5, 'army', soft=70, tag='paint', look=lambda c, m: [on('tent_roof', min(7.19, max(.01, p.z + 3.6)), min(3.09, max(.01, math.hypot(p.x, (RIDGE - EAVE) / TW * p.x)))) for p in c])
+        s.sheet(tent_roof(q, worn), n, 5, 'army', soft=70, tag='paint', look=lambda c, m: [on('tent_roof', min(7.19, max(.01, p.z + 3.6)), min(3.09, max(.01, math.hypot(p.x, (RIDGE - EAVE) / TW * p.x)))) for p in c])
 
         def side(u, v, q=q):
             z = (u - .5) * 2 * TL * -q
@@ -631,7 +650,7 @@ def stretcher(s, kind):
         s.box((.30, .09, .46), (-.78, .45, 0), (0, .06, 0), 'cloth', '#a59f8f', bevel=.035)
     elif kind == 1:
         s.box((.30, .09, .46), (-.78, .45, 0), (0, .1, 0), 'cloth', '#a59f8f', bevel=.035)
-        s.sheet(lambda u, v: V((.95 - u * 1.15, .425 + .03 * abs(math.sin(u * 9 + v * 4)) + .05 * (u > .9), (v - .5) * .84 - .06)) + V((0, -.16 * max(0, abs(v - .5) - .36) / .14, 0)), 7, 6, 'army', two=True, look=canvas_on(lambda p: p.x + 1, lambda p: p.z + 1), tint='#d8d0c4')
+        s.sheet(lambda u, v: V((.95 - u * 1.15, .425 + .03 * abs(math.sin(u * 9 + v * 4)) + .05 * (u > .9), (v - .5) * .84 - .06)) + V((0, -.16 * max(0, abs(v - .5) - .36) / .14, 0)), 7, 6, 'army', two=True, look=canvas_on(lambda p: p.x + 1, lambda p: p.z + 1), tint='#77725f')
     else:
         def body(u, v):
             x, w = (.5 - u) * 1.96, (v - .5) * .86
@@ -639,7 +658,7 @@ def stretcher(s, kind):
             trunk = math.exp(-(w / .20) ** 2) * (.17 if x < .15 else .11) * min(1, (1.0 - abs(x)) * 4)
             feet = math.exp(-((x - .84) / .08) ** 2 - (w / .15) ** 2) * .11
             return V((x, .415 + max(head, trunk, feet) - .20 * max(0, abs(v - .5) - .38) / .12, w))
-        s.sheet(body, 12, 8, 'army', two=True, look=lambda c, n: [on('sheet_cover', min(2.09, max(.01, 1.05 + p.x)), min(.89, max(.01, .45 - p.z))) for p in c])
+        s.sheet(body, 12, 8, 'army', two=True, look=lambda c, n: [on('sheet_cover', min(2.09, max(.01, 1.05 + p.x)), min(.89, max(.01, .45 - p.z))) for p in c], tint='#8d9478')
 
 
 @piece()

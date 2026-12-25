@@ -157,6 +157,9 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   yanına girince ya da vurulunca patlar, diğer zombilere zarar vermez; **Azman** (5. dakikadan) yavaş ama çok
   güçlüdür ve zamanla güçlenir, yumruklarını yere vurup çevresine hasar verir; vuracağı yer kırmızı halkayla
   görünür. Dev her zaman Azman'dan güçlüdür.
+- **Özel yerler:** her şehirde ordunun bıraktığı bir yerleşke ve 4 yol kontrol noktası var, yerleri her oyunda değişir. Yerleşke dört
+  bloğu ve aralarındaki yolları kapatır, başlangıca iki blok uzaktadır: karargâh, zırhlı araçlar, sahra hastanesi, helikopter
+  pisti. Dört kapısından ve dört gediğinden girilir; zombiler de girer.
 
 **Meydan okumalar**
 

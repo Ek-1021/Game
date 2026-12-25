@@ -13,7 +13,10 @@ function bounds(g: BufferGeometry): Box3 {
 const size = (b: Box3) => b.getSize(new Vector3());
 
 /** Triangles a type may have where that is more than usual. */
-const MOST: Partial<Record<PropType, number>> = { car: 1500, van: 1500, carBurnt: 1750, bench: 900, fountain: 1550, deadTree: 1400, dumpster: 1400, rubblePile: 1200, wallRuin: 1700 };
+const MOST: Partial<Record<PropType, number>> = { car: 1500, van: 1500, carBurnt: 1750, bench: 900, fountain: 1550, deadTree: 1400, dumpster: 1400, rubblePile: 1200, wallRuin: 1700, apc: 2500, patrol: 1600, armyTruck: 1250, tank: 3400, helicopter: 1850, sandbags: 1650 };
+
+/** How deep (m) a type stands in the ground where that is more than a hair: what has sunk in or leans. */
+const SUNK: Partial<Record<PropType, number>> = { dragonTooth: 0.11, gabion: 0.16 };
 
 describe('prop contract', () => {
   for (const type of PROP_TYPES) {
@@ -26,7 +29,7 @@ describe('prop contract', () => {
         expect(tris, `${type}/${v} triangles`).toBeGreaterThan(0);
         expect(tris, `${type}/${v} triangles`).toBeLessThanOrEqual(MOST[type] ?? 900);
         const b = bounds(g);
-        expect(b.min.y, `${type}/${v} below ground`).toBeGreaterThanOrEqual(-0.03);
+        expect(b.min.y, `${type}/${v} below ground`).toBeGreaterThanOrEqual(-(SUNK[type] ?? 0.03));
         const again = propAlone(kit, type, v, new Rng(5), sizeArg);
         expect(Array.from(again.getAttribute('position').array)).toEqual(Array.from(g.getAttribute('position').array));
       }

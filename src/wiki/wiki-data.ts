@@ -73,7 +73,7 @@ import {
 import { lootChances } from '../sim/crate-sim';
 import { GAME_VERSION } from '../config/version';
 import { BLOCK_KINDS, BLOCK_KIND_WEIGHTS, CHUNK_SIZE, type DrawnKind } from '../sim/city-layout';
-import { CAMPS, CHECKPOINT_COUNT } from '../sim/special-places';
+import { CHECKPOINT_COUNT } from '../sim/special-places';
 import { xpToNext } from '../sim/leveling';
 import { computeStats, gunMaxLevel, initialLevels, NO_ATTACHMENTS, NO_SUPPLY, pierceOf, type UpgradeLevels } from '../sim/stats';
 import { cardRarity, cardWeight, DEAL_COUNT, dealPool, type RollOptions, type UpgradeChoice } from '../sim/upgrades';
@@ -619,7 +619,6 @@ export interface MapInfo {
   crossSec: number;
   blocks: BlockRow[];
   /** The army's special places in every city. */
-  camps: number;
   checkpoints: number;
 }
 
@@ -632,7 +631,6 @@ export function mapInfo(): MapInfo {
     area: side * side,
     crossSec: side / PLAYER.moveSpeed,
     blocks: blockRows(),
-    camps: Object.keys(CAMPS).length,
     checkpoints: CHECKPOINT_COUNT,
   };
 }

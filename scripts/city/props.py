@@ -22,7 +22,7 @@ from vehicles import HATCH, SEDAN, VAN
 
 PIECES = {}
 SIZE = PAGE / PPM                     # metres the page of things covers
-VIEW = {k: v for page in ('things', 'army') for k, v in json.load(open(f'{WORK}/{page}.json')).items()}
+VIEW = {k: v for page in ('things', 'army', 'hangar') for k, v in json.load(open(f'{WORK}/{page}.json')).items()}
 
 
 def piece(**flags):
@@ -1173,7 +1173,7 @@ def build(names=None):
 def main(names):
     path = f'{WORK}/part.bin' if names else f'{WORK}/props.bin'
     pieces = build(names or None)
-    write(pieces, path, scale=1 / 5000)                     # (street lamps are six metres tall)
+    write(pieces, path, scale=1 / 3400)                     # (the helicopter's tail lies 9.5 m from its middle)
     if not names:
         write_heaps(pieces)
     count, bad, head = check(path)
@@ -1184,5 +1184,6 @@ def main(names):
 
 if __name__ == '__main__':
     import army                     # noqa: F401  (it adds its own to the module `props`, so that one is run)
+    import hangar                   # noqa: F401
     import props
     props.main(sys.argv[1:])

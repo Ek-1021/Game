@@ -25,10 +25,10 @@ dosyası oyuna girmez.
 | `walls.py [ad …]` | Duvar, çatı ve iç yüzeyler: tuğla, sıva, beton panel, zift, karo, parke, duvar kâğıdı, metal, sac |
 | `decals.py [marks] [stains]` | İki sayfa iz: yol izleri (çatlak, çukur, yama, boya, yağ, kırık beton) ve duvar izleri (is, sarmaşık, yazı, ilan) |
 | `openings.py [windows\|fronts [ad …]]` | İki sayfa: pencereler, dükkân önleri (Blender'da kurulup önden çekilir) |
-| `things.py [ad …]` | `things` sayfası: araçların ve sokak eşyalarının beş yönden resmi. Çizimleri `vehicles.py` ve `street.py`'de |
+| `things.py [ad …]` | `things` sayfası: araçların ve sokak eşyalarının beş yönden resmi. Çizimleri `vehicles.py` ve `street.py`'de. `army` ve `hangar` sayfalarını da boyar (`army_views.py`, `hangar_views.py`) |
 | `leaves.py` | `leaves` sayfası: yaprak dalları, iğne yaprak, kuru ot, ağaç kabuğu |
 | `kit.py [ad …]` | Binaların 54 parçası: balkon, kırık duvar üstü, kopmuş döşeme kenarı, çatı eşyası, moloz, mobilya |
-| `props.py [ad …]` | Sokaktaki 60 parça: araçlar, lambalar, trafik ışıkları, bariyer, moloz, yıkık duvar, ağaç, çeşme. Bitkiler `nature.py`'de |
+| `props.py [ad …]` | Sokaktaki 60 parça: araçlar, lambalar, trafik ışıkları, bariyer, moloz, yıkık duvar, ağaç, çeşme. Bitkiler `nature.py`'de, askeriyenin çadırları, engelleri ve araçları `army.py`'de, tank, helikopter ve konteyner `hangar.py`'de |
 | `pack.py` | Hepsini `src/assets/city/`'ye yazar: her resim 1024 ve 512 piksel (`.s`), `kit.bin`, `props.bin`, `pictures.json`. Sonunda `shades.mjs`'i çalıştırır |
 | `shades.mjs` | Her parçaya gölge için ikinci, kaba bir üçgen listesi ekler (en çok 2,5 cm sapma) |
 | `old-models.mjs <grup …>` | Seçilen eşyaları beta 1.5'teki modellerine döndürür |
@@ -36,7 +36,7 @@ dosyası oyuna girmez.
 - `kit.py` ve `props.py`: ad verilirse yalnız o parçalar `.models/city/part.bin`'e yazılır, `bl_preview.py` onu gösterir. Oyuna girmesi için
   betik adsız çalıştırılır (`props.py` ≈ 2 dk), sonra `pack.py`.
 - `pack.py` `.models/city/`'de bulunmayan sayfaya dokunmaz: tek bir sayfayı boyayıp paketlemek yeter, bütün şehri baştan yapmak gerekmez.
-- **Diller:** üstünde yazı olan sayfalar (`layers.json`'da `spoken`: `fronts`, `marks`, `stains`) iki kez boyanır, `-tr` ve `-en`. Oyun yalnız
+- **Diller:** üstünde yazı olan sayfalar (`layers.json`'da `spoken`: `fronts`, `marks`, `stains`, `army`) iki kez boyanır, `-tr` ve `-en`. Oyun yalnız
   oynanan dilinkini indirir. Yazılar bir sahne metnidir, birebir çeviri gerekmez.
 - **Çarpışma:** molozun kutuları `props.py`'den çıkar (`src/sim/heaps.json`), yıkık duvarınki tersine elle yazılıdır ve model ona göre kurulur
   (`src/sim/ruins.json`). Öbürleri `src/sim/prop-shapes.ts`'te; `tests/render/prop-shapes.test.ts` modelle uyuşmalarını denetler.

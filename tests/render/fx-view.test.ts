@@ -1,7 +1,7 @@
 import { Scene } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { FrameContext } from '../../src/app/app';
-import { LAMP_HEADS } from '../../src/render/art/props';
+import { FLOOD_HEAD, LAMP_HEADS } from '../../src/render/art/props';
 import { TANK, TANK_SLAM, WEAPONS } from '../../src/config/balance';
 import { FX } from '../../src/render/fx/fx-config';
 import { FxView, litSpotsOf } from '../../src/render/fx-view';
@@ -255,7 +255,8 @@ describe('litSpotsOf', () => {
             expect(s.y).toBe(FX.lamps.fire.height);
           } else {
             streets++;
-            expect(LAMP_HEADS.map((h) => h.y)).toContain(s.y);
+            if (s.kind === 'flood') expect(s.y).toBe(FLOOD_HEAD.y);
+            else expect(LAMP_HEADS.map((h) => h.y)).toContain(s.y);
           }
         }
       }

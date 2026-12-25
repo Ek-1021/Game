@@ -23,6 +23,9 @@ export const PROP_CATEGORIES: Record<string, readonly SolidProp[]> = {
   street: ['streetlight', 'trafficLight', 'barrier', 'cone', 'bench', 'booth', 'hydrant'],
   nature: ['tree', 'deadTree', 'bush', 'planter', 'fountain'],
   junk: ['dumpster', 'trashBags', 'fireBarrel', 'debris', 'rubblePile', 'wallRuin'],
+  army: ['tank', 'apc', 'patrol', 'armyTruck', 'helicopter'],
+  defences: ['hedgehog', 'dragonTooth', 'blastWall', 'gabion', 'sandbags', 'razorWire', 'boomGate', 'crowdFence'],
+  camp: ['tent', 'canopy', 'container', 'watchtower', 'lightTower', 'generator', 'windsock', 'armyCrates', 'cot', 'campTable', 'luggage', 'armySign', 'toilet'],
 };
 
 /** Gallery layout (m): gap between items and the size shown for sized props. */
@@ -158,7 +161,7 @@ function chunkOfKind(kind: BlockKind) {
 
 /** A whole city block of one kind, centred on the origin. */
 export function chunkGallery(kind: string, stuff: CityStuff): Group {
-  const kinds: readonly BlockKind[] = ['buildings', 'park', 'plaza', 'parking', 'rubble'];
+  const kinds: readonly BlockKind[] = ['buildings', 'park', 'plaza', 'parking', 'rubble', 'camp'];
   const k = (kinds as readonly string[]).includes(kind) ? (kind as BlockKind) : 'buildings';
   const layout = chunkOfKind(k);
   const geo = buildChunkGeometry(layout, stuff.kit);

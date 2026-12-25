@@ -11,10 +11,10 @@
  * The marks a layout asks for by name (crosswalks, manholes, parking lines,
  * cracks, puddles) are drawn here too.
  */
-import { HELIPAD } from '../../sim/special-places';
+import { HELIPAD, turned } from '../../sim/special-places';
 import { CITY_TINTS } from '../../config/palette';
 import { hash2, Rng } from '../../core/rng';
-import { ASPHALT, CHUNK_SIZE, Cell, type ChunkLayout, localIndex } from '../../sim/city-layout';
+import { ASPHALT, CHUNK_SIZE, Cell, type ChunkLayout, innerSides, localIndex } from '../../sim/city-layout';
 import { type Kit, pieceOf } from '../city/kit';
 import { blend, MeshBuilder, shade, type Tint, WHITE } from '../city/mesh-builder';
 import { LAYER, type PictureName, PICTURES, sizeOf } from '../city/pictures';
@@ -119,7 +119,9 @@ class GroundBuilder {
   readonly fountain: { x: number; z: number } | null;
   readonly puddles: { x: number; z: number; r: number }[];
   readonly rng: Rng;
-  /** The landing pad of a camp that has one. */
+  /** The sides (north, south, west, east) whose street lies inside the camp. */
+  readonly inner: readonly boolean[];
+  /** The camp's landing pad, if it lies on this block. */
   readonly pad: { x: number; z: number } | null;
 
   constructor(
@@ -131,16 +133,25 @@ class GroundBuilder {
     this.ox = layout.cx * S;
     this.oz = layout.cz * S;
     this.rng = new Rng(hash2(layout.cx, layout.cz, 0x7a3e));
-    this.pad = layout.camp?.design === 'evacuation' ? this.inCamp(HELIPAD.u, HELIPAD.v) : null;
+    this.inner = innerSides(layout.camp);
+    this.pad = this.landingPad();
     const f = layout.props.find((p) => p.type === 'fountain');
     this.fountain = f ? { x: f.x - this.ox, z: f.z - this.oz } : null;
     this.puddles = layout.props.filter((p) => p.type === 'puddle').map((p) => ({ x: p.x - this.ox, z: p.z - this.oz, r: 1.1 * p.scale }));
   }
 
-  /** A place of the camp's plan (from its middle, before it was turned) on this block. */
-  inCamp(u: number, v: number): { x: number; z: number } {
-    const a = ((this.layout.camp?.turn ?? 0) * Math.PI) / 2;
-    return { x: S / 2 + u * Math.cos(a) + v * Math.sin(a), z: S / 2 + v * Math.cos(a) - u * Math.sin(a) };
+  landingPad(): { x: number; z: number } | null {
+    const { camp } = this.layout;
+    if (!camp) return null;
+    const [dx, dz] = turned(camp.camp, HELIPAD.u, HELIPAD.v);
+    const [x, z] = [camp.x + dx, camp.z + dz];
+    return x > 0 && x < S && z > 0 && z < S ? { x, z } : null;
+  }
+
+  /** Does this place lie within `deep` metres of an edge of the chunk along which one of the camp's own streets runs? */
+  within(lx: number, lz: number, deep: number): boolean {
+    const [n, s, w, e] = this.inner;
+    return (n! && lz < deep) || (s! && lz > S - deep) || (w! && lx < deep) || (e! && lx > S - deep);
   }
 
   /** The two surfaces that meet in a region. */
@@ -176,9 +187,12 @@ class GroundBuilder {
     let wet = ramp(0.6, 0.95, noise(wx, wz, 5, 0x91)) * 0.62 + fine * 0.06;
     for (const p of this.puddles) wet = Math.max(wet, 0.95 - 0.55 * (Math.hypot(lx - p.x, lz - p.z) / p.r));
     if (region === 'road') {
+      const trodden = this.within(lx, lz, ASPHALT + 0.01);
       const across = Math.min(Math.abs(localOf(lx + ASPHALT) - ASPHALT), Math.abs(localOf(lz + ASPHALT) - ASPHALT));
       const kerb = ramp(1.6, 4, Math.max(across, 0));
       share = 0.12 + 0.34 * ramp(0.55, 0.95, mid) + 0.22 * kerb * fine;
+      // (the camp's own streets: mud carried in on tracks and boots)
+      if (trodden) share = Math.max(share, 0.3 + 0.6 * ramp(0.4, 0.75, slow * 0.5 + mid * 0.5));
       wet = Math.max(wet, 0.42 * kerb + 0.2 * mid);
       tint = blend(tint, [0.86, 0.87, 0.9], 0.3 * slow);
     } else if (region === 'sidewalk') {
@@ -205,9 +219,10 @@ class GroundBuilder {
           wet *= 0.75;
           break;
         case 'camp': {
-          // The two ways through it are where everybody walked and drove; the pad was swept.
-          const lane = Math.min(Math.abs(lx - S / 2), Math.abs(lz - S / 2));
-          share = Math.max(0.95 * ramp(3.4, 1.6, lane + (mid - 0.5) * 2.2), 0.05 + 0.85 * ramp(0.56, 0.72, slow * 0.7 + mid * 0.3));
+          // Along its streets is where everybody walked and drove; the pad was swept.
+          const { x = 0, z = 0 } = this.layout.camp ?? {};
+          const lane = Math.min(Math.abs(lx - x), Math.abs(lz - z));
+          share = Math.max(0.95 * ramp(9.5, 6, lane + (mid - 0.5) * 4), 0.05 + 0.85 * ramp(0.56, 0.72, slow * 0.7 + mid * 0.3));
           tint = shade(blend(tint, [1.02, 0.95, 0.82], 0.5 * slow), 0.52 + 0.1 * mid);
           if (this.pad) {
             // Sealed black before its signs were painted on.
@@ -281,7 +296,9 @@ class GroundBuilder {
     for (let z = 0; z < S; z++) {
       for (let x = 0; x < S; x++) {
         if (this.atBuilding(x + 0.5, z + 0.5, -0.51)) continue;
-        const r = regionOf(x + 0.5, z + 0.5);
+        // (inside the camp the pavement went under with the yards)
+        const own = regionOf(x + 0.5, z + 0.5);
+        const r = own === 'sidewalk' && this.within(x + 0.5, z + 0.5, SIDEWALK_IN) ? 'block' : own;
         const [a, b, c, d] = [corner(r, x, z), corner(r, x, z + 1), corner(r, x + 1, z + 1), corner(r, x + 1, z)];
         this.ground.tri(a, b, c);
         this.ground.tri(a, c, d);
@@ -520,16 +537,18 @@ class GroundBuilder {
     }
   }
 
-  /** Tyre tracks along both ways, oil where engines stood, and the landing pad: a ring and an H. */
+  /** Tyre tracks along its streets, oil where engines stood, and the landing pad: a ring and an H. */
   campMarks(): void {
     const r = this.rng;
     const mud: Tint = [0.5, 0.42, 0.33];
+    const { x: mx = 0, z: mz = 0 } = this.layout.camp ?? {};
     for (const vertical of [false, true]) {
-      for (const lane of [-1.35, 0.55]) {
-        for (let t = 7.5; t < S - 7; t += 3.1) {
+      for (const lane of [0.9, 1.7, 4.9]) {
+        const axis = vertical ? mx : mz;
+        for (let t = 7.5; t < S - 4; t += 3.1) {
           if (r.chance(0.2)) continue;
           for (const wheel of [0, 0.95]) {
-            const o = S / 2 + lane + wheel + r.range(-0.08, 0.08);
+            const o = Math.abs(axis - lane - wheel - r.range(-0.08, 0.08));
             this.mark('skid', vertical ? o : t, vertical ? t : o, (vertical ? Math.PI / 2 : 0) + r.range(-0.04, 0.04), { opacity: r.range(0.3, 0.65), tint: mud, mirror: r.chance(0.5) });
           }
         }
@@ -543,16 +562,16 @@ class GroundBuilder {
     const pad = this.pad;
     if (!pad) return;
     const paint = { tint: CITY_TINTS.padPaint };
-    const n = 22;
+    const n = 44;
     const side = (2 * HELIPAD.r * Math.PI) / n;
     for (let k = 0; k < n; k++) {
       const a = ((k + 0.5) / n) * Math.PI * 2;
-      this.mark('bar', pad.x + Math.sin(a) * HELIPAD.r, pad.z + Math.cos(a) * HELIPAD.r, a + Math.PI / 2, { ...paint, w: 0.42, h: side * 1.03, opacity: r.range(0.85, 1), mirror: r.chance(0.5) });
+      this.mark('bar', pad.x + Math.sin(a) * HELIPAD.r, pad.z + Math.cos(a) * HELIPAD.r, a + Math.PI / 2, { ...paint, w: 0.5, h: side * 1.03, opacity: r.range(0.85, 1), mirror: r.chance(0.5) });
     }
     // To be read by the camera, whichever way the camp lies. Painted twice over: what one coat lost the other kept.
     for (const mirror of [false, true]) {
-      for (const s of [-1, 1]) this.mark('bar', pad.x + s * 1.05, pad.z, mirror ? Math.PI : 0, { ...paint, w: 0.7, h: 3.6, mirror });
-      this.mark('bar', pad.x, pad.z, mirror ? -Math.PI / 2 : Math.PI / 2, { ...paint, w: 0.7, h: 1.6, mirror });
+      for (const s of [-1, 1]) for (const k of [-1, 1]) this.mark('bar', pad.x + s * 2.1, pad.z + k * 1.55, mirror ? Math.PI : 0, { ...paint, w: 1.1, h: 3.15, mirror });
+      this.mark('bar', pad.x, pad.z, mirror ? -Math.PI / 2 : Math.PI / 2, { ...paint, w: 1.1, h: 3.3, mirror });
     }
   }
 

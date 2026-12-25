@@ -8,7 +8,7 @@
  */
 import { Rng, hash2 } from '../core/rng';
 import { bounds, buildingCollider, overlapsRect, propColliders, shifted, type Collider } from './colliders';
-import { type Camp, CAMPS, campAt,  CHECKPOINTS, checkpointAt, FLOOD, type Item } from './special-places';
+import { beforeBreach, CAMP, campAt, type CampQuarter, CHECKPOINTS, checkpointAt, FLOOD, type Item, turned } from './special-places';
 
 export const CHUNK_SIZE = 40;
 export const ASPHALT = 4;
@@ -67,6 +67,10 @@ export type PropType =
   | 'armySign'
   | 'toilet'
   | 'luggage'
+  | 'tank'
+  | 'helicopter'
+  | 'container'
+  | 'windsock'
   | 'manhole'
   | 'crosswalk'
   | 'crack'
@@ -116,8 +120,8 @@ export interface ChunkLayout {
   cx: number;
   cz: number;
   kind: BlockKind;
-  /** The army's camp on this block, if it is one (special-places.ts). */
-  camp: Camp | null;
+  /** The quarter of the army's camp on this block, if there is one (special-places.ts). */
+  camp: CampQuarter | null;
   /** What the layout reserved per cell (placement and ground shading). */
   cells: Uint8Array;
   props: PropPlacement[];
@@ -263,13 +267,17 @@ function placeItem(b: ChunkBuilder, type: PropType, lx: number, lz: number, rot:
   if (type === 'lightTower') b.light(lx + Math.sin(rot) * FLOOD.reach, lz + Math.cos(rot) * FLOOD.reach, lit, 'flood');
 }
 
-/** The army's camp fills its block: a design seen from its middle, turned by quarters. */
-function buildCamp(b: ChunkBuilder, { design, turn }: Camp): void {
-  const [c, s] = [Math.round(Math.cos((turn * Math.PI) / 2)), Math.round(Math.sin((turn * Math.PI) / 2))];
-  for (const [type, u, v, yaw = 0, variant = 0] of CAMPS[design]) {
-    placeItem(b, type, CHUNK_SIZE / 2 + u * c + v * s, CHUNK_SIZE / 2 + v * c - u * s, yaw + (turn * Math.PI) / 2, variant, true);
+/** What of the army's camp stands on this chunk: its plan goes out from a crossing, one of the chunk's corners. */
+function buildCamp(b: ChunkBuilder, { camp, x, z }: CampQuarter): void {
+  for (const [type, u, v, yaw = 0, variant = 0] of CAMP) {
+    const [dx, dz] = turned(camp, u, v);
+    if (dx < 0 !== x > 0 || dz < 0 !== z > 0) continue;
+    placeItem(b, type, x + dx, z + dz, yaw + (camp.turn * Math.PI) / 2, variant, true);
   }
 }
+
+/** The sides of a chunk (north, south, west, east) where a street runs inside the camp. */
+export const innerSides = (camp: CampQuarter | null): readonly boolean[] => (camp ? [camp.z === 0, camp.z > 0, camp.x === 0, camp.x > 0] : [false, false, false, false]);
 
 /**
  * This chunk's half of the checkpoint on one of its roads, if there is one there. A design is drawn along the road
@@ -318,11 +326,11 @@ function placeAlong(seg: RoadSegment, t: number, offset: number): [number, numbe
   return seg.alongX ? [t, seg.lane + offset] : [seg.lane + offset, t];
 }
 
-function buildRoads(b: ChunkBuilder, seed: number, places: boolean): void {
+function buildRoads(b: ChunkBuilder, seed: number, places: boolean, inner: readonly boolean[]): void {
   const r = b.rng;
   for (const [side, seg] of SEGMENTS.entries()) {
-    // (where the army has closed the road there are no cars, only what it put there)
-    const closed = places && buildCheckpoint(b, side, seed);
+    // (where the army has closed the road, or built its camp on it, there are no cars, only what it put there)
+    const closed = inner[side] || (places && buildCheckpoint(b, side, seed));
     // Abandoned vehicles: 0–2 per half-road.
     const count = closed ? 0 : r.weightedIndex([40, 42, 18]);
     const used: number[] = [];
@@ -392,11 +400,11 @@ function buildRoads(b: ChunkBuilder, seed: number, places: boolean): void {
     const inX = kx === 0 ? 1 : -1;
     const inZ = kz === 0 ? 1 : -1;
     // Crossing the road that runs along X (spans across Z), just inside the block side.
-    if (sharedChance(wx, wz, 11, seed, 0.55)) {
+    if (!inner[kz === 0 ? 0 : 1] && sharedChance(wx, wz, 11, seed, 0.55)) {
       b.prop('crosswalk', kx + inX * 5.5, kz + inZ * 2, Math.PI / 2, 0);
     }
     // Crossing the road that runs along Z.
-    if (sharedChance(wx, wz, 23, seed, 0.55)) {
+    if (!inner[kx === 0 ? 2 : 3] && sharedChance(wx, wz, 23, seed, 0.55)) {
       b.prop('crosswalk', kx + inX * 2, kz + inZ * 5.5, 0, 0);
     }
   }
@@ -412,11 +420,13 @@ function sidewalkSpots(t: number): [number, number, number][] {
   ];
 }
 
-function buildSidewalks(b: ChunkBuilder): void {
+/** `inner`: the sides that lie inside the army's camp. No lamp of the city's stands there, nor anything of its own clutter. */
+function buildSidewalks(b: ChunkBuilder, inner: readonly boolean[], camp: CampQuarter | null): void {
   const r = b.rng;
+  const kept = (lx: number, lz: number) => camp !== null && beforeBreach(camp.camp, lx - camp.x, lz - camp.z);
   for (const t of [8, 20, 32]) {
-    for (const [lx, lz, rot] of sidewalkSpots(t + r.range(-1.5, 1.5))) {
-      if (!r.chance(0.72)) continue;
+    for (const [side, [lx, lz, rot]] of sidewalkSpots(t + r.range(-1.5, 1.5)).entries()) {
+      if (inner[side] || !r.chance(0.72) || kept(lx, lz)) continue;
       if (b.solid('streetlight', lx, lz, 0.6, 0.6, true, rot, Cell.Low, r.int(0, 1))) {
         const on = r.chance(0.42);
         b.light(lx + Math.sin(rot) * 1.6, lz + Math.cos(rot) * 1.6, on, 'street');
@@ -430,14 +440,16 @@ function buildSidewalks(b: ChunkBuilder): void {
     [4.7, 35.3, -Math.PI * 0.25],
     [35.3, 35.3, Math.PI * 0.25],
   ] as [number, number, number][]) {
+    if (inner[lz < CHUNK_SIZE / 2 ? 0 : 1] || inner[lx < CHUNK_SIZE / 2 ? 2 : 3]) continue;
     if (r.chance(0.3)) b.solid('trafficLight', lx, lz, 0.6, 0.6, true, rot, Cell.Low, r.int(0, 1));
   }
   // Clutter along the four sides.
   for (let side = 0; side < 4; side++) {
+    if (inner[side]) continue;
     const t = r.range(10, 30);
     const spot = sidewalkSpots(t)[side] as [number, number, number];
     const [lx, lz, rot] = spot;
-    const roll = r.next();
+    const roll = kept(lx, lz) ? 1 : r.next();
     if (roll < 0.22) b.solid('trashBags', lx, lz, 1.4, 1.0, side < 2, r.range(0, 6.28), Cell.Low, r.int(0, 2));
     else if (roll < 0.36) b.solid('hydrant', lx, lz, 0.5, 0.5, true, rot, Cell.Low);
     else if (roll < 0.46) b.solid('bench', lx, lz, 1.8, 0.7, side < 2, rot + Math.PI, Cell.Low);
@@ -720,8 +732,8 @@ export function generateChunk(cx: number, cz: number, seed: number, places = tru
   else if (kind === 'parking') buildParking(b);
   else buildRubble(b);
 
-  buildSidewalks(b);
-  buildRoads(b, seed, places);
+  buildSidewalks(b, innerSides(camp), camp);
+  buildRoads(b, seed, places, innerSides(camp));
 
   return assembleChunk(cx, cz, kind, b.cells, b.props, b.buildings, b.lights, camp);
 }
@@ -740,7 +752,7 @@ export function assembleChunk(
   props: PropPlacement[],
   buildings: BuildingSpec[],
   lights: LightSpot[],
-  camp: Camp | null = null,
+  camp: CampQuarter | null = null,
 ): ChunkLayout {
   const colliders: Collider[] = [];
   const x0 = cx * CHUNK_SIZE;

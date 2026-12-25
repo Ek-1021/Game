@@ -68,6 +68,18 @@ onların yazmadıkları var: neden böyle, ne denendi, ne açık.
 - Ağaç yalnız askerin 2,7 m yakınını örtünce yapraklarını döker, 4,1 m içinde örttüğü bir yer kalmayınca geri alır. Odunu hep durur.
 - Gölgeler değişmez: bina oradadır, yalnız gözden çekilmiştir. Odalar loştur (`CITY_LOOK.indoors`), girilecek yer sanılmasın.
 
+## Özel yerler (`src/sim/special-places.ts`)
+
+- Eren'in kararı (2026-12-25): şehri yine kod kurar, içine elle tasarlanmış yerler konur. İlki askeriye. Bir blokluk kamp küçük geldi,
+  yerine 2×2 blokluk tek yerleşke istedi: aradaki yollar duvarın içinde kalır.
+- Yerleri yalnız tohumdan çıkar (`placesOf`), bloklar yine birbirinden bağımsız kurulur. Yerleşke başlangıca tam iki blok uzaktadır ve dört
+  yönden birine dönüktür; iki kontrol noktası onun kapılarına giden yollarda, ikisi şehrin başka yerindedir.
+- Çizimler listedir: `CAMP` (u sağa, v kameraya doğru, metre) ve `CHECKPOINTS`. `tests/sim/special-places.test.ts` eşyaların iç içe
+  girmediğini, her kapı ve gedikten iki metre genişliğinde geçildiğini, içeride kapalı kalan yer olmadığını denetler.
+- Duvarın önündeki kaldırıma gediklerin hizasında sokak eşyası konmaz (`beforeBreach`); yoksa bir çöp kutusu gediği kapatabiliyor.
+- Yarım kalmış eski oyunlar (`run-save`'de `places` yok) eski şehirleriyle açılır.
+- Tıbbi işaret yeşil zeminde beyaz haçtır. Kızılhaç amblemi korunan bir işarettir, kullanılmaz.
+
 ## Denendi, olmadı
 
 | Denenen | Ne oldu | Yerine |
@@ -92,8 +104,9 @@ onların yazmadıkları var: neden böyle, ne denendi, ne açık.
   870 bin; son hâlde (şeritler, kaba gölgeler, dallı ağaçlar) 392 / 559 / 586 bin. Çizim sayısı 39–44, beta 1.5 ile aynı. Yükün büyük
   payı zombilerdir.
 - **Bina bloğu:** bina ve eşya birlikte ortalama 36 bin, en çok 50 bin üçgen; gölgede 15 / 21 bin (`count.mjs`).
+- **Askeri yerleşke:** blok başına ortalama 35 bin, en çok 47 bin üçgen; kontrol noktası olan bir bina bloğu en çok 56 bin (tohum 3).
 - **İlk açılışta inen** (orta ayar, ölçüldü): beta 1.5 7,5 MB, yeni şehirle 21,0 MB; bir kez iner, sonra önbellekten açılır.
-- **İndirme:** şehrin resimleri yüksekte 10,9 MB, orta ve düşükte 2,6 MB (tek dil); parçalar 2,2 MB. Yeni bir sayfa ≈ 0,5 MB (yüksek), ≈ 0,12 MB
+- **İndirme:** şehrin resimleri yüksekte 10,9 MB, orta ve düşükte 2,6 MB (tek dil); parçalar 2,2 MB (özel yerlerle 11,3 / 2,7 / 3,9 MB). Yeni bir sayfa ≈ 0,5 MB (yüksek), ≈ 0,12 MB
   (küçük).
 - **Kare süresi ve ısınma gerçek telefon ya da tablette hiç ölçülmedi.**
 

@@ -41,13 +41,13 @@ describe('the playable square', () => {
       search: for (let cx = -MAP.chunkRadius; cx <= MAP.chunkRadius; cx++) {
         for (let cz = -MAP.chunkRadius; cz <= MAP.chunkRadius; cz++) {
           // All found: the rest of this city cannot take any of it away.
-          if (kinds.size === 5 && fountains >= 2) break search;
+          if (kinds.size === 6 && fountains >= 2) break search;
           const c = generateChunk(cx, cz, seed);
           kinds.add(c.kind);
           fountains += c.props.filter((p) => p.type === 'fountain').length;
         }
       }
-      expect([...kinds].sort(), `seed ${seed}`).toEqual(['buildings', 'park', 'parking', 'plaza', 'rubble']);
+      expect([...kinds].sort(), `seed ${seed}`).toEqual(['buildings', 'camp', 'park', 'parking', 'plaza', 'rubble']);
       expect(fountains, `seed ${seed}`).toBeGreaterThanOrEqual(2);
     }
   });

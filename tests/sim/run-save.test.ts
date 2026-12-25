@@ -176,7 +176,7 @@ describe('a run saved and loaded', () => {
         "now": "assisted bestRound invulnerable kills lastStepAt nextEnemyId nextFireId nextOrbId pendingLevels raceKills raceStep rerollsLeft time",
         "orb": "age alive id magnet prevX prevZ vacuum value vx vz x z",
         "player": "aimX aimZ aiming ammo animPhase attachments facing fireCooldown hp iframes levels maxHp nightLook offhand prevX prevZ regenWait reloadLeft reviveShield reviveUsed rounds vx vz weapon x xp z",
-        "run": "boosts boss bullets challenge character charges cheats choices crate crateSettings crates difficulty dropping enemies fires flow loot now offer orbs picks player pruneTimer rng seed shots spawner spawning spits state tally target timeOfDay v",
+        "run": "boosts boss bullets challenge character charges cheats choices crate crateSettings crates difficulty dropping enemies fires flow loot now offer orbs picks places player pruneTimer rng seed shots spawner spawning spits state tally target timeOfDay v",
         "tally": "cratesOpened crits damageDealt damageTaken dodges hits shotsFired xpCollected",
         "version": 1,
       }

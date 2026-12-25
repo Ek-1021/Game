@@ -78,7 +78,7 @@ export const CATALOG: Record<string, CatalogEntry> = {
   chunk: {
     build: async (anim) => still(chunkGallery(anim, await cityStuff())),
     note: 'Şehir bloğu — oyundaki gibi kurulmuş tam parça (tohum 7)',
-    anims: ['buildings', 'park', 'plaza', 'parking', 'rubble'],
+    anims: ['buildings', 'park', 'plaza', 'parking', 'rubble', 'camp'],
     pitchDeg: 50,
   },
 };

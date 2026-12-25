@@ -117,6 +117,11 @@ function canopy(b: MeshBuilder, kit: Kit, variant: number): void {
   b.piece(pieceOf(kit, 'canopy_posts'), ORIGIN);
 }
 
+/** Two for the soldiers, the third the field hospital's: pale, with the sign of first aid. */
+function tentOf(b: MeshBuilder, kit: Kit, variant: number): void {
+  b.piece(pieceOf(kit, `tent_${variant + 1}`), { ...ORIGIN, cloth: tintOf(variant === 2 ? PAL.armyCanvasPale : PAL.armyCanvas) });
+}
+
 const SUITCASES = [0x5a4030, 0x3c4a55, 0x6a5a3c] as const;
 function luggage(b: MeshBuilder, kit: Kit, variant: number): void {
   b.piece(pieceOf(kit, `luggage_${variant + 1}`), { ...ORIGIN, cloth: tintOf(SUITCASES[variant]!) });
@@ -177,7 +182,7 @@ export const MODELS = {
   razorWire: plain(['razor_1']),
   boomGate: plain(['boom_gate']),
   crowdFence: plain(['crowd_1', 'crowd_2']),
-  tent: plain(['tent_1', 'tent_2'], PAL.armyCanvas),
+  tent: tentOf,
   canopy,
   cot: plain(['cot_1', 'cot_2', 'cot_3'], PAL.armyCanvas),
   campTable: plain(['desk_1', 'desk_2'], PAL.armyCrate),
@@ -188,4 +193,8 @@ export const MODELS = {
   armySign: plain(['sign_stop', 'sign_evac', 'sign_triage', 'sign_closed']),
   toilet: plain(['toilet'], PAL.toilet),
   luggage,
+  tank: army(['tank']),
+  helicopter: army(['helicopter']),
+  container: army(['container']),
+  windsock: plain(['windsock']),
 } satisfies Record<string, PropModel>;

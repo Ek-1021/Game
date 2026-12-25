@@ -5,8 +5,10 @@ import { LAYER, PICTURES, SURFACES } from '../../../src/render/city/pictures';
 import { CUTAWAY } from '../../../src/render/city/cutaway';
 import { kit, kitBytes } from '../city-stuff';
 
-/** Pieces that may have more triangles than usual: whole cars. */
-const BIG: Record<string, number> = { sedan: 1500, hatch: 1500, van_1: 1500, van_2: 1500, burnt: 1750, signal_2: 800, bench: 900, hydrant: 750, dumpster_1: 800, dumpster_2: 1400, tree_1: 1550, tree_2: 1400, tree_3: 1400, deadtree_1: 1400, deadtree_3: 1100, fountain_1: 1500, fountain_2: 1550 };
+/** Pieces that may have more triangles than usual: whole vehicles, trees, tents. */
+const BIG: Record<string, number> = { sedan: 1500, hatch: 1500, van_1: 1500, van_2: 1500, burnt: 1750, signal_2: 800, bench: 900, hydrant: 750, dumpster_1: 800, dumpster_2: 1400, tree_1: 1550, tree_2: 1400, tree_3: 1400, deadtree_1: 1400, deadtree_3: 1100, fountain_1: 1500, fountain_2: 1550,
+  // The army's: there is one camp in a city, and at most a few of these in a block.
+  apc: 4200, patrol: 2800, truck: 2300, tank: 5400, helicopter: 3250, container: 1050, tent_1: 1450, tent_2: 1300, tent_3: 1400, sandbags_1: 1350, sandbags_2: 2200, gabion_2: 750, razor_1: 900, crates_2: 950, crates_3: 750, light_tower: 900, watchtower: 800, luggage_3: 600, windsock: 600 };
 /** A heap of rubble is a mound with its lumps, bricks and bars. */
 const most = (name: string): number => BIG[name] ?? (name.startsWith('pile_') ? 1300 : 560);
 

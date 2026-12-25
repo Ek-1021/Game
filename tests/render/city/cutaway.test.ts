@@ -111,13 +111,23 @@ describe('Cutaway', () => {
 
   it('thins a tree over whoever stands under it, by its leaves and not from above', () => {
     const c = new Cutaway();
-    c.add(0, 0, [block({ x: 0, z: 1, w: 4, d: 4, tops: [4.8], crown: 1.9 })]);
+    c.add(0, 0, [block({ x: 0, z: 1, w: 4, d: 4, tops: [4.8], crown: 1.9, leaves: true })]);
     stand(c, 20, 20);
     expect(heightOf(c, 1)).toBeGreaterThan(1000);
     stand(c, 0, 0.5);
     expect(c.openAt(0, 1)).toBe(1);
     // What the shader compares each leaf's turn with: every leaf's is above 0, the wood's is 0.
     expect(heightOf(c, 1)).toBe(0);
+  });
+
+  it('takes the roof off an open tent over whoever stands under it, and leaves its posts', () => {
+    const c = new Cutaway();
+    c.add(0, 0, [block({ x: 0, z: 1, w: 4, d: 4, tops: [2.8], crown: 2 })]);
+    stand(c, 20, 20);
+    expect(heightOf(c, 1)).toBeGreaterThan(1000);
+    stand(c, 0, 0.5);
+    expect(c.openAt(0, 1)).toBe(1);
+    expect(heightOf(c, 1)).toBeCloseTo(CUTAWAY.low, 5);
   });
 
   it('leaves a tree its leaves while it hides nothing close to the survivor', () => {

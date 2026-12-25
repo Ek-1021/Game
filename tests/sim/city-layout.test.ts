@@ -66,7 +66,7 @@ describe('generateChunk', () => {
   it('produces every block kind somewhere in a 9×9 area', () => {
     const kinds = new Set<string>();
     for (let cx = -4; cx <= 4; cx++) for (let cz = -4; cz <= 4; cz++) kinds.add(generateChunk(cx, cz, SEED).kind);
-    expect([...kinds].sort()).toEqual(['buildings', 'park', 'parking', 'plaza', 'rubble']);
+    expect([...kinds].sort()).toEqual(['buildings', 'camp', 'park', 'parking', 'plaza', 'rubble']);
   });
 
   it('records each rubble pile footprint size in its scale so the model can match it', () => {

@@ -59,7 +59,7 @@ export const PROP_VARIANTS: Record<SolidProp, number> = {
   razorWire: 1,
   boomGate: 1,
   crowdFence: 2,
-  tent: 2,
+  tent: 3,
   canopy: 2,
   cot: 3,
   campTable: 2,
@@ -70,6 +70,10 @@ export const PROP_VARIANTS: Record<SolidProp, number> = {
   armySign: 4,
   toilet: 1,
   luggage: 3,
+  tank: 2,
+  helicopter: 1,
+  container: 2,
+  windsock: 1,
 };
 
 /**

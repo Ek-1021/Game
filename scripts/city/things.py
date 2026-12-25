@@ -263,6 +263,7 @@ def main(names):
 if __name__ == '__main__':
     import things                   # (the one the views register with: this file runs as __main__)
     import army_views               # noqa: F401
+    import hangar_views             # noqa: F401
     import street                   # noqa: F401
     import vehicles                 # noqa: F401
     things.main(sys.argv[1:])
