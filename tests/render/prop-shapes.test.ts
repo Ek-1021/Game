@@ -217,8 +217,9 @@ describe('prop shapes follow the art', () => {
   });
 
   for (const type of SOLID.filter((t) => !PASSABLE.includes(t))) {
-    it(`${type}: shapes cover the model, hug it and stand as tall as it`, () => {
-      for (let v = 0; v < PROP_VARIANTS[type]; v++) {
+    // One test a variant: the ruined walls come in many sizes, too much for one.
+    for (let v = 0; v < PROP_VARIANTS[type]; v++) {
+      it(`${type}/${v}: shapes cover the model, hug it and stand as tall as it`, () => {
         for (const size of sizesOf(type)) {
           const label = `${type}/${v}${size !== 1 ? ` @${size.toFixed(2)}` : ''}`;
           const g = propAlone(kit, type, v, templateRng(type, v, sizeKeyOf(type, size)), builtSize(type, size));
@@ -231,7 +232,7 @@ describe('prop shapes follow the art', () => {
             worstOut = Math.max(worstOut, Math.min(...shapes.map((s) => distance(s, x, z))));
           }
           expect(worstOut, `${label}: model reaches past its shapes by`).toBeLessThanOrEqual(CONTAIN);
-
+  
           const cols = new Columns(tris);
           const reach = Math.ceil(tight / GRID);
           for (const [si, s] of shapes.entries()) {
@@ -263,8 +264,8 @@ describe('prop shapes follow the art', () => {
             expect(s.top, `${label} shape ${si}: top against model height ${maxCol.toFixed(2)}`).toBeLessThanOrEqual(maxNear + Math.max(0.05, topTol / 2));
           }
         }
-      }
-    });
+      });
+    }
   }
 
   it('scales shapes with uniformly scaled props', () => {
