@@ -4,7 +4,7 @@ Eren'in isteği (2026-12-23): modelleri o bulup gönderir, Claude oyuna ekler. L
 göndermeden hiçbir model değişmez. İngilizce adlar oyunun kendi İngilizce metinleridir (`strings/en.ts`, wiki), çeviri değildir.
 
 **Durum (2026-12-24):** 1–4. bölümler tamam: asker, zombiler, silahlar, ikmal sandığı ve ganimetler yenilendi. 5–10. bölümler (binalar,
-araçlar, sokak eşyaları, moloz, ağaçlar, zemin) Blender ve kodla yapıldı, `claude/gelistirme` dalında Eren'in yayın onayını bekliyor.
+araçlar, sokak eşyaları, moloz, ağaçlar, zemin) Blender ve kodla yapıldı, beta 1.6 ile yayında.
 Kalan: XP küresi (4.5), efektler (11), simgeler (12).
 
 ## Gönderirken
