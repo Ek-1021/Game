@@ -8,6 +8,7 @@
  */
 import { Rng, hash2 } from '../core/rng';
 import { bounds, buildingCollider, overlapsRect, propColliders, shifted, type Collider } from './colliders';
+import { type Camp, CAMPS, campAt,  CHECKPOINTS, checkpointAt, FLOOD, type Item } from './special-places';
 
 export const CHUNK_SIZE = 40;
 export const ASPHALT = 4;
@@ -19,7 +20,8 @@ export const PLAYER_START = { x: 20, z: 20 } as const;
 export const Cell = { Walk: 0, Low: 1, Tall: 2 } as const;
 export type Cell = (typeof Cell)[keyof typeof Cell];
 
-export type BlockKind = 'buildings' | 'park' | 'plaza' | 'parking' | 'rubble';
+/** 'camp': the army's, one of the city's special places (special-places.ts), not drawn by chance like the others. */
+export type BlockKind = 'buildings' | 'park' | 'plaza' | 'parking' | 'rubble' | 'camp';
 
 export type PropType =
   | 'car'
@@ -43,6 +45,28 @@ export type PropType =
   | 'wallRuin'
   | 'booth'
   | 'hydrant'
+  | 'apc'
+  | 'patrol'
+  | 'armyTruck'
+  | 'hedgehog'
+  | 'dragonTooth'
+  | 'blastWall'
+  | 'gabion'
+  | 'sandbags'
+  | 'razorWire'
+  | 'boomGate'
+  | 'crowdFence'
+  | 'tent'
+  | 'canopy'
+  | 'cot'
+  | 'campTable'
+  | 'armyCrates'
+  | 'generator'
+  | 'lightTower'
+  | 'watchtower'
+  | 'armySign'
+  | 'toilet'
+  | 'luggage'
   | 'manhole'
   | 'crosswalk'
   | 'crack'
@@ -84,13 +108,16 @@ export interface LightSpot {
   x: number;
   z: number;
   on: boolean;
-  kind: 'street' | 'fire';
+  /** 'flood': the army's light tower. */
+  kind: 'street' | 'fire' | 'flood';
 }
 
 export interface ChunkLayout {
   cx: number;
   cz: number;
   kind: BlockKind;
+  /** The army's camp on this block, if it is one (special-places.ts). */
+  camp: Camp | null;
   /** What the layout reserved per cell (placement and ground shading). */
   cells: Uint8Array;
   props: PropPlacement[];
@@ -109,12 +136,16 @@ export function localIndex(lx: number, lz: number): number {
   return lz * CHUNK_SIZE + lx;
 }
 
-/** The kinds of city block, and how often each is drawn (BLOCK_KIND_WEIGHTS, same order; the start chunk is always a plaza). */
-export const BLOCK_KINDS: readonly BlockKind[] = ['buildings', 'park', 'plaza', 'parking', 'rubble'];
+/** The kinds of city block chance draws. */
+export type DrawnKind = Exclude<BlockKind, 'camp'>;
+
+/** How often each is drawn: BLOCK_KIND_WEIGHTS, same order (the start chunk is always a plaza). */
+export const BLOCK_KINDS: readonly DrawnKind[] = ['buildings', 'park', 'plaza', 'parking', 'rubble'];
 export const BLOCK_KIND_WEIGHTS: readonly number[] = [52, 14, 8, 14, 12];
 
-export function blockKindFor(cx: number, cz: number, seed: number): BlockKind {
+export function blockKindFor(cx: number, cz: number, seed: number, places = true): BlockKind {
   if (cx === 0 && cz === 0) return 'plaza';
+  if (places && campAt(seed, cx, cz)) return 'camp';
   const r = new Rng(hash2(cx, cz, seed ^ 0x0b10c));
   return BLOCK_KINDS[r.weightedIndex(BLOCK_KIND_WEIGHTS)] as BlockKind;
 }
@@ -210,6 +241,58 @@ class ChunkBuilder {
   }
 }
 
+/**
+ * Puts down one thing of a special place at a local position, and marks the cells it stands on. A light tower and a
+ * barrel bring their light along.
+ */
+function placeItem(b: ChunkBuilder, type: PropType, lx: number, lz: number, rot: number, variant: number, lit: boolean): void {
+  b.prop(type, lx, lz, rot, variant);
+  const p = b.props[b.props.length - 1] as PropPlacement;
+  for (const c of propColliders(p)) {
+    const [x0, z0, x1, z1] = bounds(c);
+    for (let z = Math.max(0, Math.floor(z0 - b.oz)); z <= Math.min(CHUNK_SIZE - 1, Math.floor(z1 - b.oz)); z++) {
+      for (let x = Math.max(0, Math.floor(x0 - b.ox)); x <= Math.min(CHUNK_SIZE - 1, Math.floor(x1 - b.ox)); x++) {
+        // (only where it covers the middle of the cell: what lies slantwise does not claim the corners of its box)
+        if (!overlapsRect(c, b.ox + x + 0.4, b.oz + z + 0.4, b.ox + x + 0.6, b.oz + z + 0.6)) continue;
+        const i = localIndex(x, z);
+        b.cells[i] = Math.max(b.cells[i] as number, c.top > 1.2 ? Cell.Tall : Cell.Low);
+      }
+    }
+  }
+  if (type === 'fireBarrel') b.light(lx, lz, true, 'fire');
+  if (type === 'lightTower') b.light(lx + Math.sin(rot) * FLOOD.reach, lz + Math.cos(rot) * FLOOD.reach, lit, 'flood');
+}
+
+/** The army's camp fills its block: a design seen from its middle, turned by quarters. */
+function buildCamp(b: ChunkBuilder, { design, turn }: Camp): void {
+  const [c, s] = [Math.round(Math.cos((turn * Math.PI) / 2)), Math.round(Math.sin((turn * Math.PI) / 2))];
+  for (const [type, u, v, yaw = 0, variant = 0] of CAMPS[design]) {
+    placeItem(b, type, CHUNK_SIZE / 2 + u * c + v * s, CHUNK_SIZE / 2 + v * c - u * s, yaw + (turn * Math.PI) / 2, variant, true);
+  }
+}
+
+/**
+ * This chunk's half of the checkpoint on one of its roads, if there is one there. A design is drawn along the road
+ * (t = 0 … 40) and across it (s = −4 … 4): what lies on the near side of the middle belongs to one chunk, the rest to the other.
+ */
+function buildCheckpoint(b: ChunkBuilder, side: number, seed: number): boolean {
+  const alongX = side < 2;
+  // The road belongs to the chunk north or west of it.
+  const near = side % 2 === 1;
+  const place = checkpointAt(seed, b.cx - (alongX || near ? 0 : 1), b.cz - (!alongX || near ? 0 : 1), alongX);
+  if (!place) return false;
+  for (const item of CHECKPOINTS[place.design]) {
+    const [type, t0, s0, yaw0 = 0, variant = 0] = item as Item;
+    const [t, s, yaw] = place.turned ? [CHUNK_SIZE - t0, -s0, yaw0 + Math.PI] : [t0, s0, yaw0];
+    if (s < 0 !== near) continue;
+    const across = near ? CHUNK_SIZE + s : s;
+    // A road along Z is the same one turned by a quarter: along it runs from south to north.
+    if (alongX) placeItem(b, type, t, across, yaw, variant, place.lit);
+    else placeItem(b, type, across, CHUNK_SIZE - t, yaw + Math.PI / 2, variant, place.lit);
+  }
+  return true;
+}
+
 /** Deterministic yes/no shared by both chunks that touch a world-space feature. */
 function sharedChance(x: number, z: number, salt: number, seed: number, p: number): boolean {
   return hash2(x * 7 + salt, z * 13 - salt, seed) / 4294967296 < p;
@@ -235,11 +318,13 @@ function placeAlong(seg: RoadSegment, t: number, offset: number): [number, numbe
   return seg.alongX ? [t, seg.lane + offset] : [seg.lane + offset, t];
 }
 
-function buildRoads(b: ChunkBuilder, seed: number): void {
+function buildRoads(b: ChunkBuilder, seed: number, places: boolean): void {
   const r = b.rng;
-  for (const seg of SEGMENTS) {
+  for (const [side, seg] of SEGMENTS.entries()) {
+    // (where the army has closed the road there are no cars, only what it put there)
+    const closed = places && buildCheckpoint(b, side, seed);
     // Abandoned vehicles: 0–2 per half-road.
-    const count = r.weightedIndex([40, 42, 18]);
+    const count = closed ? 0 : r.weightedIndex([40, 42, 18]);
     const used: number[] = [];
     for (let i = 0; i < count; i++) {
       const t = r.range(8, 32);
@@ -259,7 +344,7 @@ function buildRoads(b: ChunkBuilder, seed: number): void {
     }
 
     // Concrete barrier rows across the half-road.
-    if (r.chance(0.12)) {
+    if (!closed && r.chance(0.12)) {
       const t = r.range(10, 30);
       const n = r.int(1, 2);
       for (let k = 0; k < n; k++) {
@@ -619,23 +704,26 @@ function buildRubble(b: ChunkBuilder): void {
   scatterTrees(b, r.int(0, 3), () => false);
 }
 
-export function generateChunk(cx: number, cz: number, seed: number): ChunkLayout {
+/** `places`: with its special places; a run saved before there were any plays on in the city it knows. */
+export function generateChunk(cx: number, cz: number, seed: number, places = true): ChunkLayout {
   const rng = new Rng(hash2(cx, cz, seed));
   const b = new ChunkBuilder(cx, cz, rng);
-  const kind = blockKindFor(cx, cz, seed);
+  const camp = places ? campAt(seed, cx, cz) : null;
+  const kind = blockKindFor(cx, cz, seed, places);
   const isStart = cx === 0 && cz === 0;
 
   // Block contents first (they own the most space), then sidewalks and roads.
-  if (kind === 'buildings') buildBuildingsBlock(b);
+  if (camp) buildCamp(b, camp);
+  else if (kind === 'buildings') buildBuildingsBlock(b);
   else if (kind === 'park') buildPark(b);
   else if (kind === 'plaza') buildPlaza(b, isStart);
   else if (kind === 'parking') buildParking(b);
   else buildRubble(b);
 
   buildSidewalks(b);
-  buildRoads(b, seed);
+  buildRoads(b, seed, places);
 
-  return assembleChunk(cx, cz, kind, b.cells, b.props, b.buildings, b.lights);
+  return assembleChunk(cx, cz, kind, b.cells, b.props, b.buildings, b.lights, camp);
 }
 
 /**
@@ -652,6 +740,7 @@ export function assembleChunk(
   props: PropPlacement[],
   buildings: BuildingSpec[],
   lights: LightSpot[],
+  camp: Camp | null = null,
 ): ChunkLayout {
   const colliders: Collider[] = [];
   const x0 = cx * CHUNK_SIZE;
@@ -706,5 +795,5 @@ export function assembleChunk(
   for (let i = 0; i < n; i++) cellStart[i + 1] = (cellStart[i] as number) + (touched[i] as number[]).length;
   const cellItems = new Uint16Array(cellStart[n] as number);
   for (let i = 0; i < n; i++) cellItems.set(touched[i] as number[], cellStart[i] as number);
-  return { cx, cz, kind, cells, props, buildings, lights, colliders, blocked, cellStart, cellItems };
+  return { cx, cz, kind, camp, cells, props, buildings, lights, colliders, blocked, cellStart, cellItems };
 }

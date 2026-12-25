@@ -219,7 +219,7 @@ export class CityView implements AppSystem {
     this.pending.set(key, token);
     let delivered = false;
     const cancel = this.builder.build(
-      { cx, cz, seed: this.seed },
+      { cx, cz, seed: this.seed, places: this.map?.places ?? true },
       (geo) => {
         delivered = true;
         if (this.pending.get(key) !== token) {

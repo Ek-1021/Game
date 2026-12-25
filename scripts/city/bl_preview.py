@@ -11,8 +11,8 @@ from bl_mesh import LAYERS, read
 from tex import OUT, WORK, lin
 
 FLAT = dict(asphalt='3d3e41', pavement='625e57', plaza='6a675f', dirt='4d4438', grass='474a33', rubble='5b564d', concrete='77726a', brick='6a4a3e', plaster='8f887b', panels='716d66', roof='3f3f42', tiles='6e6b64',
-            parquet='54402f', inner='77756a', metal='63666a', sheet='66696c', things='5a6470', leaves='5a5a38')
-SIZE = dict(asphalt=8, pavement=4, plaza=4, dirt=5, grass=5, rubble=5, concrete=4, brick=4, plaster=6, panels=6, roof=6, tiles=3, parquet=3, inner=4, metal=2, sheet=2, things=12.190476, leaves=4)
+            parquet='54402f', inner='77756a', metal='63666a', sheet='66696c', things='5a6470', leaves='5a5a38', army='5a5646')
+SIZE = dict(asphalt=8, pavement=4, plaza=4, dirt=5, grass=5, rubble=5, concrete=4, brick=4, plaster=6, panels=6, roof=6, tiles=3, parquet=3, inner=4, metal=2, sheet=2, things=12.190476, leaves=4, army=12.190476)
 
 
 def surface(name):
@@ -27,7 +27,8 @@ def surface(name):
     mix.operation = 'MULTIPLY'
     t.links.new(c.outputs[0], mix.inputs[1])
     # as painted, or else as the game has it
-    files = next((q for q in ((f'{WORK}/{name}_col.png', f'{WORK}/{name}_nrm.png'), (f'{OUT}/{name}_col.webp', f'{OUT}/{name}_nrm.jpg')) if os.path.exists(q[0])), None)
+    page = 'army-' + os.environ.get('SAY', 'tr') if name == 'army' else name
+    files = next((q for q in ((f'{WORK}/{page}_col.png', f'{WORK}/{page}_nrm.png'), (f'{OUT}/{page}_col.webp', f'{OUT}/{page}_nrm.jpg')) if os.path.exists(q[0])), None)
     if files:
         files = dict(zip(('col', 'nrm'), files))
         uv, sc = t.nodes.new('ShaderNodeUVMap'), t.nodes.new('ShaderNodeVectorMath')
@@ -40,7 +41,7 @@ def surface(name):
             t.links.new(sc.outputs[0], x.inputs[0])
             if k == 'col':
                 t.links.new(x.outputs[0], mix.inputs[0])
-                if name == 'things':        # as the game does: the car's colour where the paint is
+                if name in ('things', 'army'):        # as the game does: the car's colour where the paint is
                     y, q = t.nodes.new('ShaderNodeTexImage'), t.nodes.new('ShaderNodeSeparateColor')
                     y.image = bpy.data.images.load(files['nrm'])
                     y.image.colorspace_settings.name = 'Non-Color'
@@ -111,7 +112,7 @@ def main():
         lift = low if wall else .3 - m['min'][1] if m['min'][1] < -.01 else 0
         here = (x - m['min'][0], 0 if wall else -back - m['max'][2], lift)
         me = bpy.data.meshes.new(k)
-        me.from_pydata([(a, -b, z) for a, z, b in q], [], t.tolist())
+        me.from_pydata([(a, -b, z) for a, z, b in q + n[v0:v0 + vn] * .003], [], t.tolist())     # (the two sides of a cloth apart)
         for i in order:
             me.materials.append(mats[i])
         me.polygons.foreach_set('material_index', [order.index(int(l[v0 + a[0]])) for a in t])
@@ -168,7 +169,7 @@ def main():
     r.engine = 'CYCLES'
     r.resolution_x = int(os.environ.get('W', 1500))
     r.resolution_y = int(r.resolution_x * tall / width)
-    sc.cycles.samples = 24
+    sc.cycles.samples = int(os.environ.get('RAYS', 24))
     sc.cycles.use_denoising = True
     sc.cycles.max_bounces, sc.cycles.transparent_max_bounces = 3, 32
     sc.view_settings.view_transform = 'Standard'

@@ -14,7 +14,7 @@ import { CHUNK_SIZE, type ChunkLayout } from '../sim/city-layout';
 import type { RunEvent } from '../sim/events';
 import type { Run } from '../sim/run';
 import { groundHeightAt } from './art/ground';
-import { LAMP_HEADS } from './art/props';
+import { FLOOD_HEAD, LAMP_HEADS } from './art/props';
 import { LAMP_MATCH } from './city-chunk';
 import { LOOT_SIGNATURE, type SupplyRack } from './art/models/supply-rack';
 import { CrateView } from './fx/crates';
@@ -62,6 +62,10 @@ export function litSpotsOf(layout: ChunkLayout): LitSpot[] {
     if (!l.on) continue;
     if (l.kind === 'fire') {
       out.push({ x: l.x, z: l.z, y: FX.lamps.fire.height, kind: 'fire' });
+      continue;
+    }
+    if (l.kind === 'flood') {
+      out.push({ x: l.x, z: l.z, y: FLOOD_HEAD.y, kind: 'flood' });
       continue;
     }
     let y = LAMP_HEADS[0]!.y;

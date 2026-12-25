@@ -21,7 +21,8 @@
   {"name": "marks", "kind": "decal", "size": 8, "spoken": true, "mean": "4a4742"},
   {"name": "stains", "kind": "decal", "size": 8, "spoken": true, "mean": "49423b"},
   {"name": "things", "kind": "painted", "size": 12.190476, "mean": "554f49"},
-  {"name": "leaves", "kind": "cutout", "size": 4, "mean": "5a573c"}
+  {"name": "leaves", "kind": "cutout", "size": 4, "mean": "5a573c"},
+  {"name": "army", "kind": "painted", "size": 12.190476, "spoken": true, "mean": "5a564f"}
  ],
  "atlas": {
   "win_1": ["windows", 4, 4, 154, 205, 1.2, 1.6],

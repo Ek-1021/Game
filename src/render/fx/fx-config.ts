@@ -157,6 +157,7 @@ export const FX = {
   },
   lamps: {
     street: { intensity: 22, distance: 13, decay: 1.4, pool: 6.5, poolStrength: 0.22 },
+    flood: { intensity: 30, distance: 17, decay: 1.35, pool: 8.5, poolStrength: 0.26 },
     fire: { intensity: 14, distance: 9, decay: 1.5, pool: 4, poolStrength: 0.3, height: 1.3, flicker: 0.28 },
   },
   /**

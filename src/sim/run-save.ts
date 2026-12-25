@@ -72,6 +72,8 @@ export interface CratesSave {
 export interface RunSave {
   v: number;
   seed: number;
+  /** Its city has special places (special-places.ts). Runs saved before there were any (beta 1.7) lack it, and keep the city they know. */
+  places?: boolean;
   character: CharacterId;
   difficulty: DifficultyId;
   timeOfDay: TimeOfDay;

@@ -12,6 +12,8 @@
  * nothing, so walking along its edge does not make it flap. A building that
  * reaches right up to the camera opens too, or one would look into its hollow.
  *
+ * What one can walk under (an open tent, a lookout) opens the same way as soon as it hides the survivor or what is close by.
+ *
  * A tree loses its leaves and keeps its wood. It is small, and what goes behind it soon comes out again: only what it hides
  * close to the survivor counts, or the trees of a park would be bare all the time.
  *
@@ -85,8 +87,10 @@ export interface Openable {
   nz: number;
   /** Height (m) of each column, row by row (west to east, north to south). */
   tops: readonly number[];
-  /** A tree's crown: starts at this height (m), and thins out instead of being taken down. */
+  /** It starts at this height (m), and one can stand under it: a tree's crown, an open tent. */
   crown?: number;
+  /** A tree: it thins out instead of being taken down. */
+  leaves?: true;
 }
 
 interface Cut extends Openable {
@@ -224,7 +228,7 @@ export class Cutaway {
     c.fresh = false;
     c.open = open;
     this.texture.needsUpdate = true;
-    if (c.crown !== undefined) {
+    if (c.leaves) {
       this.data[c.row * CUT_SLOTS + c.slot] = open === 0 ? WHOLE : 1 - open;
       return;
     }

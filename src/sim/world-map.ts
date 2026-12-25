@@ -2,7 +2,7 @@ import { AT_GROUND, blockAlong, distanceTo, level, pushOut, type Collider, type 
 import { CHUNK_SIZE, Cell, generateChunk, localIndex, type ChunkLayout } from './city-layout';
 import { chunkInWorld, sealChunk } from './world-bounds';
 
-export type ChunkGenerator = (cx: number, cz: number, seed: number) => ChunkLayout;
+export type ChunkGenerator = (cx: number, cz: number, seed: number, places?: boolean) => ChunkLayout;
 
 export interface Walkability {
   isWalkable(x: number, z: number): boolean;
@@ -18,10 +18,11 @@ export class WorldMap implements Walkability {
   /** Query counter: each query marks the colliders it has tested with it. */
   private stamp = 0;
 
-  /** `generate` builds a chunk from (cx, cz, seed); tests pass hand-made chunks. */
+  /** `generate` builds a chunk from (cx, cz, seed); tests pass hand-made chunks. `places`: see generateChunk. */
   constructor(
     readonly seed: number,
     private readonly generate: ChunkGenerator = generateChunk,
+    readonly places = true,
   ) {}
 
   private static key(cx: number, cz: number): number {
@@ -33,7 +34,7 @@ export class WorldMap implements Walkability {
     const k = WorldMap.key(cx, cz);
     let c = this.chunks.get(k);
     if (!c) {
-      c = this.generate(cx, cz, this.seed);
+      c = this.generate(cx, cz, this.seed, this.places);
       // Beyond the invisible walls the city is solid (W3).
       if (!chunkInWorld(cx, cz)) c = sealChunk(c);
       this.chunks.set(k, c);

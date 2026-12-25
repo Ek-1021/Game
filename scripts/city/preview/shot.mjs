@@ -26,7 +26,7 @@ const [QUALITY] = await from('/src/render/quality.ts', 'QUALITY');
 const [Run] = await from('/src/sim/run.ts', 'Run');
 const [loadCast] = await from('/src/render/skin/cast.ts', 'loadCast');
 const [teleportDebug, spawnDebugCrowd] = await from('/src/app/debug.ts', 'teleportDebug', 'spawnDebugCrowd');
-const [dawnOf, nightStrength] = await from('/src/render/night-view.ts', 'dawnOf', 'nightStrength');
+const [dawnOf, nightStrength, dayStrength] = await from('/src/render/night-view.ts', 'dawnOf', 'nightStrength', 'dayStrength');
 const kit = await kitOf(load);
 let cast = null;
 
@@ -103,6 +103,7 @@ for (const j of jobs) {
   setup.follow(p.x, p.z);
   setup.setDawn(dawnOf(run));
   setup.setNight(nightStrength(run, 'playing'));
+  setup.setDay(dayStrength(run, 'playing'));
   const ctx = { run, alpha: 1, dt: 0.016, frameSec: 0.016, time: 1, screen: 'playing', camera: rig, setup, renderer, quality: q };
 
   for (const kind of j.cheat ?? []) run.cheatLoot(kind);

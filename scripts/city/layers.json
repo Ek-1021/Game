@@ -22,6 +22,7 @@
     { "name": "marks", "kind": "decal", "size": 8, "spoken": true },
     { "name": "stains", "kind": "decal", "size": 8, "spoken": true },
     { "name": "things", "kind": "painted", "size": 12.190476 },
-    { "name": "leaves", "kind": "cutout", "size": 4 }
+    { "name": "leaves", "kind": "cutout", "size": 4 },
+    { "name": "army", "kind": "painted", "size": 12.190476, "spoken": true }
   ]
 }

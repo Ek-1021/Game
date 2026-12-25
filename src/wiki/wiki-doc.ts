@@ -792,6 +792,8 @@ function map(d: WikiData, t: Strings, w: WikiText): Section {
         widths: [4, 2],
         align: ['l', 'r'],
       },
+      { type: 'h3', text: w.map.places },
+      { type: 'p', text: w.map.placesNote(m.camps, m.checkpoints) },
     ],
   };
 }

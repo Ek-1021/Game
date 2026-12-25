@@ -37,6 +37,9 @@ const GRID = 0.05;
 /** Types a body walks through on purpose (see the T1 rulings). */
 const PASSABLE: readonly PropType[] = ['cone', 'bush', 'debris'];
 
+/** Of bars, coils and crossed beams: nobody slips between them, so more air may lie inside their shapes (m), and each bar counts. */
+const BARRED: Partial<Record<PropType, number>> = { hedgehog: 0.42, razorWire: 0.25, crowdFence: 0.2 };
+
 /** Sizes the layout can ask for, per size-kind type (src/sim/city-layout.ts). */
 const LAYOUT_SIZES: Partial<Record<PropType, [number, number]>> = {
   wallRuin: [5, 11],
@@ -55,7 +58,7 @@ interface Tri {
   c: number[];
 }
 
-function triangles(g: BufferGeometry): Tri[] {
+function triangles(g: BufferGeometry, bars = false): Tri[] {
   const pos = g.getAttribute('position');
   const surf = g.getAttribute('surf');
   const uv = g.getAttribute('uv');
@@ -70,7 +73,7 @@ function triangles(g: BufferGeometry): Tri[] {
     if (ids.every((i) => surf.getX(i) === LAYER.leaves && uv.getY(i) * sizeOf(LAYER.leaves) < BARK_FROM)) continue;
     const [a, b, c] = ids.map((i) => [pos.getX(i), pos.getY(i), pos.getZ(i)]) as [number[], number[], number[]];
     // Rebar, wire and twigs are a finger thick: shots and bodies slip past them (see the T1 rulings).
-    if (ids.every((i) => surf.getX(i) === LAYER.metal || surf.getX(i) === LAYER.leaves) && Math.min(apart(a, b), apart(b, c), apart(c, a)) < WIRE) continue;
+    if (!bars && ids.every((i) => surf.getX(i) === LAYER.metal || surf.getX(i) === LAYER.leaves) && Math.min(apart(a, b), apart(b, c), apart(c, a)) < WIRE) continue;
     out.push({ a, b, c });
   }
   return out;
@@ -221,7 +224,8 @@ describe('prop shapes follow the art', () => {
           const g = propAlone(kit, type, v, templateRng(type, v, sizeKeyOf(type, size)), builtSize(type, size));
           const shapes = propShapes(type, v, size);
           expect(shapes.length, label).toBeGreaterThan(0);
-          const tris = triangles(g);
+          const tight = BARRED[type] ?? TIGHT;
+          const tris = triangles(g, type in BARRED);
           let worstOut = 0;
           for (const [x, z] of bodyPoints(tris)) {
             worstOut = Math.max(worstOut, Math.min(...shapes.map((s) => distance(s, x, z))));
@@ -229,7 +233,7 @@ describe('prop shapes follow the art', () => {
           expect(worstOut, `${label}: model reaches past its shapes by`).toBeLessThanOrEqual(CONTAIN);
 
           const cols = new Columns(tris);
-          const reach = Math.ceil(TIGHT / GRID);
+          const reach = Math.ceil(tight / GRID);
           for (const [si, s] of shapes.entries()) {
             let maxCol = 0;
             // Highest model point within one grid step of the shape: the grid can fall either side of a sharp peak.
@@ -253,7 +257,7 @@ describe('prop shapes follow the art', () => {
                 worstGap = Math.max(worstGap, near);
               }
             }
-            expect(worstGap, `${label} shape ${si}: empty space inside the shape`).toBeLessThanOrEqual(TIGHT + 1e-9);
+            expect(worstGap, `${label} shape ${si}: empty space inside the shape`).toBeLessThanOrEqual(tight + 1e-9);
             const topTol = type === 'rubblePile' ? 0.1 * size : 0.12;
             expect(s.top, `${label} shape ${si}: top against model height ${maxCol.toFixed(2)}`).toBeGreaterThanOrEqual(maxCol - topTol);
             expect(s.top, `${label} shape ${si}: top against model height ${maxCol.toFixed(2)}`).toBeLessThanOrEqual(maxNear + Math.max(0.05, topTol / 2));

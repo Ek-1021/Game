@@ -9,9 +9,9 @@ import type { PropType } from '../../../sim/city-layout';
 import { PROP_TYPE_ORDER } from '../../../sim/prop-shapes';
 import type { Kit } from '../../city/kit';
 import { MeshBuilder } from '../../city/mesh-builder';
-import { CROWNS, LAMP_HEADS, lightLamp, MODELS, type PropModel } from './models';
+import { CROWNS, FLOOD_HEAD, LAMP_HEADS, lightLamp, lightTower, MODELS, type PropModel, ROOFS } from './models';
 
-export { CROWNS, LAMP_HEADS, lightLamp };
+export { CROWNS, FLOOD_HEAD, LAMP_HEADS, lightLamp, lightTower, ROOFS };
 
 /** Layout props that lie flat on the ground: the ground builder draws them (art/ground.ts), not a model. */
 const FLAT = ['manhole', 'crosswalk', 'crack', 'puddle', 'parkingLine'] as const satisfies readonly PropType[];
@@ -48,6 +48,28 @@ export const PROP_VARIANTS: Record<SolidProp, number> = {
   wallRuin: 3,
   booth: 1,
   hydrant: 1,
+  apc: 2,
+  patrol: 2,
+  armyTruck: 2,
+  hedgehog: 2,
+  dragonTooth: 2,
+  blastWall: 1,
+  gabion: 2,
+  sandbags: 2,
+  razorWire: 1,
+  boomGate: 1,
+  crowdFence: 2,
+  tent: 2,
+  canopy: 2,
+  cot: 3,
+  campTable: 2,
+  armyCrates: 3,
+  generator: 1,
+  lightTower: 1,
+  watchtower: 1,
+  armySign: 4,
+  toilet: 1,
+  luggage: 3,
 };
 
 /**

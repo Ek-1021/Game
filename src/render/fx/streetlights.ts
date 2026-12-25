@@ -20,11 +20,12 @@ export interface LitSpot {
   x: number;
   z: number;
   y: number;
-  kind: 'street' | 'fire';
+  kind: 'street' | 'fire' | 'flood';
 }
 
 const lampColor = new Color(PAL.lampWarm);
 const fireColor = new Color(PAL.fire);
+const floodColor = new Color(PAL.floodLight);
 
 /** Flicker of a fire in [−1, 1]: a few incommensurate sines, different per fire. */
 function flicker(t: number, seed: number): number {
@@ -72,6 +73,7 @@ export class StreetLights {
     const burns = {
       street: 1 + (DAY_LAMPS.street - 1) * DAY.uDay.value,
       fire: 1 + (DAY_LAMPS.fire - 1) * DAY.uDay.value,
+      flood: 1 + (DAY_LAMPS.street - 1) * DAY.uDay.value,
     };
 
     for (let i = 0; i < this.lights.length; i++) {
@@ -91,11 +93,11 @@ export class StreetLights {
         l.intensity = burns.fire * F.intensity * (1 + F.flicker * flicker(time, s.x * 0.37 + s.z * 0.61));
         l.position.set(s.x, gy + s.y, s.z);
       } else {
-        const L = FX.lamps.street;
-        l.color.copy(lampColor);
+        const L = FX.lamps[s.kind];
+        l.color.copy(s.kind === 'flood' ? floodColor : lampColor);
         l.distance = L.distance;
         l.decay = L.decay;
-        l.intensity = burns.street * L.intensity;
+        l.intensity = burns[s.kind] * L.intensity;
         // Just under the lamp head so the light leaves the shade.
         l.position.set(s.x, gy + s.y - 0.35, s.z);
       }
@@ -110,11 +112,11 @@ export class StreetLights {
       }
       const s = spots[idx]!;
       const fire = s.kind === 'fire';
-      const P = fire ? FX.lamps.fire : FX.lamps.street;
+      const P = FX.lamps[s.kind];
       const near = 1 - Math.min(1, Math.max(0, (Math.sqrt(this.dist[idx]!) - LAMP_LIGHT.fadeFrom) / (LAMP_LIGHT.fadeTo - LAMP_LIGHT.fadeFrom)));
       const shine = fire ? 1 + FX.lamps.fire.flicker * flicker(time, s.x * 0.37 + s.z * 0.61) : 1;
       at.set(s.x, s.z, 1 / P.pool, P.poolStrength * shine * near * burns[s.kind]);
-      LAMPS.uLampColor.value[k]!.copy(fire ? fireColor : lampColor);
+      LAMPS.uLampColor.value[k]!.copy(fire ? fireColor : s.kind === 'flood' ? floodColor : lampColor);
     }
   }
 

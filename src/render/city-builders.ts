@@ -20,6 +20,8 @@ export interface ChunkRequest {
   cz: number;
   /** World seed (WorldMap.seed): chunks are pure functions of (cx, cz, seed). */
   seed: number;
+  /** WorldMap.places. */
+  places?: boolean;
 }
 
 /** Cancels a build whose result is no longer wanted (best effort). */
@@ -104,7 +106,7 @@ export function handleChunkRequest(
   msg: BuildMessage,
   kit: Kit,
 ): { response: WorkerReply; transfer: ArrayBuffer[] } {
-  const geo = buildChunkGeometry(generateChunk(msg.cx, msg.cz, msg.seed), kit);
+  const geo = buildChunkGeometry(generateChunk(msg.cx, msg.cz, msg.seed, msg.places), kit);
   const { arrays, transfer } = packChunk(geo);
   return { response: { id: msg.id, arrays }, transfer };
 }
@@ -119,7 +121,7 @@ export class SyncChunkBuilder implements ChunkBuilder {
   }
 
   build(req: ChunkRequest, done: (geo: ChunkGeometry) => void): CancelBuild | void {
-    const make = (kit: Kit) => done(buildChunkGeometry(generateChunk(req.cx, req.cz, req.seed), kit));
+    const make = (kit: Kit) => done(buildChunkGeometry(generateChunk(req.cx, req.cz, req.seed, req.places), kit));
     if (this.kit) {
       make(this.kit);
       return;

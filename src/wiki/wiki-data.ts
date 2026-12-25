@@ -72,7 +72,8 @@ import {
 } from '../config/balance';
 import { lootChances } from '../sim/crate-sim';
 import { GAME_VERSION } from '../config/version';
-import { BLOCK_KINDS, BLOCK_KIND_WEIGHTS, CHUNK_SIZE, type BlockKind } from '../sim/city-layout';
+import { BLOCK_KINDS, BLOCK_KIND_WEIGHTS, CHUNK_SIZE, type DrawnKind } from '../sim/city-layout';
+import { CAMPS, CHECKPOINT_COUNT } from '../sim/special-places';
 import { xpToNext } from '../sim/leveling';
 import { computeStats, gunMaxLevel, initialLevels, NO_ATTACHMENTS, NO_SUPPLY, pierceOf, type UpgradeLevels } from '../sim/stats';
 import { cardRarity, cardWeight, DEAL_COUNT, dealPool, type RollOptions, type UpgradeChoice } from '../sim/upgrades';
@@ -595,7 +596,7 @@ export function lootRows(): LootRow[] {
 }
 
 export interface BlockRow {
-  kind: BlockKind;
+  kind: DrawnKind;
   weight: number;
   /** Share of the city's blocks of this kind, apart from the start plaza. */
   share: number;
@@ -617,6 +618,9 @@ export interface MapInfo {
   /** Seconds to walk straight across at the survivor's base speed. */
   crossSec: number;
   blocks: BlockRow[];
+  /** The army's special places in every city. */
+  camps: number;
+  checkpoints: number;
 }
 
 export function mapInfo(): MapInfo {
@@ -628,6 +632,8 @@ export function mapInfo(): MapInfo {
     area: side * side,
     crossSec: side / PLAYER.moveSpeed,
     blocks: blockRows(),
+    camps: Object.keys(CAMPS).length,
+    checkpoints: CHECKPOINT_COUNT,
   };
 }
 

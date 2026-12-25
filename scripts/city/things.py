@@ -1,7 +1,8 @@
-"""The page of things: drawn views of what stands in the streets, laid out on one picture (things_col/_nrm.png + things.json).
-python things.py [views…] paints all of them, or only the named ones.
+"""The painted pages: drawn views of what stands in the streets (`things`) and of what the army left there (`army`), each page one
+picture (things_col/_nrm.png + things.json). python things.py [views…] paints all of them, or only the named ones.
 
-A view is registered with `view(name, width, height)` in metres and returns a `Draw`. In the detail picture blue is gloss, and
+A view is registered with `view(name, width, height)` in metres and returns a `Draw`. One with words on it is painted once for each
+language (`words=True`; `LANG` says which), and then its page comes out once for each. In the detail picture blue is gloss, and
 about .45 means paint, which takes the colour the game gives the thing; rust, dirt, rubber and glass keep their own."""
 import json
 import os
@@ -31,7 +32,7 @@ class Draw:
         s.px = round(w * PPM), round(h * PPM)
         s.nx, s.ny = s.px[0] * SS, s.px[1] * SS
         p = P(2048, 2048 / K, seed)
-        cut = lambda a: a[:s.ny, :s.nx]
+        cut = lambda a: np.pad(a, ((0, max(0, s.ny - 2048)), (0, max(0, s.nx - 2048))), 'wrap')[:s.ny, :s.nx]     # (it tiles)
         s.big, s.mid, s.fine = cut(p.fbm(1.4)), cut(p.fbm(.40, 2.0)), cut(p.fbm(.09, 1.7))
         run = p.fbm(.10, 1.6)
         run = nd.gaussian_filter1d(run, .16 * K, axis=0, mode='wrap')
@@ -169,21 +170,23 @@ class Draw:
 
 
 VIEWS = {}
+LANGS = ('tr', 'en')
+LANG = [LANGS[0]]                     # the language being painted
 
 
-def view(name, w, h, fine=1.0):
+def view(name, w, h, fine=1.0, page='things', words=False):
     """`fine`: how much of the page's sharpness this view needs."""
     def add(f):
-        VIEWS[name] = (w, h, f, fine)
+        VIEWS[name] = (w, h, f, fine, page, words)
         return f
     return add
 
 
 # the page --------------------------------------------------------------------
-def layout():
+def layout(page):
     """{name: (x, y, w, h)} in pixels: tallest first, each into the lowest gap it fits in along the skyline."""
     at, sky = {}, [(0, 0, PAGE)]                      # (x, y, width) of what is still open above
-    size = {n: (round(w * PPM * k), round(h * PPM * k)) for n, (w, h, _, k) in VIEWS.items()}
+    size = {n: (round(w * PPM * k), round(h * PPM * k)) for n, (w, h, _, k, p, _) in VIEWS.items() if p == page}
     for n, (w, h) in sorted(size.items(), key=lambda q: (-q[1][1], -q[1][0], q[0])):
         W, H = w + GAP, h + GAP
         best = None
@@ -208,42 +211,58 @@ def layout():
     return at
 
 
-def render(n):
+def raw(n, lang):
+    return f'{WORK}/raw/v_{n}{"-" + lang if lang else ""}.npy'
+
+
+def render(job):
+    n, lang = job
+    LANG[0] = lang or LANGS[0]
     a = VIEWS[n][2]().out().astype(np.float32)
-    w, h = layout()[n][2:]
+    w, h = layout(VIEWS[n][4])[n][2:]
     if a.shape[:2] != (h, w):
         a = np.dstack([np.asarray(Image.fromarray(a[..., i]).resize((w, h), Image.Resampling.BOX)) for i in range(6)])
-    np.save(f'{WORK}/raw/v_{n}.npy', a)
+    np.save(raw(n, lang), a)
     return n
 
 
-def main(names):
-    raw, places = f'{WORK}/raw', layout()
-    os.makedirs(raw, exist_ok=True)
-    with Pool(3) as pool:
-        for n in pool.imap_unordered(render, names or list(VIEWS)):
-            print(n, end=' ', flush=True)
-    print()
+def compose(page, lang):
+    """Lays the views out; each lends its edge to the gap around it."""
+    places = layout(page)
     img, who = np.zeros((PAGE, PAGE, 6), np.float32), np.full((PAGE, PAGE), 1e9)
     img[..., :3], img[..., 3:] = lin('#77736b'), (.5, .5, .1)
     yy, xx = np.mgrid[0:PAGE, 0:PAGE]
-    meta = {}
     for n, (x, y, w, h) in places.items():
-        meta[n] = dict(x=x, y=y, w=w, h=h, mw=VIEWS[n][0], mh=VIEWS[n][1])
-        if not os.path.exists(f'{raw}/v_{n}.npy'):
+        file = raw(n, lang if VIEWS[n][5] else None)
+        if not os.path.exists(file):
             continue
-        a = np.load(f'{raw}/v_{n}.npy')
+        a = np.load(file)
         cx, cy = np.clip(xx, x, x + w - 1), np.clip(yy, y, y + h - 1)
         q = np.maximum(abs(xx - cx), abs(yy - cy))
         m = (q < who) & (q <= 24)
         img[m], who[m] = a[cy - y, cx - x][m], q[m]
-    Image.fromarray((srgb(img[..., :3]) * 255 + .5).astype('uint8')).save(f'{WORK}/things_col.png')
-    Image.fromarray((img[..., 3:].clip(0, 1) * 255 + .5).astype('uint8')).save(f'{WORK}/things_nrm.png')
-    json.dump(meta, open(f'{WORK}/things.json', 'w'), indent=1)
+    file = f'{WORK}/{page}{"-" + lang if lang else ""}'
+    Image.fromarray((srgb(img[..., :3]) * 255 + .5).astype('uint8')).save(f'{file}_col.png')
+    Image.fromarray((img[..., 3:].clip(0, 1) * 255 + .5).astype('uint8')).save(f'{file}_nrm.png')
+    json.dump({n: dict(x=x, y=y, w=w, h=h, mw=VIEWS[n][0], mh=VIEWS[n][1]) for n, (x, y, w, h) in places.items()}, open(f'{WORK}/{page}.json', 'w'), indent=1)
+
+
+def main(names):
+    os.makedirs(f'{WORK}/raw', exist_ok=True)
+    names = names or list(VIEWS)
+    with Pool(3) as pool:
+        for n in pool.imap_unordered(render, [(n, lang) for n in names for lang in (LANGS if VIEWS[n][5] else (None,))]):
+            print(n, end=' ', flush=True)
+    print()
+    for page in sorted({VIEWS[n][4] for n in names}):
+        spoken = any(v[5] for v in VIEWS.values() if v[4] == page)
+        for lang in LANGS if spoken else (None,):
+            compose(page, lang)
 
 
 if __name__ == '__main__':
     import things                   # (the one the views register with: this file runs as __main__)
+    import army_views               # noqa: F401
     import street                   # noqa: F401
     import vehicles                 # noqa: F401
     things.main(sys.argv[1:])

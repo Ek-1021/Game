@@ -25,6 +25,13 @@ export const PAL = {
   rust: 0x7a4a2c,
   carPaints: [0x7a3b34, 0x3e5465, 0xb2a88f, 0x5c6a51, 0x878a8d, 0x30353a] as readonly number[],
   dumpster: 0x40596a,
+  // The army's: olive leaning to brown (a zombie's green is another), sand, canvas.
+  armyPaints: [0x5b5a40, 0x8a7a58] as readonly number[],
+  armyCanvas: 0x6a664a,
+  armyCanvasPale: 0x8c8674,
+  armyNet: 0x66634a,
+  armyCrate: 0x625c40,
+  toilet: 0x46606a,
   hydrant: 0x7a3a2f,
   boothPaint: 0x46606a,
   barrel: 0x4a5a50,
@@ -211,6 +218,7 @@ export const PAL = {
   spark: 0xffc070,
   hurt: 0xe5484d,
   lampWarm: 0xffb25e,
+  floodLight: 0xffe3b8,
   fire: 0xff8a3d,
   flameEdge: 0xc43a10,
   /** Warm light carried around the survivor (night readability). */
@@ -339,4 +347,6 @@ export const CITY_TINTS = {
   ],
   stone: [1, 0.98, 0.95],
   roadPaint: [0.95, 0.88, 0.68],
+  /** The camp's landing pad. */
+  padPaint: [1.15, 1.12, 1.02],
 } as const;

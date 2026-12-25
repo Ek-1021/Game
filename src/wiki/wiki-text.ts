@@ -6,7 +6,7 @@
  * (tests/wiki/wiki.test.ts). Numbers arrive as numbers and are written the
  * language's way here.
  */
-import type { BlockKind } from '../sim/city-layout';
+import type { DrawnKind } from '../sim/city-layout';
 import type { PassiveId } from './wiki-data';
 
 const pctEn = (v: number): string => `${num(v * 100, 1, 'en-US')}%`;
@@ -406,7 +406,10 @@ export const wikiEn = {
       plaza: 'Plaza with a fountain',
       parking: 'Parking lot',
       rubble: 'Ruins',
-    } satisfies Record<BlockKind, string>,
+    } satisfies Record<DrawnKind, string>,
+    places: 'The army’s last posts',
+    placesNote: (camps: number, checkpoints: number): string =>
+      `Besides these blocks, every city has ${n(camps, 0)} army camps and ${n(checkpoints, 0)} road checkpoints, in other streets each run. An evacuation zone, with its queue, its field hospital and its landing pad, is never more than two blocks from the start; the soldiers’ base lies on the other side of the city. A checkpoint closes a road with tank traps, concrete and an armoured vehicle, but there is always a way through on foot. Concrete, sandbags and vehicles stop bullets and zombies alike; the light towers show the way at night.`,
   },
 
   cheats: {
@@ -826,6 +829,9 @@ export const wikiTr: WikiText = {
       parking: 'Otopark',
       rubble: 'Yıkıntı',
     },
+    places: 'Ordunun son mevzileri',
+    placesNote: (camps: number, checkpoints: number): string =>
+      `Bu blokların dışında her şehirde ${nTr(camps, 0)} askeri kamp ve ${nTr(checkpoints, 0)} yol kontrol noktası bulunur; yerleri her oyunda değişir. Kuyruğu, sahra hastanesi ve helikopter pistiyle tahliye alanı başlangıçtan en çok iki blok uzaktadır; askerlerin üssü şehrin öbür tarafındadır. Kontrol noktası yolu tank engelleri, beton ve zırhlı araçla kapatır, ama yaya olarak her zaman bir geçit vardır. Beton, kum torbaları ve araçlar mermiyi de zombiyi de durdurur; ışık kuleleri gece yol gösterir.`,
   },
 
   cheats: {

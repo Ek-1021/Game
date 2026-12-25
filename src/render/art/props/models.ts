@@ -13,6 +13,7 @@ import { type Kit, pieceOf } from '../../city/kit';
 import type { MeshBuilder, Tint } from '../../city/mesh-builder';
 import { LAYER } from '../../city/pictures';
 import { heapOf, ruinedWall, trashBagSpots } from '../../../sim/prop-shapes';
+import { FLOOD } from '../../../sim/special-places';
 
 export type PropModel = (b: MeshBuilder, kit: Kit, variant: number, rng: Rng, size: number) => void;
 
@@ -105,6 +106,36 @@ function tree(b: MeshBuilder, kit: Kit, variant: number, rng: Rng): void {
   b.part = 'shell';
 }
 
+/** What the army painted: some of it olive, some of it sand. */
+const army = (names: readonly string[]): PropModel => (b, kit, variant) => {
+  b.piece(pieceOf(kit, names[variant % names.length]!), { ...ORIGIN, cloth: tintOf(PAL.armyPaints[variant % PAL.armyPaints.length]!) });
+};
+
+/** An open tent and its posts: the first of pale canvas, the second a camouflage net. */
+function canopy(b: MeshBuilder, kit: Kit, variant: number): void {
+  b.piece(pieceOf(kit, `canopy_${variant + 1}`), { ...ORIGIN, cloth: tintOf(variant ? PAL.armyNet : PAL.armyCanvasPale) });
+  b.piece(pieceOf(kit, 'canopy_posts'), ORIGIN);
+}
+
+const SUITCASES = [0x5a4030, 0x3c4a55, 0x6a5a3c] as const;
+function luggage(b: MeshBuilder, kit: Kit, variant: number): void {
+  b.piece(pieceOf(kit, `luggage_${variant + 1}`), { ...ORIGIN, cloth: tintOf(SUITCASES[variant]!) });
+}
+
+/** What one can walk under and has to see into: how far its roof reaches from the middle (m), from what height, up to where. */
+export const ROOFS = {
+  canopy: { reach: 2.3, from: 1.9, top: 2.95 },
+  watchtower: { reach: 1.32, from: 2.45, top: 4.72 },
+} as const;
+
+/** Where the lamps of the light tower hang (it faces +Z). */
+export const FLOOD_HEAD = { y: 5.45, z: FLOOD.reach } as const;
+
+/** Its lamps, burning. */
+export function lightTower(b: MeshBuilder, kit: Kit): void {
+  b.piece(pieceOf(kit, 'light_tower_lit'), { ...ORIGIN, tint: tintOf(PAL.floodLight), glow: 1 });
+}
+
 /** The crown of each kind of tree, about its trunk (m): how far out its leaves reach, from what height, up to where. */
 export const CROWNS: readonly { r: number; from: number; top: number }[] = [
   { r: 2.1, from: 1.9, top: 4.75 },
@@ -134,4 +165,27 @@ export const MODELS = {
   bush: plain(['bush_1', 'bush_2', 'bush_3']),
   planter: plain(['planter_1', 'planter_2']),
   fountain: plain(['fountain_1', 'fountain_2']),
+
+  apc: army(['apc']),
+  patrol: army(['patrol']),
+  armyTruck: army(['truck']),
+  hedgehog: plain(['hedgehog_1', 'hedgehog_2']),
+  dragonTooth: plain(['tooth_1', 'tooth_2']),
+  blastWall: plain(['blast_wall']),
+  gabion: plain(['gabion_1', 'gabion_2']),
+  sandbags: plain(['sandbags_1', 'sandbags_2'], PAL.armyCrate),
+  razorWire: plain(['razor_1']),
+  boomGate: plain(['boom_gate']),
+  crowdFence: plain(['crowd_1', 'crowd_2']),
+  tent: plain(['tent_1', 'tent_2'], PAL.armyCanvas),
+  canopy,
+  cot: plain(['cot_1', 'cot_2', 'cot_3'], PAL.armyCanvas),
+  campTable: plain(['desk_1', 'desk_2'], PAL.armyCrate),
+  armyCrates: plain(['crates_1', 'crates_2', 'crates_3'], PAL.armyCrate),
+  generator: plain(['generator'], PAL.armyPaints[1]),
+  lightTower: plain(['light_tower'], PAL.armyPaints[1]),
+  watchtower: plain(['watchtower']),
+  armySign: plain(['sign_stop', 'sign_evac', 'sign_triage', 'sign_closed']),
+  toilet: plain(['toilet'], PAL.toilet),
+  luggage,
 } satisfies Record<string, PropModel>;

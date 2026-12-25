@@ -98,6 +98,8 @@ export interface RunOptions {
   spawning?: boolean;
   /** Builds the city's chunks; tests pass hand-made ones. */
   chunks?: ChunkGenerator;
+  /** False: a city without its special places, as runs saved before there were any know it. */
+  places?: boolean;
   /** False: no supply crates drop by themselves (default: as `spawning`). */
   crates?: boolean;
   /** Who is played, from start to end; DEFAULT_CHARACTER if left out. */
@@ -240,7 +242,7 @@ export class Run {
 
   constructor(opts: RunOptions) {
     const root = new Rng(opts.seed);
-    this.map = new WorldMap(opts.seed, opts.chunks);
+    this.map = new WorldMap(opts.seed, opts.chunks, opts.places);
     this.spawner = new SpawnDirector(root.fork(1));
     this.cardRng = root.fork(2);
     this.lootRng = root.fork(3);
@@ -307,6 +309,7 @@ export class Run {
     return {
       v: RUN_SAVE_VERSION,
       seed: this.map.seed,
+      places: this.map.places,
       character: this.character,
       difficulty: this.difficulty,
       timeOfDay: this.timeOfDay,
@@ -368,7 +371,7 @@ export class Run {
    */
   static load(s: RunSave, opts: Pick<RunOptions, 'aimMode' | 'chunks'>): Run {
     const { seed, character, difficulty, timeOfDay, challenge, crateSettings, spawning } = s;
-    const run = new Run({ ...opts, seed, character, difficulty, timeOfDay, challenge, crateSettings, spawning, crates: s.dropping });
+    const run = new Run({ ...opts, seed, places: s.places ?? false, character, difficulty, timeOfDay, challenge, crateSettings, spawning, crates: s.dropping });
     Object.assign(run, s.now);
     Object.assign(run.tally, s.tally);
     Object.assign(run.boosts, s.boosts);
