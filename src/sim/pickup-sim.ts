@@ -8,9 +8,10 @@ import { compact } from './weapon-sim';
 
 /**
  * Drops an XP orb with a small random pop. Past the orb cap the value is
- * folded into the oldest orb so no XP is ever lost.
+ * folded into the oldest orb so no XP is ever lost. `value` is what it holds,
+ * a crit orb's (CRIT) too.
  */
-export function dropOrb(run: Run, x: number, z: number, value: number, rng: Rng): Orb | null {
+export function dropOrb(run: Run, x: number, z: number, value: number, rng: Rng, crit = false): Orb | null {
   if (value <= 0) return null;
   if (run.orbs.length >= ORBS.maxCount) {
     const oldest = run.orbs[0];
@@ -32,6 +33,7 @@ export function dropOrb(run: Run, x: number, z: number, value: number, rng: Rng)
     vz: Math.cos(a) * s,
     magnet: false,
     vacuum: false,
+    crit,
     alive: true,
     age: 0,
   };
@@ -115,7 +117,7 @@ export function updateOrbs(run: Run, dt: number): void {
       o.alive = false;
       const xp = orbXp(run, o.value);
       run.tally.xpCollected += xp;
-      run.emit({ type: 'xpCollected', value: xp, x: p.x, z: p.z });
+      run.emit({ type: 'xpCollected', value: xp, x: p.x, z: p.z, crit: o.crit === true });
       const gained = addXp(p.xp, xp);
       for (let i = 0; i < gained; i++) {
         run.pendingLevels++;

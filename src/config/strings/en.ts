@@ -465,6 +465,9 @@ export const en = {
     /** The banner when the Revive brings the survivor back (A5). */
     revived: 'REVIVED',
     pause: 'Pause',
+    map: 'Map',
+    /** The map's key, on its button where there is a keyboard: the same in every language. */
+    mapKey: 'M',
     health: 'Health',
     kills: 'Kills',
     /** Spoken label of the round counter ("Ammo 9/17"). */
@@ -640,8 +643,9 @@ export const en = {
     crit: {
       name: 'Critical Hit',
       kind: 'Passive',
-      /** `p` = chance added; `mult` = what a crit multiplies the damage by. */
-      desc: (p: number, mult: number): string => `Critical hit chance +${pct(p)}. A critical hit deals ${num(mult, 0)}× damage.`,
+      /** `p` = chance added; `mult` = what a crit multiplies the damage by; `xp` = and what a crit orb multiplies the XP by. */
+      desc: (p: number, mult: number, xp: number): string =>
+        `Critical hit chance +${pct(p)}. A critical hit deals ${num(mult, 0)}× damage. Orange orbs, worth ${num(xp, 0)}× XP, drop more often.`,
     },
     dodge: {
       name: 'Dodge',
@@ -704,6 +708,19 @@ export const en = {
   },
 
   /** Military supply crates and what they give. */
+  /** The city's map (M, or the small button in the corner). */
+  cityMap: {
+    you: 'You',
+    camp: 'Army camp',
+    checkpoint: 'Checkpoint',
+    crate: 'Supply crate',
+    /** A crate of the army camp, whose contents are known. */
+    campCrate: (loot: string): string => `Crate: ${loot}`,
+    close: 'BACK TO THE STREET',
+    /** Read out in place of the picture. */
+    spoken: 'The city from above',
+  },
+
   supply: {
     /** The banner when a crate drops. */
     dropped: 'SUPPLY DROP',

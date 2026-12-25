@@ -68,41 +68,75 @@ interface LootVisual {
 
 type SupplyMaterial = MeshStandardMaterial | MeshLambertMaterial;
 
+/** What is drawn for one crate, and which crate it was last seen as. */
+interface CrateBox {
+  mesh: Mesh<BufferGeometry, SupplyMaterial>;
+  glow: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  shownId: number;
+  landed: boolean;
+}
+
 export class CrateView {
-  readonly crate: Mesh<BufferGeometry, SupplyMaterial>;
+  private readonly tex = radialTexture(2);
   readonly group = new Group();
-  private readonly crateGlow: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  /** What is drawn for the crates: the dropped one's first, then one for each of the camp's. */
+  private readonly boxes: CrateBox[] = [];
+  private readonly crateGlow = glowMaterial(PAL.crateStar, FX.crate.glowStrength, this.tex);
   private readonly lootGlow: Record<LootKind, MeshBasicMaterial>;
   private readonly glowGeo = new PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-  private readonly tex = radialTexture(2);
   private readonly loot = new Map<number, LootVisual>();
   private readonly spare = new Map<string, LootVisual[]>();
   /** The models, once they have loaded, and what they are drawn with. */
   private models: { supply: SupplyRack; guns: GunRack; loot: SupplyMaterial; gun: SupplyMaterial } | null = null;
   private plain = false;
   private shadows = false;
-  private shownId = -1;
-  private landed = false;
   private readonly order: LootKind[] = [];
 
   constructor() {
-    this.crate = new Mesh<BufferGeometry, SupplyMaterial>(new BufferGeometry());
-    this.crate.name = 'supplyCrate';
-    this.crate.visible = false;
-    this.crate.receiveShadow = true;
-    this.crateGlow = new Mesh(this.glowGeo, glowMaterial(PAL.crateStar, FX.crate.glowStrength, this.tex));
-    this.crateGlow.name = 'supplyCrateGlow';
-    this.crateGlow.visible = false;
     const glow = {} as Record<LootKind, MeshBasicMaterial>;
     for (const k of LOOT_KINDS) glow[k] = glowMaterial(LOOT_SIGNATURE[k], FX.loot.glowStrength, this.tex);
     this.lootGlow = glow;
     this.group.name = 'supply';
-    this.group.add(this.crateGlow, this.crate);
+    this.box(0);
+  }
+
+  /** The dropped crate's mesh. */
+  get crate(): CrateBox['mesh'] {
+    return this.box(0).mesh;
+  }
+
+  /** The meshes of the i-th crate, made when first asked for. */
+  private box(i: number): CrateBox {
+    let b = this.boxes[i];
+    if (!b) {
+      const mesh = new Mesh<BufferGeometry, SupplyMaterial>(new BufferGeometry());
+      mesh.name = 'supplyCrate';
+      mesh.receiveShadow = true;
+      mesh.castShadow = this.shadows;
+      const glow = new Mesh(this.glowGeo, this.crateGlow);
+      glow.name = 'supplyCrateGlow';
+      mesh.visible = glow.visible = false;
+      b = { mesh, glow, shownId: -1, landed: false };
+      this.boxes[i] = b;
+      this.group.add(glow, mesh);
+      if (this.models) this.dress(b, this.models.supply);
+    }
+    return b;
+  }
+
+  /** Gives a crate its model and a material of its own: it blinks when it is hit. */
+  private dress(b: CrateBox, supply: SupplyRack): void {
+    b.mesh.geometry = supply.model('crate');
+    b.mesh.material.dispose();
+    b.mesh.material = this.made(supply);
+  }
+
+  private made(rack: SupplyRack | GunRack): SupplyMaterial {
+    return createRigidMaterial({ textures: rack.textures, detail: this.plain ? 'plain' : 'full', reflections: worldReflections() });
   }
 
   /** Gives the view its models, once they have loaded. */
   equip(supply: SupplyRack, guns: GunRack): void {
-    this.crate.geometry = supply.model('crate');
     this.paint(supply, guns);
   }
 
@@ -111,21 +145,17 @@ export class CrateView {
     const repaint = plain !== this.plain;
     this.plain = plain;
     this.shadows = profile.shadows;
-    this.crate.castShadow = profile.shadows;
+    for (const b of this.boxes) b.mesh.castShadow = profile.shadows;
     if (this.models && repaint) this.paint(this.models.supply, this.models.guns);
     else this.forget();
   }
 
   /** Makes the materials for the present quality, and has the loot drawn anew with them. */
   private paint(supply: SupplyRack, guns: GunRack): void {
-    const made = (rack: SupplyRack | GunRack): SupplyMaterial =>
-      createRigidMaterial({ textures: rack.textures, detail: this.plain ? 'plain' : 'full', reflections: worldReflections() });
-    (this.crate.material as Material).dispose();
-    // The crate's own: it blinks when it is hit.
-    this.crate.material = made(supply);
+    for (const b of this.boxes) this.dress(b, supply);
     this.models?.loot.dispose();
     this.models?.gun.dispose();
-    this.models = { supply, guns, loot: made(supply), gun: made(guns) };
+    this.models = { supply, guns, loot: this.made(supply), gun: this.made(guns) };
     this.forget();
   }
 
@@ -135,33 +165,13 @@ export class CrateView {
   }
 
   /**
-   * Places the crate and the loot for this frame. Returns where the crate
-   * touched down if it landed since the last call (for the dust), else null.
+   * Places the crates (the dropped one and the camp's) and the loot for this
+   * frame. Returns where the dropped crate touched down if it landed since the
+   * last call (for the dust), else null.
    */
-  sync(crate: Crate | null, loot: readonly Loot[], time: number): { x: number; z: number } | null {
-    let landedAt: { x: number; z: number } | null = null;
-    const c = crate && crate.alive ? crate : null;
-    this.crate.visible = !!c;
-    this.crateGlow.visible = !!c;
-    if (c) {
-      if (c.id !== this.shownId) {
-        this.shownId = c.id;
-        this.landed = c.age >= FX.crate.dropSec;
-      }
-      if (!this.landed && c.age >= FX.crate.dropSec) {
-        this.landed = true;
-        landedAt = { x: c.x, z: c.z };
-      }
-      const gy = groundHeightAt(c.x, c.z);
-      this.crate.position.set(c.x, gy + crateDropOffset(c.age), c.z);
-      this.crate.rotation.set(0, c.rot, Math.sin(c.age * 50) * c.flash * FX.crate.hitLean);
-      if (this.models) this.crate.material.emissive.setScalar(c.flash * FX.crate.flash);
-      const near = Math.max(0, 1 - crateDropOffset(c.age) / FX.crate.dropHeight);
-      const pulse = 1 + Math.sin(time * 2.4) * FX.crate.glowPulse;
-      const r = FX.crate.glowRadius * near * pulse;
-      this.crateGlow.position.set(c.x, gy + GLOW_LIFT, c.z);
-      this.crateGlow.scale.set(Math.max(1e-3, r), 1, Math.max(1e-3, r));
-    }
+  sync(dropped: Crate | null, camp: readonly Crate[], loot: readonly Loot[], time: number): { x: number; z: number } | null {
+    const landedAt = this.place(this.box(0), dropped, time);
+    for (let i = 0; i < Math.max(camp.length, this.boxes.length - 1); i++) this.place(this.box(1 + i), camp[i] ?? null, time);
 
     this.order.length = 0;
     const seen = new Set<number>();
@@ -192,10 +202,41 @@ export class CrateView {
     return landedAt;
   }
 
+  /** Draws one crate, or hides its meshes; where it touched down, if it just did. */
+  private place(b: CrateBox, crate: Crate | null, time: number): { x: number; z: number } | null {
+    const c = crate?.alive ? crate : null;
+    const { mesh, glow } = b;
+    mesh.visible = glow.visible = !!c;
+    if (!c) return null;
+    let landedAt: { x: number; z: number } | null = null;
+    if (c.id !== b.shownId) {
+      b.shownId = c.id;
+      b.landed = c.age >= FX.crate.dropSec;
+    }
+    if (!b.landed && c.age >= FX.crate.dropSec) {
+      b.landed = true;
+      landedAt = { x: c.x, z: c.z };
+    }
+    const gy = groundHeightAt(c.x, c.z);
+    mesh.position.set(c.x, gy + crateDropOffset(c.age), c.z);
+    mesh.rotation.set(0, c.rot, Math.sin(c.age * 50) * c.flash * FX.crate.hitLean);
+    if (this.models) mesh.material.emissive.setScalar(c.flash * FX.crate.flash);
+    const near = Math.max(0, 1 - crateDropOffset(c.age) / FX.crate.dropHeight);
+    const pulse = 1 + Math.sin(time * 2.4) * FX.crate.glowPulse;
+    const r = Math.max(1e-3, FX.crate.glowRadius * near * pulse);
+    // A crate whose loot is known glows in its colour.
+    glow.material = c.loot ? this.lootGlow[c.loot] : this.crateGlow;
+    glow.position.set(c.x, gy + GLOW_LIFT, c.z);
+    glow.scale.set(r, 1, r);
+    return landedAt;
+  }
+
   /** Forgets the crate and loot of the last run. */
   reset(): void {
-    this.shownId = -1;
-    this.landed = false;
+    for (const b of this.boxes) {
+      b.shownId = -1;
+      b.landed = false;
+    }
     for (const [id, v] of this.loot) this.release(id, v);
     this.order.length = 0;
   }
@@ -243,8 +284,8 @@ export class CrateView {
   }
 
   dispose(): void {
-    (this.crate.material as Material).dispose();
-    this.crateGlow.material.dispose();
+    for (const b of this.boxes) b.mesh.material.dispose();
+    this.crateGlow.dispose();
     this.glowGeo.dispose();
     this.tex.dispose();
     this.models?.loot.dispose();

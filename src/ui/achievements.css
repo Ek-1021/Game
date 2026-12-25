@@ -234,7 +234,7 @@
 /* In the corner under the pause button, clear of the clock and the sticks; a touch goes through it. */
 .ach-notice {
   position: absolute;
-  top: calc(var(--safe-t) + 78px);
+  top: calc(var(--safe-t) + 106px);
   right: calc(var(--safe-r) + var(--edge-x));
   z-index: 3;
   width: max-content;

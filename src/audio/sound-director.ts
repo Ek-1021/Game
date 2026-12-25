@@ -192,7 +192,8 @@ export class SoundDirector {
         const steps = now - this.lastXp < SOUND.xpChainGap ? Math.min(SOUND.xpMaxSteps, this.xpSteps + 1) : 0;
         this.xpSteps = steps;
         this.lastXp = now;
-        this.emit('xp', { pitch: 2 ** ((steps * SOUND.xpStep) / 12) });
+        // A crit orb rings a fifth above a plain one.
+        this.emit('xp', { pitch: 2 ** ((steps * SOUND.xpStep) / 12) * (ev.crit ? 1.5 : 1) });
         break;
       }
       case 'levelUp':

@@ -2,7 +2,7 @@ import { AIM_TURN, CRATE, CRIT, DAMAGE_FALLOFF, DUAL_PISTOLS, ENEMIES, PISTOL, W
 import { angleDelta, headingOf } from '../core/vec2';
 import { dualPistolsInHands } from './attachments';
 import { level, segmentSpan, type Flight } from './colliders';
-import type { Bullet, Enemy, ShotRecord } from './entities';
+import type { Bullet, Crate, Enemy, ShotRecord } from './entities';
 import type { InputState } from './input';
 import { canSee, isNight } from './night';
 import type { Run } from './run';
@@ -309,18 +309,22 @@ export function damageAt(b: Pick<Bullet, 'damage' | 'traveled' | 'range'>): numb
 }
 
 /**
- * The supply crate, if auto aim should shoot it: in range, in view and nearer
- * than the zombie it would otherwise aim at.
+ * The supply crate auto aim should shoot, if any: the nearest one in range, in
+ * view and nearer than the zombie it would otherwise aim at.
  */
 function crateInSight(run: Run, zombie: { x: number; z: number } | null): { x: number; z: number } | null {
-  const c = run.crate;
-  if (!c || !c.alive) return null;
   const p = run.player;
-  const d2 = (c.x - p.x) ** 2 + (c.z - p.z) ** 2;
-  if (d2 > p.stats.range * p.stats.range) return null;
-  if (!canSee(run, c.x, c.z)) return null;
-  if (zombie && (zombie.x - p.x) ** 2 + (zombie.z - p.z) ** 2 <= d2) return null;
-  return run.map.lineOfSight(p.x, p.z, c.x, c.z, PISTOL.shotHeight) ? c : null;
+  let best: { x: number; z: number } | null = null;
+  let best2 = p.stats.range * p.stats.range;
+  if (zombie) best2 = Math.min(best2, (zombie.x - p.x) ** 2 + (zombie.z - p.z) ** 2);
+  for (const c of run.standingCrates()) {
+    const d2 = (c.x - p.x) ** 2 + (c.z - p.z) ** 2;
+    if (d2 >= best2 || !canSee(run, c.x, c.z)) continue;
+    if (!run.map.lineOfSight(p.x, p.z, c.x, c.z, PISTOL.shotHeight)) continue;
+    best = c;
+    best2 = d2;
+  }
+  return best;
 }
 
 /** Each gun's flight: level at its muzzle's height (beta 1.2: the rocket's is higher). */
@@ -376,11 +380,13 @@ function flySegment(run: Run, b: Bullet, len: number): number {
   }
 
   // The crate is struck whatever the height the round flies at (ruling U2-4).
-  const crate = run.crate;
+  let crate: Crate | null = null;
   let crateDist = Infinity;
-  if (crate && crate.alive) {
-    const span = segmentSpan(crate.collider, b.x, b.z, ex, ez);
-    if (span) crateDist = span[0] * len;
+  for (const c of run.standingCrates()) {
+    const span = segmentSpan(c.collider, b.x, b.z, ex, ez);
+    if (!span || span[0] * len >= crateDist) continue;
+    crate = c;
+    crateDist = span[0] * len;
   }
   if (crateDist < hitDist && crateDist <= wallDist && crate) {
     advance(b, crateDist);
@@ -417,7 +423,7 @@ function flySegment(run: Run, b: Bullet, len: number): number {
     // A crit doubles the damage the round deals here, after every boost and the falloff (A3).
     const crit = rollCrit(run, b);
     const damage = damageAt(b) * (crit ? CRIT.multiplier : 1);
-    const killed = run.damageEnemy(e, damage, b.dirX, b.dirZ, b.knockback);
+    const killed = run.damageEnemy(e, damage, b.dirX, b.dirZ, b.knockback, crit);
     if (killed) run.bestRound = Math.max(run.bestRound, (b.kills = (b.kills ?? 0) + 1));
     run.emit({ type: 'bulletHit', x: b.x, z: b.z, dirX: b.dirX, dirZ: b.dirZ, enemyId: e.id, killed, damage, crit });
     // Explosive Bullets (B1): a zombie this round kills bursts. Only the round's kills: no chains.
@@ -507,8 +513,8 @@ function flyFlame(run: Run, b: Bullet, len: number): number {
     const along = Math.max(0, Math.min(reach, alongDist(b, e)));
     scorch(run, e, b, damageAt({ damage: b.damage, traveled: b.traveled + along, range: b.range }));
   }
-  const crate = run.crate;
-  if (crate && crate.alive && !b.shot.scorchedCrate) {
+  // Crates stand farther apart than a flame reaches (CRATE.apart): a shot scorches one at most.
+  for (const crate of b.shot.scorchedCrate ? [] : run.standingCrates()) {
     const d = segmentPointDist(b.x, b.z, b.dirX, b.dirZ, reach, crate.x, crate.z);
     if (d <= r + CRATE.halfWidth) {
       b.shot.scorchedCrate = true;

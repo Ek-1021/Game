@@ -6,6 +6,7 @@ import { CHARACTER_VIEW, GameView, runnerHidden } from '../../src/render/game-vi
 import { SIDEWALK_Y } from '../../src/render/art/ground';
 import { QUALITY } from '../../src/render/quality';
 import { Run } from '../../src/sim/run';
+import { PLAYER_START } from '../../src/sim/city-layout';
 import { FX } from '../../src/render/fx/fx-config';
 import { RIME } from '../../src/render/skin/rime';
 import { castFromDisk, gunModel, skinModel } from './support/cast';
@@ -31,14 +32,14 @@ describe('GameView', () => {
   };
   const atOrigin = (() => {
     const v = equipped();
-    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
     run.player.x = run.player.prevX = run.player.z = run.player.prevZ = 0;
     v.frame(ctx(run));
     return new Vector3().setFromMatrixPosition(v.actors!.soldier.body.parts[0]!).setZ(0);
   })();
 
   it('draws every zombie in its crowd, corpses included, and the boss on its own', () => {
-    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
     view.onRunStart(run);
     run.spawnEnemy('walker', 3, 0);
     run.spawnEnemy('walker', -3, 0);
@@ -56,7 +57,7 @@ describe('GameView', () => {
   });
 
   it('interpolates the survivor between simulation steps and forgets vanished zombies', () => {
-    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
     view.onRunStart(run);
     run.spawnEnemy('walker', 3, 0);
     view.frame(ctx(run));
@@ -70,7 +71,7 @@ describe('GameView', () => {
   });
 
   it('kicks the survivor recoil on a shot and casts crowd shadows only on high quality', () => {
-    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
     view.onRunStart(run);
     view.onEvents([{ type: 'shot', x: 0, z: 0, dirX: 0, dirZ: 1, weapon: 'pistol', hand: 'right' }]);
     expect(view.recoil).toBe(1);
@@ -81,7 +82,7 @@ describe('GameView', () => {
   });
 
   it('puts the guns he owns in his hands and on him, and the pistol back for a new run', () => {
-    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
     view.onRunStart(run);
     view.frame(ctx(run));
     const soldier = view.actors!.soldier;
@@ -96,7 +97,7 @@ describe('GameView', () => {
     view.frame(ctx(run));
     expect(soldier.gun.geometry).toBe(gunModel('pistol'));
     expect(away().geometry).toBe(gunModel('rifle'));
-    const fresh = new Run({ seed: 2, aimMode: 'auto', spawning: false });
+    const fresh = new Run({ seed: 2, aimMode: 'auto', spawning: false, start: PLAYER_START });
     view.onRunStart(fresh);
     view.frame(ctx(fresh));
     expect(soldier.gun.geometry).toBe(gunModel('pistol'));
@@ -104,7 +105,7 @@ describe('GameView', () => {
   });
 
   it('gives him the second pistol with its attachment and kicks each hand on its own shot', () => {
-    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
     view.onRunStart(run);
     run.applyUpgrade({ kind: 'attachment', id: 'dualPistols' });
     view.frame(ctx(run));
@@ -116,7 +117,7 @@ describe('GameView', () => {
   });
 
   it('draws lighter models the more zombies are in view, the big ones a level finer, and does not flicker at the line', () => {
-    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
     view.onRunStart(run);
     const { runners, tanks } = view.actors!;
     const level = (name: 'runner' | 'tank', t: typeof runners) =>
@@ -149,7 +150,7 @@ describe('GameView', () => {
 
   it('holds play until its characters have loaded, and draws none before', () => {
     const early = new GameView(new Scene(), QUALITY.high);
-    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
     run.spawnEnemy('walker', 3, 0);
     expect(early.holds()).toBe(true);
     early.frame(ctx(run));
@@ -161,7 +162,7 @@ describe('GameView', () => {
   });
 
   it('stands characters and their contact shadows on the raised sidewalk, not inside it', () => {
-    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
     view.onRunStart(run);
     // Chunk (0, 0): asphalt for local x < 4, raised paving inside the curbs.
     run.player.x = run.player.prevX = 20;
@@ -200,7 +201,7 @@ describe('the Runners’ stealth cheat (Y4)', () => {
   const view = equipped();
 
   it('draws a running Runner as a ghost with no contact shadow, and shows it from its pounce and in its fall', () => {
-    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
     view.onRunStart(run);
     const running = run.spawnEnemy('runner', 20, 0);
     const pouncing = run.spawnEnemy('runner', -20, 0);
@@ -251,7 +252,7 @@ describe('a freeze', () => {
   const caught = () => {
     const scene = new Scene();
     const view = equipped(scene);
-    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
     view.onRunStart(run);
     for (const [i, kind] of (['walker', 'walker', 'spitter', 'exploder', 'boss'] as const).entries()) run.spawnEnemy(kind, 4 + i * 2, 5 - i).emerge = 0;
     const step = (n: number, dt = 1 / 60) => {
@@ -344,7 +345,7 @@ describe('a freeze', () => {
     run.boosts.freeze = 5;
     step(60);
     expect(view.cold.value).toBe(1);
-    view.onRunStart(new Run({ seed: 2, aimMode: 'auto', spawning: false }));
+    view.onRunStart(new Run({ seed: 2, aimMode: 'auto', spawning: false, start: PLAYER_START }));
     expect(view.cold.value).toBe(0);
     expect(RIME.uRimeAny.value).toBe(0);
   });

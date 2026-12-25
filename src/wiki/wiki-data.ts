@@ -686,7 +686,7 @@ export interface WikiData {
   /** Revive (A5): the health it gives back and the shield's seconds. */
   revive: typeof REVIVE;
   /** Critical hits (A3): the chance at the start and the damage multiple. */
-  crit: { base: number; multiplier: number };
+  crit: { base: number; multiplier: number; orbXp: number; full: number };
   /** Dodging (A2): the chance at the start and the blows that cannot be dodged. */
   dodge: { base: number; unavoidable: readonly string[] };
   /** The two slots (beta 1.0, Z3): a new gun's card for a full slot weighs this much of its rarity's weight. */
@@ -742,7 +742,7 @@ export function wikiData(): WikiData {
     militaryDrum: MILITARY_DRUM,
     speedloader: speedloaderInfo(),
     revive: REVIVE,
-    crit: { base: PLAYER.critChance, multiplier: CRIT.multiplier },
+    crit: { base: PLAYER.critChance, multiplier: CRIT.multiplier, orbXp: CRIT.orbXp, full: computeStats({ ...initialLevels(), crit: MAX_UPGRADE_LEVEL }).critChance },
     dodge: { base: PLAYER.dodge, unavoidable: DODGE.unavoidable },
     inventory: INVENTORY,
     falloff: DAMAGE_FALLOFF,

@@ -268,6 +268,8 @@ export const wikiEn = {
 
   xp: {
     title: 'XP and levels',
+    critOrbs: (mult: number, base: number, full: number): string =>
+      `Some zombies leave a bigger, orange orb instead of the green one, with ${n(mult, 0)} times the XP. A zombie killed by a critical hit always leaves one. Any other zombie leaves one as often as the soldier’s chance of a critical hit says: ${pctEn(base)} at the start, ${pctEn(full)} with the Critical hit card at its highest level.`,
     intro: (walker: number, spitter: number, base: number, step: number): string =>
       `A killed walker drops ${n(walker, 0)} XP and a spitter ${n(spitter, 0)}; the Giant drops none. The first level takes ${n(base, 0)} XP and every level after it takes ${n(step, 0)} more.`,
     head: ['Level', 'XP to the next level', 'XP from the start'],
@@ -337,7 +339,9 @@ export const wikiEn = {
   crates: {
     title: 'Supply crates',
     intro:
-      'A military supply crate drops near the soldier now and then. Shoot it open, then walk over the loot to take it. Only one crate is out at a time.',
+      'A military supply crate drops near the soldier now and then. Shoot it open, then walk over the loot to take it. Only one of these is out at a time.',
+    camp: (hp: number): string =>
+      `Three more stand in the army camp from the start of every run, and what is in them never changes: two hold a level-up, one a medkit. They are tougher (${n(hp, 0)} health) and do not come back. The map shows where they are.`,
     first: 'First crate',
     next: 'Next crate',
     nextValue: (a: number, b: number): string => `${n(a, 0)}–${n(b, 0)} s after the last one broke`,
@@ -391,7 +395,7 @@ export const wikiEn = {
   map: {
     title: 'The map',
     intro:
-      'The city is a square held by invisible walls. The streets go on beyond them to look at, but nothing walks or appears there; zombies, XP orbs and the soldier stay inside, and bullets fly over the wall. Every run builds a new city from the same parts, around a plaza with a fountain at the start.',
+      'The city is a square held by invisible walls. The streets go on beyond them to look at, but nothing walks or appears there; zombies, XP orbs and the soldier stay inside, and bullets fly over the wall. Every run builds a new city from the same parts, and every run begins somewhere else in it.',
     name: (name: string): string => `Its name on the maps screen: ${name}.`,
     side: 'One side',
     area: 'Area',
@@ -409,7 +413,8 @@ export const wikiEn = {
     } satisfies Record<DrawnKind, string>,
     places: 'The army’s last posts',
     placesNote: (checkpoints: number): string =>
-      `Besides these blocks, the army left its mark on every city, in other streets each run: one camp and ${n(checkpoints, 0)} road checkpoints. The camp closes off four blocks and the streets between them, two blocks from the start. Behind its wall stand the headquarters and the soldiers’ tents, battle tanks and armoured carriers, a field hospital, and a helicopter that never took off again. There is a gate on each side and a breach in each wall, and the zombies use them too. A checkpoint closes a road with tank traps, concrete and an armoured vehicle, but there is always a way through on foot. Concrete, sandbags and vehicles stop bullets and zombies alike; the light towers show the way at night.`,
+      `Besides these blocks, the army left its mark on every city, in other streets each run: one camp and ${n(checkpoints, 0)} road checkpoints. The camp closes off four blocks and the streets between them, and never lies next to where the run begins. Behind its wall stand the headquarters and the soldiers’ tents, battle tanks and armoured carriers, a field hospital, and a helicopter that never took off again. There is a gate on each side and a breach in each wall, and the zombies use them too. A checkpoint closes a road with tank traps, concrete and an armoured vehicle, but there is always a way through on foot. Concrete, sandbags and vehicles stop bullets and zombies alike; the light towers show the way at night.`,
+    screen: 'The map can be opened during a run with M or the small button under the pause button. It shows the city from above with the soldier, the supply crates, the camp and the checkpoints on it, but no zombies; the game stands still meanwhile.',
   },
 
   cheats: {
@@ -690,6 +695,8 @@ export const wikiTr: WikiText = {
 
   xp: {
     title: 'XP ve seviyeler',
+    critOrbs: (mult: number, base: number, full: number): string =>
+      `Bazı zombiler yeşil küre yerine daha büyük, turuncu bir küre bırakır; içinde ${nTr(mult, 0)} kat XP vardır. Kritik vuruşla ölen zombi onu her zaman bırakır. Başka türlü ölen zombi, askerin kritik vuruş şansı kadar ihtimalle bırakır: başta ${pctTr(base)}, Kritik vuruş kartının son seviyesinde ${pctTr(full)}.`,
     intro: (walker: number, spitter: number, base: number, step: number): string =>
       `Ölen bir Yürüyen ${nTr(walker, 0)}, bir Tükürgen ${nTr(spitter, 0)} XP bırakır; Dev XP bırakmaz. İlk seviye için ${nTr(base, 0)} XP gerekir, sonraki her seviye ${nTr(step, 0)} XP daha fazlasını ister.`,
     head: ['Seviye', 'Sonraki seviyeye XP', 'Baştan beri XP'],
@@ -759,7 +766,9 @@ export const wikiTr: WikiText = {
   crates: {
     title: 'İkmal sandıkları',
     intro:
-      'Arada bir askerin yakınına askerî bir ikmal sandığı düşer. Ateş ederek kırılır, ganimet üstünden yürüyerek alınır. Aynı anda yalnızca bir sandık olur.',
+      'Arada bir askerin yakınına askerî bir ikmal sandığı düşer. Ateş ederek kırılır, ganimet üstünden yürüyerek alınır. Bunlardan aynı anda yalnızca biri olur.',
+    camp: (hp: number): string =>
+      `Askeri kampta her oyunun başından beri üç sandık daha durur ve içlerindekiler hiç değişmez: ikisinde seviye atlama, birinde sağlık çantası. Daha sağlamdırlar (${nTr(hp, 0)} can) ve kırılınca yenisi gelmez. Yerlerini harita gösterir.`,
     first: 'İlk sandık',
     next: 'Sonraki sandık',
     nextValue: (a: number, b: number): string => `öncekinin kırılmasından ${nTr(a, 0)}–${nTr(b, 0)} sn sonra`,
@@ -813,7 +822,7 @@ export const wikiTr: WikiText = {
   map: {
     title: 'Harita',
     intro:
-      'Şehir, görünmez duvarlarla çevrili bir karedir. Sokaklar duvarın ötesinde de görünür ama orada hiçbir şey yürümez ya da ortaya çıkmaz; zombiler, XP küreleri ve asker içeride kalır, mermiler duvarın üstünden geçer. Her oyun aynı parçalardan yeni bir şehir kurar; başlangıç noktası çeşmeli bir meydandır.',
+      'Şehir, görünmez duvarlarla çevrili bir karedir. Sokaklar duvarın ötesinde de görünür ama orada hiçbir şey yürümez ya da ortaya çıkmaz; zombiler, XP küreleri ve asker içeride kalır, mermiler duvarın üstünden geçer. Her oyun aynı parçalardan yeni bir şehir kurar ve şehrin başka bir yerinde başlar.',
     name: (name: string): string => `Harita ekranındaki adı: ${name}.`,
     side: 'Bir kenarı',
     area: 'Alanı',
@@ -831,7 +840,8 @@ export const wikiTr: WikiText = {
     },
     places: 'Ordunun son mevzileri',
     placesNote: (checkpoints: number): string =>
-      `Bu blokların dışında ordu her şehirde iz bırakmıştır, her oyunda başka sokaklarda: bir askeri yerleşke ve ${nTr(checkpoints, 0)} yol kontrol noktası. Yerleşke dört bloğu ve aralarındaki yolları kapatır, başlangıca iki blok uzaktadır. Duvarının arkasında karargâh ve asker çadırları, paletli ve tekerlekli zırhlı araçlar, bir sahra hastanesi ve bir daha havalanamamış bir helikopter durur. Her yanında bir kapı, her duvarında bir gedik vardır; zombiler de onları kullanır. Kontrol noktası yolu çelik engeller, beton ve zırhlı araçla kapatır, ama yaya olarak her zaman bir geçit vardır. Beton, kum torbaları ve araçlar mermiyi de zombiyi de durdurur; ışık kuleleri gece yol gösterir.`,
+      `Bu blokların dışında ordu her şehirde iz bırakmıştır, her oyunda başka sokaklarda: bir askeri yerleşke ve ${nTr(checkpoints, 0)} yol kontrol noktası. Yerleşke dört bloğu ve aralarındaki yolları kapatır, oyunun başladığı yerin hemen yanında olmaz. Duvarının arkasında karargâh ve asker çadırları, paletli ve tekerlekli zırhlı araçlar, bir sahra hastanesi ve bir daha havalanamamış bir helikopter durur. Her yanında bir kapı, her duvarında bir gedik vardır; zombiler de onları kullanır. Kontrol noktası yolu çelik engeller, beton ve zırhlı araçla kapatır, ama yaya olarak her zaman bir geçit vardır. Beton, kum torbaları ve araçlar mermiyi de zombiyi de durdurur; ışık kuleleri gece yol gösterir.`,
+    screen: 'Oyun sırasında M tuşuyla ya da duraklatma düğmesinin altındaki küçük düğmeyle harita açılır. Şehri kuş bakışı gösterir; üstünde asker, ikmal sandıkları, askeri kamp ve kontrol noktaları vardır, zombiler yoktur. Bu sırada oyun durur.',
   },
 
   cheats: {

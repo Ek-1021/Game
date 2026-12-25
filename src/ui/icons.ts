@@ -38,6 +38,10 @@ export const ICON_NAMES = [
   'freeze',
   'levelUp',
   'skull',
+  'map',
+  'here',
+  'camp',
+  'checkpoint',
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
@@ -304,6 +308,18 @@ const PATHS: Readonly<Record<IconName, string>> = {
     'M5.2 15.8 L16.4 7.2 H18.8 V9.2 L7.6 17.8 H5.2 Z',
   // Three bars crossed into a six-armed ice crystal, a barb on every arm: everything stands still.
   freeze: snowflake(),
+  // A sheet folded in three, a route across it: the city's map.
+  map:
+    'M2.5 5.6 L8.4 3 V18.4 L2.5 21 Z M9.4 3 L14.6 5.6 V21 L9.4 18.4 Z M15.6 5.6 L21.5 3 V18.4 L15.6 21 Z ' +
+    'M10.6 9.2 L13.4 10.6 V13 L10.6 11.6 Z',
+  // An arrowhead, notched: the survivor on the map, and the way they face.
+  here: 'M12 2 L20.4 21 L12 16.6 L3.6 21 Z',
+  // An army tent, its flap open.
+  camp: 'M12 3.4 L22.4 20.4 H15.4 L12 12.6 L8.6 20.4 H1.6 Z',
+  // A barrier on two posts, its stripes cut out.
+  checkpoint:
+    'M2 7 H22 V13 H2 Z M4.4 13.8 H7 V20.4 H4.4 Z M17 13.8 H19.6 V20.4 H17 Z ' +
+    'M5.4 8.4 H8.2 L6.2 11.6 H3.4 Z M12 8.4 H14.8 L12.8 11.6 H10 Z M18.6 8.4 H20.6 V9 L19 11.6 H16.6 Z',
   // Two chevrons climbing over a bar: a level gained.
   levelUp: 'M12 2 L20.5 10.5 V14.5 L12 6 L3.5 14.5 V10.5 Z M12 9.2 L20.5 17.7 V21.7 L12 13.2 L3.5 21.7 V17.7 Z',
   // A watchman's tally: four strokes and the slash across them.

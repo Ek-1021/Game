@@ -14,6 +14,7 @@ import { wikiDocument } from '../../src/wiki/wiki-doc';
 const SAME_IN_BOTH: Readonly<Record<string, string>> = {
   '.gameTitle': 'the game’s title, the same on purpose',
   '.debug.fps': 'FPS: an abbreviation',
+  '.hud.mapKey': 'the letter of a key (M)',
   '.hud.litres': 'a number and its unit (L)',
   '.career.km': 'a number and its unit (km)',
   '.supply.distance': 'a number and its unit (m)',

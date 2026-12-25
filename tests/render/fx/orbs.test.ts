@@ -29,6 +29,20 @@ describe('OrbView', () => {
     expect(orbSize(1000)).toBeLessThanOrEqual(FX.orb.size * FX.orb.maxGrow + 1e-9);
   });
 
+  it('leaves crit orbs to a view of their own, larger and in another colour', () => {
+    const [plain, crit] = [new OrbView(16), new OrbView(16, 'crit')];
+    const orbs = [orb({ value: 2 }), orb({ id: 2, value: 2, crit: true }), orb({ id: 3, value: 2, crit: true })];
+    const size = (v: OrbView) => {
+      v.sync(orbs, 1, 0);
+      const m = new Matrix4();
+      v.gems.getMatrixAt(0, m);
+      return new Vector3().setFromMatrixScale(m).y;
+    };
+    expect(size(crit)).toBeGreaterThan(size(plain) * 1.1);
+    expect([plain.gems.count, crit.gems.count]).toEqual([1, 2]);
+    expect(crit.gems.material.emissive.getHex()).not.toBe(plain.gems.material.emissive.getHex());
+  });
+
   it('puts a streak behind every orb the magnet has hold of, and behind no other', () => {
     const v = new OrbView(400);
     v.sync([orb({}), orb({ id: 2, magnet: true, vx: 5 })], 1, 0);

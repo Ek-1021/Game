@@ -6,6 +6,8 @@ export type ChunkGenerator = (cx: number, cz: number, seed: number, places?: boo
 
 export interface Walkability {
   isWalkable(x: number, z: number): boolean;
+  /** Nothing solid lies straight between the two points. */
+  lineOfSight?(ax: number, az: number, bx: number, bz: number): boolean;
 }
 
 /**

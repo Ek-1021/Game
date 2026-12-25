@@ -90,7 +90,7 @@ for (const j of jobs) {
   rig.resize(aspect);
   setup.frame(rig.view, rig.distance);
 
-  const run = new Run({ seed: j.seed ?? 7, timeOfDay: j.time ?? 'day', spawning: false });
+  const run = new Run({ seed: j.seed ?? 7, timeOfDay: j.time ?? 'day', spawning: false, crates: true });
   run.invulnerable = true;
   run.setView(rig.view);
   if (j.at) teleportDebug(run, j.at[0], j.at[1]);
@@ -116,8 +116,9 @@ for (const j of jobs) {
       s.frame(ctx);
     }
   }
-  if (j.crate) run.crate = { id: 1, x: p.x + j.crate[0], z: p.z + j.crate[1], rot: j.crate[2] ?? 0.4, hp: 1, maxHp: 1, flash: 0, age: 5, alive: true };
+  if (j.crate) run.crate = { id: 1, x: p.x + j.crate[0], z: p.z + j.crate[1], rot: j.crate[2] ?? 0.4, hp: 1, maxHp: 1, flash: 0, age: 5, alive: true, loot: null };
   for (const [kind, x, z, gun] of j.loot ?? []) run.dropLoot(kind, p.x + x, p.z + z, gun ?? null).age = 3;
+  for (const [x, z, value, crit] of j.orbs ?? []) Object.assign(run.dropOrb(p.x + x, p.z + z, value, !!crit), { age: 1, vx: 0, vz: 0 });
   run.drainEvents();
   // Nothing opens in front of a camera of its own.
   if (city.cutaway) city.cutaway.update = j.cam?.uncut ? () => {} : Object.getPrototypeOf(city.cutaway).update;

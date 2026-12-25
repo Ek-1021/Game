@@ -90,7 +90,7 @@ export type RunEvent =
   | { type: 'bossSpawned'; id: number; x: number; z: number }
   | { type: 'bossWindup'; id: number }
   | { type: 'bossStep'; x: number; z: number }
-  | { type: 'xpCollected'; value: number; x: number; z: number }
+  | { type: 'xpCollected'; value: number; x: number; z: number; crit: boolean }
   | { type: 'levelUp'; level: number }
   /** The level-up cards were dealt again (X2); `left` rerolls remain this run. */
   | { type: 'reroll'; left: number }

@@ -72,7 +72,7 @@ onların yazmadıkları var: neden böyle, ne denendi, ne açık.
 
 - Eren'in kararı (2026-12-25): şehri yine kod kurar, içine elle tasarlanmış yerler konur. İlki askeriye. Bir blokluk kamp küçük geldi,
   yerine 2×2 blokluk tek yerleşke istedi: aradaki yollar duvarın içinde kalır.
-- Yerleri yalnız tohumdan çıkar (`placesOf`), bloklar yine birbirinden bağımsız kurulur. Yerleşke başlangıca tam iki blok uzaktadır ve dört
+- Yerleri yalnız tohumdan çıkar (`placesOf`), bloklar yine birbirinden bağımsız kurulur. Yerleşke şehrin ortasındaki meydana iki blok uzaktadır ve dört
   yönden birine dönüktür; iki kontrol noktası onun kapılarına giden yollarda, ikisi şehrin başka yerindedir.
 - Çizimler listedir: `CAMP` (u sağa, v kameraya doğru, metre) ve `CHECKPOINTS`. `tests/sim/special-places.test.ts` eşyaların iç içe
   girmediğini, her kapı ve gedikten iki metre genişliğinde geçildiğini, içeride kapalı kalan yer olmadığını denetler.

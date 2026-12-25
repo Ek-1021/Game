@@ -23,7 +23,7 @@ describe('SoundDirector', () => {
     const r = recorder();
     const d = new SoundDirector(r);
     const xp = (t: number) => {
-      d.handle([{ type: 'xpCollected', value: 1, x: 0, z: 0 }], t);
+      d.handle([{ type: 'xpCollected', value: 1, x: 0, z: 0, crit: false }], t);
       return r.calls.at(-1)!.opts.pitch ?? 1;
     };
     const p0 = xp(0);

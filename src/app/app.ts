@@ -18,8 +18,8 @@ import { Run } from '../sim/run';
 import { FixedStepLoop } from './loop';
 import { gateCheats } from './cheat-gate';
 
-/** 'offer': a crate's gun asks for a yes or a no (Run.offer). */
-export type Screen = 'menu' | 'playing' | 'paused' | 'levelup' | 'offer' | 'result';
+/** 'offer': a crate's gun asks for a yes or a no (Run.offer). 'map': the city's map lies over the game, which stands still. */
+export type Screen = 'menu' | 'playing' | 'paused' | 'levelup' | 'offer' | 'map' | 'result';
 
 /** Everything a view needs to draw one frame. */
 export interface FrameContext {
@@ -59,7 +59,8 @@ const COVERED_DRAW_SEC = 1;
 
 /**
  * Owns the main loop and the screen state machine:
- * menu → playing ⇄ paused, playing ⇄ levelup, playing ⇄ offer, playing → result → menu/playing.
+ * menu → playing ⇄ paused, playing ⇄ levelup, playing ⇄ offer,
+ * playing ⇄ map, playing → result → menu/playing.
  * The simulation steps at a fixed 60 Hz; views interpolate between steps.
  */
 export class App {
@@ -212,6 +213,20 @@ export class App {
     this.setScreen(state === 'levelup' || state === 'offer' ? state : 'playing');
   }
 
+  /** Unfolds the city's map in play; play stands still until it is folded again. */
+  openMap(): void {
+    if (this.screen !== 'playing') return;
+    this.input.reset();
+    this.setScreen('map');
+  }
+
+  closeMap(): void {
+    if (this.screen !== 'map') return;
+    this.loop.reset();
+    this.input.reset();
+    this.setScreen('playing');
+  }
+
   toMenu(): void {
     this.input.reset();
     this.setScreen('menu');
@@ -358,7 +373,7 @@ export class App {
 
   private autoPause(): void {
     this.input.reset();
-    if (this.screen === 'playing' || this.screen === 'levelup' || this.screen === 'offer') this.setScreen('paused');
+    if (this.screen === 'playing' || this.screen === 'levelup' || this.screen === 'offer' || this.screen === 'map') this.setScreen('paused');
   }
 
   private aimPointAtClient(clientX: number, clientY: number): { x: number; z: number } | null {

@@ -1,0 +1,262 @@
+/* The city's map: its small button under the pause button, and the sheet laid over the game. */
+
+.map-btn {
+  position: absolute;
+  top: calc(var(--safe-t) + var(--edge-y) + 4px + 46px);
+  right: calc(var(--safe-r) + var(--edge-x));
+  /* A thumb's width to the touch, much smaller to the eye. */
+  width: 44px;
+  height: 44px;
+  display: grid;
+  justify-items: end;
+  align-items: start;
+  padding: 2px 0 0;
+  pointer-events: auto;
+}
+
+.map-btn-face {
+  --cut: 5px;
+  --fill: var(--c-scrim-soft);
+  --edge: var(--c-line);
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  color: var(--c-text);
+}
+
+.map-btn .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.map-btn:hover .map-btn-face,
+.map-btn:focus-visible .map-btn-face {
+  --edge: var(--c-warm);
+}
+
+.map-key {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--c-warm);
+}
+
+.ui[data-device='touch'] .map-key {
+  display: none;
+}
+
+.ui[data-device='keyboard'] .map-btn .icon {
+  transform: translate(-3px, -2px);
+}
+
+.ui:not([data-screen='playing']) .map-btn,
+.ui[data-screen='map'] > .hud {
+  visibility: hidden;
+}
+
+.city-map.screen {
+  z-index: 10;
+  pointer-events: auto;
+  background: var(--c-scrim);
+  gap: 28px;
+  padding: calc(var(--safe-t) + 18px) calc(var(--safe-r) + 24px) calc(var(--safe-b) + 18px) calc(var(--safe-l) + 24px);
+}
+
+.city-map-sheet {
+  position: relative;
+  flex: none;
+  margin: auto 0 auto auto;
+  /* As large as the screen allows beside the list. */
+  width: min(100dvh - 36px - var(--safe-t) - var(--safe-b), 100vw - 48px - 28px - 13.5rem - var(--safe-l) - var(--safe-r));
+  aspect-ratio: 1;
+  box-shadow: 0 10px 40px var(--c-shadow);
+}
+
+.city-map-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.city-map-marks {
+  position: absolute;
+  inset: 0;
+}
+
+.city-map-side {
+  flex: none;
+  width: 13.5rem;
+  margin: auto auto auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.city-map-side h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 34px;
+  line-height: 1;
+  margin: 0;
+}
+
+.city-map-legend {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+
+.city-map-legend li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.city-map-legend .map-mark {
+  justify-self: center;
+}
+
+/* A mark on the sheet: a dark token, its sign in the colour the thing has in play. */
+.map-mark {
+  --token: 20px;
+  position: relative;
+  flex: none;
+  width: var(--token);
+  height: var(--token);
+  display: grid;
+  place-items: center;
+  background: var(--c-panel-solid);
+  color: var(--c-text);
+  outline: 1px solid var(--c-line-strong);
+}
+
+.city-map-marks .map-mark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.map-mark .icon {
+  width: 72%;
+  height: 72%;
+}
+
+.map-mark[data-mark='crate'],
+.map-mark[data-mark='loot'] {
+  color: var(--c-supply);
+  background: var(--c-supply-olive);
+  outline-color: var(--c-supply);
+}
+
+.map-mark[data-mark='loot'] {
+  border-radius: 50%;
+}
+
+.map-mark[data-mark='checkpoint'] {
+  --token: 16px;
+}
+
+.map-mark[data-mark='here'] {
+  --token: 26px;
+  background: none;
+  outline: none;
+  color: var(--c-warm);
+}
+
+.map-mark[data-mark='here'] .icon {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.map-mark[data-mark='here'] path {
+  stroke: var(--c-ink);
+  stroke-width: 3;
+  paint-order: stroke;
+}
+
+/* A ring that spreads from the survivor, so the eye finds them at once. */
+.city-map-marks .map-mark[data-mark='here']::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--c-warm);
+  border-radius: 50%;
+  animation: map-here 1.8s ease-out infinite;
+}
+
+@keyframes map-here {
+  from {
+    transform: scale(0.5);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .city-map-marks .map-mark[data-mark='here']::after {
+    animation: none;
+  }
+}
+
+@media (orientation: portrait) {
+  .city-map.screen {
+    flex-direction: column;
+    gap: 18px;
+    padding-inline: calc(var(--safe-l) + 12px) calc(var(--safe-r) + 12px);
+  }
+
+  .city-map-sheet {
+    margin: auto auto 0;
+    width: min(100vw - 24px - var(--safe-l) - var(--safe-r), 100dvh - 19rem);
+    min-width: 15rem;
+  }
+
+  .city-map-side {
+    margin: 0 auto auto;
+    width: min(100%, 34rem);
+  }
+
+  .city-map-legend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+  }
+}
+
+@media (max-width: 600px), (max-height: 500px) {
+  .city-map-side {
+    gap: 12px;
+  }
+
+  .city-map-side h2 {
+    font-size: 26px;
+  }
+
+  .city-map-legend {
+    font-size: 14px;
+    gap: 6px 12px;
+  }
+
+  .city-map-marks .map-mark {
+    --token: 17px;
+  }
+
+  .city-map-marks .map-mark[data-mark='checkpoint'] {
+    --token: 13px;
+  }
+
+  .city-map-marks .map-mark[data-mark='here'] {
+    --token: 22px;
+  }
+}

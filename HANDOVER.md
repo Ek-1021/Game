@@ -13,6 +13,8 @@
   silahlar (`docs/handover/yari-gercekci.md`).
 - Dalda, yayınlanmadı: şehrin **özel yerleri**, dört blokluk askeri yerleşke ve yol kontrol noktaları (Eren'in isteği, 2026-12-25;
   `docs/handover/sehir-devri.md`, "Özel yerler"). Yayın onayı ve sürüm adı bekleniyor.
+- Aynı dalda, yayınlanmadı: **harita ekranı** (M / köşedeki simge, `src/ui/city-map*.ts`), **rastgele başlangıç**
+  (`src/sim/start-point.ts`), yerleşkede **içi belli üç sandık** (`CAMP_CRATES`), **kritik küreler** (`CRIT.orbXp`).
 - Yarı gerçekçi tarza geçiş sürüyor (Eren'in kararı, 2026-12-24).
   **Hâlâ low poly olanlar:** alev ve patlama parçaları, XP küreleri, arayüz simgeleri.
 - `claude/hizlandirma-yarim` (yalnız `src/render/art/ao.ts`): yarım, denenmemiş hızlandırma işinin yedeği. Eren durdurdu;

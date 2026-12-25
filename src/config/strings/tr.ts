@@ -378,6 +378,8 @@ export const tr = {
     dodged: 'KAÇINDI',
     revived: 'DİRİLDİN',
     pause: 'Duraklat',
+    map: 'Harita',
+    mapKey: 'M',
     health: 'Can',
     kills: 'Öldürülen',
     ammo: 'Mermi',
@@ -525,7 +527,8 @@ export const tr = {
     crit: {
       name: 'Kritik Vuruş',
       kind: 'Pasif',
-      desc: (p: number, mult: number): string => `Kritik vuruş şansı +${pct(p)}. Kritik vuruş ${num(mult, 0)} kat hasar verir.`,
+      desc: (p: number, mult: number, xp: number): string =>
+        `Kritik vuruş şansı +${pct(p)}. Kritik vuruş ${num(mult, 0)} kat hasar verir. ${num(xp, 0)} kat XP veren turuncu küreler daha sık düşer.`,
     },
     dodge: {
       name: 'Kaçınma',
@@ -581,6 +584,16 @@ export const tr = {
     name: 'DEV',
     incoming: 'DEV GELİYOR',
     visit: (n: number, of: number): string => `DEV ${n}/${of}`,
+  },
+
+  cityMap: {
+    you: 'Sen',
+    camp: 'Askeri kamp',
+    checkpoint: 'Kontrol noktası',
+    crate: 'İkmal sandığı',
+    campCrate: (loot: string): string => `Sandık: ${loot}`,
+    close: 'SOKAĞA DÖN',
+    spoken: 'Şehrin kuş bakışı görünümü',
   },
 
   supply: {

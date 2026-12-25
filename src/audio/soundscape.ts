@@ -13,7 +13,7 @@ import type { LoopName, PlayOptions, SfxName } from './sfx';
 /** Presentation tuning. Times in seconds, distances in metres. */
 export const SCAPE = {
   /** Wind on each screen, as a share of its mix level. */
-  wind: { menu: 0.8, playing: 1, paused: 0.45, levelup: 0.45, offer: 0.45, result: 0.6 } as Readonly<Record<Screen, number>>,
+  wind: { menu: 0.8, playing: 1, paused: 0.45, levelup: 0.45, offer: 0.45, map: 0.45, result: 0.6 } as Readonly<Record<Screen, number>>,
   /** The hush before a horde: how long before, and what is left of the wind. */
   hushSec: 5,
   hushWind: 0.15,

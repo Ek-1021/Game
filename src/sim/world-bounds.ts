@@ -1,6 +1,6 @@
 /**
  * The edge of the playable city (W3): invisible walls around a square of
- * chunks centred on the start plaza (MAP.chunkRadius). A chunk outside the
+ * chunks centred on chunk (0, 0) (MAP.chunkRadius). A chunk outside the
  * square keeps its streets and buildings for the renderer, but for the
  * simulation it is solid: every cell is blocked (no path, no spawn, no
  * crate, no orb resting there) and one collider fills it, so the survivor,

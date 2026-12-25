@@ -1,4 +1,4 @@
-import { Scene } from 'three';
+import { type BufferGeometry, type Mesh, type MeshBasicMaterial, Scene } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { FrameContext } from '../../src/app/app';
 import { FLOOD_HEAD, LAMP_HEADS } from '../../src/render/art/props';
@@ -7,6 +7,7 @@ import { FX } from '../../src/render/fx/fx-config';
 import { FxView, litSpotsOf } from '../../src/render/fx-view';
 import { QUALITY } from '../../src/render/quality';
 import { Run } from '../../src/sim/run';
+import { PLAYER_START } from '../../src/sim/city-layout';
 import { WorldMap } from '../../src/sim/world-map';
 import { round } from '../sim/round';
 import { startFire } from '../../src/sim/fire-sim';
@@ -21,7 +22,7 @@ function setup() {
   const colds: number[] = [];
   const scene = new Scene();
   const view = new FxView(scene, QUALITY.high, { onVignette: (v) => vignette.push(v), onCold: (c) => colds.push(c) });
-  const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+  const run = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
   // No barrel burns nearby: its sparks would be counted with the effects under test.
   for (let cx = -2; cx <= 2; cx++) for (let cz = -2; cz <= 2; cz++) for (const l of run.map.chunk(cx, cz).lights) if (l.kind === 'fire') l.on = false;
   view.onRunStart(run);
@@ -184,6 +185,26 @@ describe('FxView', () => {
     run.crate = null;
     step(0);
     expect(view.crates.crate.visible).toBe(false);
+  });
+
+  it('draws the camp\u2019s crates beside the dropped one, each lit in the colour of what is in it', () => {
+    const { view, run, step } = setup();
+    const stand = (dx: number, loot: 'heal' | 'levelUp') => {
+      const crate = run.placeCrate(run.player.x + dx, run.player.z, 0);
+      run.campCrates.push({ ...crate, id: 900 + dx, loot, age: 60 });
+    };
+    stand(6, 'heal');
+    stand(-6, 'levelUp');
+    run.crate = null;
+    step(0);
+    const shown = (name: string) => view.crates.group.children.filter((o) => o.name === name && o.visible) as Mesh<BufferGeometry, MeshBasicMaterial>[];
+    expect(view.crates.crate.visible).toBe(false);
+    expect(shown('supplyCrate').map((m) => m.position.x - run.player.x).sort()).toEqual([-6, 6].map((d) => expect.closeTo(d, 5)));
+    const [a, b] = shown('supplyCrateGlow');
+    expect(a!.material.color.getHex()).not.toBe(b!.material.color.getHex());
+    run.campCrates.pop();
+    step(0);
+    expect(shown('supplyCrate')).toHaveLength(1);
   });
 
   it('raises dust where the crate lands', () => {
@@ -362,7 +383,7 @@ describe('FxView and the guns of beta 1.2', () => {
     startFire(run, run.player.x + 4, run.player.z, 2, { sec: 4, tickSec: 0.5, tickDamage: 5 });
     step();
     expect(view.flames.count).toBe(0);
-    const lit = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const lit = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
     const layout = lit.map.chunk(0, 0);
     layout.lights.push({ x: lit.player.x + 3, z: lit.player.z, on: true, kind: 'fire' });
     const other = new FxView(new Scene(), QUALITY.high, {});
@@ -426,7 +447,7 @@ describe('FxView and the guns of beta 1.2', () => {
     run.boosts.freeze = 8;
     view.onEvents([{ type: 'lootCollected', kind: 'freeze', gun: null, amount: 8, x: 1, z: 1 }], ctx());
     for (let i = 0; i < 30; i++) step();
-    view.onRunStart(new Run({ seed: 2, aimMode: 'auto', spawning: false }));
+    view.onRunStart(new Run({ seed: 2, aimMode: 'auto', spawning: false, start: PLAYER_START }));
     expect([view.screenFrost.mesh.visible, view.groundFrost.mesh.visible, view.mist.alive, view.pulses.running]).toEqual([false, false, 0, 0]);
     expect(colds.at(-1)).toBe(0);
   });

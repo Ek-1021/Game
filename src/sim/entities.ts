@@ -261,6 +261,8 @@ export interface Orb {
   magnet: boolean;
   /** A crate's magnet took it (MAGNET): it flies straight to the player through everything. */
   vacuum: boolean;
+  /** A crit orb (CRIT.orbXp): its value is doubled already. Not there in runs saved before beta 1.8. */
+  crit?: boolean;
   alive: boolean;
   age: number;
 }
@@ -289,6 +291,8 @@ export interface Crate {
   /** Seconds since it dropped. */
   age: number;
   alive: boolean;
+  /** What is in it for certain (the camp's crates); null: rolled when it breaks. */
+  loot: LootKind | null;
   /** The crate's box, against bodies, rounds, spit and orbs. */
   readonly collider: Collider;
 }

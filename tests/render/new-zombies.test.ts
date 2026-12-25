@@ -16,6 +16,7 @@ import { EX } from '../../src/render/rig/skeletons';
 import { poseExploder, poseRunner, poseTank, TANK_SLAM_POSE } from '../../src/render/rig/zombie-poses';
 import type { SkinModel } from '../../src/render/skin/skin-model';
 import { Run } from '../../src/sim/run';
+import { PLAYER_START } from '../../src/sim/city-layout';
 import { castFromDisk, posedBounds as bounds, skinModel } from './support/cast';
 
 const cast = castFromDisk();
@@ -153,7 +154,7 @@ describe('the Exploder', () => {
   });
 
   it('counts its fuse from the survivor’s distance: 0 far away, 1 at its trigger', () => {
-    const run = new Run({ seed: 1, aimMode: 'manual', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'manual', spawning: false, start: PLAYER_START });
     const e = run.spawnEnemy('exploder', 20, 20);
     expect(exploderFuse(e, 20 + ENEMIES.exploder.attackRange, 20, 6)).toBeCloseTo(1, 9);
     expect(exploderFuse(e, 20 + ENEMIES.exploder.attackRange + 3, 20, 6)).toBeCloseTo(0.5, 6);
@@ -171,7 +172,7 @@ describe('the game view', () => {
 
   it('draws each new zombie in its own crowd, and nothing of an Exploder that burst', () => {
     const view = equipped();
-    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
     view.onRunStart(run);
     run.spawnEnemy('runner', 8, 0);
     run.spawnEnemy('runner', -8, 0);
@@ -196,7 +197,7 @@ describe('the game view', () => {
   });
 
   it('times the Tank’s slam on its own recovery', () => {
-    const run = new Run({ seed: 1, aimMode: 'manual', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'manual', spawning: false, start: PLAYER_START });
     const e = run.spawnEnemy('tank', 25, 25);
     e.state = 'recover';
     e.stateTime = 0.35;

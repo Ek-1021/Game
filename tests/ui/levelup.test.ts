@@ -390,7 +390,7 @@ describe('cardModel: the cards of beta 1.1', () => {
     expect(range.desc).toBe('Every gun reaches 3% farther.');
     const crit = cardModel({ kind: 'upgrade', id: 'crit', from: 2, to: 3 });
     expect(crit.rarity).toBe('rare');
-    expect(crit.desc).toBe('Critical hit chance +5%. A critical hit deals 2× damage.');
+    expect(crit.desc).toBe('Critical hit chance +5%. A critical hit deals 2× damage. Orange orbs, worth 2× XP, drop more often.');
     const dodge = cardModel({ kind: 'upgrade', id: 'dodge', from: 0, to: 1 });
     expect(dodge.rarity).toBe('veryRare');
     expect(dodge.desc).toBe(EN.upgrades.dodge.desc(0.04));

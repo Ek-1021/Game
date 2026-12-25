@@ -43,6 +43,17 @@ describe('FlowField', () => {
     expect(out).toEqual(plain);
   });
 
+  it('finds the way out to the street for a target wedged where no cell is open', () => {
+    // The survivor pressed into a corner: their own cell and all round it count as blocked, the street begins two cells on.
+    const corner = gridWith((cx, cz) => Math.abs(cx) <= 1 && Math.abs(cz) <= 1);
+    const f = new FlowField(20);
+    f.update(0.5, 0.5, corner);
+    expect(f.reachable(8.5, 0.5)).toBe(true);
+    const out = { x: 0, z: 0 };
+    expect(f.direction(8.5, 0.5, out)).toBe(true);
+    expect(out.x).toBeLessThan(-0.9);
+  });
+
   it('reports unreachable cells', () => {
     const box = gridWith((cx, cz) => (Math.abs(cx) === 2 && Math.abs(cz) <= 2) || (Math.abs(cz) === 2 && Math.abs(cx) <= 2));
     const f = new FlowField(20);

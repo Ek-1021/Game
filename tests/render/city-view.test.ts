@@ -6,6 +6,7 @@ import { CityView, CITY_VIEW } from '../../src/render/city-view';
 import { QUALITY } from '../../src/render/quality';
 import { CHUNK_SIZE } from '../../src/sim/city-layout';
 import { Run } from '../../src/sim/run';
+import { PLAYER_START } from '../../src/sim/city-layout';
 
 function tiny(): BufferGeometry {
   const g = new BufferGeometry();
@@ -53,7 +54,7 @@ function manualBuilder() {
 }
 
 function newRun(seed = 1): Run {
-  return new Run({ seed, aimMode: 'auto', spawning: false });
+  return new Run({ seed, aimMode: 'auto', spawning: false, start: PLAYER_START });
 }
 
 describe('CityView', () => {

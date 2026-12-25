@@ -13,6 +13,7 @@ import type { UpgradeChoice } from '../../src/sim/upgrades';
 import { initialLevels } from '../../src/sim/stats';
 import { noCheats } from '../../src/sim/cheats';
 import type { WeaponId } from '../../src/config/balance';
+import { WorldMap } from '../../src/sim/world-map';
 import { UiSystem, type UiHost, type UiRun } from '../../src/ui/ui-system';
 
 const STR = stringsFor('en');
@@ -22,11 +23,14 @@ function fakeRun(): UiRun {
     state: 'playing',
     time: 125,
     kills: 9,
-    player: { x: 0, z: 0, prevX: 0, prevZ: 0, hp: 90, maxHp: 100, levels: initialLevels(), weapon: 'pistol', rounds: { pistol: 17, rifle: 30, shotgun: 8, sniper: 5, minigun: 500, rocket: 1, flamethrower: 180 }, xp: { level: 2, xp: 1 }, ammo: 17, reloadLeft: 0, stats: { magazine: 17, reloadSec: 1.4 } },
+    player: { x: 0, z: 0, facing: 0, prevX: 0, prevZ: 0, hp: 90, maxHp: 100, levels: initialLevels(), weapon: 'pistol', rounds: { pistol: 17, rifle: 30, shotgun: 8, sniper: 5, minigun: 500, rocket: 1, flamethrower: 180 }, xp: { level: 2, xp: 1 }, ammo: 17, reloadLeft: 0, stats: { magazine: 17, reloadSec: 1.4 } },
     tally: { damageDealt: 0, damageTaken: 10, xpCollected: 5, shotsFired: 20, hits: 12, cratesOpened: 0, dodges: 0, crits: 0 },
     boosts: { damage: 0, attackSpeed: 0, xpGain: 0, freeze: 0 },
     offer: null,
     crate: null,
+    campCrates: [],
+    loot: [],
+    map: new WorldMap(3),
     boss: null,
     cheats: noCheats(),
     invulnerable: false,
@@ -91,6 +95,14 @@ function fakeHost() {
     },
     resume: () => {
       calls.push('resume');
+      host.go('playing');
+    },
+    openMap: () => {
+      calls.push('openMap');
+      host.go('map');
+    },
+    closeMap: () => {
+      calls.push('closeMap');
       host.go('playing');
     },
     toMenu: () => calls.push('toMenu'),
@@ -378,6 +390,51 @@ describe('UiSystem', () => {
     // Escape on the result screen itself goes nowhere.
     esc();
     expect(root.querySelector('.menus h2')?.textContent).toBe(STR.result.defeat);
+  });
+
+  describe('the map of the city', () => {
+    const key = (code: string, init: KeyboardEventInit = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { code, ...init }));
+
+    it('opens in play with M or its button, and closes with M, Escape, its button or a tap beside it', () => {
+      host.go('playing');
+      const closers = [
+        () => key('KeyM'),
+        () => key('Escape'),
+        () => root.querySelector<HTMLElement>('.city-map-close')!.click(),
+        () => root.querySelector<HTMLElement>('.city-map')!.click(),
+      ];
+      for (const [i, close] of closers.entries()) {
+        if (i % 2 === 0) key('KeyM');
+        else root.querySelector<HTMLElement>('.map-btn')!.click();
+        expect(host.screen).toBe('map');
+        expect(visible('.city-map')).toBe(true);
+        close();
+        expect(host.screen).toBe('playing');
+        expect(visible('.city-map')).toBe(false);
+      }
+      expect(sounds.filter((n) => n === 'menu')).toHaveLength(8);
+    });
+
+    it('stays shut for a held key, a browser shortcut, and on every other screen', () => {
+      host.go('playing');
+      key('KeyM', { repeat: true });
+      key('KeyM', { ctrlKey: true });
+      key('KeyM', { metaKey: true });
+      expect(host.screen).toBe('playing');
+      for (const s of ['menu', 'paused', 'levelup'] as const) {
+        host.go(s);
+        key('KeyM');
+        expect(host.screen).toBe(s);
+      }
+      expect(host.calls).not.toContain('openMap');
+    });
+
+    it('is not closed by a tap on the sheet', () => {
+      host.go('playing');
+      key('KeyM');
+      root.querySelector<HTMLElement>('.city-map-canvas')!.click();
+      expect(host.screen).toBe('map');
+    });
   });
 
   it('pauses and resumes with Escape, and backs out of the settings first', () => {

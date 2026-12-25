@@ -94,8 +94,16 @@ export const PLAYER = {
  * eğer tutarsa normalde vereceği hasarın 2 katını versin. Son hasarın 2 katından
  * bahsediyorum." Each round or pellet that strikes rolls on its own; a crit
  * doubles the damage it deals there, after every boost and the falloff.
+ *
+ * Crit orbs (Eren): a zombie killed by a critical hit drops one for certain, any
+ * other kill drops one as often as the survivor's crit chance says. It stands in
+ * for the zombie's plain orb and holds `orbXp` times its XP, before XP Gain. With
+ * a chance c that is at least 2c − c² of the kills: about a tenth more XP from
+ * the start, 80% more with the Critical Hit card full. Kills per second do not
+ * raise the share, so the minigun gets no more out of it than the pistol, and a
+ * level's price rises with every level.
  */
-export const CRIT = { multiplier: 2 } as const;
+export const CRIT = { multiplier: 2, orbXp: 2 } as const;
 
 /**
  * Dodging (A2): which blows can be dodged. Eren: "Tank'ın ve Exploder'ın verdiği
@@ -1427,6 +1435,14 @@ export const LOOT_RARITY: Readonly<Record<LootKind, Rarity>> = {
   gun: 'epic',
 };
 
+/** Where a run may begin (sim/start-point.ts). */
+export const START = {
+  /** The army's camp is at least this many blocks away: near enough to walk to, too far to be a gift. */
+  fromCamp: 2,
+  /** Nothing stands this close to the survivor as a run begins (m). */
+  room: 2,
+} as const;
+
 /** Military supply crates (U2): one at a time, broken by rounds, loot taken by walking over it. */
 export const CRATE = {
   /** The first crate drops at a random time in this window (s). */
@@ -1443,6 +1459,10 @@ export const CRATE = {
   /** Free ground kept around the crate's box when it drops (m). */
   clearance: 0.6,
   hp: 40,
+  /** The army camp's crates take three times the rounds: their loot is known and good, and the shots draw a crowd. */
+  campHp: 120,
+  /** A crate never drops this close to one that stands (m): farther than any flame reaches. */
+  apart: 10,
   /** Half length and half width of the crate's footprint, and its height (m): the model's. */
   halfLength: 0.6,
   halfWidth: 0.4,
@@ -1780,7 +1800,7 @@ export const CHEATS = {
 export const HOLD_REPEAT = { delaySec: 0.4, rate: 8, fastAfterSec: 1.5, fastRate: 16, frameCapSec: 0.1 } as const;
 
 /**
- * The playable city (W3): a square of chunks around the start plaza, held by
+ * The playable city (W3): a square of chunks around the plaza of chunk (0, 0), held by
  * invisible walls. The city goes on beyond them to look at, but nothing walks
  * or appears there. Radius 4 gives 9 × 9 chunks of 40 m, 360 m a side (about
  * 70 s straight across at the survivor's speed): room for streets, parks,

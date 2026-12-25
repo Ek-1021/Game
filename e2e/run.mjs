@@ -1172,7 +1172,7 @@ const MENU_SCREEN = '.menus .screen';
 /** A screen's own way back, in its strip of actions: another button may hold the word too. */
 const BACK = '.menus nav.actions button:has-text("BACK")';
 /** How many screens the layout flow looks at: one that is skipped is a failure too. */
-const LAYOUT_SCREENS = 30;
+const LAYOUT_SCREENS = 31;
 
 /**
  * Every screen on every device shape (V1): the main menu, the way to a run
@@ -1343,6 +1343,19 @@ async function layouts(browser, engine, only = null) {
       await page.evaluate(() => {
         const app = window.__app;
         app.chooseCard(0);
+      });
+      await page.waitForTimeout(100);
+      await page.evaluate(() => {
+        const app = window.__app;
+        // Whatever else the levels left to answer.
+        while (app.screen === 'levelup') app.chooseCard(0);
+        app.openMap();
+      });
+      await page.waitForFunction(() => window.__app.screen === 'map', null, { timeout: 5000 });
+      await examine('city-map', '.city-map.screen');
+      await page.click('.city-map-close');
+      await page.evaluate(() => {
+        const app = window.__app;
         app.run.invulnerable = false;
         app.run.player.hp = 0;
       });
@@ -2248,6 +2261,59 @@ async function challenges(browser) {
 }
 
 /**
+ * The map of the city: the small button on a phone, the M key on a desktop.
+ * The game stands still under it, the sheet is drawn, and the survivor's arrow
+ * lies on it where they stand.
+ */
+async function cityMap(browser) {
+  for (const [name, device] of [['phone', PHONE], ['desktop', { viewport: { width: 1280, height: 720 } }]]) {
+    const errors = [];
+    const { ctx, page } = await openGame(browser, device, errors);
+    await page.evaluate(() => {
+      window.__app.newRun(7);
+      window.__app.run.spawning = false;
+    });
+    await until(page, () => window.__app.screen === 'playing' && window.__app.run.time > 0.1, null, 15000);
+    const button = await page.evaluate(() => {
+      const [tap, face] = [document.querySelector('.map-btn'), document.querySelector('.map-btn-face')].map((e) => e.getBoundingClientRect());
+      return { tap: Math.min(tap.width, tap.height), face: face.width, key: getComputedStyle(document.querySelector('.map-key')).display !== 'none' };
+    });
+    const touch = name === 'phone';
+    check(`map (${name}): its button is small to see and wide to touch, and names its key only where there is one`, button.tap >= 44 && button.face <= 30 && button.key === !touch, JSON.stringify(button));
+    if (touch) await page.tap('.map-btn');
+    else await page.keyboard.press('m');
+    await until(page, () => window.__app.screen === 'map');
+    const at = await page.evaluate(() => window.__app.run.time);
+    await page.waitForTimeout(500);
+    const seen = await page.evaluate(() => {
+      const canvas = document.querySelector('.city-map-canvas');
+      const inks = new Set();
+      const px = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      for (let i = 0; i < px.length; i += 4 * 97) inks.add((px[i] >> 3) * 1024 + (px[i + 1] >> 3) * 32 + (px[i + 2] >> 3));
+      const [sheet, here] = [canvas, document.querySelector('.city-map-marks [data-mark="here"]')].map((e) => e.getBoundingClientRect());
+      const p = window.__app.run.player;
+      // 360 m of city with 14 m of paper round it, from -160 m on.
+      const off = (v, from, size, z) => Math.abs((v - from) / size - (z + 160 + 14) / 388) * 388;
+      return {
+        time: window.__app.run.time,
+        inks: inks.size,
+        off: Math.max(off(here.left + here.width / 2, sheet.left, sheet.width, p.x), off(here.top + here.height / 2, sheet.top, sheet.height, p.z)),
+        rows: [...document.querySelectorAll('.city-map-legend li')].map((li) => li.textContent),
+      };
+    });
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/city-map-${name}.png` });
+    check(`map (${name}): it is drawn, the survivor lies on it where they stand, and the game waits`, seen.inks > 12 && seen.off < 3 && seen.time === at, JSON.stringify(seen));
+    check(`map (${name}): it says where the camp and its crates are`, ['You', 'Army camp', 'Checkpoint'].every((r) => seen.rows.includes(r)) && seen.rows.filter((r) => r.startsWith('Crate: ')).length === 2, seen.rows.join(', '));
+    if (touch) await page.tap('.city-map-close');
+    else await page.keyboard.press('m');
+    const back = await until(page, (t) => window.__app.screen === 'playing' && window.__app.run.time > t, at, 15000);
+    check(`map (${name}): the run goes on when it is folded again`, back);
+    check(`map (${name}): no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
+}
+
+/**
  * The crates of a custom run: set on the map's options, kept, and in force in
  * the run; then every loot that is more than a boost, taken off the ground:
  * the freeze, the magnet, the level-up, and a gun, refused and taken.
@@ -2698,6 +2764,8 @@ function runFlow(flow, browser) {
       return achievements(browser);
     case 'saves':
       return saves(browser);
+    case 'cityMap':
+      return cityMap(browser);
     case 'loading':
       return loading(browser);
     case 'lab':

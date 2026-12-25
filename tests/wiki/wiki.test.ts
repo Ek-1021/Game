@@ -373,7 +373,7 @@ describe('wiki data: values', () => {
     expect(d.speedloader.shellSecWith).toBeCloseTo(WEAPONS.shotgun.reloadSec * (1 - SPEEDLOADER.reloadCut), 9);
     expect(d.speedloader.tubeSecWith).toBeCloseTo(d.speedloader.shellSecWith * WEAPONS.shotgun.magazine, 9);
     expect(d.revive).toEqual(REVIVE);
-    expect(d.crit).toEqual({ base: PLAYER.critChance, multiplier: CRIT.multiplier });
+    expect(d.crit).toEqual({ base: PLAYER.critChance, multiplier: CRIT.multiplier, orbXp: CRIT.orbXp, full: PLAYER.critChance + PASSIVES.critPct * MAX_UPGRADE_LEVEL });
     expect(d.dodge).toEqual({ base: PLAYER.dodge, unavoidable: DODGE.unavoidable });
   });
 

@@ -26,6 +26,7 @@ import {
   SHOTGUN,
   SPEEDLOADER,
   UPGRADE_IDS,
+  XP_VALUE,
 } from '../../src/config/balance';
 import type { RunEvent } from '../../src/sim/events';
 import type { InputState } from '../../src/sim/input';
@@ -414,5 +415,58 @@ describe('A5 Revive', () => {
       for (const c of run.choices) expect(c.kind === 'attachment' && c.id === 'revive').toBe(false);
       chooseAll(run);
     }
+  });
+});
+
+/** Kills `n` walkers with a blow that is or is not critical, at this chance of one; counts the orbs left. */
+function orbsOf(chance: number, crit: boolean, n: number): { plain: Run['orbs'][number][]; crits: Run['orbs'][number][] } {
+  const run = openRun();
+  setChance(run, 'crit', chance);
+  for (let i = 0; i < n; i++) {
+    const e = run.spawnEnemy('spitter', AT.x + 3 + (i % 10), AT.z + Math.floor(i / 10));
+    run.damageEnemy(e, e.hp, 1, 0, 0, crit);
+  }
+  return { plain: run.orbs.filter((o) => !o.crit), crits: run.orbs.filter((o) => o.crit) };
+}
+
+describe('crit orbs (Eren)', () => {
+  it('are what every critical kill leaves, in place of the plain orb, with twice its XP', () => {
+    const { plain, crits } = orbsOf(0, true, 40);
+    expect(plain).toHaveLength(0);
+    expect(crits).toHaveLength(40);
+    for (const o of crits) expect(o.value).toBe(XP_VALUE.spitter * 2);
+  });
+
+  it('are left by any other kill as often as the chance of a critical hit says', () => {
+    expect(orbsOf(0, false, 100).crits).toHaveLength(0);
+    expect(orbsOf(1, false, 100).plain).toHaveLength(0);
+    const { plain, crits } = orbsOf(0.25, false, 400);
+    expect(plain.length + crits.length).toBe(400);
+    expect(crits.length / 400).toBeGreaterThan(0.19);
+    expect(crits.length / 400).toBeLessThan(0.31);
+    for (const o of plain) expect(o.value).toBe(XP_VALUE.spitter);
+  });
+
+  it('come of a round\u2019s crit, and of a fire\u2019s kill only by chance', () => {
+    const run = openRun();
+    const e = run.spawnEnemy('walker', AT.x + 3, AT.z);
+    e.hp = 1;
+    setChance(run, 'crit', 0);
+    shoot(run, 1);
+    expect(run.orbs).toMatchObject([{ crit: true, value: XP_VALUE.walker * CRIT.orbXp }]);
+    const burning = run.spawnEnemy('walker', AT.x + 5, AT.z);
+    Object.assign(burning, { hp: 1, burnLeft: 1, burnTick: 5, burnEvery: 0.5, burnWait: 0 });
+    run.step(DT, IDLE);
+    expect(burning.alive).toBe(false);
+    expect(run.orbs.at(-1)).toMatchObject({ crit: false, value: XP_VALUE.walker });
+  });
+
+  it('give their XP with the XP Gain on top, and say what they were', () => {
+    const run = openRun();
+    run.player.levels.xpGain = 5;
+    run.refreshStats();
+    run.dropOrb(AT.x, AT.z, 2, true);
+    run.step(DT, IDLE);
+    expect(run.drainEvents().find((e) => e.type === 'xpCollected')).toMatchObject({ crit: true, value: expect.closeTo(2 * (1 + 5 * PASSIVES.xpGainPct), 6) });
   });
 });

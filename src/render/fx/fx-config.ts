@@ -42,7 +42,7 @@ export const FX = {
     stainLife: 16,
     stainFade: 5,
   },
-  orb: { height: 0.5, bob: 0.08, bobRate: 3.4, spin: 2.2, size: 0.17, maxGrow: 1.8, glowRadius: 0.42, glowStrength: 0.42 },
+  orb: { height: 0.5, bob: 0.08, bobRate: 3.4, spin: 2.2, size: 0.17, maxGrow: 1.8, /** A crit orb's size over a plain one's of the same XP. */ critSize: 1.2, glowRadius: 0.42, glowStrength: 0.42 },
   /** Light-green glints when XP is picked up. */
   pickup: { count: 6, speed: [1, 2.4], life: [0.25, 0.45], size: [0.04, 0.07] },
   /** A critical hit (beta 1.1, A3): a bright hot glint over the blood, outward along the round. */

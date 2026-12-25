@@ -91,8 +91,8 @@ const LOW_AMMO = 0.25;
 export const TOAST_SEC = 1.6;
 /** The crate's marker floats this high over the crate (m): clear of it from the game camera. */
 export const MARKER_LIFT = CRATE.height + 1.6;
-/** How far inside the safe area an edge marker stays (px): clear of the top bar and the page edge. */
-export const MARKER_INSET: Inset = { top: 84, right: 34, bottom: 44, left: 34 };
+/** How far inside the safe area an edge marker stays (px): clear of the top bar with the map button under it, and the page edge. */
+export const MARKER_INSET: Inset = { top: 114, right: 34, bottom: 44, left: 34 };
 /** The note of what loot gave floats this high over the survivor's feet (m). */
 const TOAST_LIFT = 2.3;
 /** A point this far from the survivor toward the crate gives the marker's direction (m). */
@@ -100,6 +100,8 @@ const DIRECTION_STEP = 1;
 
 export interface HudOptions {
   onPause: () => void;
+  /** The map button was pressed. */
+  onMap?: () => void;
   /** A weapon button was pressed (U8). */
   onSwitchWeapon?: (id: WeaponId) => void;
   /** Picture of a gun (data URL) for its button, or null to use the icon. */
@@ -139,6 +141,8 @@ export class Hud {
   private readonly banner: HTMLElement;
   private readonly bossName: HTMLElement;
   private readonly pauseBtn: HTMLElement;
+  private readonly mapBtn: HTMLElement;
+  private readonly mapKey: HTMLElement;
   private readonly killsWrap: HTMLElement;
   private readonly marker: HTMLElement;
   private readonly markerArrow: HTMLElement;
@@ -270,6 +274,10 @@ export class Hud {
     const pause = h('button', { class: 'pause-btn cut', type: 'button' }, icon('pause'));
     pause.addEventListener('click', () => opts.onPause());
     this.pauseBtn = pause;
+    // Small to the eye, a full thumb's width to the touch.
+    this.mapKey = h('span', { class: 'map-key', 'aria-hidden': 'true' });
+    this.mapBtn = h('button', { class: 'map-btn', type: 'button', 'data-ui': true }, h('span', { class: 'map-btn-face cut' }, [icon('map'), this.mapKey]));
+    this.mapBtn.addEventListener('click', () => opts.onMap?.());
     this.killsWrap = h('span', { class: 'kills' }, [icon('kills'), this.killsEl]);
 
     this.el = h('div', { class: 'hud' }, [
@@ -283,6 +291,7 @@ export class Hud {
           pause,
         ]),
       ]),
+      this.mapBtn,
       this.bossBar,
       this.banner,
       this.hpBar,
@@ -313,6 +322,9 @@ export class Hud {
     const t = this.text();
     this.pauseBtn.setAttribute('aria-label', t.hud.pause);
     this.pauseBtn.setAttribute('title', t.hud.pause);
+    this.mapBtn.setAttribute('aria-label', t.hud.map);
+    this.mapBtn.setAttribute('title', t.hud.map);
+    this.mapKey.textContent = t.hud.mapKey;
     this.killsWrap.setAttribute('aria-label', t.hud.kills);
     this.killsWrap.setAttribute('title', t.hud.kills);
     this.hpBar.setAttribute('aria-label', t.hud.health);

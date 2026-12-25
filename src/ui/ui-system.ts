@@ -21,6 +21,7 @@ import { gunInSlot, supplyBonus } from '../sim/stats';
 import type { SfxPlayer } from '../audio/sound-director';
 import { WEAPONS, type ChallengeId, type CharacterId, type WeaponId } from '../config/balance';
 import { GAME_VERSION } from '../config/version';
+import { CityMapView, type CityMapSource } from './city-map';
 import { AchievementNotice } from './achievements-view';
 import { DamageNumbers } from './damage-numbers';
 import { applyTheme, h } from './dom';
@@ -34,16 +35,16 @@ import './styles.css';
 import './fonts';
 
 /** What the interface reads from a run (a Run satisfies it). */
-export interface UiRun extends HudSource, ResultSource, CheatSource {
+export interface UiRun extends HudSource, ResultSource, CheatSource, Omit<CityMapSource, 'player'> {
   state: string;
   boosts: ResultSource['boosts'];
-  crate: HudSource['crate'];
+  crate: CityMapSource['crate'];
   /** A crate's gun waiting for a yes or a no (Run.offer). */
   offer: { take: WeaponId; drop: WeaponId } | null;
   choices: readonly UpgradeChoice[];
   /** Rerolls of the cards left this run (X2). */
   rerollsLeft: number;
-  player: HudSource['player'] & ResultSource['player'] & { x: number; z: number; prevX: number; prevZ: number };
+  player: HudSource['player'] & ResultSource['player'] & CityMapSource['player'] & { x: number; z: number; prevX: number; prevZ: number };
 }
 
 /** What the interface needs from the app (the App satisfies it). */
@@ -62,6 +63,9 @@ export interface UiHost {
   retry(): void;
   pause(): void;
   resume(): void;
+  /** Unfolds the city's map over the run, and folds it again. */
+  openMap(): void;
+  closeMap(): void;
   toMenu(): void;
   chooseCard(i: number): void;
   /** Takes a crate's gun for the one it would replace, or leaves it. */
@@ -110,6 +114,7 @@ export class UiSystem implements AppSystem {
   readonly menus: Menus;
   readonly levelUp: LevelUpView;
   readonly offer: OfferView;
+  readonly cityMap: CityMapView;
   private readonly notice: AchievementNotice;
   private readonly forgetNotice: (() => void) | undefined;
   private readonly sticks: JoystickView;
@@ -140,6 +145,7 @@ export class UiSystem implements AppSystem {
     this.damage = new DamageNumbers(this.el);
     this.hud = new Hud(this.el, {
       onPause: () => host.pause(),
+      onMap: () => this.toggleMap(),
       onSwitchWeapon: (id) => void host.switchWeapon(id),
       text,
       ...(deps.thumbnail ? { thumbnail: deps.thumbnail } : {}),
@@ -163,6 +169,7 @@ export class UiSystem implements AppSystem {
     };
     this.levelUp = new LevelUpView(this.el, deps.thumbnail ? { thumbnail: deps.thumbnail, text, swapStats } : { text, swapStats });
     this.offer = new OfferView(this.el, { text, swapStats });
+    this.cityMap = new CityMapView(this.el, { text, onClose: () => this.toggleMap() });
     this.menus = new Menus(this.el, {
       actions: {
         play: (challenge) => host.newRun(undefined, challenge ?? null),
@@ -198,6 +205,7 @@ export class UiSystem implements AppSystem {
       this.hud.relabel();
       this.levelUp.relabel();
       this.offer.relabel();
+      this.cityMap.relabel();
     });
 
     const { signal } = this.listening;
@@ -210,6 +218,14 @@ export class UiSystem implements AppSystem {
       { signal },
     );
     window.addEventListener('keydown', (e) => this.weaponKey(e), { signal });
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.code !== 'KeyM' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || isTyping(e.target)) return;
+        this.toggleMap();
+      },
+      { signal },
+    );
     // The app starts on its first screen without announcing it.
     this.onScreen(host.screen);
   }
@@ -240,6 +256,7 @@ export class UiSystem implements AppSystem {
     }
     if (screen !== 'levelup') this.levelUp.hide();
     if (screen !== 'offer') this.offer.hide();
+    if (screen !== 'map') this.cityMap.hide();
     switch (screen) {
       case 'menu':
         this.menus.showMain();
@@ -266,6 +283,10 @@ export class UiSystem implements AppSystem {
             this.host.answerOffer(take);
           });
         }
+        break;
+      case 'map':
+        this.menus.hide();
+        this.cityMap.show(run);
         break;
       case 'result':
         this.menus.showResult(run);
@@ -392,7 +413,17 @@ export class UiSystem implements AppSystem {
     this.forgetNotice?.();
     this.listening.abort();
     this.levelUp.dispose();
+    this.cityMap.dispose();
     this.el.remove();
+  }
+
+  /** Unfolds the map in play, folds it when it is open; nothing on any other screen. */
+  private toggleMap(): void {
+    const { screen } = this.host;
+    if (screen !== 'playing' && screen !== 'map') return;
+    this.deps.sfx?.play('menu');
+    if (screen === 'map') this.host.closeMap();
+    else this.host.openMap();
   }
 
   private escape(): void {
@@ -408,6 +439,9 @@ export class UiSystem implements AppSystem {
         break;
       case 'offer':
         this.offer.answer(false);
+        break;
+      case 'map':
+        this.toggleMap();
         break;
       case 'menu':
       case 'result':

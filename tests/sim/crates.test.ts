@@ -116,14 +116,10 @@ describe('where crates drop', () => {
     }
   });
 
-  it('a crate holds no loot: what it gives is rolled when it breaks', () => {
+  it('a dropped crate does not know its loot: what it gives is rolled when it breaks', () => {
     const run = openRun();
     const crate = run.placeCrate(run.player.x, run.player.z + 3);
-    const keys = Object.keys(crate).map((k) => k.toLowerCase());
-    for (const k of keys) {
-      expect(k).not.toContain('loot');
-      expect(k).not.toContain('kind');
-    }
+    expect(crate.loot).toBeNull();
   });
 });
 
@@ -394,7 +390,8 @@ describe('the magnet', () => {
     }
     expect(straight).toBe(true);
     // The XP deals cards on the way: take the first each time.
-    const until = run.time + Math.hypot(150, 150) / MAGNET.maxSpeed + 1;
+    const farthest = Math.max(...orbs.map((o) => Math.hypot(o.x - p.x, o.z - p.z)));
+    const until = run.time + farthest / MAGNET.maxSpeed + 1;
     while (run.time < until) {
       if (run.state === 'levelup') run.choose(0);
       run.step(DT, IDLE);

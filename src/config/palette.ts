@@ -215,6 +215,9 @@ export const PAL = {
   /** Shots and orbs in the sun: what their glow is multiplied by, so it stands out on pale paving. */
   shotDay: 0xffb45a,
   xpDay: 0xb4d07a,
+  /** A crit orb (CRIT.orbXp): the orange of a critical hit's number, never as red as a warning. */
+  critXp: 0xff9226,
+  critXpCore: 0xffbe70,
   spark: 0xffc070,
   hurt: 0xe5484d,
   lampWarm: 0xffb25e,
@@ -301,6 +304,36 @@ export const UI = {
   /** Touch joystick ring and knob. */
   stickBase: 'rgba(236, 230, 216, 0.1)',
   stickKnob: 'rgba(236, 230, 216, 0.5)',
+} as const;
+
+/**
+ * The city's map (ui/city-map-art.ts): faded inks on old paper. Nothing on the
+ * sheet is as bright as the marks that lie on it, and none of its greens is
+ * the XP's or a zombie's.
+ */
+export const MAP_INK = {
+  paper: '#b9ab8b',
+  street: '#cdc1a3',
+  line: 'rgba(92, 78, 58, 0.35)',
+  kerb: '#b3a584',
+  block: '#a5967a',
+  park: '#8f9670',
+  plaza: '#bdb196',
+  parking: '#a8a08c',
+  rubble: '#9c8c6e',
+  camp: '#8d8762',
+  house: '#5f5547',
+  houseRuin: '#83765f',
+  houseEdge: '#3f372d',
+  shade: 'rgba(50, 42, 32, 0.35)',
+  tree: '#6c7551',
+  water: '#6f8b8e',
+  prop: '#7f735c',
+  army: '#4f5038',
+  wall: '#45422f',
+  ink: '#3a3226',
+  foldDark: 'rgba(58, 46, 30, 0.1)',
+  foldLight: 'rgba(255, 248, 226, 0.16)',
 } as const;
 
 export function hexToCss(hex: number): string {

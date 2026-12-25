@@ -2,12 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { placeDebugCrate, spawnDebugCrowd, teleportDebug } from '../../src/app/debug';
 import { emptyInput } from '../../src/sim/input';
+import { PLAYER_START } from '../../src/sim/city-layout';
 import { Run } from '../../src/sim/run';
 import { updateBullets } from '../../src/sim/weapon-sim';
 import { round } from './round';
 
 const DT = 1 / 60;
-const newRun = (): Run => new Run({ seed: 1, aimMode: 'auto', spawning: false });
+const newRun = (): Run => new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
 
 /** A round east from the survivor through `n` Walkers in a row, strong enough to kill each. */
 function shoot(run: Run, n: number, pierce: number): void {

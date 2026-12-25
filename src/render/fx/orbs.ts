@@ -3,7 +3,9 @@
  * above the street, with a soft glow pool on the ground under it. Colours
  * and motion keep them apart from the spitter's acid (turquoise, arcing,
  * trailing glints) at a glance. An orb the magnet has hold of races in with a
- * streak of its light behind it.
+ * streak of its light behind it. Crit orbs (CRIT.orbXp) are a view of their
+ * own beside it: the same gem in a critical hit's orange, larger for the same
+ * zombie, so that it is told apart by more than its colour.
  */
 import {
   BufferGeometry,
@@ -35,8 +37,14 @@ const _p = new Vector3();
 const _s = new Vector3();
 const _axis = new Vector3(0, 1, 0);
 const GLOW_LIFT = 0.018;
-/** The gem's colour, and how much it shines by itself, by night and by day. */
-const GEM = { night: new Color(PAL.xpCore), day: new Color(PAL.xp), shine: [0.85, 0.3] } as const;
+export type OrbKind = 'xp' | 'crit';
+/** The gem's core, its light, and what becomes of its light in the sun: orange has to stay bright there, darkened it is red. */
+const COLOURS: Readonly<Record<OrbKind, { core: number; light: number; day: { tint?: number; gain?: number } }>> = {
+  xp: { core: PAL.xpCore, light: PAL.xp, day: { tint: PAL.xpDay } },
+  crit: { core: PAL.critXpCore, light: PAL.critXp, day: { gain: 2.2 } },
+};
+/** How much a gem shines by itself, by night and by day. */
+const SHINE = [0.85, 0.3] as const;
 /** Seconds a fresh orb takes to pop up to full size. */
 const POP = 0.22;
 
@@ -72,13 +80,22 @@ export class OrbView {
   /** One for each orb the magnet draws in: its head at the orb, its tail where the orb came from. */
   readonly streaks: InstancedMesh<BufferGeometry, MeshBasicMaterial>;
 
-  constructor(readonly max: number) {
+  private readonly night: Color;
+  private readonly day: Color;
+
+  constructor(
+    readonly max: number,
+    readonly kind: OrbKind = 'xp',
+  ) {
+    const { core, light, day } = COLOURS[kind];
+    this.night = new Color(core);
+    this.day = new Color(light);
     const gemGeo = new OctahedronGeometry(1, 0);
     gemGeo.scale(0.62, 1, 0.62);
     const gemMat = new MeshLambertMaterial({
-      color: PAL.xpCore,
-      emissive: new Color(PAL.xp),
-      emissiveIntensity: GEM.shine[0],
+      color: core,
+      emissive: new Color(light),
+      emissiveIntensity: SHINE[0],
       flatShading: true,
     });
     this.gems = new InstancedMesh(gemGeo, gemMat, max);
@@ -87,21 +104,21 @@ export class OrbView {
     const glowGeo = new PlaneGeometry(2, 2);
     glowGeo.rotateX(-Math.PI / 2);
     const glowMat = new MeshBasicMaterial({
-      color: new Color(PAL.xp).multiplyScalar(FX.orb.glowStrength),
+      color: new Color(light).multiplyScalar(FX.orb.glowStrength),
       alphaMap: radialTexture(2.2),
       transparent: true,
       depthWrite: false,
       fog: false,
       toneMapped: false,
     });
-    this.glows = new InstancedMesh(glowGeo, withDayGlow(glowMat, { tint: PAL.xpDay }), max);
+    this.glows = new InstancedMesh(glowGeo, withDayGlow(glowMat, day), max);
     this.glows.name = 'xpGlows';
     const streakGeo = new PlaneGeometry(1, 1);
     // Lying flat, from its tail at the origin's −z to its head on the origin.
     streakGeo.rotateX(-Math.PI / 2);
     streakGeo.translate(0, 0, -0.5);
     const streakMat = new MeshBasicMaterial({
-      color: new Color(PAL.xp).multiplyScalar(FX.magnet.streak.strength),
+      color: new Color(light).multiplyScalar(FX.magnet.streak.strength),
       alphaMap: streakTexture(),
       transparent: true,
       depthWrite: false,
@@ -118,22 +135,24 @@ export class OrbView {
     }
   }
 
+  /** Draws the orbs of its kind and leaves the others out. */
   sync(orbs: readonly Orb[], alpha: number, time: number): void {
+    const crits = this.kind === 'crit';
     // In the sun a gem that is pale and shines as at night would be a white speck.
     const day = DAY.uDay.value;
-    this.gems.material.color.copy(GEM.night).lerp(GEM.day, day);
-    this.gems.material.emissiveIntensity = GEM.shine[0] + (GEM.shine[1] - GEM.shine[0]) * day;
+    this.gems.material.color.copy(this.night).lerp(this.day, day);
+    this.gems.material.emissiveIntensity = SHINE[0] + (SHINE[1] - SHINE[0]) * day;
     let n = 0;
     let racing = 0;
     const S = FX.magnet.streak;
     for (const o of orbs) {
-      if (!o.alive || n >= this.max) continue;
+      if (!o.alive || n >= this.max || (o.crit === true) !== crits) continue;
       const x = o.prevX + (o.x - o.prevX) * alpha;
       const z = o.prevZ + (o.z - o.prevZ) * alpha;
       const gy = groundHeightAt(x, z);
       const pop = Math.min(1, o.age / POP);
       const k = pop * pop * (3 - 2 * pop);
-      const size = orbSize(o.value) * k;
+      const size = orbSize(o.value) * (crits ? FX.orb.critSize : 1) * k;
       const phase = o.id * 1.7;
       const y = gy + FX.orb.height + Math.sin(time * FX.orb.bobRate + phase) * FX.orb.bob;
       _q.setFromAxisAngle(_axis, time * FX.orb.spin + phase);

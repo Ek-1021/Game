@@ -236,7 +236,7 @@ export function cardModel(choice: UpgradeChoice, t: Strings = stringsFor(DEFAULT
       desc = t.upgrades.range.desc(PASSIVES.rangePct);
       break;
     case 'crit':
-      desc = t.upgrades.crit.desc(PASSIVES.critPct, CRIT.multiplier);
+      desc = t.upgrades.crit.desc(PASSIVES.critPct, CRIT.multiplier, CRIT.orbXp);
       break;
     case 'dodge':
       desc = t.upgrades.dodge.desc(PASSIVES.dodgePct);

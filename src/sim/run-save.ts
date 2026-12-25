@@ -62,6 +62,9 @@ export interface SpawnerSave {
   bossSpawned: boolean;
 }
 
+/** A crate; one saved before there were any with known loot (beta 1.7) lacks `loot`. */
+export type CrateSave = Omit<Crate, 'collider' | 'loot'> & Partial<Pick<Crate, 'loot'>>;
+
 export interface CratesSave {
   rng: number;
   timer: number;
@@ -113,7 +116,9 @@ export interface RunSave {
   charges: Charge[];
   fires: FireZone[];
   orbs: Orb[];
-  crate: Omit<Crate, 'collider'> | null;
+  crate: CrateSave | null;
+  /** The army camp's crates that still stand. Runs saved before it had any lack it. */
+  campCrates?: CrateSave[];
   loot: Loot[];
   offer: { loot: number; take: (typeof WEAPON_IDS)[number]; drop: (typeof WEAPON_IDS)[number] } | null;
   choices: UpgradeChoice[];
@@ -163,8 +168,7 @@ export function loadSpit(s: SpitSave): Spit {
   return Object.assign(new Spit(s.x, s.z, s.dirX, s.dirZ, s.maxDist, s.speed, s.damage, s.radius), { prevX, prevZ, traveled, alive, dodged });
 }
 
-export function saveCrate(c: Crate | null): RunSave['crate'] {
-  if (!c) return null;
+export function saveCrate(c: Crate): CrateSave {
   const { collider: _, ...rest } = c;
   return rest;
 }
@@ -172,7 +176,7 @@ export function saveCrate(c: Crate | null): RunSave['crate'] {
 /** The box a standing crate is to bodies and rounds. */
 export const crateBox = (x: number, z: number, rot: number): Crate['collider'] => box(x, z, CRATE.halfLength, CRATE.halfWidth, rot, CRATE.height);
 
-export const loadCrate = (c: RunSave['crate']): Crate | null => (c ? { ...c, collider: crateBox(c.x, c.z, c.rot) } : null);
+export const loadCrate = (c: CrateSave): Crate => ({ ...c, loot: c.loot ?? null, collider: crateBox(c.x, c.z, c.rot) });
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -209,6 +213,7 @@ export function readRunSave(raw: unknown): RunSave | null {
     [s.spits, s.charges, s.fires, s.orbs].every((list) => list.every(placed)) &&
     s.loot.every((l) => placed(l) && oneOf(LOOT_KINDS, l.kind)) &&
     (s.crate === null || placed(s.crate)) &&
+    (s.campCrates === undefined || (Array.isArray(s.campCrates) && s.campCrates.every((c) => placed(c) && oneOf(LOOT_KINDS, c.loot)))) &&
     (s.offer === null || (isObject(s.offer) && isObject(s.loot[s.offer.loot]))) &&
     (s.state !== 'levelup' || s.choices.length > 0) &&
     (s.state !== 'offer' || s.offer !== null);

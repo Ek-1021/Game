@@ -6,7 +6,7 @@
  * Every run has them, but in other parts of the city: where they stand is worked out from the seed alone,
  * so each chunk knows for itself what belongs on it. Pure data; city-layout.ts puts it down.
  */
-import { MAP } from '../config/balance';
+import { MAP, type LootKind } from '../config/balance';
 import { hash2, Rng } from '../core/rng';
 import type { PropType } from './city-layout';
 
@@ -236,6 +236,18 @@ export const CAMP: readonly Item[] = [
   ['watchtower', 30.4, 30.4],
 ];
 
+/**
+ * The camp's own supply crates, on its plan (Eren: "İki tanesi level up, bir
+ * tanesi heal olacak"): what is in each is known. One stands before the
+ * headquarters, one beside the helicopter and the medicine before the
+ * hospital's tents, so taking them all means crossing the camp.
+ */
+export const CAMP_CRATES: readonly { readonly kind: LootKind; readonly u: number; readonly v: number; readonly yaw: number }[] = [
+  { kind: 'levelUp', u: -20.5, v: -15.5, yaw: 0.12 },
+  { kind: 'levelUp', u: 13.6, v: 17.6, yaw: -0.5 },
+  { kind: 'heal', u: -15, v: 23.8, yaw: Q - 0.1 },
+];
+
 /** The army's camp: four blocks around a crossing. */
 export interface Camp {
   /** The far left of its blocks. */
@@ -311,7 +323,7 @@ function plan(seed: number): Places {
   const r = new Rng(hash2(0x5b, 0xa7, seed ^ 0x3c1f));
   const cells = Array.from({ length: MAP.chunkRadius * 2 + 1 }, (_, i) => i - MAP.chunkRadius);
   const blocks = cells.flatMap((cz) => cells.map((cx): [number, number] => [cx, cz]));
-  // How many blocks the start is from the camp's nearest one: never on it, never beside it, always a short walk.
+  // How many blocks the middle of the city is from the camp's nearest one: never on the camp, never beside it.
   const away = (c: number) => (c > 0 ? c : c < -1 ? -1 - c : 0);
   const [ax, az] = r.pick(blocks.filter(([x, z]) => Math.max(away(x), away(z)) === 2 && inCity(x + 1) && inCity(z + 1)));
   const camp: Camp = { cx: ax, cz: az, turn: r.int(0, 3) };
@@ -327,7 +339,7 @@ function plan(seed: number): Places {
     .slice(0, 2)
     .forEach(add);
   while (checkpoints.length < CHECKPOINT_COUNT) {
-    // Each of the others as far from all there is as chance allows, and not at the start's door.
+    // Each of the others as far from all there is as chance allows, and not at the door of the plaza in the middle.
     const roads = blocks
       .flatMap(([cx, cz]) => [true, false].map((alongX) => ({ cx, cz, alongX })))
       .filter((q) => (q.alongX ? inCity(q.cz + 1) : inCity(q.cx + 1)))

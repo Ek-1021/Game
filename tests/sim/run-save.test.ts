@@ -169,14 +169,14 @@ describe('a run saved and loaded', () => {
     }).toMatchInlineSnapshot(`
       {
         "cheats": "attackSpeedPct crateRatePct critChance damagePct dodge enemies exploderOneShot gameSpeed infiniteAmmo maxHp movePct pickupPct rangePct regen runnerStealth spitSpeedPct tankSlamPct turnPct xpGainPct",
-        "crate": "age alive flash hp id maxHp rot x z",
+        "crate": "age alive flash hp id loot maxHp rot x z",
         "enemy": "age aimX aimZ alive animPhase attackRate burnEvery burnLeft burnTick burnWait burst cooldown damage deathDirX deathDirZ deathTime emerge facing flash hp id kind knockX knockZ maxHp prevX prevZ radius scale speed state stateTime strideAcc x z",
         "levels": "attackSpeed crit damage dodge flamethrower hp minigun move pickup piercing pistol range regen rifle rocket shotgun sniper xpGain",
         "loot": "age alive declined gun id kind x z",
         "now": "assisted bestRound invulnerable kills lastStepAt nextEnemyId nextFireId nextOrbId pendingLevels raceKills raceStep rerollsLeft time",
-        "orb": "age alive id magnet prevX prevZ vacuum value vx vz x z",
+        "orb": "age alive crit id magnet prevX prevZ vacuum value vx vz x z",
         "player": "aimX aimZ aiming ammo animPhase attachments facing fireCooldown hp iframes levels maxHp nightLook offhand prevX prevZ regenWait reloadLeft reviveShield reviveUsed rounds vx vz weapon x xp z",
-        "run": "boosts boss bullets challenge character charges cheats choices crate crateSettings crates difficulty dropping enemies fires flow loot now offer orbs picks places player pruneTimer rng seed shots spawner spawning spits state tally target timeOfDay v",
+        "run": "boosts boss bullets campCrates challenge character charges cheats choices crate crateSettings crates difficulty dropping enemies fires flow loot now offer orbs picks places player pruneTimer rng seed shots spawner spawning spits state tally target timeOfDay v",
         "tally": "cratesOpened crits damageDealt damageTaken dodges hits shotsFired xpCollected",
         "version": 1,
       }

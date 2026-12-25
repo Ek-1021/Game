@@ -1,6 +1,10 @@
 import type { Walkability } from './world-map';
 
 const UNREACHED = 0x7fffffff;
+/** A field that spreads to fewer cells than this is shut in: the smallest court of the city is larger. */
+const SHUT_IN = 40;
+/** How far open ground is looked for when it is (cells). */
+const WEDGED_RINGS = 4;
 // 8-neighbourhood: dx, dz, cost (×10 for integer math).
 const NEIGHBOURS: readonly [number, number, number][] = [
   [1, 0, 10],
@@ -55,15 +59,51 @@ export class FlowField {
       }
     }
     const start = this.radiusCells * n + this.radiusCells;
-    // Dijkstra-lite: a bucketed BFS is enough because costs are 10/14 and the
-    // window is small; we relax with a FIFO and re-queue on improvement.
-    let head = 0;
-    let tail = 0;
     this.dist[start] = 0;
     this.walk[start] = 1;
-    this.queue[tail++] = start;
+    this.queue[0] = start;
+    if (this.flood(1) < SHUT_IN) this.openUp(map);
+    this.ready = true;
+  }
+
+  /**
+   * The target stands wedged between things, where a body fits but every cell
+   * round it is touched by one of them: from there the field would lead nowhere,
+   * and no zombie would come. It starts from the nearest open ground too, on
+   * this side of any wall.
+   */
+  private openUp(map: Walkability): void {
+    const n = this.size;
+    const c = this.radiusCells;
+    for (const seen of [true, false]) {
+      for (let ring = 1; ring <= WEDGED_RINGS; ring++) {
+        let count = 0;
+        for (let dz = -ring; dz <= ring; dz++) {
+          for (let dx = -ring; dx <= ring; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
+            const j = (c + dz) * n + c + dx;
+            if (!this.walk[j] || this.dist[j] !== UNREACHED) continue;
+            const x = this.originX + c + dx + 0.5;
+            const z = this.originZ + c + dz + 0.5;
+            if (seen && map.lineOfSight && !map.lineOfSight(this.targetX, this.targetZ, x, z)) continue;
+            this.dist[j] = Math.round(10 * Math.hypot(dx, dz));
+            this.queue[count++] = j;
+          }
+        }
+        if (count > 0 && this.flood(count) >= SHUT_IN) return;
+      }
+    }
+  }
+
+  /** Spreads the distances from the first `count` cells of the queue; returns how many cells it reached anew. */
+  private flood(count: number): number {
+    // Dijkstra-lite: a bucketed BFS is enough because costs are 10/14 and the
+    // window is small; we relax with a FIFO and re-queue on improvement.
+    const n = this.size;
     const cap = this.queue.length;
-    let count = 1;
+    let head = 0;
+    let tail = count % cap;
+    let reached = count;
     while (count > 0) {
       const i = this.queue[head] as number;
       head = (head + 1) % cap;
@@ -81,7 +121,9 @@ export class FlowField {
           if (!this.walk[cz * n + nx] || !this.walk[nz * n + cx]) continue;
         }
         const nd = d + cost;
-        if (nd < (this.dist[j] as number)) {
+        const was = this.dist[j] as number;
+        if (nd < was) {
+          if (was === UNREACHED) reached++;
           this.dist[j] = nd;
           if (count < cap) {
             this.queue[tail] = j;
@@ -91,7 +133,7 @@ export class FlowField {
         }
       }
     }
-    this.ready = true;
+    return reached;
   }
 
   /**

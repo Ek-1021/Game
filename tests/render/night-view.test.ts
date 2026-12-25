@@ -16,6 +16,7 @@ import { QUALITY } from '../../src/render/quality';
 import { SceneSetup } from '../../src/render/scene-setup';
 import { inSight } from '../../src/sim/night';
 import { Run } from '../../src/sim/run';
+import { PLAYER_START } from '../../src/sim/city-layout';
 import { castFromDisk } from './support/cast';
 
 function shaderOf(lib: 'lambert' | 'physical' | 'basic') {
@@ -27,7 +28,7 @@ function shaderOf(lib: 'lambert' | 'physical' | 'basic') {
 }
 
 function nightRun(): Run {
-  return new Run({ seed: 1, aimMode: 'auto', spawning: false, crates: false, timeOfDay: 'night' });
+  return new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START, crates: false, timeOfDay: 'night' });
 }
 
 function ctx(run: Run, screen: Screen = 'playing'): FrameContext {
@@ -89,7 +90,7 @@ describe('visionPatch', () => {
 
 describe('NightView', () => {
   it('by day leaves everything lit and drawn', () => {
-    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false });
+    const run = new Run({ seed: 1, aimMode: 'auto', spawning: false, start: PLAYER_START });
     const view = new NightView();
     view.update(run, 'playing', 0, 0, 0);
     expect(VISION.uVisionOn.value).toBe(0);

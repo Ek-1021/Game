@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AIM_TURN, BOSS, DAMAGE_FALLOFF, DIFFICULTY, RUN, SPITTER, WALKER } from '../../src/config/balance';
 import type { AimMode, InputState } from '../../src/sim/input';
 import type { RunEvent } from '../../src/sim/events';
+import { PLAYER_START } from '../../src/sim/city-layout';
 import { Run } from '../../src/sim/run';
 
 const DT = RUN.fixedDt;
@@ -9,7 +10,7 @@ const IDLE: InputState = { move: { x: 0, z: 0 }, aim: null, fire: false };
 
 /** A run on seed 1 with no director spawns, so each test places its own zombies. */
 function quietRun(aimMode: AimMode = 'manual'): Run {
-  return new Run({ seed: 1, aimMode, spawning: false });
+  return new Run({ seed: 1, aimMode, spawning: false, start: PLAYER_START });
 }
 
 function stepFor(run: Run, seconds: number, input: InputState = IDLE): RunEvent[] {
@@ -27,7 +28,7 @@ function count(events: RunEvent[], type: RunEvent['type']): number {
 }
 
 describe('Run: player', () => {
-  it('starts in the plaza and walks at base speed', () => {
+  it('starts where it is told and walks at base speed', () => {
     const run = quietRun();
     expect(run.player.x).toBe(20);
     expect(run.player.z).toBe(20);

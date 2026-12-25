@@ -497,6 +497,7 @@ function xp(d: WikiData, w: WikiText): Section {
     title: w.xp.title,
     blocks: [
       { type: 'p', text: w.xp.intro(walker.xp, spitter.xp, first.toNext, second.toNext - first.toNext) },
+      { type: 'p', text: w.xp.critOrbs(d.crit.orbXp, d.crit.base, d.crit.full) },
       {
         type: 'table',
         head: w.xp.head,
@@ -703,6 +704,7 @@ function crates(d: WikiData, t: Strings, w: WikiText): Section {
     title: w.crates.title,
     blocks: [
       { type: 'p', text: w.crates.intro },
+      { type: 'p', text: w.crates.camp(c.campHp) },
       {
         type: 'facts',
         rows: [
@@ -794,6 +796,7 @@ function map(d: WikiData, t: Strings, w: WikiText): Section {
       },
       { type: 'h3', text: w.map.places },
       { type: 'p', text: w.map.placesNote(m.checkpoints) },
+      { type: 'p', text: w.map.screen },
     ],
   };
 }

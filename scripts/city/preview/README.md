@@ -40,6 +40,7 @@ sandık, ganimet, dondurma · `bench` kare süreleri.
 | `crowd`, `facing` | Zombi sayısı, Asker'in yönü (derece) |
 | `cam` | Oyun kamerası yerine: `pos`, `look`, `fov`; `abs` dünya konumu, `uncut` binalar kesilmez, `shadow` gölge alanı (m) |
 | `crate`, `loot` | Asker'e göre sandık `[x, z, dönüş]`, ganimetler `[tür, x, z, silah]` |
+| `orbs` | Asker'e göre XP küreleri `[x, z, değer, kritik mi]` |
 | `cheat`, `live` | Ganimeti ayağına bırakır; o kadar adım (1/60 sn) oynatır |
 | `bench` | O kadar kare çizip ortancayı yazar |
 

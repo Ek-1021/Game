@@ -364,8 +364,7 @@ export function updateSpits(run: Run, dt: number): void {
     const flight = spitFlight(s.traveled / s.maxDist, len / s.maxDist);
     let wallT = run.map.shotBlockedAt(s.x, s.z, ex, ez, flight);
     // A supply crate stops spit coming down onto it, like any low prop.
-    const crate = run.crate;
-    if (crate && crate.alive) wallT = Math.min(wallT, blockAlong(crate.collider, s.x, s.z, ex, ez, flight));
+    for (const crate of run.standingCrates()) wallT = Math.min(wallT, blockAlong(crate.collider, s.x, s.z, ex, ez, flight));
     const wallDist = wallT === Infinity ? Infinity : wallT * len;
 
     // A spit the survivor dodged (A2) flies on past them and can no longer hit them.

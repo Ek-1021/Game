@@ -8,6 +8,10 @@
  * that bodies, spit and orbs cannot pass; rounds strike it whatever their
  * height (ruling U2-4: it stands lower than a gun is held, yet it has to be
  * shot open).
+ *
+ * The army's camp has three crates of its own (CAMP_CRATES). They stand there
+ * from the start, what is in each is fixed, and once broken they are gone; the
+ * dropped crates come and go whatever happens to them.
  */
 import {
   CHARACTERS,
@@ -30,6 +34,8 @@ import type { Rng } from '../core/rng';
 import { specialFactor } from './cheats';
 import { pushOut } from './colliders';
 import type { Crate, Loot } from './entities';
+import { CHUNK_SIZE } from './city-layout';
+import { CAMP_CRATES, placesOf, turned } from './special-places';
 import { addXp, xpToNext } from './leveling';
 import type { Run } from './run';
 import { crateBox, type CratesSave } from './run-save';
@@ -39,6 +45,8 @@ import { compact } from './weapon-sim';
 /** Radius of the circle around the crate's box. */
 export const CRATE_RADIUS = Math.hypot(CRATE.halfLength, CRATE.halfWidth);
 
+/** The age of a crate that did not just fall from the sky (s). */
+const LONG_STANDING = 60;
 /** Tries per drop at finding open ground before waiting `CRATE.retrySec`. */
 const SPOT_TRIES = 24;
 /** Cells findWalkableNear may move a spot. */
@@ -100,10 +108,8 @@ export class CrateDirector {
       }
     }
     const c = run.crate;
-    if (c) {
-      c.age += dt;
-      if (c.flash > 0) c.flash = Math.max(0, c.flash - 6 * dt);
-    }
+    if (c) tickCrate(c, dt);
+    for (const camp of run.campCrates) tickCrate(camp, dt);
     collectLoot(run, dt);
     tickBoosts(run, dt);
   }
@@ -111,26 +117,37 @@ export class CrateDirector {
   /** Puts a crate at (x, z), replacing any standing one (also for tests and debug). */
   place(run: Run, x: number, z: number, rot = 0): Crate {
     if (run.crate) run.crate.alive = false;
-    const crate: Crate = {
-      id: this.nextId++,
-      x,
-      z,
-      rot,
-      hp: CRATE.hp,
-      maxHp: CRATE.hp,
-      flash: 0,
-      age: 0,
-      alive: true,
-      collider: crateBox(x, z, rot),
-    };
+    const crate = this.make(x, z, rot, CRATE.hp, null);
     run.crate = crate;
     run.emit({ type: 'crateDropped', x, z });
     return crate;
   }
 
   /**
+   * Sets out the army camp's own crates, at the start of a run. A kind of loot
+   * the run's rules or the player's crate settings leave out has no crate, and at
+   * a crate rate of 0 there is none at all.
+   */
+  stockCamp(run: Run): void {
+    if (run.crateSettings.rate === 0) return;
+    const { camp } = placesOf(run.map.seed);
+    const [mx, mz] = [(camp.cx + 1) * CHUNK_SIZE, (camp.cz + 1) * CHUNK_SIZE];
+    for (const { kind, u, v, yaw } of CAMP_CRATES) {
+      if (run.rules.noLoot.includes(kind) || run.crateSettings.rarity[kind] === 'never') continue;
+      const [x, z] = turned(camp, u, v);
+      const crate = this.make(mx + x, mz + z, yaw + (camp.turn * Math.PI) / 2, CRATE.campHp, kind);
+      crate.age = LONG_STANDING;
+      run.campCrates.push(crate);
+    }
+  }
+
+  private make(x: number, z: number, rot: number, hp: number, loot: LootKind | null): Crate {
+    return { id: this.nextId++, x, z, rot, hp, maxHp: hp, flash: 0, age: 0, alive: true, loot, collider: crateBox(x, z, rot) };
+  }
+
+  /**
    * Deals a round's damage to the crate (already doubled when `crit`, A3); at
-   * zero it breaks and its loot is rolled now.
+   * zero it breaks and its loot is rolled now, unless it is known (the camp's).
    */
   damage(run: Run, crate: Crate, amount: number, hitX: number, hitZ: number, dirX: number, dirZ: number, crit = false): boolean {
     if (!crate.alive) return false;
@@ -140,14 +157,16 @@ export class CrateDirector {
     run.emit({ type: 'crateHit', x: hitX, z: hitZ, dirX, dirZ, damage: amount, broken, crit });
     if (!broken) return false;
     crate.alive = false;
-    if (run.crate === crate) run.crate = null;
+    const dropped = run.crate === crate;
+    if (dropped) run.crate = null;
+    else compact(run.campCrates);
     run.tally.cratesOpened++;
-    const kind = this.rollKind(run);
+    const kind = crate.loot ?? this.rollKind(run);
     if (kind) {
       this.drop(run, kind, crate.x, crate.z);
       run.emit({ type: 'crateBroken', x: crate.x, z: crate.z, kind });
     }
-    this.timer = this.rng.range(CRATE.nextMinSec, CRATE.nextMaxSec);
+    if (dropped) this.timer = this.rng.range(CRATE.nextMinSec, CRATE.nextMaxSec);
     return true;
   }
 
@@ -196,6 +215,7 @@ export class CrateDirector {
       if (dist < CRATE.minDist || dist > CRATE.maxDist) continue;
       if (run.map.blockedAt(at.x, at.z, CRATE_RADIUS + CRATE.clearance)) continue;
       if (!run.flow.reachable(at.x, at.z)) continue;
+      if (run.campCrates.some((c) => Math.hypot(c.x - at.x, c.z - at.z) < CRATE.apart)) continue;
       // Square to the streets, give or take a little.
       const rot = this.rng.pick([0, Math.PI / 2]) + this.rng.range(-0.2, 0.2);
       return { x: at.x, z: at.z, rot };
@@ -204,10 +224,16 @@ export class CrateDirector {
   }
 }
 
-/** Pushes a circle of radius r out of the standing crate. Mutates p; true if it moved. */
+/** Pushes a circle of radius r out of the crates that stand. Mutates p; true if it moved. */
 export function pushOutOfCrate(run: Run, p: { x: number; z: number }, r: number): boolean {
-  const c = run.crate;
-  return c !== null && c.alive && pushOut(c.collider, p, r);
+  let moved = false;
+  for (const c of run.standingCrates()) if (pushOut(c.collider, p, r)) moved = true;
+  return moved;
+}
+
+function tickCrate(c: Crate, dt: number): void {
+  c.age += dt;
+  if (c.flash > 0) c.flash = Math.max(0, c.flash - 6 * dt);
 }
 
 /** The survivor takes the loot they stand on. */

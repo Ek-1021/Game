@@ -20,6 +20,7 @@ PC, telefon ve tablette aynı linkten çalışır. Kurulum ya da sunucu gerekmez
 | 1, 2, 3 (sayısal tuş takımında da) | Seviye atlayınca kartı seç (fareyle de seçilir) |
 | Q | Tüfek alındıktan sonra diğer silaha geç |
 | R | Seviye atlayınca kartları yenile (oyun başına 3 hak) |
+| M | Haritayı aç / kapat (telefonda ve tablette duraklatma düğmesinin altındaki küçük simge) |
 | 1 / 2 (oyun sırasında) | Tabancayı / tüfeği ele al |
 | Esc | Duraklat / devam et; alt ekranlarda geri |
 
@@ -116,6 +117,8 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   seviye başına +%4. Azman'ın yer yumruğu ve Patlayan'ın patlaması kaçınılmazdır.
 - **Kritik vuruş:** her mermi ve her saçma isabette zar atar; tutarsa son hasarın 2 katını verir (bütün artışlardan
   sonra). Başta %5; **Kritik vuruş** kartı (nadir) seviye başına +%5.
+- **Kritik küre:** daha büyük ve turuncu, 2 kat XP verir. Kritik vuruşla ölen zombi her zaman, başka türlü ölen ise kritik
+  şansın kadar ihtimalle bırakır.
 - **Menzil** kartı (nadir): her silahın menzili seviye başına +%3 (10. seviyede +%30).
 - Pasif kartlar: hasar, atış hızı, can, hareket hızı, **Toplama menzili** (sıradan; XP kürelerinin
   çekildiği mesafe), **XP kazancı** (sıra dışı; küre başına XP), **Yenilenme** (nadir; saniyede biraz
@@ -158,8 +161,12 @@ Hileler istatistik ekranında ayrı bir kaynak olarak görünür.
   güçlüdür ve zamanla güçlenir, yumruklarını yere vurup çevresine hasar verir; vuracağı yer kırmızı halkayla
   görünür. Dev her zaman Azman'dan güçlüdür.
 - **Özel yerler:** her şehirde ordunun bıraktığı bir yerleşke ve 4 yol kontrol noktası var, yerleri her oyunda değişir. Yerleşke dört
-  bloğu ve aralarındaki yolları kapatır, başlangıca iki blok uzaktadır: karargâh, zırhlı araçlar, sahra hastanesi, helikopter
-  pisti. Dört kapısından ve dört gediğinden girilir; zombiler de girer.
+  bloğu ve aralarındaki yolları kapatır: karargâh, zırhlı araçlar, sahra hastanesi, helikopter
+  pisti. Dört kapısından ve dört gediğinden girilir; zombiler de girer. İçinde her oyunda üç sandık bekler: ikisi seviye
+  atlama, biri sağlık çantası.
+- **Başlangıç:** her oyun şehrin başka bir yerinde başlar (kenarda ve yerleşkenin yanında değil).
+- **Harita:** oyun sırasında açılır, oyun durur. Şehrin kuş bakışı görünümünde askerin yeri ve yönü, sandıklar, yerdeki ganimet,
+  yerleşke ve kontrol noktaları görünür; zombiler görünmez.
 
 **Meydan okumalar**
 
@@ -256,7 +263,7 @@ simgeler), internetsiz açılışı, hileleri (artı ve eksi düğmelerine gerç
 ve kaydırılabilir olmasını, model laboratuvarını, beta 1.0 silahlarını (tambur, değiştirme sorusu, oyunda pompalı) ve beta 1.1'i
 (istatistik satırının açılması, silah seçince kaydırmanın yerinde kalması, Eklentiler hilesi, Hızlı Doldurucu, Diriliş), oyun içi
 rehberi, beta 1.2'nin dört silahını (Silahlar hilesiyle alınıp yürüyenlere ateş edilir; Napalm dahil), meydan okumaları,
-özel sandıkları, başarımları (kazanma, saklama, hileyle kapanma, sıfırlama) ve kayıtları (devam etme, üç kayıt, istatistikler, kamera yakınlığı) dener; her sayfada konsol hatası sıfır
+özel sandıkları, başarımları (kazanma, saklama, hileyle kapanma, sıfırlama) ve kayıtları (devam etme, üç kayıt, istatistikler, kamera yakınlığı) ve haritayı dener; her sayfada konsol hatası sıfır
 olmalıdır. Hepsi geçerse çıkış kodu 0'dır. `--webkit` aynı ekran denetimini, gece ve silah denetimlerini Safari'nin motoru
 WebKit'te iPhone ve iPad biçimleriyle de yapar (`npx playwright install webkit` ister);
 `--shots <klasör>` her ekranın görüntüsünü kaydeder. Akışlar `e2e/shards.mjs`'teki parçalara bölünmüştür

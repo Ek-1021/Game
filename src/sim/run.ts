@@ -4,6 +4,7 @@ import {
   CHARACTERS,
   CHEATS,
   DEFAULT_CHARACTER,
+  CRIT,
   DEFAULT_CRATE_SETTINGS,
   ENEMIES,
   ENEMY_KINDS,
@@ -56,6 +57,7 @@ import type { Bullet, Charge, Crate, Enemy, FireZone, Loot, Orb, Player, Spit } 
 import type { RunEvent } from './events';
 import { updateBurns, updateCharges, updateFires } from './fire-sim';
 import { FlowField } from './flowfield';
+import { pickStart } from './start-point';
 import type { AimMode, InputState } from './input';
 import { addXp, xpToNext } from './leveling';
 import { dropOrb, updateOrbs } from './pickup-sim';
@@ -100,7 +102,9 @@ export interface RunOptions {
   chunks?: ChunkGenerator;
   /** False: a city without its special places, as runs saved before there were any know it. */
   places?: boolean;
-  /** False: no supply crates drop by themselves (default: as `spawning`). */
+  /** Where the survivor begins; by default a place picked from the seed (start-point.ts). */
+  start?: { readonly x: number; readonly z: number };
+  /** False: no supply crates drop by themselves and none stand in the army's camp (default: as `spawning`). */
   crates?: boolean;
   /** Who is played, from start to end; DEFAULT_CHARACTER if left out. */
   character?: CharacterId;
@@ -154,8 +158,10 @@ export class Run {
   /** Napalm fires burning on the ground (B3). */
   readonly fires: FireZone[] = [];
   readonly orbs: Orb[] = [];
-  /** The supply crate standing in the city, if any (one at a time). */
+  /** The supply crate that dropped, while it stands (one at a time). */
   crate: Crate | null = null;
+  /** The army camp's own crates that still stand, each with loot that is known. */
+  readonly campCrates: Crate[] = [];
   /** Loot left by broken crates, waiting to be taken. */
   readonly loot: Loot[] = [];
   /** Seconds left of each supply boost (0 = not in force). */
@@ -220,6 +226,7 @@ export class Run {
   nextFireId = 1;
 
   private events: RunEvent[] = [];
+  private readonly standing: Crate[] = [];
   /**
    * Each card picked, oldest first, as the upgrade levels before and after it
    * and the attachment it gave (X7), so the level cheat can take the newest
@@ -261,14 +268,16 @@ export class Run {
     // With every loot set to never, no crate comes: it would have nothing in it.
     const chances = lootChances(this.crateSettings.rarity, this.rules);
     this.dropping = (opts.crates ?? this.spawning) && LOOT_KINDS.some((k) => chances[k] > 0);
+    // A hand-made map (tests) has neither the city's open ground nor its camp.
+    const start = opts.start ?? (opts.chunks ? PLAYER_START : pickStart(this.map, this.flow, root.fork(8)));
     const startingGun = this.rules.startingGun ?? CHARACTERS[this.character].startingGun;
     const levels = initialLevels(startingGun);
     const stats = this.statsFor(levels, startingGun, NO_ATTACHMENTS);
     this.player = {
-      x: PLAYER_START.x,
-      z: PLAYER_START.z,
-      prevX: PLAYER_START.x,
-      prevZ: PLAYER_START.z,
+      x: start.x,
+      z: start.z,
+      prevX: start.x,
+      prevZ: start.z,
       vx: 0,
       vz: 0,
       hp: stats.maxHp,
@@ -295,6 +304,7 @@ export class Run {
       xp: { level: 1, xp: 0 },
     };
     this.updateFlow(0, true);
+    if ((opts.crates ?? this.spawning) && this.map.places && !opts.chunks) this.crates.stockCamp(this);
   }
 
   /**
@@ -345,7 +355,8 @@ export class Run {
       charges: this.charges,
       fires: this.fires,
       orbs: this.orbs,
-      crate: saveCrate(this.crate),
+      crate: this.crate && saveCrate(this.crate),
+      campCrates: this.campCrates.map(saveCrate),
       loot: this.loot,
       offer: this.offer && { loot: this.loot.indexOf(this.offer.loot), take: this.offer.take, drop: this.offer.drop },
       choices: this.choices,
@@ -386,7 +397,8 @@ export class Run {
     run.charges.push(...s.charges);
     run.fires.push(...s.fires);
     run.orbs.push(...s.orbs);
-    run.crate = loadCrate(s.crate);
+    run.crate = s.crate && loadCrate(s.crate);
+    run.campCrates.splice(0, Infinity, ...(s.campCrates ?? []).map(loadCrate));
     run.loot.push(...s.loot);
     run.offer = s.offer && { loot: run.loot[s.offer.loot]!, take: s.offer.take, drop: s.offer.drop };
     run.choices = s.choices;
@@ -664,6 +676,15 @@ export class Run {
     return this.crates.place(this, x, z, rot);
   }
 
+  /** Every crate that stands, the dropped one first. The list is the run's own: read it before asking again. */
+  standingCrates(): readonly Crate[] {
+    const list = this.standing;
+    list.length = 0;
+    if (this.crate?.alive) list.push(this.crate);
+    for (const c of this.campCrates) if (c.alive) list.push(c);
+    return list;
+  }
+
   /** Damages a crate as a round from (dirX, dirZ) would at its centre; true if it broke. */
   damageCrate(crate: Crate, amount: number, dirX: number, dirZ: number): boolean {
     return this.crates.damage(this, crate, amount, crate.x, crate.z, dirX, dirZ);
@@ -774,15 +795,15 @@ export class Run {
   }
 
   /** Deals damage; returns true if this blow killed the zombie. */
-  /** `knockback`: metres the blow pushes a zombie back (a pistol round's by default). */
-  damageEnemy(e: Enemy, amount: number, dirX: number, dirZ: number, knockback: number = PISTOL.knockback): boolean {
+  /** `knockback`: metres the blow pushes a zombie back (a pistol round's by default); `crit`: it is a critical hit, its damage doubled already. */
+  damageEnemy(e: Enemy, amount: number, dirX: number, dirZ: number, knockback: number = PISTOL.knockback, crit = false): boolean {
     if (!e.alive) return false;
     this.tally.damageDealt += Math.min(amount, e.hp);
     e.hp -= amount;
     e.flash = 1;
     if (e.hp <= 0) {
       e.hp = 0;
-      this.killEnemy(e, dirX, dirZ);
+      this.killEnemy(e, dirX, dirZ, crit);
       return true;
     }
     const resist = ENEMIES[e.kind].knockbackResist;
@@ -792,7 +813,7 @@ export class Run {
     return false;
   }
 
-  killEnemy(e: Enemy, dirX: number, dirZ: number): void {
+  killEnemy(e: Enemy, dirX: number, dirZ: number, crit = false): void {
     if (!e.alive) return;
     e.alive = false;
     e.state = 'dying';
@@ -808,7 +829,10 @@ export class Run {
     // Beating the run's last Giant wins it; one that came before leaves XP.
     const last = e.kind === 'boss' && (this.rules.giants.length <= 1 || this.spawner.bossSpawned);
     if (last) this.bossDefeated = true;
-    dropOrb(this, e.x, e.z, e.kind === 'boss' && !last ? GIANT_VISIT_XP : XP_VALUE[e.kind], this.lootRng);
+    const xp = e.kind === 'boss' && !last ? GIANT_VISIT_XP : XP_VALUE[e.kind];
+    // A critical kill always leaves a crit orb, any other as often as the chance of one says.
+    const critOrb = crit || this.critRng.next() < this.player.stats.critChance;
+    dropOrb(this, e.x, e.z, critOrb ? xp * CRIT.orbXp : xp, this.lootRng, critOrb);
     this.raceKills++;
     const { powder, debt } = this.rules;
     if (powder) this.charges.push({ x: e.x, z: e.z, wait: powder.fuseSec, damage: e.maxHp * powder.share });
@@ -818,8 +842,8 @@ export class Run {
     if (e.kind === 'exploder') burst(this, e, true);
   }
 
-  dropOrb(x: number, z: number, value: number): Orb | null {
-    return dropOrb(this, x, z, value, this.lootRng);
+  dropOrb(x: number, z: number, value: number, crit = false): Orb | null {
+    return dropOrb(this, x, z, value, this.lootRng, crit);
   }
 
   // ---- cheats (V3: only reachable with the Cheats setting on) ----

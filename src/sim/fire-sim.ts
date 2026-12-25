@@ -70,16 +70,15 @@ export function blastAt(
     const uz = d > 1e-6 ? dz / d : dirZ;
     const crit = rollBlowCrit(run, critChance);
     const dealt = damage * share * (crit ? CRIT.multiplier : 1);
-    const killed = run.damageEnemy(e, dealt, ux, uz, def.knockback * share);
+    const killed = run.damageEnemy(e, dealt, ux, uz, def.knockback * share, crit);
     run.emit({ type: 'bulletHit', x: e.x, z: e.z, dirX: ux, dirZ: uz, enemyId: e.id, killed, damage: dealt, crit });
   }
   if (shot && caught.length > 0 && !shot.struck) {
     shot.struck = true;
     run.tally.hits++;
   }
-  // The crate is in the burst when any part of it is (its box, as a circle round it).
-  const c = run.crate;
-  if (c && c.alive) {
+  // A crate is in the burst when any part of it is (its box, as a circle round it).
+  for (const c of run.standingCrates()) {
     const d = Math.hypot(c.x - x, c.z - z);
     if (d - CRATE.halfWidth <= r) {
       const ux = d > 1e-6 ? (c.x - x) / d : dirX;
@@ -166,7 +165,7 @@ export function scorch(run: Run, e: Enemy, b: Bullet, damage: number): void {
   }
   const crit = rollBlowCrit(run, b.critChance);
   const dealt = damage * (crit ? CRIT.multiplier : 1);
-  const killed = run.damageEnemy(e, dealt, b.dirX, b.dirZ, b.knockback);
+  const killed = run.damageEnemy(e, dealt, b.dirX, b.dirZ, b.knockback, crit);
   run.emit({ type: 'scorched', enemyId: e.id, x: e.x, z: e.z, damage: dealt, killed, crit });
   const f = b.flame;
   if (killed || !f) return;

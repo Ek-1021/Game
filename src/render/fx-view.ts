@@ -94,6 +94,7 @@ export class FxView implements AppSystem {
   readonly rockets: Rockets;
   readonly muzzle: MuzzleFlash;
   readonly orbs: OrbView;
+  readonly critOrbs: OrbView;
   readonly spit: SpitView;
   /** Additive glints: sparks, acid, XP. */
   readonly glow: ParticleSystem;
@@ -153,6 +154,7 @@ export class FxView implements AppSystem {
     this.rockets = new Rockets(FX.rocket.max);
     this.muzzle = new MuzzleFlash();
     this.orbs = new OrbView(ORBS.maxCount);
+    this.critOrbs = new OrbView(ORBS.maxCount, 'crit');
     this.glow = new ParticleSystem(FX.particles.glow, 'additive', new Rng(0x9107));
     this.solid = new ParticleSystem(FX.particles.solid, 'normal', new Rng(0x5011d));
     this.spit = new SpitView(MAX_SPITS, this.glow);
@@ -175,6 +177,9 @@ export class FxView implements AppSystem {
       this.orbs.glows,
       this.orbs.gems,
       this.orbs.streaks,
+      this.critOrbs.glows,
+      this.critOrbs.gems,
+      this.critOrbs.streaks,
       this.spit.shadows,
       this.spit.globs,
       this.solid.mesh,
@@ -268,7 +273,8 @@ export class FxView implements AppSystem {
     }
     this.muzzle.update(dt);
     this.orbs.sync(run.orbs, a, run.time);
-    const landed = this.crates.sync(run.crate, run.loot, run.time);
+    this.critOrbs.sync(run.orbs, a, run.time);
+    const landed = this.crates.sync(run.crate, run.campCrates, run.loot, run.time);
     if (landed) this.crateDust(landed.x, landed.z);
     this.spit.sync(run.spits, a, run.time);
     if (p.reviveShield > 0 && dt > 0) this.reviveAura(px, pz, dt);
@@ -461,7 +467,7 @@ export class FxView implements AppSystem {
           life: P.life,
           size: P.size,
           stretch: 0.03,
-          color: PAL.xpCore,
+          color: ev.crit ? PAL.critXpCore : PAL.xpCore,
           colorEnd: PAL.xp,
           gravity: -1.5,
           drag: 3,
